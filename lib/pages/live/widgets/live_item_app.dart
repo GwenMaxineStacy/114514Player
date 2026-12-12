@@ -139,22 +139,19 @@ class LiveCardVApp extends StatelessWidget {
             ),
           ),
         ),
-        if (hasFeedback)
+        if (hasFeedback && !isTelevision)
           Positioned(
             right: -5,
             bottom: -2,
             width: 29,
             height: 29,
-            child: ExcludeFocus(
-              excluding: isTelevision,
-              child: IconButton(
-                padding: .zero,
-                onPressed: showFeedback,
-                icon: Icon(
-                  Icons.more_vert_outlined,
-                  size: 17,
-                  color: theme.colorScheme.outline,
-                ),
+            child: IconButton(
+              padding: .zero,
+              onPressed: showFeedback,
+              icon: Icon(
+                Icons.more_vert_outlined,
+                size: 17,
+                color: theme.colorScheme.outline,
               ),
             ),
           ),

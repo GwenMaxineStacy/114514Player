@@ -3,9 +3,24 @@ import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/search/search_type.dart';
 import 'package:PiliPlus/models/search/result.dart';
+import 'package:PiliPlus/pages/member/widget/tv_page_columns.dart';
 import 'package:PiliPlus/pages/search_panel/controller.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
+
+class TvSearchActions extends InheritedWidget {
+  const TvSearchActions({
+    super.key,
+    required this.actions,
+    required super.child,
+  });
+
+  final List<Widget> actions;
+
+  @override
+  bool updateShouldNotify(TvSearchActions oldWidget) =>
+      actions != oldWidget.actions;
+}
 
 abstract class CommonSearchPanel extends StatefulWidget {
   const CommonSearchPanel({
@@ -49,23 +64,48 @@ abstract class CommonSearchPanelState<
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return refreshIndicator(
+    final navigation = context
+        .dependOnInheritedWidgetOfExactType<TvSearchActions>();
+    final results = refreshIndicator(
       onRefresh: controller.onRefresh,
       child: CustomScrollView(
         controller: controller.scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          ?buildHeader(),
+          if (navigation == null) ?buildHeader(),
           SliverPadding(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
-            ),
+            padding: navigation == null
+                ? EdgeInsets.only(
+                    bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
+                  )
+                : const EdgeInsets.symmetric(vertical: 8),
             sliver: Obx(() => _buildBody(controller.loadingState.value)),
           ),
         ],
       ),
     );
+    if (navigation == null) return results;
+    return TvPageColumns(
+      width: 168,
+      actions: [
+        ...navigation.actions,
+        ...buildTvFilters(),
+      ],
+      body: results,
+    );
   }
+
+  List<Widget> buildTvFilters() => const [];
+
+  Widget tvFilterButton(VoidCallback onPressed, {String? summary}) =>
+      TextButton.icon(
+        onPressed: onPressed,
+        icon: const Icon(Icons.filter_list_outlined, size: 18),
+        label: Text(
+          summary == null ? '筛选' : '筛选\n$summary',
+          textAlign: .center,
+        ),
+      );
 
   Widget get buildLoading;
 

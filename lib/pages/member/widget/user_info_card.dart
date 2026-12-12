@@ -44,7 +44,6 @@ import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
-import 'package:flutter/services.dart' show KeyDownEvent;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -87,6 +86,12 @@ class UserInfoCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final isLight = colorScheme.isLight;
+    if (isTelevision) {
+      return LayoutBuilder(
+        builder: (context, constraints) =>
+            _buildV(context, colorScheme, isLight, constraints.maxWidth),
+      );
+    }
     final width = MediaQuery.widthOf(context);
     final isPortrait = width < 600;
     return ViewSafeArea(
@@ -443,28 +448,33 @@ class UserInfoCard extends StatelessWidget {
     spacing: 5,
     mainAxisSize: .min,
     children: [
-      Row(
-        children: UserInfoType.values
-            .map(
-              (e) => Expanded(
-                child: _countWidget(
-                  colorScheme: colorScheme,
-                  type: e,
+      if (isTelevision)
+        for (final type in UserInfoType.values)
+          _countWidget(colorScheme: colorScheme, type: type)
+      else
+        Row(
+          children: UserInfoType.values
+              .map(
+                (e) => Expanded(
+                  child: _countWidget(
+                    colorScheme: colorScheme,
+                    type: e,
+                  ),
                 ),
-              ),
-            )
-            .expand((child) sync* {
-              yield const SizedBox(
-                height: 15,
-                width: 1,
-                child: VerticalDivider(),
-              );
-              yield child;
-            })
-            .skip(1)
-            .toList(),
-      ),
-      Row(
+              )
+              .expand((child) sync* {
+                yield const SizedBox(
+                  height: 15,
+                  width: 1,
+                  child: VerticalDivider(),
+                );
+                yield child;
+              })
+              .skip(1)
+              .toList(),
+        ),
+      Flex(
+        direction: isTelevision ? Axis.vertical : Axis.horizontal,
         spacing: 10,
         mainAxisSize: .min,
         children: [
@@ -498,7 +508,9 @@ class UserInfoCard extends StatelessWidget {
                 visualDensity: .compact,
               ),
             ),
-          Expanded(
+          Flexible(
+            flex: isTelevision ? 0 : 1,
+            fit: FlexFit.tight,
             child: FilledButton.tonal(
               onPressed: !isOwner && relation == -1 ? null : onFollow,
               style: ButtonStyle(
@@ -598,31 +610,36 @@ class UserInfoCard extends StatelessWidget {
     double width,
   ) {
     final imgUrls = images.collectionTopSimple?.top?.imgUrls;
+    final header = imgUrls != null && imgUrls.isNotEmpty
+        ? _buildCollectionHeader(context, scheme, isLight, imgUrls, width)
+        : _buildHeader(
+            context,
+            isLight,
+            width,
+            (isLight || images.nightImgurl.isNullOrEmpty
+                    ? images.imgUrl
+                    : images.nightImgurl)
+                .http2https,
+          );
     return Column(
       mainAxisSize: .min,
       crossAxisAlignment: .start,
       children: [
-        HeaderLayoutWidget(
-          header: imgUrls != null && imgUrls.isNotEmpty
-              ? _buildCollectionHeader(context, scheme, isLight, imgUrls, width)
-              : _buildHeader(
-                  context,
-                  isLight,
-                  width,
-                  (isLight
-                          ? images.imgUrl
-                          : images.nightImgurl.isNullOrEmpty
-                          ? images.imgUrl
-                          : images.nightImgurl)
-                      .http2https,
-                ),
-          avatar: _buildAvatar(scheme),
-          actions: _buildRight(scheme),
-        ),
+        if (isTelevision) ...[
+          Center(child: _buildAvatar(scheme)),
+          const SizedBox(height: 8),
+          Center(child: _buildRight(scheme)),
+        ] else
+          HeaderLayoutWidget(
+            header: header,
+            avatar: _buildAvatar(scheme),
+            actions: _buildRight(scheme),
+          ),
         const SizedBox(height: 5),
-        ..._buildLeft(context, scheme, isLight, true),
+        ..._buildLeft(context, scheme, isLight, !isTelevision),
         if (card.prInfo?.content?.isNotEmpty ?? false)
           buildPrInfo(context, scheme, isLight, card.prInfo!),
+        if (isTelevision) header,
         const SizedBox(height: 5),
       ],
     );
@@ -664,7 +681,7 @@ class UserInfoCard extends StatelessWidget {
     }
     final controller = headerControllerBuilder();
     final memCacheWidth = width.cacheSize(context);
-    final banner = GestureDetector(
+    return GestureDetector(
       behavior: .opaque,
       onTap: () => PageUtils.imageView(
         initialPage: controller.page?.round() ?? 0,
@@ -724,21 +741,6 @@ class UserInfoCard extends StatelessWidget {
         ],
       ),
     ).withRemoteFocus();
-    if (!isTelevision) return banner;
-    return Focus(
-      canRequestFocus: false,
-      onKeyEvent: (_, event) {
-        final key = event.logicalKey;
-        if (key != .arrowLeft && key != .arrowRight) return .ignored;
-        if (!controller.hasClients) return .ignored;
-        final page = controller.page?.round() ?? 0;
-        final next = page + (key == .arrowRight ? 1 : -1);
-        if (next < 0 || next >= imgUrls.length) return .ignored;
-        if (event is KeyDownEvent) controller.jumpToPage(next);
-        return .handled;
-      },
-      child: banner,
-    );
   }
 
   Widget _buildHeader(

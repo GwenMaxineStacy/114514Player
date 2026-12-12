@@ -132,7 +132,8 @@ class HistoryItem extends StatelessWidget {
                 ],
               ),
             ),
-            Positioned(
+            if (!isTelevision)
+              Positioned(
               right: 12,
               bottom: 0,
               width: 29,

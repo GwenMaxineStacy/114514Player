@@ -12,11 +12,13 @@ import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/image_type.dart';
 import 'package:PiliPlus/models_new/msg/msg_at/item.dart';
 import 'package:PiliPlus/pages/msg_feed_top/at_me/controller.dart';
-import 'package:PiliPlus/pages/tv_page_controls.dart';
+import 'package:PiliPlus/pages/msg_feed_top/tv_notification_menu.dart';
+import 'package:PiliPlus/pages/whisper/widgets/tv_message_columns.dart';
 import 'package:PiliPlus/pages/whisper_settings/view.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart' hide ListTile;
 
@@ -38,6 +40,7 @@ class _AtMePageState extends State<AtMePage> {
         title: const Text('@我的'),
         actions: [
           IconButton(
+            tooltip: '设置',
             onPressed: () => Get.to(
               const WhisperSettingsPage(
                 imSettingType: IMSettingType.SETTING_TYPE_OLD_AT_ME,
@@ -59,7 +62,9 @@ class _AtMePageState extends State<AtMePage> {
           slivers: [
             SliverPadding(
               padding: EdgeInsets.only(
-                bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
+                bottom: isTelevision
+                    ? 8
+                    : MediaQuery.viewPaddingOf(context).bottom + 100,
               ),
               sliver: Obx(
                 () => _buildBody(theme, _atMeController.loadingState.value),
@@ -67,7 +72,7 @@ class _AtMePageState extends State<AtMePage> {
             ),
           ],
         ),
-      ),
+      ).asMessageColumn(),
     );
   }
 
@@ -105,6 +110,7 @@ class _AtMePageState extends State<AtMePage> {
                 onConfirm: () => _atMeController.onRemove(item.id!, index),
               );
               return ListTile(
+                autofocus: isTelevision && index == 0,
                 safeArea: true,
                 onTap: () {
                   String? nativeUri = item.item?.nativeUri;
@@ -125,7 +131,7 @@ class _AtMePageState extends State<AtMePage> {
                     type: ImageType.avatar,
                     src: item.user?.avatar,
                   ),
-                ).withRemoteFocus(),
+                ),
                 title: Text.rich(
                   TextSpan(
                     children: [
@@ -178,6 +184,10 @@ class _AtMePageState extends State<AtMePage> {
                         ),
                       )
                     : null,
+              ).withNotificationMenu(
+                context: context,
+                mid: item.user?.mid,
+                onDelete: onLongPress,
               );
             },
             separatorBuilder: (context, index) => divider,

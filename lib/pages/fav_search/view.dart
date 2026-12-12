@@ -5,6 +5,7 @@ import 'package:PiliPlus/pages/common/search/common_search_page.dart';
 import 'package:PiliPlus/pages/dynamics_create/tv_form_focus.dart';
 import 'package:PiliPlus/pages/fav_detail/widget/fav_video_card.dart';
 import 'package:PiliPlus/pages/fav_search/controller.dart';
+import 'package:PiliPlus/pages/main/tv_browse_focus.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/request_utils.dart';
@@ -52,7 +53,7 @@ class _FavSearchPageState
         }
         return .ignored;
       },
-      child: page,
+      child: page.withBrowseFocus(priority: favVideoPriority),
     );
   }
 

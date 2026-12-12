@@ -3,6 +3,7 @@ import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
+import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/member/tags.dart';
@@ -11,11 +12,13 @@ import 'package:PiliPlus/pages/follow/child/child_controller.dart';
 import 'package:PiliPlus/pages/follow/child/child_view.dart';
 import 'package:PiliPlus/pages/follow/controller.dart';
 import 'package:PiliPlus/pages/follow_tag_sort/view.dart';
+import 'package:PiliPlus/pages/member/widget/tv_page_columns.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/parse_int.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/request_utils.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
 import 'package:get/get.dart';
@@ -61,35 +64,106 @@ class _FollowPageState extends State<FollowPage>
   @override
   Widget build(BuildContext context) {
     final padding = MediaQuery.viewPaddingOf(context);
-    return SimpleScaffold(
-      appBar: _buildAppBar,
-      body: _followController.isOwner
-          ? fabAnimWrapper(
-              child: Obx(() => _buildBody(_followController.followState.value)),
-            )
-          : _childPage(),
-      fab: _followController.isOwner
-          ? SlideTransition(
-              position: fabAnimation,
-              child: Padding(
-                padding: .only(
-                  right: kFloatingActionButtonMargin + padding.right,
-                  bottom: kFloatingActionButtonMargin + padding.bottom,
-                ),
-                child: FloatingActionButton.extended(
-                  onPressed: _followController.toggleOrderType,
-                  icon: const Icon(Icons.format_list_bulleted, size: 20),
-                  label: Obx(
-                    () => Text(_followController.orderType.value.title),
-                  ),
-                ),
-              ),
-            )
-          : null,
+    final page = isTelevision
+        ? _tvPage()
+        : SimpleScaffold(
+            appBar: _buildAppBar,
+            body: _followController.isOwner
+                ? fabAnimWrapper(
+                    child: Obx(
+                      () => _buildBody(_followController.followState.value),
+                    ),
+                  )
+                : _childPage(),
+            fab: _followController.isOwner
+                ? SlideTransition(
+                    position: fabAnimation,
+                    child: Padding(
+                      padding: .only(
+                        right: kFloatingActionButtonMargin + padding.right,
+                        bottom: kFloatingActionButtonMargin + padding.bottom,
+                      ),
+                      child: FloatingActionButton.extended(
+                        onPressed: _followController.toggleOrderType,
+                        icon: const Icon(Icons.format_list_bulleted, size: 20),
+                        label: Obx(
+                          () => Text(_followController.orderType.value.title),
+                        ),
+                      ),
+                    ),
+                  )
+                : null,
+          );
+    if (!isTelevision || !_followController.isOwner) return page;
+    return TvContextMenu(
+      openMenu: () => showTvPageMenu(context, _menuItems(context)),
+      child: page,
     );
   }
 
-  PreferredSizeWidget get _buildAppBar => AppBar(
+  Widget _tvPage() {
+    final bar = _buildAppBar;
+    if (!_followController.isOwner) {
+      return TvPageColumns(
+        width: 162,
+        actions: [
+          IconButton(
+            autofocus: true,
+            tooltip: '返回',
+            onPressed: () => Navigator.maybePop(context),
+            icon: const BackButtonIcon(),
+          ),
+          ?bar.title,
+        ],
+        body: _childPage(),
+      );
+    }
+    return Obx(() {
+      final state = _followController.followState.value;
+      final tabs = _followController.tabs;
+      final controller = _followController.tabController;
+      return TvPageColumns(
+        width: 172,
+        actions: [
+          const BackButton(),
+          ?bar.title,
+          ...?bar.actions,
+          TextButton.icon(
+            onPressed: _followController.toggleOrderType,
+            icon: const Icon(Icons.format_list_bulleted),
+            label: Obx(() => Text(_followController.orderType.value.title)),
+          ),
+          if (state is Success && controller != null) ...[
+            TvPageTabs(
+              controller: controller,
+              labels: [
+                for (final item in tabs)
+                  '${item.name}${item.count == null ? '' : '(${item.count})'}',
+              ],
+              onReselect: _scrollToTop,
+            ),
+            ListenableBuilder(
+              listenable: controller,
+              builder: (context, _) {
+                final index = controller.index;
+                final item = tabs[index];
+                if (!BiliUtils.isCustomFollowTag(item.tagid)) {
+                  return const SizedBox.shrink();
+                }
+                return TextButton(
+                  onPressed: () => _onHandleTag(index, item),
+                  child: Text('管理「${item.name}」'),
+                );
+              },
+            ),
+          ],
+        ],
+        body: state is Success ? _tabPages() : _buildBody(state),
+      );
+    });
+  }
+
+  AppBar get _buildAppBar => AppBar(
     title: _followController.isOwner
         ? const Text('我的关注')
         : Obx(() {
@@ -100,6 +174,7 @@ class _FollowPageState extends State<FollowPage>
     actions: _followController.isOwner
         ? [
             IconButton(
+              autofocus: isTelevision,
               onPressed: () => RequestUtils.createFavTag(
                 context,
                 _followController.onCreateFavTag,
@@ -127,26 +202,31 @@ class _FollowPageState extends State<FollowPage>
               icon: const Icon(Icons.search_outlined),
               tooltip: '搜索',
             ),
-            PopupMenuButton(
-              icon: const Icon(Icons.more_vert),
-              itemBuilder: (context) => [
-                PopupMenuItem(
-                  onTap: () => Get.toNamed('/blackListPage'),
-                  child: const Row(
-                    spacing: 10,
-                    mainAxisSize: .min,
-                    children: [
-                      Icon(Icons.block, size: 19),
-                      Text('黑名单管理'),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+            if (!isTelevision)
+              PopupMenuButton(
+                icon: const Icon(Icons.more_vert),
+                itemBuilder: _menuItems,
+              ),
             const SizedBox(width: 6),
           ]
         : null,
   );
+
+  List<PopupMenuEntry> _menuItems(BuildContext context) => [
+    PopupMenuItem(
+      onTap: () => Get.toNamed('/blackListPage'),
+      child: tvMenuAutofocus(
+        const Row(
+          spacing: 10,
+          mainAxisSize: .min,
+          children: [
+            Icon(Icons.block, size: 19),
+            Text('黑名单管理'),
+          ],
+        ),
+      ),
+    ),
+  ];
 
   Widget _childPage([MemberTagItemModel? item]) => FollowChildPage(
     tag: _tag,
@@ -154,6 +234,18 @@ class _FollowPageState extends State<FollowPage>
     mid: _followController.mid,
     tagid: item?.tagid,
   );
+
+  Widget _tabPages() => tabBarView(
+    controller: _followController.tabController,
+    children: _followController.tabs.map(_childPage).toList(),
+  );
+
+  void _scrollToTop(int index) {
+    final tag = '$_tag${_followController.tabs[index].tagid}';
+    if (Get.isRegistered<FollowChildController>(tag: tag)) {
+      Get.find<FollowChildController>(tag: tag).animateToTop();
+    }
+  }
 
   Widget _buildBody(LoadingState loadingState) {
     return switch (loadingState) {
@@ -199,25 +291,12 @@ class _FollowPageState extends State<FollowPage>
               }),
               onTap: (value) {
                 if (!_followController.tabController!.indexIsChanging) {
-                  final item = _followController.tabs[value];
-                  // if (_isCustomTag(item.tagid)) {
-                  //   _onHandleTag(value, item);
-                  // }
-                  try {
-                    Get.find<FollowChildController>(
-                      tag: '$_tag${item.tagid}',
-                    ).animateToTop();
-                  } catch (_) {}
+                  _scrollToTop(value);
                 }
               },
             ),
           ),
-          Expanded(
-            child: tabBarView(
-              controller: _followController.tabController,
-              children: _followController.tabs.map(_childPage).toList(),
-            ),
-          ),
+          Expanded(child: _tabPages()),
         ],
       ),
       Error() => _childPage(),

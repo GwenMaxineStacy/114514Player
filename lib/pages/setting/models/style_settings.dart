@@ -42,6 +42,7 @@ import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:PiliPlus/utils/theme_utils.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -68,22 +69,24 @@ List<SettingsModel> get styleSettings => [
     ),
   ],
   if (Platform.isLinux) _useSSDModel(),
-  SwitchModel(
-    title: '横屏适配',
-    subtitle: '启用横屏布局与逻辑，平板、折叠屏等可开启；建议全屏方向设为【不改变当前方向】',
-    leading: const Icon(Icons.phonelink_outlined),
-    setKey: SettingBoxKey.horizontalScreen,
-    defaultVal: Pref.horizontalScreen,
-    onChanged: _onHorizontalScreenChanged,
-  ),
-  const SwitchModel(
-    title: '改用侧边栏',
-    subtitle: '开启后底栏与顶栏被替换，且相关设置失效',
-    leading: Icon(Icons.chrome_reader_mode_outlined),
-    setKey: SettingBoxKey.useSideBar,
-    defaultVal: false,
-    needReboot: true,
-  ),
+  if (!isTelevision) ...[
+    SwitchModel(
+      title: '横屏适配',
+      subtitle: '启用横屏布局与逻辑，平板、折叠屏等可开启；建议全屏方向设为【不改变当前方向】',
+      leading: const Icon(Icons.phonelink_outlined),
+      setKey: SettingBoxKey.horizontalScreen,
+      defaultVal: Pref.horizontalScreen,
+      onChanged: _onHorizontalScreenChanged,
+    ),
+    const SwitchModel(
+      title: '改用侧边栏',
+      subtitle: '开启后底栏与顶栏被替换，且相关设置失效',
+      leading: Icon(Icons.chrome_reader_mode_outlined),
+      setKey: SettingBoxKey.useSideBar,
+      defaultVal: false,
+      needReboot: true,
+    ),
+  ],
   const SwitchModel(
     title: '隐藏侧边栏文字',
     subtitle: '仅显示图标，减少侧边栏占用宽度',
@@ -125,28 +128,30 @@ List<SettingsModel> get styleSettings => [
     getSubtitle: () => '当前：${Pref.pageTransition.name}',
     onTap: _showTransitionDialog,
   ),
-  const SwitchModel(
-    title: '优化平板导航栏',
-    leading: Icon(Icons.auto_fix_high),
-    setKey: SettingBoxKey.optTabletNav,
-    defaultVal: true,
-    needReboot: true,
-  ),
-  const SwitchModel(
-    title: 'MD3样式底栏',
-    subtitle: 'Material You设计规范底栏，关闭可变窄',
-    leading: Icon(Icons.design_services_outlined),
-    setKey: SettingBoxKey.enableMYBar,
-    defaultVal: true,
-    needReboot: true,
-  ),
-  const SwitchModel(
-    title: '悬浮底栏',
-    leading: Icon(MdiIcons.soundbar),
-    setKey: SettingBoxKey.floatingNavBar,
-    defaultVal: false,
-    needReboot: true,
-  ),
+  if (!isTelevision) ...[
+    const SwitchModel(
+      title: '优化平板导航栏',
+      leading: Icon(Icons.auto_fix_high),
+      setKey: SettingBoxKey.optTabletNav,
+      defaultVal: true,
+      needReboot: true,
+    ),
+    const SwitchModel(
+      title: 'MD3样式底栏',
+      subtitle: 'Material You设计规范底栏，关闭可变窄',
+      leading: Icon(Icons.design_services_outlined),
+      setKey: SettingBoxKey.enableMYBar,
+      defaultVal: true,
+      needReboot: true,
+    ),
+    const SwitchModel(
+      title: '悬浮底栏',
+      leading: Icon(MdiIcons.soundbar),
+      setKey: SettingBoxKey.floatingNavBar,
+      defaultVal: false,
+      needReboot: true,
+    ),
+  ],
   SwitchModel(
     title: '显示粉丝勋章',
     leading: const Icon(MdiIcons.medalOutline),
@@ -161,13 +166,14 @@ List<SettingsModel> get styleSettings => [
     defaultVal: true,
     onChanged: (value) => PendantAvatar.showDecorate = value,
   ),
-  SwitchModel(
-    title: '点击表情显示 Tooltip',
-    leading: const Icon(Icons.emoji_emotions_outlined),
-    setKey: SettingBoxKey.enableEmoteTooltip,
-    defaultVal: false,
-    onChanged: (value) => enableEmoteTooltip = value,
-  ),
+  if (Pref.showMobileFeatures)
+    SwitchModel(
+      title: '点击表情显示 Tooltip',
+      leading: const Icon(Icons.emoji_emotions_outlined),
+      setKey: SettingBoxKey.enableEmoteTooltip,
+      defaultVal: false,
+      onChanged: (value) => enableEmoteTooltip = value,
+    ),
   NormalModel(
     leading: const Icon(Icons.calendar_view_week_outlined),
     title: '列表宽度（dp）限制',
@@ -175,12 +181,13 @@ List<SettingsModel> get styleSettings => [
         '当前: 主页${Pref.recommendCardWidth.toInt()}dp 其他${Pref.smallCardWidth.toInt()}dp，屏幕宽度:${MediaQuery.widthOf(Get.context!).toPrecision(2)}dp。宽度越小列数越多。',
     onTap: _showCardWidthDialog,
   ),
-  const SwitchModel(
-    title: '播放页移除安全边距',
-    leading: Icon(Icons.fit_screen_outlined),
-    setKey: SettingBoxKey.removeSafeArea,
-    defaultVal: false,
-  ),
+  if (Pref.showMobileFeatures)
+    const SwitchModel(
+      title: '播放页移除安全边距',
+      leading: Icon(Icons.fit_screen_outlined),
+      setKey: SettingBoxKey.removeSafeArea,
+      defaultVal: false,
+    ),
   const SwitchModel(
     title: '视频播放页使用深色主题',
     leading: Icon(Icons.dark_mode_outlined),
@@ -242,18 +249,19 @@ List<SettingsModel> get styleSettings => [
     getSubtitle: () =>
         '当前消息类型：${Pref.msgUnReadTypeV2.map((item) => item.title).join('、')}',
   ),
-  PopupModel(
-    title: '顶/底栏收起类型',
-    leading: const Icon(MdiIcons.arrowExpandVertical),
-    value: () => Pref.barHideType,
-    items: BarHideType.values,
-    onSelected: (value, setState) {
-      GStorage.setting
-          .put(SettingBoxKey.barHideType, value.index)
-          .whenComplete(setState);
-      SmartDialog.showToast('重启生效');
-    },
-  ),
+  if (!isTelevision)
+    PopupModel(
+      title: '顶/底栏收起类型',
+      leading: const Icon(MdiIcons.arrowExpandVertical),
+      value: () => Pref.barHideType,
+      items: BarHideType.values,
+      onSelected: (value, setState) {
+        GStorage.setting
+            .put(SettingBoxKey.barHideType, value.index)
+            .whenComplete(setState);
+        SmartDialog.showToast('重启生效');
+      },
+    ),
   NormalModel(
     title: '用户页默认展示TAB',
     leading: const Icon(Icons.tab),
@@ -267,22 +275,24 @@ List<SettingsModel> get styleSettings => [
     defaultVal: false,
     onChanged: (value) => MemberTabType.showMemberShop = value,
   ),
-  SwitchModel(
-    title: '首页顶栏收起',
-    subtitle: '首页列表滑动时，收起顶栏',
-    leading: const Icon(Icons.vertical_align_top_outlined),
-    setKey: SettingBoxKey.hideTopBar,
-    defaultVal: PlatformUtils.isMobile,
-    needReboot: true,
-  ),
-  SwitchModel(
-    title: '首页底栏收起',
-    subtitle: '首页列表滑动时，收起底栏',
-    leading: const Icon(Icons.vertical_align_bottom_outlined),
-    setKey: SettingBoxKey.hideBottomBar,
-    defaultVal: PlatformUtils.isMobile,
-    needReboot: true,
-  ),
+  if (!isTelevision) ...[
+    SwitchModel(
+      title: '首页顶栏收起',
+      subtitle: '首页列表滑动时，收起顶栏',
+      leading: const Icon(Icons.vertical_align_top_outlined),
+      setKey: SettingBoxKey.hideTopBar,
+      defaultVal: PlatformUtils.isMobile,
+      needReboot: true,
+    ),
+    SwitchModel(
+      title: '首页底栏收起',
+      subtitle: '首页列表滑动时，收起底栏',
+      leading: const Icon(Icons.vertical_align_bottom_outlined),
+      setKey: SettingBoxKey.hideBottomBar,
+      defaultVal: PlatformUtils.isMobile,
+      needReboot: true,
+    ),
+  ],
   NormalModel(
     onTap: (context, setState) => _showQualityDialog(
       context: context,
@@ -388,11 +398,12 @@ List<SettingsModel> get styleSettings => [
       SmartDialog.showToast('重启生效');
     },
   ),
-  const NormalModel(
-    title: '滑动动画弹簧参数',
-    leading: Icon(Icons.chrome_reader_mode_outlined),
-    onTap: _showSpringDialog,
-  ),
+  if (Pref.showMobileFeatures)
+    const NormalModel(
+      title: '滑动动画弹簧参数',
+      leading: Icon(Icons.chrome_reader_mode_outlined),
+      onTap: _showSpringDialog,
+    ),
   NormalModel(
     onTap: (context, setState) => Get.toNamed(
       '/barSetting',

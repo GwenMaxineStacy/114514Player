@@ -1,10 +1,10 @@
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
+import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/models/common/dynamic/up_panel_position.dart';
 import 'package:PiliPlus/models/dynamics/up.dart';
 import 'package:PiliPlus/pages/dynamics/controller.dart';
 import 'package:PiliPlus/pages/live_follow/view.dart';
-import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
@@ -128,7 +128,8 @@ class _UpPanelState extends State<UpPanel> {
               return upItemBuild(theme, upList[index]);
             },
           ),
-        if (!isTop) const SliverToBoxAdapter(child: SizedBox(height: 200)),
+        if (!isTop && !isTelevision)
+          const SliverToBoxAdapter(child: SizedBox(height: 200)),
       ],
     );
   }
@@ -256,6 +257,11 @@ class _UpPanelState extends State<UpPanel> {
         ),
       ),
     );
-    return _withMenu(isAll ? null : toMemberPage, tile);
+    return _withMenu(
+      isAll ? null : toMemberPage,
+      isTelevision
+          ? Semantics(selected: !isLive && currentMid == item.mid, child: tile)
+          : tile,
+    );
   }
 }

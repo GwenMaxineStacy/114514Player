@@ -52,7 +52,7 @@ class _DanmakuBlockPageState extends State<DanmakuBlockPage> {
   Widget build(BuildContext context) {
     return SimpleScaffold(
       appBar: AppBar(title: const Text('弹幕屏蔽')),
-      body: Column(
+      body: PageTabs(
         children: [
           TabBar(
             controller: _controller.tabController,

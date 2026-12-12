@@ -149,12 +149,13 @@ class _AudioPageState extends State<AudioPage> {
               ),
             icon: const Icon(Icons.schedule, size: 22),
           ),
-          if (_controller.isUgc)
+          if (_controller.isUgc && !isTelevision)
             IconButton(
               tooltip: '更多',
               onPressed: _showMore,
               icon: const Icon(Icons.more_vert, size: 22),
             ),
+          if (isTelevision) _audioActions(),
           const SizedBox(width: 5),
         ],
       ),
@@ -186,14 +187,10 @@ class _AudioPageState extends State<AudioPage> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Obx(() {
-                          final audioItem = _controller.audioItem.value;
-                          if (audioItem != null) {
-                            return _buildActions(audioItem);
-                          }
-                          return const SizedBox.shrink();
-                        }),
-                        const SizedBox(height: 25),
+                        if (!isTelevision) ...[
+                          _audioActions(),
+                          const SizedBox(height: 25),
+                        ],
                         _buildProgressBar(colorScheme),
                         _buildDuration(colorScheme),
                         _buildControls(),
@@ -468,6 +465,7 @@ class _AudioPageState extends State<AudioPage> {
   void _showPlaySettings() {
     showModalBottomSheet(
       context: context,
+      requestFocus: isTelevision ? true : null,
       useSafeArea: true,
       isScrollControlled: true,
       constraints: BoxConstraints(
@@ -516,6 +514,7 @@ class _AudioPageState extends State<AudioPage> {
                       children: [
                         Text('播放倍速(${_controller.speed})'),
                         Slider(
+                          autofocus: isTelevision,
                           padding: EdgeInsets.zero,
                           min: 0.5,
                           max: 2.0,
@@ -600,22 +599,24 @@ class _AudioPageState extends State<AudioPage> {
   void _showMore() {
     showModalBottomSheet(
       context: context,
+      requestFocus: isTelevision ? true : null,
       useSafeArea: true,
       isScrollControlled: true,
       constraints: BoxConstraints(
         maxWidth: min(640, MediaQuery.shortestSideOf(context)),
       ),
-      builder: (context) {
-        final colorScheme = ColorScheme.of(context);
+      builder: (sheetContext) {
+        final colorScheme = ColorScheme.of(sheetContext);
         return Padding(
           padding: EdgeInsets.only(
-            bottom: MediaQuery.viewPaddingOf(context).bottom + 20,
+            bottom: MediaQuery.viewPaddingOf(sheetContext).bottom + 20,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               InkWell(
-                onTap: Get.back,
+                onTap: Navigator.of(sheetContext).pop,
+                canRequestFocus: !isTelevision,
                 borderRadius: Style.bottomSheetRadius,
                 child: SizedBox(
                   height: 35,
@@ -634,11 +635,12 @@ class _AudioPageState extends State<AudioPage> {
                 ),
               ),
               ListTile(
+                autofocus: isTelevision,
                 dense: true,
                 leading: const Icon(Icons.warning_amber_rounded, size: 20),
                 title: const Text('举报', style: TextStyle(fontSize: 14)),
                 onTap: () {
-                  Get.back();
+                  Navigator.of(sheetContext).pop();
                   PageUtils.reportVideo(_controller.oid.toInt());
                 },
               ),
@@ -648,8 +650,13 @@ class _AudioPageState extends State<AudioPage> {
                   leading: const Icon(Icons.info_outline, size: 20),
                   title: const Text('播放信息', style: TextStyle(fontSize: 14)),
                   onTap: () {
-                    Get.back();
-                    HeaderControlState.showPlayerInfo(context, player: player);
+                    Navigator.of(sheetContext).pop();
+                    if (_controller.player case final currentPlayer?) {
+                      HeaderControlState.showPlayerInfo(
+                        context,
+                        player: currentPlayer,
+                      );
+                    }
                   },
                 ),
                 if (PlatformUtils.isMobile && !isTelevision)
@@ -661,7 +668,7 @@ class _AudioPageState extends State<AudioPage> {
                       style: const TextStyle(fontSize: 14),
                     ),
                     onTap: () {
-                      Get.back();
+                      Navigator.of(sheetContext).pop();
                       showPlayerVolumeDialog(
                         context,
                         () {},
@@ -677,93 +684,108 @@ class _AudioPageState extends State<AudioPage> {
     );
   }
 
+  Widget _audioActions() => Obx(() {
+    final item = _controller.audioItem.value;
+    return item == null ? const SizedBox.shrink() : _buildActions(item);
+  });
+
   Widget _buildActions(DetailItem audioItem) {
+    final actions = <Widget>[
+      Obx(
+        () => ActionItem(
+          animation: _controller.tripleAnimation,
+          icon: const Icon(FontAwesomeIcons.thumbsUp),
+          selectIcon: const Icon(
+            FontAwesomeIcons.solidThumbsUp,
+          ),
+          selectStatus: _controller.hasLike.value,
+          semanticsLabel: '点赞',
+          text: NumUtils.numFormat(audioItem.stat.like),
+          onStartTriple: _controller.onStartTriple,
+          onCancelTriple: _controller.onCancelTriple,
+        ),
+      ),
+      Obx(
+        () => ActionItem(
+          animation: _controller.tripleAnimation,
+          icon: const Icon(FontAwesomeIcons.b),
+          selectIcon: const Icon(FontAwesomeIcons.b),
+          onTap: _controller.actionCoinVideo,
+          selectStatus: _controller.hasCoin,
+          semanticsLabel: '投币',
+          text: NumUtils.numFormat(
+            audioItem.stat.coin,
+          ),
+        ),
+      ),
+      Obx(
+        () => ActionItem(
+          animation: _controller.tripleAnimation,
+          icon: const Icon(FontAwesomeIcons.star),
+          selectIcon: const Icon(
+            FontAwesomeIcons.solidStar,
+          ),
+          onTap: () => _controller.showFavBottomSheet(context),
+          onLongPress: () => _controller.showFavBottomSheet(
+            context,
+            isLongPress: true,
+          ),
+          selectStatus: _controller.hasFav.value,
+          semanticsLabel: '收藏',
+          text: NumUtils.numFormat(
+            audioItem.stat.favourite,
+          ),
+        ),
+      ),
+      ActionItem(
+        icon: const Icon(FontAwesomeIcons.comment),
+        onTap: _controller.showReply,
+        semanticsLabel: '评论',
+        text: NumUtils.numFormat(
+          audioItem.stat.reply,
+        ),
+      ),
+      ActionItem(
+        icon: const Icon(
+          FontAwesomeIcons.shareFromSquare,
+        ),
+        onTap: () => _controller.actionShareVideo(context),
+        selectStatus: false,
+        semanticsLabel: '分享',
+        text: NumUtils.numFormat(
+          audioItem.stat.share,
+        ),
+      ),
+      if (audioItem.associatedItem.hasOid() &&
+          audioItem.associatedItem.subId.isNotEmpty)
+        ActionItem(
+          icon: const Icon(FontAwesomeIcons.circlePlay),
+          onTap: () {
+            _controller.onPause();
+            PageUtils.toVideoPage(
+              cid: audioItem.associatedItem.subId.first.toInt(),
+              aid: audioItem.associatedItem.oid.toInt(),
+            );
+          },
+          selectStatus: false,
+          semanticsLabel: '看MV',
+          text: '看MV',
+        ),
+    ];
+    if (isTelevision) {
+      return Column(
+        mainAxisSize: .min,
+        children: [
+          for (final action in actions)
+            SizedBox(height: 52, child: Row(children: [action])),
+        ],
+      );
+    }
     return SizedBox(
       height: 48,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Obx(
-            () => ActionItem(
-              animation: _controller.tripleAnimation,
-              icon: const Icon(FontAwesomeIcons.thumbsUp),
-              selectIcon: const Icon(
-                FontAwesomeIcons.solidThumbsUp,
-              ),
-              selectStatus: _controller.hasLike.value,
-              semanticsLabel: '点赞',
-              text: NumUtils.numFormat(audioItem.stat.like),
-              onStartTriple: _controller.onStartTriple,
-              onCancelTriple: _controller.onCancelTriple,
-            ),
-          ),
-          Obx(
-            () => ActionItem(
-              animation: _controller.tripleAnimation,
-              icon: const Icon(FontAwesomeIcons.b),
-              selectIcon: const Icon(FontAwesomeIcons.b),
-              onTap: _controller.actionCoinVideo,
-              selectStatus: _controller.hasCoin,
-              semanticsLabel: '投币',
-              text: NumUtils.numFormat(
-                audioItem.stat.coin,
-              ),
-            ),
-          ),
-          Obx(
-            () => ActionItem(
-              animation: _controller.tripleAnimation,
-              icon: const Icon(FontAwesomeIcons.star),
-              selectIcon: const Icon(
-                FontAwesomeIcons.solidStar,
-              ),
-              onTap: () => _controller.showFavBottomSheet(context),
-              onLongPress: () => _controller.showFavBottomSheet(
-                context,
-                isLongPress: true,
-              ),
-              selectStatus: _controller.hasFav.value,
-              semanticsLabel: '收藏',
-              text: NumUtils.numFormat(
-                audioItem.stat.favourite,
-              ),
-            ),
-          ),
-          ActionItem(
-            icon: const Icon(FontAwesomeIcons.comment),
-            onTap: _controller.showReply,
-            semanticsLabel: '评论',
-            text: NumUtils.numFormat(
-              audioItem.stat.reply,
-            ),
-          ),
-          ActionItem(
-            icon: const Icon(
-              FontAwesomeIcons.shareFromSquare,
-            ),
-            onTap: () => _controller.actionShareVideo(context),
-            selectStatus: false,
-            semanticsLabel: '分享',
-            text: NumUtils.numFormat(
-              audioItem.stat.share,
-            ),
-          ),
-          if (audioItem.associatedItem.hasOid() &&
-              audioItem.associatedItem.subId.isNotEmpty)
-            ActionItem(
-              icon: const Icon(FontAwesomeIcons.circlePlay),
-              onTap: () {
-                _controller.onPause();
-                PageUtils.toVideoPage(
-                  cid: audioItem.associatedItem.subId.first.toInt(),
-                  aid: audioItem.associatedItem.oid.toInt(),
-                );
-              },
-              selectStatus: false,
-              semanticsLabel: '看MV',
-              text: '看MV',
-            ),
-        ],
+        children: actions,
       ),
     );
   }
@@ -1023,7 +1045,7 @@ class _AudioPageState extends State<AudioPage> {
                 ),
               ),
             ),
-            if (isPortrait) ...[
+            if (isPortrait && !isTelevision) ...[
               const SizedBox(height: 10),
               _buildActions(audioItem),
             ],

@@ -36,11 +36,14 @@ class VideoCardH extends StatelessWidget {
   );
 
   @override
-  Widget build(BuildContext context) => VideoCardMenuScope(builder: _buildCard);
-
-  Widget _buildCard(BuildContext context, VideoMenuKey? menuKey) {
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Material(
+    final menu = VideoPopupMenu(
+      iconSize: 17,
+      videoItem: videoItem,
+      onRemove: onRemove,
+    );
+    final card = Material(
       type: .transparency,
       child: Stack(
         clipBehavior: .none,
@@ -132,15 +135,16 @@ class VideoCardH extends StatelessWidget {
             right: 12,
             width: 29,
             height: 29,
-            child: VideoPopupMenu(
-              menuKey: menuKey,
-              iconSize: 17,
-              videoItem: videoItem,
-              onRemove: onRemove,
-            ),
+            child: menu,
           ),
         ],
       ),
+    );
+    return withVideoCardMenu(
+      context: context,
+      child: card,
+      onPreview: videoItem.cover?.isNotEmpty == true ? onLongPress : null,
+      actions: menu.actions,
     );
   }
 

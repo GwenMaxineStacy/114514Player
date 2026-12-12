@@ -283,6 +283,7 @@ pages/dynamics_mention/view.dart DynMentionPanel
 pages/dynamics_repost/view.dart RepostPanel
 pages/dynamics_select_topic/view.dart SelectTopicPanel
 pages/dynamics_tab/view.dart DynamicsTabPage
+pages/search_panel/view.dart TvSearchActions
 pages/emote/view.dart EmotePanel
 pages/episode_panel/view.dart EpisodePanel
 pages/fav/article/view.dart FavArticlePage
@@ -462,7 +463,7 @@ pages/video/view_point/view.dart scroll
 pages/video/widgets/header_control.dart sheet dialog menu scroll
 pages/webdav/view.dart input input input input scroll
 pages/webview/view.dart dialog menu
-pages/whisper_block/view.dart input sheet scroll
+pages/whisper_block/view.dart input input sheet dialog scroll
 pages/whisper_detail/view.dart input dialog menu
 plugin/pl_player/view/view.dart menu menu menu menu menu menu
 utils/request_utils.dart input sheet dialog scroll

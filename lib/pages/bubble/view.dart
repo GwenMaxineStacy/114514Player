@@ -147,7 +147,7 @@ class _BubblePageState extends State<BubblePage>
           if (tabs == null || tabs.isEmpty) {
             return child;
           }
-          return Column(
+          return PageTabs(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               TabBar(

@@ -36,6 +36,28 @@ enum AudioNormalization {
 
   static final loudnormRegExp = RegExp('loudnorm=([^,]+)');
 
+  static String tvAutomatic(Volume? volume) {
+    if (volume == null ||
+        !volume.measuredI.isFinite ||
+        volume.measuredI >= 0 ||
+        volume.measuredI < -99 ||
+        !volume.measuredTp.isFinite ||
+        volume.measuredTp < -99 ||
+        volume.measuredTp > 99 ||
+        !volume.measuredLra.isFinite ||
+        volume.measuredLra < 0 ||
+        volume.measuredLra > 50 ||
+        !volume.measuredThreshold.isFinite ||
+        volume.measuredThreshold >= 0 ||
+        volume.measuredThreshold < -99) {
+      return 'dynaudnorm=g=5:f=250:r=0.12:p=0.75:m=4';
+    }
+    final range = math.max(11, volume.measuredLra);
+    return 'loudnorm=I=-18:LRA=$range:TP=-2:linear=true:offset=0'
+        ':measured_I=${volume.measuredI}:measured_LRA=${volume.measuredLra}'
+        ':measured_TP=${volume.measuredTp}:measured_thresh=${volume.measuredThreshold}';
+  }
+
   static String parse(Volume? volume, String param) {
     if (volume != null && volume.isNotEmpty) {
       return param.replaceFirstMapped(
@@ -66,6 +88,9 @@ mixin AudioNormalizationMixin {
 
   String _normalizationFilter(Volume? volume) {
     if (!enableAudioNormalization) return '';
+    if (isTelevision && Pref.audioNormalization == '1') {
+      return AudioNormalization.tvAutomatic(volume);
+    }
     final param = AudioNormalization.getParamFromConfig(
       Pref.audioNormalization,
     );

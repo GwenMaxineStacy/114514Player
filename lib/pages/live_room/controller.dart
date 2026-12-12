@@ -49,6 +49,7 @@ import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/theme_utils.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:PiliPlus/utils/video_utils.dart';
 import 'package:canvas_danmaku/canvas_danmaku.dart';
@@ -135,17 +136,26 @@ class LiveRoomController extends GetxController
     );
   }
 
+  LiveQuality? _manualQuality;
+  int _liveRequest = 0;
+
   Future<void> queryLiveUrl({bool autoFullScreenFlag = false}) async {
-    currentQn.value ??= .fromCode(
-      await ConnectivityUtils.isWiFi
-          ? Pref.liveQuality
-          : Pref.liveQualityCellular,
-    );
+    final request = ++_liveRequest;
+    if (!isTelevision) {
+      currentQn.value ??= .fromCode(
+        await ConnectivityUtils.isWiFi
+            ? Pref.liveQuality
+            : Pref.liveQualityCellular,
+      );
+    }
     final res = await LiveHttp.liveRoomInfo(
       roomId: roomId,
-      qn: currentQn.value!.code,
+      qn: isTelevision
+          ? (_manualQuality ?? LiveQuality.dolby).code
+          : currentQn.value!.code,
       onlyAudio: plPlayerController.onlyPlayAudio.value,
     );
+    if (isClosed || request != _liveRequest) return;
     if (res case Success(:final response)) {
       if (response.liveStatus != 1) {
         _showDialog('当前直播间未开播');
@@ -155,6 +165,21 @@ class LiveRoomController extends GetxController
       if (playurl == null) {
         _showDialog('无法获取播放地址');
         return;
+      }
+      if (isTelevision) {
+        final selection = VideoUtils.selectTvLive(
+          playurl.stream,
+          Pref.preferCodecs,
+          requested: _manualQuality,
+        );
+        if (selection == null) {
+          _showDialog('无法获取播放地址');
+          return;
+        }
+        streamIndex = selection.stream;
+        formatIndex = selection.format;
+        codecIndex = selection.codec;
+        liveUrlIndex = selection.url;
       }
 
       // uid
@@ -171,17 +196,18 @@ class LiveRoomController extends GetxController
 
       isPortrait.value = response.isPortrait ?? false;
       stream = playurl.stream;
-      _initStreamIndex();
+      if (!isTelevision) _initStreamIndex();
       await Future.wait([
         ?initLiveUrl(
           streamIndex: streamIndex,
           formatIndex: formatIndex,
           codecIndex: codecIndex,
           liveUrlIndex: liveUrlIndex,
+          manual: false,
         ),
         if (!isLoaded.value && isMainLogin) _fetchBlockRules(),
       ]);
-      isLoaded.value = true;
+      if (!isClosed && request == _liveRequest) isLoaded.value = true;
     } else {
       _showDialog(res.toString());
     }
@@ -225,19 +251,39 @@ class LiveRoomController extends GetxController
     int formatIndex = 0,
     int codecIndex = 0,
     int liveUrlIndex = 0,
+    bool manual = true,
   }) {
-    this.streamIndex = streamIndex;
-    this.formatIndex = formatIndex;
-    this.codecIndex = codecIndex;
-    this.liveUrlIndex = liveUrlIndex;
-
     final CodecItem item = stream
         .getOrFirst(streamIndex)
         .format
         .getOrFirst(formatIndex)
         .codec
         .getOrFirst(codecIndex);
-    acceptQnList = item.acceptQn;
+    if (isTelevision && manual) {
+      final url = item.urlInfo.getOrNull(liveUrlIndex);
+      if (url == null ||
+          item.currentQn.code <= 0 ||
+          item.baseUrl.trim().isEmpty ||
+          !VideoUtils.isStreamUrl(url.host) ||
+          !VideoUtils.isStreamUrl(url.host + item.baseUrl + url.extra)) {
+        SmartDialog.showToast('无法获取播放地址');
+        return null;
+      }
+      _liveRequest++;
+      _manualQuality = item.currentQn;
+    }
+    this.streamIndex = streamIndex;
+    this.formatIndex = formatIndex;
+    this.codecIndex = codecIndex;
+    this.liveUrlIndex = liveUrlIndex;
+    acceptQnList = isTelevision
+        ? ({
+            for (final source in stream)
+              for (final format in source.format)
+                for (final codec in format.codec) ...codec.acceptQn,
+            item.currentQn,
+          }.toList()..sort((left, right) => right.code.compareTo(left.code)))
+        : item.acceptQn;
     // 以服务端返回的码率为准
     currentQn.value = item.currentQn;
     videoUrl = VideoUtils.getLiveCdnUrl(item, index: liveUrlIndex);
@@ -296,7 +342,11 @@ class LiveRoomController extends GetxController
     if (currentQn.value == qn) {
       return null;
     }
-    currentQn.value = qn;
+    if (isTelevision) {
+      _manualQuality = qn;
+    } else {
+      currentQn.value = qn;
+    }
     return queryLiveUrl();
   }
 

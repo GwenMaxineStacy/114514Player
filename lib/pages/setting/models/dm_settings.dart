@@ -21,7 +21,7 @@ List<SettingsModel> get dmSettings => [
     setKey: SettingBoxKey.enableShowDanmaku,
     defaultVal: true,
   ),
-  if (PlatformUtils.isMobile)
+  if (Pref.showMobileFeatures && PlatformUtils.isMobile)
     const SwitchModel(
       title: '启用点击弹幕',
       subtitle: '点击弹幕悬停，支持点赞、复制、举报操作',

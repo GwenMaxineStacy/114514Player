@@ -10,13 +10,16 @@ import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
     show platformAlwaysClampingPhysics;
+import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/grpc/bilibili/im/type.pb.dart' show Msg;
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/msg.dart';
 import 'package:PiliPlus/models/common/image_type.dart';
+import 'package:PiliPlus/models/common/image_preview_type.dart';
 import 'package:PiliPlus/pages/common/publish/common_rich_text_pub_page.dart';
 import 'package:PiliPlus/pages/emote/view.dart';
-import 'package:PiliPlus/pages/tv_page_controls.dart';
+import 'package:PiliPlus/pages/whisper_detail/widget/tv_chat_menu.dart';
+import 'package:PiliPlus/pages/whisper/widgets/tv_message_columns.dart';
 import 'package:PiliPlus/pages/whisper_detail/controller.dart';
 import 'package:PiliPlus/pages/whisper_detail/widget/chat_item.dart';
 import 'package:PiliPlus/pages/whisper_link_setting/view.dart';
@@ -25,6 +28,7 @@ import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
@@ -60,59 +64,112 @@ class _WhisperDetailPageState
       theme.hoverColor,
       1,
     );
+    final profile = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        NetworkImgLayer(
+          width: 34,
+          height: 34,
+          type: ImageType.avatar,
+          src: _whisperDetailController.face,
+        ),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            _whisperDetailController.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(height: 1, fontSize: 16),
+            strutStyle: const StrutStyle(
+              leading: 0,
+              height: 1,
+              fontSize: 16,
+            ),
+          ),
+        ),
+        if (_whisperDetailController.isLive) ...[
+          const SizedBox(width: 10),
+          Image.asset(
+            Assets.livingRect,
+            height: 16,
+            cacheHeight: 16.cacheSize(context),
+            filterQuality: FilterQuality.low,
+          ),
+        ],
+      ],
+    );
+    void openSettings() {
+      Get.to(
+        WhisperLinkSettingPage(
+          talkerUid: _whisperDetailController.talkerId,
+        ),
+      );
+    }
+
+    final mid = _whisperDetailController.mid;
+    void openProfile() {
+      if (mid == null) return;
+      feedBack();
+      Get.toNamed('/member?mid=$mid');
+    }
+
+    if (isTelevision) {
+      void openMenu([VoidCallback? messageAction, bool owner = false]) {
+        showTvChatMenu(
+          context: context,
+          profile: profile,
+          openProfile: mid != null
+              ? openProfile
+              : () => PageUtils.imageView(
+                  imgList: [SourceModel(url: _whisperDetailController.face)],
+                ),
+          openSettings: openSettings,
+          compose: mid == null
+              ? null
+              : () => showDialog(
+                  context: context,
+                  builder: (_) => Dialog(
+                    child: SizedBox(
+                      width: 460,
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(16),
+                        child: _buildInputView(containerColor),
+                      ),
+                    ),
+                  ),
+                ),
+          messageAction: messageAction,
+          owner: owner,
+        );
+      }
+
+      return Obx(() {
+        final state = _whisperDetailController.loadingState.value;
+        return TvContextMenu(
+          openMenu: openMenu,
+          child: TvMessageColumns(
+            title: '私信',
+            header: profile,
+            actions: const [],
+            hasItems: state is Loading
+                ? null
+                : state.dataOrNull?.isNotEmpty == true,
+            body: _buildBody(state, onMenu: openMenu),
+          ),
+        );
+      });
+    }
     return SimpleScaffold(
       appBar: AppBar(
         title: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: () {
-            if (_whisperDetailController.mid != null) {
-              feedBack();
-              Get.toNamed('/member?mid=${_whisperDetailController.mid}');
-            }
-          },
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              NetworkImgLayer(
-                width: 34,
-                height: 34,
-                type: ImageType.avatar,
-                src: _whisperDetailController.face,
-              ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  _whisperDetailController.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(height: 1, fontSize: 16),
-                  strutStyle: const StrutStyle(
-                    leading: 0,
-                    height: 1,
-                    fontSize: 16,
-                  ),
-                ),
-              ),
-              if (_whisperDetailController.isLive) ...[
-                const SizedBox(width: 10),
-                Image.asset(
-                  Assets.livingRect,
-                  height: 16,
-                  cacheHeight: 16.cacheSize(context),
-                  filterQuality: FilterQuality.low,
-                ),
-              ],
-            ],
-          ),
-        ).withRemoteFocus(),
+          onTap: openProfile,
+          child: profile,
+        ),
         actions: [
           IconButton(
             tooltip: '设置',
-            onPressed: () => Get.to(
-              WhisperLinkSettingPage(
-                talkerUid: _whisperDetailController.talkerId,
-              ),
-            ),
+            onPressed: openSettings,
             icon: Icon(
               size: 22,
               Icons.settings,
@@ -152,7 +209,10 @@ class _WhisperDetailPageState
     );
   }
 
-  Widget _buildBody(LoadingState<List<Msg>?> loadingState) {
+  Widget _buildBody(
+    LoadingState<List<Msg>?> loadingState, {
+    void Function(VoidCallback, bool)? onMenu,
+  }) {
     return switch (loadingState) {
       Loading() => m3eLoading,
       Success(:final response) =>
@@ -171,16 +231,22 @@ class _WhisperDetailPageState
                   final isOwner =
                       item.senderUid.toInt() ==
                       _whisperDetailController.account.mid;
-                  return ChatItem(
+                  final chat = ChatItem(
                     item: item,
                     eInfos: _whisperDetailController.eInfos,
-                    onLongPress: () => onLongPress(index, item, isOwner),
+                    onLongPress: () {
+                      void action() => onLongPress(index, item, isOwner);
+                      if (onMenu == null) return action();
+                      onMenu(action, isOwner);
+                    },
                     onSecondaryTapUp: PlatformUtils.isDesktop
                         ? (e) =>
                               _showMenu(e.globalPosition, index, item, isOwner)
                         : null,
                     isOwner: isOwner,
                   );
+                  if (!isTelevision) return chat;
+                  return TvContextMenu(openMenu: chat.onLongPress, child: chat);
                 },
                 separatorBuilder: (context, index) =>
                     const SizedBox(height: 12),
@@ -240,6 +306,7 @@ class _WhisperDetailPageState
         contentPadding: const EdgeInsets.symmetric(vertical: 12),
         content: isOwner
             ? ListTile(
+                autofocus: isTelevision,
                 onTap: () {
                   Get.back();
                   _whisperDetailController.sendMsg(
@@ -253,6 +320,7 @@ class _WhisperDetailPageState
                 title: const Text('撤回', style: TextStyle(fontSize: 14)),
               )
             : ListTile(
+                autofocus: isTelevision,
                 onTap: () {
                   Get.back();
                   onReport(item);
@@ -265,6 +333,115 @@ class _WhisperDetailPageState
   }
 
   Widget _buildInputView(Color containerColor) {
+    final emoji = IconButton(
+      onPressed: isTelevision
+          ? _showEmoji
+          : () =>
+                updatePanelType(panelType.value == .emoji ? .keyboard : .emoji),
+      icon: const Icon(Icons.emoji_emotions),
+      tooltip: '表情',
+    );
+    final editor = RichTextField(
+      autofocus: isTelevision,
+      key: key,
+      focusNode: focusNode,
+      controller: editController,
+      minLines: 1,
+      maxLines: 4,
+      onChanged: onChanged,
+      onSubmitted: isTelevision ? null : onSubmitted,
+      textInputAction: TextInputAction.newline,
+      decoration: InputDecoration(
+        filled: true,
+        hintText: '发个消息聊聊呗~',
+        fillColor: theme.colorScheme.surface,
+        border: const OutlineInputBorder(
+          borderSide: BorderSide.none,
+          borderRadius: BorderRadius.all(Radius.circular(6)),
+          gapPadding: 0,
+        ),
+        contentPadding: const EdgeInsets.all(10),
+      ),
+      // inputFormatters: [LengthLimitingTextInputFormatter(500)],
+    );
+    final send = Obx(
+      () {
+        final enablePublish = this.enablePublish.value;
+        return IconButton(
+          onPressed: () async {
+            if (enablePublish) {
+              _whisperDetailController.sendMsg(
+                message: editController.rawText,
+                onClearText: () {
+                  editController.clear();
+                  this.enablePublish.value = false;
+                },
+              );
+            } else {
+              try {
+                final pickedFile = await imagePicker.pickImage(
+                  source: ImageSource.gallery,
+                  imageQuality: 100,
+                  requestFullMetadata: false,
+                );
+                if (pickedFile != null) {
+                  final path = pickedFile.path;
+                  SmartDialog.showLoading(msg: '正在上传图片');
+                  final result = await MsgHttp.uploadBfs(
+                    path: path,
+                    biz: 'im',
+                  );
+                  if (result case Success(:final response)) {
+                    final mimeType =
+                        lookupMimeType(
+                          path,
+                        )?.split('/').elementAtOrNull(1) ??
+                        'jpg';
+                    final picMsg = {
+                      'url': response.imageUrl,
+                      'height': response.imageHeight,
+                      'width': response.imageWidth,
+                      'imageType': mimeType,
+                      'original': 1,
+                      'size': response.imgSize,
+                    };
+                    SmartDialog.showLoading(msg: '正在发送');
+                    await _whisperDetailController
+                        .sendMsg(
+                          picMsg: picMsg,
+                          onClearText: editController.clear,
+                        )
+                        .whenComplete(() {
+                          if (PlatformUtils.isMobile) {
+                            File(path).tryDel();
+                          }
+                        });
+                  } else {
+                    SmartDialog.dismiss();
+                    result.toast();
+                    return;
+                  }
+                }
+              } catch (e) {
+                SmartDialog.showToast(e.toString());
+              }
+            }
+          },
+          icon: Icon(
+            enablePublish ? Icons.send : Icons.add_photo_alternate_outlined,
+          ),
+          tooltip: enablePublish ? '发送' : '图片',
+        );
+      },
+    );
+    if (isTelevision) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: .stretch,
+        spacing: 4,
+        children: [editor, emoji, send],
+      );
+    }
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 8),
       decoration: BoxDecoration(
@@ -274,109 +451,28 @@ class _WhisperDetailPageState
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          IconButton(
-            onPressed: () =>
-                updatePanelType(panelType.value == .emoji ? .keyboard : .emoji),
-            icon: const Icon(Icons.emoji_emotions),
-            tooltip: '表情',
-          ),
-          Expanded(
-            child: RichTextField(
-              key: key,
-              focusNode: focusNode,
-              controller: editController,
-              minLines: 1,
-              maxLines: 4,
-              onChanged: onChanged,
-              onSubmitted: onSubmitted,
-              textInputAction: TextInputAction.newline,
-              decoration: InputDecoration(
-                filled: true,
-                hintText: '发个消息聊聊呗~',
-                fillColor: theme.colorScheme.surface,
-                border: const OutlineInputBorder(
-                  borderSide: BorderSide.none,
-                  borderRadius: BorderRadius.all(Radius.circular(6)),
-                  gapPadding: 0,
-                ),
-                contentPadding: const EdgeInsets.all(10),
-              ),
-              // inputFormatters: [LengthLimitingTextInputFormatter(500)],
-            ),
-          ),
-          Obx(
-            () {
-              final enablePublish = this.enablePublish.value;
-              return IconButton(
-                onPressed: () async {
-                  if (enablePublish) {
-                    _whisperDetailController.sendMsg(
-                      message: editController.rawText,
-                      onClearText: () {
-                        editController.clear();
-                        this.enablePublish.value = false;
-                      },
-                    );
-                  } else {
-                    try {
-                      final pickedFile = await imagePicker.pickImage(
-                        source: ImageSource.gallery,
-                        imageQuality: 100,
-                        requestFullMetadata: false,
-                      );
-                      if (pickedFile != null) {
-                        final path = pickedFile.path;
-                        SmartDialog.showLoading(msg: '正在上传图片');
-                        final result = await MsgHttp.uploadBfs(
-                          path: path,
-                          biz: 'im',
-                        );
-                        if (result case Success(:final response)) {
-                          final mimeType =
-                              lookupMimeType(
-                                path,
-                              )?.split('/').elementAtOrNull(1) ??
-                              'jpg';
-                          final picMsg = {
-                            'url': response.imageUrl,
-                            'height': response.imageHeight,
-                            'width': response.imageWidth,
-                            'imageType': mimeType,
-                            'original': 1,
-                            'size': response.imgSize,
-                          };
-                          SmartDialog.showLoading(msg: '正在发送');
-                          await _whisperDetailController
-                              .sendMsg(
-                                picMsg: picMsg,
-                                onClearText: editController.clear,
-                              )
-                              .whenComplete(() {
-                                if (PlatformUtils.isMobile) {
-                                  File(path).tryDel();
-                                }
-                              });
-                        } else {
-                          SmartDialog.dismiss();
-                          result.toast();
-                          return;
-                        }
-                      }
-                    } catch (e) {
-                      SmartDialog.showToast(e.toString());
-                    }
-                  }
-                },
-                icon: Icon(
-                  enablePublish
-                      ? Icons.send
-                      : Icons.add_photo_alternate_outlined,
-                ),
-                tooltip: enablePublish ? '发送' : '图片',
-              );
+          emoji,
+          Expanded(child: editor),
+          send,
+        ],
+      ),
+    );
+  }
+
+  void _showEmoji() {
+    showDialog(
+      context: context,
+      builder: (context) => Dialog(
+        child: SizedBox(
+          width: 480,
+          height: 300,
+          child: EmotePanel(
+            onChoose: (emote, width, height) {
+              onChooseEmote(emote, width, height);
+              Navigator.pop(context);
             },
           ),
-        ],
+        ),
       ),
     );
   }

@@ -97,6 +97,37 @@ class BiliDownloadEntryInfo with MultiSelectData {
         entries: [this],
       );
 
+  void _viewDetails() {
+    if (ep case final ep?) {
+      if (ep.from == VideoType.pugv.name) {
+        PageUtils.viewPugv(seasonId: seasonId, epId: ep.episodeId);
+      } else {
+        PageUtils.viewPgc(seasonId: seasonId, epId: ep.episodeId);
+      }
+      return;
+    }
+    PageUtils.toVideoPage(
+      aid: avid,
+      bvid: bvid,
+      cid: cid,
+      epId: ep?.episodeId,
+      title: title,
+      cover: cover,
+      isVertical: pageData?.isVertical ?? false,
+    );
+  }
+
+  Map<String, VoidCallback> get moreActions => {
+    '查看详情页': _viewDetails,
+    if (PlatformUtils.isDesktop)
+      '打开本地文件夹': () => PathUtils.openDir(entryDirPath)
+    else
+      '复制缓存路径': () => Utils.copyText(entryDirPath),
+    if (ownerId case final mid?)
+      '访问${ownerName != null ? '：$ownerName' : '用户主页'}': () =>
+          Get.toNamed('/member?mid=$mid'),
+  };
+
   Widget moreBtn(ColorScheme colorScheme) => SizedBox(
     width: 29,
     height: 29,
@@ -109,55 +140,11 @@ class BiliDownloadEntryInfo with MultiSelectData {
         size: 18,
       ),
       itemBuilder: (_) => [
-        PopupMenuItem(
-          height: 38,
-          child: const Text('查看详情页', style: TextStyle(fontSize: 13)),
-          onTap: () {
-            if (ep case final ep?) {
-              if (ep.from == VideoType.pugv.name) {
-                PageUtils.viewPugv(
-                  seasonId: seasonId,
-                  epId: ep.episodeId,
-                );
-              } else {
-                PageUtils.viewPgc(
-                  seasonId: seasonId,
-                  epId: ep.episodeId,
-                );
-              }
-              return;
-            }
-            PageUtils.toVideoPage(
-              aid: avid,
-              bvid: bvid,
-              cid: cid,
-              epId: ep?.episodeId,
-              title: title,
-              cover: cover,
-              isVertical: pageData?.isVertical ?? false,
-            );
-          },
-        ),
-        if (PlatformUtils.isDesktop)
+        for (final action in moreActions.entries)
           PopupMenuItem(
             height: 38,
-            child: const Text('打开本地文件夹', style: TextStyle(fontSize: 13)),
-            onTap: () => PathUtils.openDir(entryDirPath),
-          )
-        else
-          PopupMenuItem(
-            height: 38,
-            child: const Text('复制缓存路径', style: TextStyle(fontSize: 13)),
-            onTap: () => Utils.copyText(entryDirPath),
-          ),
-        if (ownerId case final mid?)
-          PopupMenuItem(
-            height: 38,
-            child: Text(
-              '访问${ownerName != null ? '：$ownerName' : '用户主页'}',
-              style: const TextStyle(fontSize: 13),
-            ),
-            onTap: () => Get.toNamed('/member?mid=$mid'),
+            onTap: action.value,
+            child: Text(action.key, style: const TextStyle(fontSize: 13)),
           ),
       ],
     ),

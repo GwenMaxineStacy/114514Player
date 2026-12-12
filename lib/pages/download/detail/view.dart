@@ -138,6 +138,7 @@ class _DownloadDetailPageState extends State<DownloadDetailPage>
                       itemBuilder: (context, index) {
                         final entry = _downloadItems[index];
                         return DetailItem(
+                          autofocus: index == 0,
                           entry: entry,
                           progress: widget.progress,
                           downloadService: downloadService,

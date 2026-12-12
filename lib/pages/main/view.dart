@@ -6,9 +6,11 @@ import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/main_layout.dart';
 import 'package:PiliPlus/common/widgets/route_aware_mixin.dart';
+import 'package:PiliPlus/common/widgets/tv_tab_rail.dart';
 import 'package:PiliPlus/models/common/nav_bar_config.dart';
 import 'package:PiliPlus/pages/home/view.dart';
 import 'package:PiliPlus/pages/main/controller.dart';
+import 'package:PiliPlus/pages/main/tv_main_focus.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/desktop/tray_controller.dart';
@@ -236,6 +238,87 @@ class _MainAppState extends PopScopeState<MainApp>
   }
 
   Widget _sideBar() {
+    if (isTelevision) {
+      final destinations = _mainController.navigationBars;
+      return TvRailColumn(
+        tabs: true,
+        child: Padding(
+          padding: .only(left: _padding.left),
+          child: SizedBox(
+            width: 76,
+            child: LayoutBuilder(
+              builder: (context, constraints) => SingleChildScrollView(
+                primary: false,
+                padding: .fromLTRB(6, 8 + _padding.top, 6, 8 + _padding.bottom),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: (constraints.maxHeight - 16 - _padding.vertical)
+                        .clamp(0.0, double.infinity),
+                  ),
+                  child: IntrinsicHeight(
+                    child: Column(
+                      children: [
+                        IconButtonTheme(
+                          data: IconButtonThemeData(
+                            style: IconButton.styleFrom(
+                              minimumSize: const Size.square(36),
+                              padding: const EdgeInsets.all(6),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                          ),
+                          child: userAndSearchVertical(),
+                        ),
+                        const SizedBox(height: 8),
+                        const Spacer(),
+                        if (destinations.length > 1)
+                          for (final (index, page) in destinations.indexed)
+                            Obx(() {
+                              final selected =
+                                  _mainController.selectedIndex.value == index;
+                              return Semantics(
+                                selected: selected,
+                                child: TextButton(
+                                  style: TextButton.styleFrom(
+                                    minimumSize: const Size(64, 48),
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 6,
+                                    ),
+                                    foregroundColor: selected
+                                        ? _colorScheme.onSecondaryContainer
+                                        : _colorScheme.onSurface,
+                                    backgroundColor: selected
+                                        ? _colorScheme.secondaryContainer
+                                        : null,
+                                  ),
+                                  onPressed: () =>
+                                      _mainController.setIndex(index),
+                                  child: Column(
+                                    mainAxisSize: .min,
+                                    children: [
+                                      _buildIcon(
+                                        type: page,
+                                        selected: selected,
+                                      ),
+                                      if (!_mainController.hideSideBarLabel)
+                                        Text(page.label)
+                                      else
+                                        Semantics(label: page.label),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            }),
+                        const Spacer(),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     if (_mainController.navigationBars.length > 1) {
       if (MediaQuery.isTabletOf(context) && _mainController.optTabletNav) {
         return Padding(
@@ -317,19 +400,22 @@ class _MainAppState extends PopScopeState<MainApp>
 
   @override
   Widget build(BuildContext context) {
+    final pages = _mainController.navigationBars
+        .map((page) => mainBrowsePage(_mainController, page))
+        .toList();
     Widget child;
     if (_mainController.mainTabBarView) {
       child = TabBarView(
         controller: _mainController.controller,
         physics: const NeverScrollableScrollPhysics(),
         scrollDirection: _mainController.useBottomNav ? .horizontal : .vertical,
-        children: _mainController.navigationBars.map((i) => i.page).toList(),
+        children: pages,
       );
     } else {
       child = PageView(
         controller: _mainController.controller,
         physics: const NeverScrollableScrollPhysics(),
-        children: _mainController.navigationBars.map((i) => i.page).toList(),
+        children: pages,
       );
     }
 
@@ -408,7 +494,7 @@ class _MainAppState extends PopScopeState<MainApp>
     return Column(
       children: [
         userAvatar(colorScheme: _colorScheme, mainController: _mainController),
-        const SizedBox(height: 8),
+        if (!isTelevision) const SizedBox(height: 8),
         msgBadge(_mainController),
         IconButton(
           autofocus: isTelevision,

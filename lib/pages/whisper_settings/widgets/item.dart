@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:PiliPlus/grpc/bilibili/app/im/v1.pb.dart'
     show SelectItem, Setting, SettingSwitch;
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ImSettingsItem extends StatelessWidget {
@@ -10,11 +11,13 @@ class ImSettingsItem extends StatelessWidget {
     required this.item,
     required this.onSet,
     required this.onRedirect,
+    this.autofocus = false,
   });
 
   final Setting item;
   final Future<bool> Function() onSet;
   final VoidCallback onRedirect;
+  final bool autofocus;
 
   @override
   Widget build(BuildContext context) {
@@ -40,6 +43,7 @@ class ImSettingsItem extends StatelessWidget {
       }
 
       return ListTile(
+        autofocus: autofocus,
         dense: true,
         onTap: onChanged,
         title: Text(
@@ -52,9 +56,12 @@ class ImSettingsItem extends StatelessWidget {
         trailing: Transform.scale(
           alignment: Alignment.centerRight,
           scale: 0.8,
-          child: Switch(
-            value: item.switch_1.switchOn,
-            onChanged: (value) => onChanged(),
+          child: ExcludeFocus(
+            excluding: isTelevision,
+            child: Switch(
+              value: item.switch_1.switchOn,
+              onChanged: (value) => onChanged(),
+            ),
           ),
         ),
       );
@@ -81,6 +88,7 @@ class ImSettingsItem extends StatelessWidget {
         }
       }
       return ListTile(
+        autofocus: autofocus,
         dense: true,
         onTap: onRedirect,
         title: Text(
@@ -135,6 +143,7 @@ class ImSettingsItem extends StatelessWidget {
               selected ??= e.text;
             }
             return ListTile(
+              autofocus: autofocus && index == 0,
               dense: true,
               onTap: () async {
                 if (!e.selected) {

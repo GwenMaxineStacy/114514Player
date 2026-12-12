@@ -9,6 +9,7 @@ import 'package:PiliPlus/pages/common/multi_select/base.dart';
 import 'package:PiliPlus/pages/fav/tv_item_menu.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:material_ui/material_ui.dart';
 
 class FavPgcItem extends StatelessWidget {
@@ -134,7 +135,8 @@ class FavPgcItem extends StatelessWidget {
               ),
             ),
           ),
-          Positioned(
+          if (!isTelevision)
+            Positioned(
             right: 12,
             bottom: 0,
             child: iconButton(

@@ -9,6 +9,7 @@ import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models_new/msg/msg_sys/data.dart';
 import 'package:PiliPlus/pages/msg_feed_top/sys_msg/controller.dart';
+import 'package:PiliPlus/pages/whisper/widgets/tv_message_columns.dart';
 import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
@@ -45,7 +46,9 @@ class _SysMsgPageState extends State<SysMsgPage> {
           slivers: [
             SliverPadding(
               padding: EdgeInsets.only(
-                bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
+                bottom: isTelevision
+                    ? 8
+                    : MediaQuery.viewPaddingOf(context).bottom + 100,
               ),
               sliver: Obx(
                 () => _buildBody(theme, _sysMsgController.loadingState.value),
@@ -53,7 +56,7 @@ class _SysMsgPageState extends State<SysMsgPage> {
             ),
           ],
         ),
-      ),
+      ).asMessageColumn(),
     );
   }
 
@@ -102,15 +105,19 @@ class _SysMsgPageState extends State<SysMsgPage> {
                   builder: (dialogContext) => SimpleDialog(
                     title: Text(item.title ?? '系统通知'),
                     children: [
-                      for (final link in links)
+                      for (final (index, link) in links.indexed)
                         SimpleDialogOption(
                           onPressed: () =>
                               Navigator.pop(dialogContext, link.open),
-                          child: Text(link.label),
+                          child: index == 0
+                              ? tvMenuAutofocus(Text(link.label))
+                              : Text(link.label),
                         ),
                       SimpleDialogOption(
                         onPressed: () => Navigator.pop(dialogContext),
-                        child: const Text('取消'),
+                        child: links.isEmpty
+                            ? tvMenuAutofocus(const Text('取消'))
+                            : const Text('取消'),
                       ),
                       SimpleDialogOption(
                         onPressed: () =>
@@ -124,6 +131,7 @@ class _SysMsgPageState extends State<SysMsgPage> {
               }
 
               final tile = ListTile(
+                autofocus: isTelevision && index == 0,
                 safeArea: true,
                 onTap: isTelevision ? showActions : null,
                 onLongPress: onLongPress,

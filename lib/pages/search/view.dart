@@ -5,17 +5,20 @@ import 'package:PiliPlus/common/widgets/disabled_icon.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/sliver_wrap.dart';
+import 'package:PiliPlus/common/widgets/tv_tab_rail.dart';
 import 'package:PiliPlus/common/widgets/view_insets_safe_area.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models_new/search/search_rcmd/data.dart';
+import 'package:PiliPlus/pages/member/widget/tv_page_columns.dart';
 import 'package:PiliPlus/pages/search/controller.dart';
 import 'package:PiliPlus/pages/search/widgets/hot_keyword.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
 import 'package:PiliPlus/utils/em.dart' show Em;
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
-import 'package:PiliPlus/utils/utils.dart';
 import 'package:PiliPlus/utils/tv.dart' show isTelevision;
+import 'package:PiliPlus/utils/utils.dart';
+import 'package:flutter/services.dart' show KeyUpEvent;
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -49,6 +52,7 @@ class _SearchPageState extends State<SearchPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (isTelevision) return _tvSearch();
     final trending = _searchController.enableTrending
         ? _buildHotSearch()
         : null;
@@ -64,10 +68,7 @@ class _SearchPageState extends State<SearchPage> {
           child: CustomScrollView(
             slivers: [
               if (_searchController.searchSuggestion) _buildSearchSuggest(),
-              if (isTelevision && trending != null && rcmd != null) ...[
-                SliverCrossAxisGroup(slivers: [trending, rcmd]),
-                _buildHistory,
-              ] else if (isPortrait || isTelevision) ...[
+              if (isPortrait) ...[
                 ?trending,
                 _buildHistory,
                 ?rcmd,
@@ -88,6 +89,156 @@ class _SearchPageState extends State<SearchPage> {
     );
   }
 
+  void _openUid() =>
+      Get.toNamed('/member?mid=${_searchController.controller.text}');
+
+  Widget _tvSearch() {
+    final search = _searchController;
+    return TvPageColumns(
+      width: 184,
+      actions: [
+        const BackButton(),
+        _tvQueryButton(),
+        FilledButton.icon(
+          onPressed: search.submit,
+          icon: const Icon(Icons.search),
+          label: const Text('搜索'),
+        ),
+        Obx(
+          () => search.showUidBtn.value
+              ? TextButton(onPressed: _openUid, child: const Text('UID搜索用户'))
+              : const SizedBox.shrink(),
+        ),
+        ValueListenableBuilder(
+          valueListenable: search.controller,
+          builder: (_, value, _) => TextButton(
+            onPressed: value.text.isEmpty ? null : search.onClear,
+            child: const Text('清空输入'),
+          ),
+        ),
+        if (search.enableTrending) ...[
+          TextButton(
+            onPressed: () => Get.toNamed('/searchTrending'),
+            child: const Text('完整榜单'),
+          ),
+          TextButton(
+            onPressed: search.queryTrendingList,
+            child: const Text('刷新热搜'),
+          ),
+        ],
+        if (search.enableSearchRcmd)
+          TextButton(
+            onPressed: search.queryRecommendList,
+            child: const Text('刷新搜索发现'),
+          ),
+        const Divider(),
+        _recordBtn,
+        _exportBtn,
+        Obx(
+          () => TextButton(
+            onPressed: search.historyList.isEmpty
+                ? null
+                : search.onClearHistory,
+            child: const Text('清空搜索历史'),
+          ),
+        ),
+      ],
+      body: Obx(() {
+        final suggestions =
+            search.searchSuggestion &&
+            search.searchSuggestList.isNotEmpty &&
+            search.controller.text.isNotEmpty;
+        final history = search.historyList;
+        return Focus(
+          canRequestFocus: false,
+          onKeyEvent: _moveBetweenLists,
+          child: Row(
+            crossAxisAlignment: .stretch,
+            children: [
+              if (suggestions || history.isNotEmpty)
+                _tvColumn([
+                  if (suggestions) _buildSearchSuggest(),
+                  if (history.isNotEmpty) ...[
+                    _tvHeading('搜索历史'),
+                    SliverList.builder(
+                      itemCount: history.length,
+                      itemBuilder: (_, index) => Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 3),
+                        child: SearchText(
+                          text: history[index],
+                          onTap: search.onClickKeyword,
+                          onLongPress: search.onLongSelect,
+                          maxLines: 1,
+                          overflow: .ellipsis,
+                          padding: const EdgeInsets.all(10),
+                        ),
+                      ),
+                    ),
+                  ],
+                ]),
+              if (search.enableTrending)
+                _tvColumn([
+                  _tvHeading('大家都在搜'),
+                  _buildHotKey(search.trendingState.value, true),
+                ]),
+              if (search.enableSearchRcmd)
+                _tvColumn([
+                  _tvHeading('搜索发现'),
+                  _buildHotKey(search.recommendData.value, false),
+                ]),
+            ],
+          ),
+        );
+      }),
+    );
+  }
+
+  KeyEventResult _moveBetweenLists(FocusNode lists, KeyEvent event) {
+    final key = event.logicalKey;
+    if (key != .arrowLeft && key != .arrowRight) return .ignored;
+    if (event is KeyUpEvent) return .handled;
+    final current = primaryFocus;
+    if (current == null || current is FocusScopeNode) return .ignored;
+    final origin = current.rect;
+    final bounds = lists.rect;
+    FocusNode? target;
+    var nearestColumn = double.infinity;
+    var nearestRow = double.infinity;
+    for (final candidate in lists.traversalDescendants) {
+      if (candidate is FocusScopeNode) continue;
+      final rect = candidate.rect;
+      if (rect.isEmpty || !rect.isFinite || !rect.overlaps(bounds)) continue;
+      final gap = key == .arrowLeft
+          ? origin.left - rect.right
+          : rect.left - origin.right;
+      if (gap < 0 || gap > nearestColumn) continue;
+      final row = (rect.center.dy - origin.center.dy).abs();
+      if (gap == nearestColumn && row >= nearestRow) continue;
+      nearestColumn = gap;
+      nearestRow = row;
+      target = candidate;
+    }
+    if (target == null) return .ignored;
+    FocusTraversalPolicy.defaultTraversalRequestFocusCallback(target);
+    return .handled;
+  }
+
+  Widget _tvHeading(String label) => SliverToBoxAdapter(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+      child: Text(label, style: theme.textTheme.titleMedium),
+    ),
+  );
+
+  Widget _tvColumn(List<Widget> slivers) => Expanded(
+    child: TvRailColumn(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: CustomScrollView(primary: false, slivers: slivers),
+      ),
+    ),
+  );
+
   PreferredSizeWidget get _buildAppBar => AppBar(
     shape: Border(
       bottom: BorderSide(
@@ -101,9 +252,7 @@ class _SearchPageState extends State<SearchPage> {
             ? IconButton(
                 tooltip: 'UID搜索用户',
                 icon: const Icon(Icons.person_outline, size: 22),
-                onPressed: () => Get.toNamed(
-                  '/member?mid=${_searchController.controller.text}',
-                ),
+                onPressed: _openUid,
               )
             : const SizedBox.shrink(),
       ),
@@ -119,7 +268,7 @@ class _SearchPageState extends State<SearchPage> {
       ),
       const SizedBox(width: 10),
     ],
-    title: isTelevision ? _tvQueryButton() : _queryField(),
+    title: _queryField(),
   );
 
   Widget _queryField({BuildContext? dialogContext}) => TextField(
@@ -142,16 +291,19 @@ class _SearchPageState extends State<SearchPage> {
     },
   );
 
-  Widget _tvQueryButton() => TextButton(
+  Widget _tvQueryButton() => OutlinedButton.icon(
     autofocus: true,
     focusNode: _searchController.searchFocusNode,
     onPressed: _editTvQuery,
-    child: Align(
+    icon: const Icon(Icons.edit_outlined, size: 18),
+    label: Align(
       alignment: AlignmentDirectional.centerStart,
       child: ValueListenableBuilder<TextEditingValue>(
         valueListenable: _searchController.controller,
         builder: (_, value, _) => Text(
-          value.text.isEmpty ? _searchController.hintText ?? '搜索' : value.text,
+          value.text.isEmpty
+              ? _searchController.hintText ?? '输入关键词'
+              : value.text,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
@@ -244,9 +396,7 @@ class _SearchPageState extends State<SearchPage> {
     return SliverPadding(
       padding: .fromLTRB(
         10,
-        !isTelevision &&
-                !isTrending &&
-                (isPortrait || _searchController.enableTrending)
+        !isTrending && (isPortrait || _searchController.enableTrending)
             ? 4
             : 25,
         4,

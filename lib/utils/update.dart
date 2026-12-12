@@ -9,7 +9,6 @@ import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
-import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
@@ -19,10 +18,6 @@ import 'package:material_ui/material_ui.dart';
 abstract final class Update {
   // 检查更新
   static Future<void> checkUpdate([bool isAuto = true]) async {
-    if (isTelevision) {
-      if (!isAuto) SmartDialog.showToast('电视版请通过电视版安装包更新');
-      return;
-    }
     if (kDebugMode) return;
     SmartDialog.dismiss();
     try {
@@ -33,9 +28,9 @@ abstract final class Update {
           extra: {'account': const NoAccount()},
         ),
       );
-      if (res.data is Map || res.data.isEmpty) {
+      if (res.data is! List || res.data.isEmpty) {
         if (!isAuto) {
-          SmartDialog.showToast('检查更新失败，GitHub接口未返回数据，请检查网络');
+          SmartDialog.showToast(res.data is List ? '仓库暂无发布版本' : '检查更新失败，请检查网络');
         }
         return;
       }
@@ -71,7 +66,7 @@ abstract final class Update {
                       Text('${data['body']}'),
                       TextButton(
                         onPressed: () => PageUtils.launchURL(
-                          '${Constants.sourceCodeUrl}/commits/main',
+                          '${Constants.sourceCodeUrl}/commits/tv',
                         ),
                         child: Text(
                           "点此查看完整更新(即commit)内容",
@@ -116,6 +111,7 @@ abstract final class Update {
         );
       }
     } catch (e) {
+      if (!isAuto) SmartDialog.showToast('检查更新失败，请检查网络');
       if (kDebugMode) debugPrint('failed to check update: $e');
     }
   }
@@ -142,13 +138,35 @@ abstract final class Update {
         // 获取设备信息
         AndroidDeviceInfo androidInfo = await DeviceInfoPlugin().androidInfo;
         // [arm64-v8a]
-        download(androidInfo.supportedAbis.first);
+        final abis = androidInfo.supportedAbis;
+        final asset = androidAsset(data['assets'], abis);
+        if (asset == null) throw UnsupportedError('No matching APK');
+        PageUtils.launchURL(asset);
       } else {
         download(Platform.operatingSystem);
       }
     } catch (e) {
       if (kDebugMode) debugPrint('download error: $e');
-      PageUtils.launchURL('${Constants.sourceCodeUrl}/releases/latest');
+      PageUtils.launchURL(
+        data['html_url'] ?? '${Constants.sourceCodeUrl}/releases/latest',
+      );
     }
+  }
+
+  static String? androidAsset(List assets, List<String> abis) {
+    for (final abi in [...abis, 'universal']) {
+      final alias = abi.split('-').first == 'armeabi'
+          ? 'arm32'
+          : abi.split('-').first;
+      for (final asset in assets) {
+        final name = asset['name'].toString().toLowerCase();
+        if (!name.endsWith('.apk')) continue;
+        if (name.contains(abi) || name.contains(alias)) {
+          if (abi == 'x86' && name.contains('x86_64')) continue;
+          return asset['browser_download_url'] as String?;
+        }
+      }
+    }
+    return null;
   }
 }

@@ -1,13 +1,15 @@
+import 'package:PiliPlus/pages/member/widget/tv_page_columns.dart';
 import 'package:PiliPlus/utils/tv.dart' show enableTvPointer;
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:material_ui/material_ui.dart';
 
 class TvWebviewControls extends StatefulWidget {
-  const TvWebviewControls({super.key, this.controller, this.hasAppBar = false});
+  const TvWebviewControls({super.key, this.controller, this.header, this.body});
 
   final InAppWebViewController? Function()? controller;
-  final bool hasAppBar;
+  final AppBar? header;
+  final Widget? body;
 
   @override
   State<TvWebviewControls> createState() => _TvWebviewControlsState();
@@ -35,7 +37,14 @@ class _TvWebviewControlsState extends State<TvWebviewControls> {
     final moved = up
         ? await controller.pageUp(top: false)
         : await controller.pageDown(bottom: false);
-    if (mounted && up && !moved && !repeat && widget.hasAppBar && _focus.hasPrimaryFocus) {
+    if (mounted &&
+        up &&
+        !moved &&
+        !repeat &&
+        widget.header != null &&
+        ModalRoute.isCurrentOf(context) == true &&
+        widget.controller?.call() == controller &&
+        _focus.hasPrimaryFocus) {
       _focus.focusInDirection(TraversalDirection.up);
     }
   }
@@ -74,29 +83,43 @@ class _TvWebviewControlsState extends State<TvWebviewControls> {
 
   @override
   Widget build(BuildContext context) {
-    final controls = Material(
-      child: SafeArea(
-        top: false,
-        child: Center(
-          heightFactor: 1,
-          child: Focus(
-            canRequestFocus: false,
-            onKeyEvent: _handleKey,
-            child: TextButton.icon(
-              focusNode: _focus,
-              autofocus: widget.controller == null,
-              onPressed: enableTvPointer,
-              icon: const Icon(Icons.ads_click),
-              label: Text(
-                widget.controller == null ? '网页指针（点击或拖动）' : '↑↓ 翻页　确定键打开指针',
-              ),
-            ),
-          ),
+    final pointer = Focus(
+      canRequestFocus: false,
+      onKeyEvent: _handleKey,
+      child: TextButton.icon(
+        focusNode: _focus,
+        autofocus: widget.controller == null,
+        onPressed: enableTvPointer,
+        icon: const Icon(Icons.ads_click),
+        label: Text(
+          widget.controller == null ? '网页指针（点击或拖动）' : '↑↓ 翻页　确定键打开指针',
         ),
       ),
     );
+    final Widget controls;
+    if (widget.body case final body?) {
+      controls = TvPageColumns(
+        width: 170,
+        actions: [
+          if (widget.header case final header?)
+            SizedBox(height: header.preferredSize.height, child: header),
+          pointer,
+        ],
+        body: Focus(onKeyEvent: _handleKey, child: body),
+      );
+    } else {
+      controls = Material(
+        child: SafeArea(
+          top: false,
+          child: Center(
+            heightFactor: 1,
+            child: pointer,
+          ),
+        ),
+      );
+    }
     if (widget.controller == null ||
-        (!widget.hasAppBar && ModalRoute.of(context) is! PopupRoute)) {
+        (widget.header == null && ModalRoute.of(context) is! PopupRoute)) {
       return controls;
     }
     return PopScope(

@@ -63,7 +63,7 @@ class _ContactPageState extends State<ContactPage>
           const SizedBox(width: 16),
         ],
       ),
-      body: Column(
+      body: PageTabs(
         children: [
           TabBar(
             controller: _controller,

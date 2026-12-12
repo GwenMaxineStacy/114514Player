@@ -14,11 +14,13 @@ import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/image_type.dart';
 import 'package:PiliPlus/models_new/msg/msg_like/item.dart';
 import 'package:PiliPlus/pages/msg_feed_top/like_me/controller.dart';
-import 'package:PiliPlus/pages/tv_page_controls.dart';
+import 'package:PiliPlus/pages/msg_feed_top/tv_notification_menu.dart';
+import 'package:PiliPlus/pages/whisper/widgets/tv_message_columns.dart';
 import 'package:PiliPlus/pages/whisper_settings/view.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart' hide ListTile;
 
@@ -40,6 +42,7 @@ class _LikeMePageState extends State<LikeMePage> {
         title: const Text('收到的赞'),
         actions: [
           IconButton(
+            tooltip: '设置',
             onPressed: () => Get.to(
               const WhisperSettingsPage(
                 imSettingType: IMSettingType.SETTING_TYPE_OLD_RECEIVE_LIKE,
@@ -61,7 +64,9 @@ class _LikeMePageState extends State<LikeMePage> {
           slivers: [
             SliverPadding(
               padding: EdgeInsets.only(
-                bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
+                bottom: isTelevision
+                    ? 8
+                    : MediaQuery.viewPaddingOf(context).bottom + 100,
               ),
               sliver: Obx(
                 () => _buildBody(theme, _likeMeController.loadingState.value),
@@ -69,7 +74,7 @@ class _LikeMePageState extends State<LikeMePage> {
             ),
           ],
         ),
-      ),
+      ).asMessageColumn(),
     );
   }
 
@@ -107,7 +112,7 @@ class _LikeMePageState extends State<LikeMePage> {
                         }
                         return _buildItem(theme, latest[index], (id) {
                           _likeMeController.onRemove(id, index, true);
-                        });
+                        }, index == 0);
                       },
                       itemCount: latest.length,
                       separatorBuilder: (context, index) => divider,
@@ -122,7 +127,7 @@ class _LikeMePageState extends State<LikeMePage> {
                         }
                         return _buildItem(theme, total[index], (id) {
                           _likeMeController.onRemove(id, index, false);
-                        });
+                        }, latest.isEmpty && index == 0);
                       },
                       itemCount: total.length,
                       separatorBuilder: (context, index) => divider,
@@ -164,6 +169,7 @@ class _LikeMePageState extends State<LikeMePage> {
     ThemeData theme,
     MsgLikeItem item,
     ValueChanged<int?> onRemove,
+    bool first,
   ) {
     final firstUser = item.users!.first;
     Widget avatar;
@@ -176,7 +182,7 @@ class _LikeMePageState extends State<LikeMePage> {
           type: ImageType.avatar,
           src: firstUser.avatar,
         ),
-      ).withRemoteFocus();
+      );
     } else {
       avatar = SizedBox(
         width: 45,
@@ -200,10 +206,29 @@ class _LikeMePageState extends State<LikeMePage> {
         ),
       );
     }
+    final isNotice = item.noticeState == 0;
+    void remove() => showConfirmDialog(
+      context: context,
+      title: const Text('删除'),
+      content: const Text('该条通知删除后，当有新点赞时会重新出现在列表，是否继续？'),
+      onConfirm: () => onRemove(item.id),
+    );
+    void toggleNotice() {
+      if (isNotice) {
+        showConfirmDialog(
+          context: context,
+          title: const Text('不再通知'),
+          content: const Text('这条内容的点赞将不再通知，但仍可在列表内查看，是否继续？'),
+          onConfirm: () => _likeMeController.onSetNotice(item, isNotice),
+        );
+      } else {
+        _likeMeController.onSetNotice(item, isNotice);
+      }
+    }
+
     void onLongPress() => showDialog(
       context: context,
       builder: (context) {
-        final isNotice = item.noticeState == 0;
         return SimpleDialog(
           clipBehavior: Clip.hardEdge,
           contentPadding: const EdgeInsets.symmetric(vertical: 12),
@@ -211,29 +236,14 @@ class _LikeMePageState extends State<LikeMePage> {
             DialogOption(
               onPressed: () {
                 Get.back();
-                showConfirmDialog(
-                  context: context,
-                  title: const Text('删除'),
-                  content: const Text('该条通知删除后，当有新点赞时会重新出现在列表，是否继续？'),
-                  onConfirm: () => onRemove(item.id),
-                );
+                remove();
               },
               child: const Text('删除', style: TextStyle(fontSize: 14)),
             ),
             DialogOption(
               onPressed: () {
                 Get.back();
-                if (isNotice) {
-                  showConfirmDialog(
-                    context: context,
-                    title: const Text('不再通知'),
-                    content: const Text('这条内容的点赞将不再通知，但仍可在列表内查看，是否继续？'),
-                    onConfirm: () =>
-                        _likeMeController.onSetNotice(item, isNotice),
-                  );
-                } else {
-                  _likeMeController.onSetNotice(item, isNotice);
-                }
+                toggleNotice();
               },
               child: Text(
                 isNotice ? '不再通知' : '接收通知',
@@ -245,6 +255,7 @@ class _LikeMePageState extends State<LikeMePage> {
       },
     );
     return ListTile(
+      autofocus: isTelevision && first,
       safeArea: true,
       onTap: () {
         String? nativeUri = item.item?.nativeUri;
@@ -344,6 +355,12 @@ class _LikeMePageState extends State<LikeMePage> {
           ],
         ],
       ),
+    ).withNotificationMenu(
+      context: context,
+      mid: item.users!.length == 1 ? firstUser.mid : null,
+      onDelete: remove,
+      noticeLabel: isNotice ? '不再通知' : '接收通知',
+      onNotice: toggleNotice,
     );
   }
 }

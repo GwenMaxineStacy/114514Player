@@ -8,6 +8,7 @@ import 'package:PiliPlus/pages/fav/cheese/controller.dart';
 import 'package:PiliPlus/pages/fav/topic/controller.dart';
 import 'package:PiliPlus/pages/fav/video/controller.dart';
 import 'package:PiliPlus/pages/fav_folder_sort/view.dart';
+import 'package:PiliPlus/pages/main/tv_browse_focus.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
@@ -128,7 +129,7 @@ class _FavPageState extends State<FavPage> with SingleTickerProviderStateMixin {
         ],
       ),
       body: ViewSafeArea(
-        child: Column(
+        child: PageTabs(
           children: [
             TabBar(
               controller: _tabController,
@@ -162,7 +163,7 @@ class _FavPageState extends State<FavPage> with SingleTickerProviderStateMixin {
               child: tabBarView(
                 controller: _tabController,
                 children: FavTabType.values.map((item) => item.page).toList(),
-              ),
+              ).withBrowseFocus(tabs: _tabController),
             ),
           ],
         ),

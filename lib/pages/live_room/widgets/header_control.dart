@@ -19,17 +19,18 @@ import 'package:PiliPlus/utils/ios/pip_helper.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
+import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/tv.dart';
 import 'package:collection/collection.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:media_kit/media_kit.dart' show NativePlayer;
 
 class LiveHeaderControl extends StatefulWidget {
   const LiveHeaderControl({
     super.key,
-    this.menuKey,
     required this.title,
     required this.upName,
     required this.plPlayerController,
@@ -41,7 +42,6 @@ class LiveHeaderControl extends StatefulWidget {
   });
 
   final String? title;
-  final Key? menuKey;
   final String? upName;
   final PlPlayerController plPlayerController;
   final VoidCallback onSendDanmaku;
@@ -165,9 +165,10 @@ class _LiveHeaderControlState extends State<LiveHeaderControl>
               ),
               onTap: widget.onSendDanmaku,
             ),
-          if ((Platform.isAndroid && PiliAndroidHelper.isPipAvailable) ||
-              (Platform.isIOS && IOSPipHelper.isAvailable) ||
-              (PlatformUtils.isDesktop && !isFullScreen))
+          if (Pref.showMobileFeatures &&
+              ((Platform.isAndroid && PiliAndroidHelper.isPipAvailable) ||
+                  (Platform.isIOS && IOSPipHelper.isAvailable) ||
+                  (PlatformUtils.isDesktop && !isFullScreen)))
             ComBtn(
               height: btnHeight,
               tooltip: '画中画',
@@ -205,7 +206,7 @@ class _LiveHeaderControlState extends State<LiveHeaderControl>
                     ),
             ),
           ),
-          if (PlatformUtils.isMobile)
+          if (Pref.showMobileFeatures && PlatformUtils.isMobile)
             Obx(() {
               final continuePlayInBackground =
                   plPlayerController.continuePlayInBackground.value;
@@ -240,219 +241,236 @@ class _LiveHeaderControlState extends State<LiveHeaderControl>
               color: Colors.white,
             ),
           ),
-          if (plPlayerController.videoPlayerController case final player?)
+          if (plPlayerController.videoPlayerController case final player?
+              when !isTelevision)
             SizedBox.square(
               dimension: 30,
               child: PopupMenuButton(
-                key: widget.menuKey,
                 iconSize: 18,
                 padding: .zero,
                 iconColor: Colors.white,
-                itemBuilder: (context) => [
-                  PopupMenuItem(
-                    height: 35,
-                    onTap: _showLiveStreamDialog,
-                    child: tvMenuAutofocus(
-                      const Row(
-                        spacing: 8,
-                        children: [
-                          Icon(Icons.alt_route, size: 17),
-                          Text('切换路线', style: TextStyle(fontSize: 14)),
-                        ],
-                      ),
-                    ),
-                  ),
-                  PopupMenuItem(
-                    height: 35,
-                    child: const Row(
-                      spacing: 8,
-                      children: [
-                        Icon(Icons.info_outline, size: 17),
-                        Text('播放信息', style: TextStyle(fontSize: 14)),
-                      ],
-                    ),
-                    onTap: () => HeaderControlState.showPlayerInfo(
-                      context,
-                      player: player,
-                    ),
-                  ),
-                  if (PlatformUtils.isMobile && !isTelevision)
-                    PopupMenuItem(
-                      height: 35,
-                      child: Row(
-                        spacing: 8,
-                        children: [
-                          const Icon(Icons.volume_up, size: 17),
-                          Text(
-                            '播放器音量: ${player.getProperty('volume').subLength(3)}%',
-                            style: const TextStyle(fontSize: 14),
-                          ),
-                        ],
-                      ),
-                      onTap: () => showPlayerVolumeDialog(
-                        context,
-                        () {},
-                        onChanged: player.setVolume,
-                      ),
-                    ),
-                ],
+                itemBuilder: (context) => livePlaybackMenuItems(
+                  context,
+                  widget.liveController,
+                  player,
+                ),
               ),
             ),
         ],
       ),
     );
   }
+}
 
-  void _showLiveStreamDialog() {
-    final controller = widget.liveController;
-    showModalBottomSheet(
-      context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
-      constraints: BoxConstraints(
-        maxWidth: math.min(640, MediaQuery.shortestSideOf(context)),
+List<PopupMenuEntry> livePlaybackMenuItems(
+  BuildContext context,
+  LiveRoomController controller,
+  NativePlayer player,
+) => [
+  PopupMenuItem(
+    height: 35,
+    onTap: () => _showLiveStreamDialog(context, controller),
+    child: tvMenuAutofocus(
+      const Row(
+        spacing: 8,
+        children: [
+          Icon(Icons.alt_route, size: 17),
+          Text('切换路线', style: TextStyle(fontSize: 14)),
+        ],
       ),
-      builder: (context) {
-        final maxChildSize =
-            PlatformUtils.isMobile && !MediaQuery.isPortraitOf(context)
-            ? 1.0
-            : 0.7;
-        return DynDraggableScrollableSheet(
-          minChildSize: 0,
-          maxChildSize: maxChildSize,
-          snap: true,
-          expand: false,
-          snapSizes: [maxChildSize],
-          initialChildSize: maxChildSize,
-          builder: (context, scrollController) {
-            final colorScheme = ColorScheme.of(context);
-            final secondary = colorScheme.secondary;
-            final onSurfaceVariant = colorScheme.onSurfaceVariant;
-            final currStyle = TextStyle(fontSize: 14, color: secondary);
-            return Column(
-              children: [
-                InkWell(
-                  onTap: Get.back,
-                  borderRadius: Style.bottomSheetRadius,
-                  child: SizedBox(
-                    height: 35,
-                    child: Center(
-                      child: Container(
-                        width: 32,
-                        height: 3,
-                        decoration: BoxDecoration(
-                          color: colorScheme.outline,
-                          borderRadius: const .all(.circular(1.5)),
-                        ),
+    ),
+  ),
+  PopupMenuItem(
+    height: 35,
+    child: const Row(
+      spacing: 8,
+      children: [
+        Icon(Icons.info_outline, size: 17),
+        Text('播放信息', style: TextStyle(fontSize: 14)),
+      ],
+    ),
+    onTap: () {
+      if (controller.plPlayerController.videoPlayerController
+          case final currentPlayer?) {
+        HeaderControlState.showPlayerInfo(context, player: currentPlayer);
+      }
+    },
+  ),
+  if (PlatformUtils.isMobile && !isTelevision)
+    PopupMenuItem(
+      height: 35,
+      child: Row(
+        spacing: 8,
+        children: [
+          const Icon(Icons.volume_up, size: 17),
+          Text(
+            '播放器音量: ${player.getProperty('volume').subLength(3)}%',
+            style: const TextStyle(fontSize: 14),
+          ),
+        ],
+      ),
+      onTap: () => showPlayerVolumeDialog(
+        context,
+        () {},
+        onChanged: player.setVolume,
+      ),
+    ),
+];
+
+void _showLiveStreamDialog(
+  BuildContext context,
+  LiveRoomController controller,
+) {
+  showModalBottomSheet(
+    context: context,
+    requestFocus: isTelevision ? true : null,
+    useSafeArea: true,
+    isScrollControlled: true,
+    constraints: BoxConstraints(
+      maxWidth: math.min(640, MediaQuery.shortestSideOf(context)),
+    ),
+    builder: (context) {
+      final maxChildSize =
+          PlatformUtils.isMobile && !MediaQuery.isPortraitOf(context)
+          ? 1.0
+          : 0.7;
+      return DynDraggableScrollableSheet(
+        minChildSize: 0,
+        maxChildSize: maxChildSize,
+        snap: true,
+        expand: false,
+        snapSizes: [maxChildSize],
+        initialChildSize: maxChildSize,
+        builder: (context, scrollController) {
+          final colorScheme = ColorScheme.of(context);
+          final secondary = colorScheme.secondary;
+          final onSurfaceVariant = colorScheme.onSurfaceVariant;
+          final currStyle = TextStyle(fontSize: 14, color: secondary);
+          return Column(
+            children: [
+              InkWell(
+                onTap: Get.back,
+                canRequestFocus: !isTelevision,
+                borderRadius: Style.bottomSheetRadius,
+                child: SizedBox(
+                  height: 35,
+                  child: Center(
+                    child: Container(
+                      width: 32,
+                      height: 3,
+                      decoration: BoxDecoration(
+                        color: colorScheme.outline,
+                        borderRadius: const .all(.circular(1.5)),
                       ),
                     ),
                   ),
                 ),
-                Expanded(
-                  child: ListView(
-                    controller: scrollController,
-                    padding: .only(
-                      bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
-                    ),
-                    children: controller.stream.mapIndexed((si, stream) {
-                      final isCurrStream = si == controller.streamIndex;
-                      final streamColor = isCurrStream
-                          ? secondary
-                          : onSurfaceVariant;
-                      return _ExpansionTile(
-                        initiallyExpanded: isCurrStream,
-                        iconColor: streamColor,
-                        collapsedIconColor: streamColor,
-                        title: Text(
-                          stream.protocolName ?? si.toString(),
-                          style: isCurrStream
-                              ? currStyle
-                              : const TextStyle(fontSize: 14),
-                        ),
-                        children: stream.format.mapIndexed((fi, format) {
-                          final isCurrFormat =
-                              isCurrStream && fi == controller.formatIndex;
-                          final formatColor = isCurrFormat
-                              ? secondary
-                              : onSurfaceVariant;
-                          return _ExpansionTile(
-                            initiallyExpanded: isCurrFormat,
-                            iconColor: formatColor,
-                            collapsedIconColor: formatColor,
-                            title: Text(
-                              format.formatName ?? fi.toString(),
-                              style: isCurrFormat
-                                  ? currStyle
-                                  : const TextStyle(fontSize: 14),
-                            ),
-                            children: format.codec.mapIndexed((ci, codec) {
-                              final isCurrCodec =
-                                  isCurrFormat && ci == controller.codecIndex;
-                              final codecColor = isCurrCodec
-                                  ? secondary
-                                  : onSurfaceVariant;
-                              return _ExpansionTile(
-                                initiallyExpanded: isCurrCodec,
-                                iconColor: codecColor,
-                                collapsedIconColor: codecColor,
-                                title: Text(
-                                  '${codec.codecName ?? ci.toString()} (${codec.currentQn.desc})',
-                                  style: isCurrCodec
-                                      ? currStyle
-                                      : const TextStyle(fontSize: 14),
-                                ),
-                                children: codec.urlInfo.mapIndexed((ui, url) {
-                                  final isCurrUrl =
-                                      isCurrCodec &&
-                                      ui == controller.liveUrlIndex;
-                                  return ListTile(
-                                    dense: true,
-                                    title: Text(
-                                      '${url.host}...',
-                                      style: isCurrUrl
-                                          ? const TextStyle(fontSize: 14)
-                                          : TextStyle(
-                                              fontSize: 14,
-                                              color: onSurfaceVariant,
-                                            ),
-                                    ),
-                                    selected: isCurrUrl,
-                                    onTap: isCurrUrl
-                                        ? null
-                                        : () {
-                                            Get.back();
-                                            controller.initLiveUrl(
-                                              streamIndex: si,
-                                              formatIndex: fi,
-                                              codecIndex: ci,
-                                              liveUrlIndex: ui,
-                                            );
-                                            GStorage.setting.put(
-                                              SettingBoxKey.liveStream,
-                                              [
-                                                stream.protocolName!,
-                                                format.formatName!,
-                                                codec.codecName!,
-                                              ],
-                                            );
-                                          },
-                                  );
-                                }).toList(),
-                              );
-                            }).toList(),
-                          );
-                        }).toList(),
-                      );
-                    }).toList(),
+              ),
+              Expanded(
+                child: ListView(
+                  controller: scrollController,
+                  padding: .only(
+                    bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
                   ),
+                  children: controller.stream.mapIndexed((si, stream) {
+                    final isCurrStream = si == controller.streamIndex;
+                    final streamColor = isCurrStream
+                        ? secondary
+                        : onSurfaceVariant;
+                    final title = Text(
+                      stream.protocolName ?? si.toString(),
+                      style: isCurrStream
+                          ? currStyle
+                          : const TextStyle(fontSize: 14),
+                    );
+                    return _ExpansionTile(
+                      initiallyExpanded: isCurrStream,
+                      iconColor: streamColor,
+                      collapsedIconColor: streamColor,
+                      title: si == 0 ? tvMenuAutofocus(title) : title,
+                      children: stream.format.mapIndexed((fi, format) {
+                        final isCurrFormat =
+                            isCurrStream && fi == controller.formatIndex;
+                        final formatColor = isCurrFormat
+                            ? secondary
+                            : onSurfaceVariant;
+                        return _ExpansionTile(
+                          initiallyExpanded: isCurrFormat,
+                          iconColor: formatColor,
+                          collapsedIconColor: formatColor,
+                          title: Text(
+                            format.formatName ?? fi.toString(),
+                            style: isCurrFormat
+                                ? currStyle
+                                : const TextStyle(fontSize: 14),
+                          ),
+                          children: format.codec.mapIndexed((ci, codec) {
+                            final isCurrCodec =
+                                isCurrFormat && ci == controller.codecIndex;
+                            final codecColor = isCurrCodec
+                                ? secondary
+                                : onSurfaceVariant;
+                            return _ExpansionTile(
+                              initiallyExpanded: isCurrCodec,
+                              iconColor: codecColor,
+                              collapsedIconColor: codecColor,
+                              title: Text(
+                                '${codec.codecName ?? ci.toString()} (${codec.currentQn.desc})',
+                                style: isCurrCodec
+                                    ? currStyle
+                                    : const TextStyle(fontSize: 14),
+                              ),
+                              children: codec.urlInfo.mapIndexed((ui, url) {
+                                final isCurrUrl =
+                                    isCurrCodec &&
+                                    ui == controller.liveUrlIndex;
+                                return ListTile(
+                                  dense: true,
+                                  title: Text(
+                                    '${url.host}...',
+                                    style: isCurrUrl
+                                        ? const TextStyle(fontSize: 14)
+                                        : TextStyle(
+                                            fontSize: 14,
+                                            color: onSurfaceVariant,
+                                          ),
+                                  ),
+                                  selected: isCurrUrl,
+                                  onTap: isCurrUrl
+                                      ? null
+                                      : () {
+                                          Get.back();
+                                          controller.initLiveUrl(
+                                            streamIndex: si,
+                                            formatIndex: fi,
+                                            codecIndex: ci,
+                                            liveUrlIndex: ui,
+                                          );
+                                          GStorage.setting.put(
+                                            SettingBoxKey.liveStream,
+                                            [
+                                              stream.protocolName!,
+                                              format.formatName!,
+                                              codec.codecName!,
+                                            ],
+                                          );
+                                        },
+                                );
+                              }).toList(),
+                            );
+                          }).toList(),
+                        );
+                      }).toList(),
+                    );
+                  }).toList(),
                 ),
-              ],
-            );
-          },
-        );
-      },
-    );
-  }
+              ),
+            ],
+          );
+        },
+      );
+    },
+  );
 }
 
 class _ExpansionTile extends ExpansionTile {

@@ -6,18 +6,19 @@ import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/pendant_avatar.dart';
+import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/grpc/bilibili/app/im/v1.pb.dart'
     show Session, SessionId, SessionPageType;
 import 'package:PiliPlus/grpc/im.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/msg.dart';
-import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/pages/whisper_secondary/view.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -28,12 +29,14 @@ class WhisperSessionItem extends StatelessWidget {
   const WhisperSessionItem({
     super.key,
     required this.item,
+    this.pageOptions,
     required this.onSetTop,
     required this.onSetMute,
     required this.onRemove,
   });
 
   final Session item;
+  final List<Widget> Function()? pageOptions;
   final Function(bool isTop, SessionId id) onSetTop;
   final Function(bool isMuted, Int64 talkerUid) onSetMute;
   final ValueChanged<int> onRemove;
@@ -75,58 +78,68 @@ class WhisperSessionItem extends StatelessWidget {
 
     final theme = Theme.of(context);
 
-    return ListTile(
+    void showActions() => showDialog(
+      context: context,
+      builder: (_) => SimpleDialog(
+        clipBehavior: .hardEdge,
+        contentPadding: const .symmetric(vertical: 12),
+        children: [
+          DialogOption(
+            onPressed: () {
+              Get.back();
+              onSetTop(item.isPinned, item.id);
+            },
+            child: tvMenuAutofocus(Text(item.isPinned ? '移除置顶' : '置顶')),
+          ),
+          if (isTelevision && item.sessionInfo.avatar.hasMid())
+            DialogOption(
+              onPressed: () {
+                Navigator.pop(context);
+                Get.toNamed('/member?mid=${item.sessionInfo.avatar.mid}');
+              },
+              child: const Text('查看主页'),
+            ),
+          if (item.id.privateId.hasTalkerUid()) ...[
+            if (kDebugMode || item.hasUnread())
+              DialogOption(
+                onPressed: () {
+                  Get.back();
+                  _updateAck(context);
+                },
+                child: const Text('标为已读'),
+              ),
+            DialogOption(
+              onPressed: () {
+                Get.back();
+                onSetMute(item.isMuted, item.id.privateId.talkerUid);
+              },
+              child: Text('${item.isMuted ? '关闭' : '开启'}免打扰'),
+            ),
+            DialogOption(
+              onPressed: () {
+                Get.back();
+                showConfirmDialog(
+                  context: context,
+                  title: const Text('确定删除该对话？'),
+                  onConfirm: () =>
+                      onRemove(item.id.privateId.talkerUid.toInt()),
+                );
+              },
+              child: const Text('删除'),
+            ),
+          ],
+          if (isTelevision) ...?pageOptions?.call(),
+        ],
+      ),
+    );
+    final tile = ListTile(
       safeArea: true,
       tileColor: item.isPinned
           ? theme.colorScheme.onInverseSurface.withValues(
               alpha: theme.isDark ? 0.4 : 0.8,
             )
           : null,
-      onLongPress: () => showDialog(
-        context: context,
-        builder: (_) => SimpleDialog(
-          clipBehavior: .hardEdge,
-          contentPadding: const .symmetric(vertical: 12),
-          children: [
-            DialogOption(
-              onPressed: () {
-                Get.back();
-                onSetTop(item.isPinned, item.id);
-              },
-              child: Text(item.isPinned ? '移除置顶' : '置顶'),
-            ),
-            if (item.id.privateId.hasTalkerUid()) ...[
-              if (kDebugMode || item.hasUnread())
-                DialogOption(
-                  onPressed: () {
-                    Get.back();
-                    _updateAck(context);
-                  },
-                  child: const Text('标为已读'),
-                ),
-              DialogOption(
-                onPressed: () {
-                  Get.back();
-                  onSetMute(item.isMuted, item.id.privateId.talkerUid);
-                },
-                child: Text('${item.isMuted ? '关闭' : '开启'}免打扰'),
-              ),
-              DialogOption(
-                onPressed: () {
-                  Get.back();
-                  showConfirmDialog(
-                    context: context,
-                    title: const Text('确定删除该对话？'),
-                    onConfirm: () =>
-                        onRemove(item.id.privateId.talkerUid.toInt()),
-                  );
-                },
-                child: const Text('删除'),
-              ),
-            ],
-          ],
-        ),
-      ),
+      onLongPress: showActions,
       onSecondaryTapUp: PlatformUtils.isDesktop
           ? (details) => showMenu(
               context: context,
@@ -282,7 +295,7 @@ class WhisperSessionItem extends StatelessWidget {
                     }
                   : null,
             ),
-          ).withRemoteFocus();
+          );
         },
       ),
       title: Row(
@@ -364,5 +377,7 @@ class WhisperSessionItem extends StatelessWidget {
         ],
       ),
     );
+    if (!isTelevision) return tile;
+    return TvContextMenu(openMenu: showActions, child: tile);
   }
 }

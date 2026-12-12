@@ -13,12 +13,18 @@ import 'package:PiliPlus/models_new/fav/fav_detail/media.dart';
 import 'package:PiliPlus/pages/audio/view.dart';
 import 'package:PiliPlus/pages/fav/tv_item_menu.dart';
 import 'package:PiliPlus/pages/fav_detail/controller.dart';
+import 'package:PiliPlus/pages/main/tv_browse_focus.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
+
+TvBrowseTarget? favVideoPriority(Widget ancestor) {
+  if (ancestor is! FavVideoCardH) return null;
+  return const [1, 9].contains(ancestor.item.attr) ? .item : .playable;
+}
 
 // 收藏视频卡片 - 水平布局
 class FavVideoCardH extends StatelessWidget {

@@ -14,6 +14,7 @@ class SearchText extends StatelessWidget {
   final BorderRadius borderRadius;
   final int? maxLines;
   final TextOverflow? overflow;
+  final bool autofocus;
 
   const SearchText({
     super.key,
@@ -29,6 +30,7 @@ class SearchText extends StatelessWidget {
     this.borderRadius = const .all(.circular(6)),
     this.maxLines,
     this.overflow,
+    this.autofocus = false,
   });
 
   @override
@@ -39,6 +41,7 @@ class SearchText extends StatelessWidget {
       color: bgColor ?? colorScheme.onInverseSurface,
       borderRadius: borderRadius,
       child: InkWell(
+        autofocus: autofocus,
         onTap: () => onTap?.call(text),
         onLongPress: hasLongPress ? () => onLongPress!(text) : null,
         onSecondaryTap: hasLongPress && !PlatformUtils.isMobile

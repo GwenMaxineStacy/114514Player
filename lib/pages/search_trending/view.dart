@@ -8,12 +8,15 @@ import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/sliver/trending_header.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models_new/search/search_trending/list.dart';
+import 'package:PiliPlus/pages/main/tv_browse_focus.dart';
+import 'package:PiliPlus/pages/member/widget/tv_page_columns.dart';
 import 'package:PiliPlus/pages/search_trending/controller.dart';
 import 'package:PiliPlus/utils/color_utils.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/extension/size_ext.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:get/get.dart';
@@ -35,6 +38,31 @@ class _SearchTrendingPageState extends State<SearchTrendingPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    if (isTelevision) {
+      return TvPageColumns(
+        width: 152,
+        actions: [
+          TextButton.icon(
+            onPressed: _controller.onRefresh,
+            icon: const Icon(Icons.refresh),
+            label: const Text('刷新热搜'),
+          ),
+          const BackButton(),
+        ],
+        body: CustomScrollView(
+          controller: _controller.scrollController,
+          slivers: [
+            Obx(() => _buildBody(theme, _controller.loadingState.value)),
+          ],
+        ),
+      ).withBrowseFocus(
+        priority: (ancestor) => switch (ancestor) {
+          ListTile() => .item,
+          TextButton() => .fallback,
+          _ => null,
+        },
+      );
+    }
     final padding = MediaQuery.viewPaddingOf(context);
     final size = MediaQuery.sizeOf(context);
     final maxWidth = size.width - padding.horizontal;
@@ -51,30 +79,36 @@ class _SearchTrendingPageState extends State<SearchTrendingPage> {
                 width: width,
                 child: refreshIndicator(
                   onRefresh: _controller.onRefresh,
-                  child: CustomScrollView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    slivers: [
-                      TrendingHeader(
-                        offset: _offset,
-                        onScrollRatioChanged: _scrollRatio.call,
-                        child: Image.asset(
-                          width: width,
-                          height: height,
-                          gaplessPlayback: true,
-                          cacheWidth: width.cacheSize(context),
-                          Assets.trendingBanner,
-                          filterQuality: .low,
-                        ),
+                  child:
+                      CustomScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        slivers: [
+                          TrendingHeader(
+                            offset: _offset,
+                            onScrollRatioChanged: _scrollRatio.call,
+                            child: Image.asset(
+                              width: width,
+                              height: height,
+                              gaplessPlayback: true,
+                              cacheWidth: width.cacheSize(context),
+                              Assets.trendingBanner,
+                              filterQuality: .low,
+                            ),
+                          ),
+                          SliverPadding(
+                            padding: .only(bottom: padding.bottom + 100),
+                            sliver: Obx(
+                              () => _buildBody(
+                                theme,
+                                _controller.loadingState.value,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ).withBrowseFocus(
+                        priority: (ancestor) =>
+                            ancestor is ListTile ? .item : null,
                       ),
-                      SliverPadding(
-                        padding: .only(bottom: padding.bottom + 100),
-                        sliver: Obx(
-                          () =>
-                              _buildBody(theme, _controller.loadingState.value),
-                        ),
-                      ),
-                    ],
-                  ),
                 ),
               ),
             ),

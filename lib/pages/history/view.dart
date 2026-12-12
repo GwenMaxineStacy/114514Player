@@ -12,6 +12,7 @@ import 'package:PiliPlus/models_new/history/list.dart';
 import 'package:PiliPlus/pages/history/base_controller.dart';
 import 'package:PiliPlus/pages/history/controller.dart';
 import 'package:PiliPlus/pages/history/widgets/item.dart';
+import 'package:PiliPlus/pages/main/tv_browse_focus.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
 import 'package:PiliPlus/utils/grid.dart';
@@ -105,9 +106,9 @@ class _HistoryPageState extends State<HistoryPage>
               child: Obx(() {
                 final tabs = _historyController.tabs;
                 if (tabs.isEmpty) {
-                  return child;
+                  return child.withBrowseFocus(priority: _historyPriority);
                 }
-                return Column(
+                return PageTabs(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     ?_buildPauseTip,
@@ -145,6 +146,9 @@ class _HistoryPageState extends State<HistoryPage>
                             (item) => HistoryPage(type: item.type),
                           ),
                         ],
+                      ).withBrowseFocus(
+                        tabs: _historyController.tabController,
+                        priority: _historyPriority,
                       ),
                     ),
                   ],
@@ -155,6 +159,17 @@ class _HistoryPageState extends State<HistoryPage>
         );
       },
     );
+  }
+
+  static TvBrowseTarget? _historyPriority(Widget ancestor) {
+    if (ancestor is! HistoryItem) return null;
+    final item = ancestor.item;
+    return switch (item.history.business) {
+      'article' || 'article-list' => .item,
+      'live' when item.liveStatus != 1 => .item,
+      'cheese' when item.uri?.isNotEmpty != true => .item,
+      _ => .playable,
+    };
   }
 
   AppBar get _buildAppBar => AppBar(

@@ -360,7 +360,7 @@ class HeaderControlState extends State<HeaderControl>
   }
 
   /// 设置面板
-  void showSettingSheet() {
+  void showSettingSheet({List<Widget> detailEntries = const []}) {
     showBottomSheet(
       (context, setState) {
         final theme = Theme.of(context);
@@ -374,8 +374,9 @@ class HeaderControlState extends State<HeaderControl>
             child: ListView(
               padding: const EdgeInsets.symmetric(vertical: 14),
               children: [
+                ...detailEntries,
                 ListTile(
-                  autofocus: isTelevision,
+                  autofocus: isTelevision && detailEntries.isEmpty,
                   dense: true,
                   onTap: () {
                     Get.back();
@@ -537,7 +538,8 @@ class HeaderControlState extends State<HeaderControl>
                   child: Row(
                     spacing: 10,
                     children: [
-                      if (PlatformUtils.isDesktop) ...[
+                      if (Pref.showMobileFeatures &&
+                          PlatformUtils.isDesktop) ...[
                         ActionIconItem(
                           tooltip: '向左旋转',
                           onTap: () => videoDetailCtr.rotate = videoDetailCtr
@@ -551,22 +553,24 @@ class HeaderControlState extends State<HeaderControl>
                           iconData: Icons.rotate_right,
                         ),
                       ],
-                      Obx(
-                        () => ActionRowLineItem(
-                          text: " 左右翻转 ",
-                          iconData: Icons.flip,
-                          onTap: plPlayerController.flipX.toggle,
-                          selectStatus: plPlayerController.flipX.value,
+                      if (Pref.showMobileFeatures) ...[
+                        Obx(
+                          () => ActionRowLineItem(
+                            text: " 左右翻转 ",
+                            iconData: Icons.flip,
+                            onTap: plPlayerController.flipX.toggle,
+                            selectStatus: plPlayerController.flipX.value,
+                          ),
                         ),
-                      ),
-                      Obx(
-                        () => ActionRowLineItem(
-                          text: " 上下翻转 ",
-                          iconData: CustomIcons.flip_rotate_90,
-                          onTap: plPlayerController.flipY.toggle,
-                          selectStatus: plPlayerController.flipY.value,
+                        Obx(
+                          () => ActionRowLineItem(
+                            text: " 上下翻转 ",
+                            iconData: CustomIcons.flip_rotate_90,
+                            onTap: plPlayerController.flipY.toggle,
+                            selectStatus: plPlayerController.flipY.value,
+                          ),
                         ),
-                      ),
+                      ],
                       if ((isFileSource &&
                               !(plPlayerController.dataSource as FileSource)
                                   .isMp4) ||
@@ -598,7 +602,7 @@ class HeaderControlState extends State<HeaderControl>
                             );
                           },
                         ),
-                      if (PlatformUtils.isMobile)
+                      if (Pref.showMobileFeatures && PlatformUtils.isMobile)
                         Obx(
                           () => ActionRowLineItem(
                             iconData: Icons.play_circle_outline,
@@ -749,7 +753,7 @@ class HeaderControlState extends State<HeaderControl>
                     dense: true,
                     title: const Text('播放信息', style: titleStyle),
                     leading: const Icon(Icons.info_outline, size: 20),
-                    onTap: () => showPlayerInfo(context, player: player),
+                    onTap: () => showPlayerInfo(context, player: player, controller: plPlayerController),
                   ),
                 ListTile(
                   dense: true,
@@ -775,6 +779,7 @@ class HeaderControlState extends State<HeaderControl>
   static void showPlayerInfo(
     BuildContext context, {
     required NativePlayer player,
+    PlPlayerController? controller,
   }) {
     final hwdec = player.getProperty('hwdec-current');
     final volume = isTelevision ? null : player.getProperty('volume');
@@ -793,6 +798,19 @@ class HeaderControlState extends State<HeaderControl>
               child: SingleChildScrollView(
                 child: Column(
                   children: [
+                    if (isTelevision && controller != null)
+                      ListTile(
+                        dense: true,
+                        title: Text('${player.getProperty('video-format')} · $hwdec'),
+                        subtitle: Text([
+                          if (!controller.isFileSource)
+                            VideoUtils.isDirectCdn(controller.dataSource.videoSource)
+                                ? '视频线路 · 普通 CDN'
+                                : '视频线路 · 其他或未知',
+                          ...controller.tvSamples,
+                          ...controller.tvPlaybackLog,
+                        ].join('\n')),
+                      ),
                     ListTile(
                       dense: true,
                       title: const Text("Resolution"),
@@ -1619,7 +1637,9 @@ class HeaderControlState extends State<HeaderControl>
     final isFullScreen = this.isFullScreen;
     final isFSOrPip = isFullScreen || plPlayerController.isDesktopPip;
     final showFSActionItem =
-        !isFileSource && plPlayerController.showFSActionItem && isFSOrPip;
+        !isFileSource &&
+        plPlayerController.showFSActionItem &&
+        (isFSOrPip || isTelevision);
     showCurrTimeIfNeeded(isFullScreen);
 
     Widget? title;
@@ -1883,9 +1903,10 @@ class HeaderControlState extends State<HeaderControl>
                     ),
                   ),
                 ),
-                if ((Platform.isAndroid && PiliAndroidHelper.isPipAvailable) ||
-                    (Platform.isIOS && IOSPipHelper.isAvailable) ||
-                    (PlatformUtils.isDesktop && !isFullScreen))
+                if (Pref.showMobileFeatures &&
+                    ((Platform.isAndroid && PiliAndroidHelper.isPipAvailable) ||
+                        (Platform.isIOS && IOSPipHelper.isAvailable) ||
+                        (PlatformUtils.isDesktop && !isFullScreen)))
                   SizedBox(
                     width: btnWidth,
                     height: btnHeight,
@@ -1906,20 +1927,21 @@ class HeaderControlState extends State<HeaderControl>
                       ),
                     ),
                   ),
-                SizedBox(
-                  width: btnWidth,
-                  height: btnHeight,
-                  child: IconButton(
-                    tooltip: "更多设置",
-                    style: btnStyle,
-                    onPressed: showSettingSheet,
-                    icon: const Icon(
-                      Icons.more_vert_outlined,
-                      size: 19,
-                      color: Colors.white,
+                if (!isTelevision)
+                  SizedBox(
+                    width: btnWidth,
+                    height: btnHeight,
+                    child: IconButton(
+                      tooltip: "更多设置",
+                      style: btnStyle,
+                      onPressed: showSettingSheet,
+                      icon: const Icon(
+                        Icons.more_vert_outlined,
+                        size: 19,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
-                ),
               ],
             ),
             title: title,

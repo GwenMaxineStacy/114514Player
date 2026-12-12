@@ -1,14 +1,22 @@
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
+import 'package:PiliPlus/common/widgets/video_card/video_card_h.dart';
 import 'package:PiliPlus/models/common/search/search_type.dart';
+import 'package:PiliPlus/pages/main/tv_browse_focus.dart';
+import 'package:PiliPlus/pages/member/widget/tv_page_columns.dart';
 import 'package:PiliPlus/pages/search/controller.dart';
 import 'package:PiliPlus/pages/search_panel/all/view.dart';
+import 'package:PiliPlus/pages/search_panel/all/widgets/activity.dart';
+import 'package:PiliPlus/pages/search_panel/all/widgets/esports.dart';
+import 'package:PiliPlus/pages/search_panel/all/widgets/user.dart';
 import 'package:PiliPlus/pages/search_panel/article/view.dart';
 import 'package:PiliPlus/pages/search_panel/live/view.dart';
 import 'package:PiliPlus/pages/search_panel/pgc/view.dart';
+import 'package:PiliPlus/pages/search_panel/pgc/widgets/item.dart';
 import 'package:PiliPlus/pages/search_panel/user/view.dart';
 import 'package:PiliPlus/pages/search_panel/video/view.dart';
+import 'package:PiliPlus/pages/search_panel/view.dart';
 import 'package:PiliPlus/pages/search_result/controller.dart';
 import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:get/get.dart';
@@ -85,18 +93,56 @@ class _SearchResultPageState extends State<SearchResultPage>
         maxLines: 1,
       ),
     );
-    return isTelevision
-        ? InkWell(autofocus: true, onTap: _editQuery, child: title)
-        : GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: _editQuery,
-            child: title,
-          );
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _editQuery,
+      child: title,
+    );
+  }
+
+  String _label(SearchType item) {
+    final count = _searchResultController.count[item.index];
+    if (count == -1) return item.label;
+    return '${item.label} ${count > 99 ? '99+' : count}';
+  }
+
+  void _reselect(int index) {
+    if (_tabController.indexIsChanging) return;
+    final target = _searchResultController.toTopIndex;
+    if (target.value == index) {
+      target.refresh();
+    } else {
+      target.value = index;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    if (isTelevision) {
+      return TvSearchActions(
+        actions: [
+          const BackButton(),
+          OutlinedButton.icon(
+            onPressed: _editQuery,
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            label: Text(
+              _searchResultController.keyword,
+              maxLines: 2,
+              overflow: .ellipsis,
+            ),
+          ),
+          Obx(
+            () => TvPageTabs(
+              controller: _tabController,
+              labels: SearchType.actives.map(_label).toList(),
+              onReselect: _reselect,
+            ),
+          ),
+        ],
+        child: _panels(),
+      );
+    }
     return SimpleScaffold(
       appBar: AppBar(
         shape: Border(
@@ -112,25 +158,14 @@ class _SearchResultPageState extends State<SearchResultPage>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             TabBar(
-              overlayColor: isTelevision
-                  ? null
-                  : const WidgetStatePropertyAll(Colors.transparent),
+              overlayColor: const WidgetStatePropertyAll(Colors.transparent),
               splashFactory: NoSplash.splashFactory,
               padding: const EdgeInsets.only(top: 4, left: 8, right: 8),
               controller: _tabController,
-              tabs: SearchType.actives
-                  .map(
-                    (item) => Obx(
-                      () {
-                        int count = _searchResultController.count[item.index];
-                        return Tab(
-                          text:
-                              '${item.label}${count != -1 ? ' ${count > 99 ? '99+' : count}' : ''}',
-                        );
-                      },
-                    ),
-                  )
-                  .toList(),
+              tabs: [
+                for (final item in SearchType.actives)
+                  Obx(() => Tab(text: _label(item))),
+              ],
               isScrollable: true,
               indicatorWeight: 0,
               indicatorPadding: const EdgeInsets.symmetric(
@@ -152,60 +187,63 @@ class _SearchResultPageState extends State<SearchResultPage>
               dividerHeight: 0,
               unselectedLabelColor: theme.colorScheme.outline,
               tabAlignment: TabAlignment.start,
-              onTap: (index) {
-                if (!_tabController.indexIsChanging) {
-                  if (_searchResultController.toTopIndex.value == index) {
-                    _searchResultController.toTopIndex.refresh();
-                  } else {
-                    _searchResultController.toTopIndex.value = index;
-                  }
-                }
-              },
+              onTap: _reselect,
             ),
-            Expanded(
-              child: tabBarView(
-                controller: _tabController,
-                children: SearchType.actives
-                    .map(
-                      (item) => switch (item) {
-                        .all => SearchAllPanel(
-                          tag: _tag,
-                          searchType: item,
-                          keyword: _searchResultController.keyword,
-                        ),
-                        .video => SearchVideoPanel(
-                          tag: _tag,
-                          searchType: item,
-                          keyword: _searchResultController.keyword,
-                        ),
-                        .media_bangumi || .media_ft => SearchPgcPanel(
-                          tag: _tag,
-                          searchType: item,
-                          keyword: _searchResultController.keyword,
-                        ),
-                        .live_room => SearchLivePanel(
-                          tag: _tag,
-                          searchType: item,
-                          keyword: _searchResultController.keyword,
-                        ),
-                        .bili_user => SearchUserPanel(
-                          tag: _tag,
-                          searchType: item,
-                          keyword: _searchResultController.keyword,
-                        ),
-                        .article => SearchArticlePanel(
-                          tag: _tag,
-                          searchType: item,
-                          keyword: _searchResultController.keyword,
-                        ),
-                      },
-                    )
-                    .toList(),
-              ),
-            ),
+            Expanded(child: _panels()),
           ],
         ),
       ),
     );
   }
+
+  Widget _panels() =>
+      tabBarView(
+        controller: _tabController,
+        children: SearchType.actives
+            .map(
+              (item) => switch (item) {
+                .all => SearchAllPanel(
+                  tag: _tag,
+                  searchType: item,
+                  keyword: _searchResultController.keyword,
+                ),
+                .video => SearchVideoPanel(
+                  tag: _tag,
+                  searchType: item,
+                  keyword: _searchResultController.keyword,
+                ),
+                .media_bangumi || .media_ft => SearchPgcPanel(
+                  tag: _tag,
+                  searchType: item,
+                  keyword: _searchResultController.keyword,
+                ),
+                .live_room => SearchLivePanel(
+                  tag: _tag,
+                  searchType: item,
+                  keyword: _searchResultController.keyword,
+                ),
+                .bili_user => SearchUserPanel(
+                  tag: _tag,
+                  searchType: item,
+                  keyword: _searchResultController.keyword,
+                ),
+                .article => SearchArticlePanel(
+                  tag: _tag,
+                  searchType: item,
+                  keyword: _searchResultController.keyword,
+                ),
+              },
+            )
+            .toList(),
+      ).withBrowseFocus(
+        tabs: _tabController,
+        priority: (ancestor) => switch (ancestor) {
+          OutlinedButton() => .fallback,
+          SearchPgcItem() || VideoCardH() => .playable,
+          SearchAllUserItem() ||
+          SearchEsportsItem() ||
+          SearchActivityItem() => .item,
+          _ => null,
+        },
+      );
 }

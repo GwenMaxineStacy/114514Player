@@ -1,7 +1,12 @@
 import 'dart:math' as math;
 
+import 'package:PiliPlus/common/widgets/appbar/appbar.dart';
+import 'package:PiliPlus/common/widgets/tv_focus.dart';
+import 'package:PiliPlus/common/widgets/tv_tab_rail.dart';
 import 'package:PiliPlus/common/widgets/slotted_layout_helper.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:flutter/rendering.dart' show ChildLayoutHelper;
+import 'package:flutter/services.dart' show KeyDownEvent;
 import 'package:material_ui/material_ui.dart';
 
 class SimpleScaffold extends StatelessWidget {
@@ -20,6 +25,16 @@ class SimpleScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bar = appBar;
+    if (isTelevision && (bar is AppBar || bar is MultiSelectAppBarWidget)) {
+      final resolved = bar is MultiSelectAppBarWidget
+          ? bar.resolve(context)
+          : bar as AppBar;
+      return Material(
+        color: backgroundColor,
+        child: _TvPage(bar: resolved, fab: fab, body: body),
+      );
+    }
     return Material(
       color: backgroundColor,
       child: ScaffoldLayout(
@@ -27,6 +42,221 @@ class SimpleScaffold extends StatelessWidget {
         appBar: appBar,
         body: body,
       ),
+    );
+  }
+}
+
+class TvReadOnlyHeader extends StatelessWidget {
+  const TvReadOnlyHeader({super.key, required this.title, required this.body});
+
+  final Widget title;
+  final Widget body;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      ExcludeFocus(
+        child: IgnorePointer(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+            child: DefaultTextStyle(
+              style: Theme.of(context).textTheme.titleMedium!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              child: title,
+            ),
+          ),
+        ),
+      ),
+      const Divider(height: 1),
+      Expanded(child: body),
+    ],
+  );
+}
+
+class _TvPage extends StatefulWidget {
+  const _TvPage({required this.bar, required this.fab, required this.body});
+  final AppBar bar;
+  final Widget? fab;
+  final Widget body;
+
+  @override
+  State<_TvPage> createState() => _TvPageState();
+}
+
+class _TvPageState extends State<_TvPage> {
+  final _anchor = GlobalKey();
+
+  Future<void> _showMenu(PopupMenuButton menu) async {
+    final anchor = _anchor.currentContext!.findRenderObject()! as RenderBox;
+    final overlay =
+        Overlay.of(context).context.findRenderObject()! as RenderBox;
+    final entries = menu.itemBuilder(context);
+    if (entries.isEmpty) return;
+    final value = await showMenu(
+      context: context,
+      requestFocus: true,
+      position: RelativeRect.fromRect(
+        anchor.localToGlobal(Offset.zero, ancestor: overlay) & anchor.size,
+        Offset.zero & overlay.size,
+      ),
+      initialValue: menu.initialValue,
+      items: entries,
+    );
+    if (!mounted) return;
+    if (value == null) {
+      menu.onCanceled?.call();
+    } else {
+      menu.onSelected?.call(value);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bar = widget.bar;
+    final actions = bar.actions ?? const <Widget>[];
+    final menu = actions
+        .whereType<PopupMenuButton>()
+        .where(
+          (button) =>
+              button.child == null && button.icon == null && button.enabled,
+        )
+        .firstOrNull;
+    final title = bar.title;
+    final compact =
+        (bar.leading == null || bar.leading is BackButton) &&
+        (title == null || title is Text) &&
+        bar.bottom == null &&
+        widget.fab == null &&
+        actions.every(
+          (action) =>
+              identical(action, menu) ||
+              (action is SizedBox && action.child == null),
+        );
+    final page = compact
+        ? KeyedSubtree(
+            key: _anchor,
+            child: title == null
+                ? widget.body
+                : TvReadOnlyHeader(title: title, body: widget.body),
+          )
+        : Row(
+            children: [
+              SizedBox(
+                key: _anchor,
+                width: title is TextField ? 210 : 112,
+                child: TvRailColumn(
+                  child: ListView(
+                    primary: false,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 8,
+                    ),
+                    children: [
+                      if (bar.leading != null)
+                        bar.leading!
+                      else if (bar.automaticallyImplyLeading &&
+                          Navigator.canPop(context))
+                        const BackButton(),
+                      if (title != null)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: DefaultTextStyle(
+                            style: Theme.of(context).textTheme.titleSmall!,
+                            textAlign: TextAlign.center,
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            child: title,
+                          ),
+                        ),
+                      ?bar.bottom,
+                      for (final action in actions)
+                        if (!identical(action, menu)) action,
+                      ?widget.fab,
+                    ],
+                  ),
+                ),
+              ),
+              Expanded(child: widget.body),
+            ],
+          );
+    return menu == null
+        ? page
+        : TvContextMenu(openMenu: () => _showMenu(menu), child: page);
+  }
+}
+
+class PageTabs extends StatelessWidget {
+  const PageTabs({
+    super.key,
+    required this.children,
+    this.firstField,
+    this.crossAxisAlignment = CrossAxisAlignment.center,
+  });
+
+  final List<Widget> children;
+  final FocusNode? Function(int)? firstField;
+  final CrossAxisAlignment crossAxisAlignment;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isTelevision) {
+      return Column(crossAxisAlignment: crossAxisAlignment, children: children);
+    }
+    final tabs = children.whereType<TabBar>().single;
+    final controller = tabs.controller ?? DefaultTabController.of(context);
+    return Row(
+      children: [
+        SizedBox(
+          width: 100,
+          child: TvRailColumn(
+            tabs: true,
+            child: Focus(
+              canRequestFocus: false,
+              onKeyEvent: (_, event) {
+                if (event.logicalKey != .arrowRight) return .ignored;
+                final field = firstField?.call(controller.index);
+                if (field?.context == null) return .ignored;
+                if (event is KeyDownEvent) field!.requestFocus();
+                return .handled;
+              },
+              child: ListenableBuilder(
+                listenable: controller,
+                builder: (context, _) => ListView(
+                  primary: false,
+                  padding: const EdgeInsets.all(6),
+                  children: [
+                    for (final (index, tab) in tabs.tabs.indexed)
+                      Semantics(
+                        selected: controller.index == index,
+                        child: TextButton(
+                          style: TextButton.styleFrom(
+                            backgroundColor: controller.index == index
+                                ? ColorScheme.of(context).secondaryContainer
+                                : null,
+                          ),
+                          onPressed: () {
+                            controller.animateTo(index);
+                            tabs.onTap?.call(index);
+                          },
+                          child: tab,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: TvRailColumn(
+            child: Column(
+              crossAxisAlignment: crossAxisAlignment,
+              children: children.where((child) => child != tabs).toList(),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

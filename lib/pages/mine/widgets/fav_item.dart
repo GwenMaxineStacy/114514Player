@@ -1,5 +1,5 @@
-import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/models_new/fav/fav_folder/list.dart';
+import 'package:PiliPlus/pages/mine/widgets/mine_cover.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
@@ -49,11 +49,7 @@ class FavFolderItem extends StatelessWidget {
             ),
             child: Hero(
               tag: heroTag,
-              child: NetworkImgLayer(
-                src: item.cover,
-                width: 180,
-                height: 110,
-              ),
+              child: MineCover(src: item.cover),
             ),
           ),
           const SizedBox(height: 8),

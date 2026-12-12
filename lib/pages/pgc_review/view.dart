@@ -47,7 +47,7 @@ class _PgcReviewPageState extends State<PgcReviewPage>
     super.build(context);
     final theme = Theme.of(context);
     return SimpleScaffold(
-      body: Column(
+      body: PageTabs(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           TabBar(

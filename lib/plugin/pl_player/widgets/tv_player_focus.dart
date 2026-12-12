@@ -20,12 +20,14 @@ class TvPlayerFocus extends StatelessWidget {
     required this.child,
     this.startPlayback,
     this.canPop = true,
+    this.externalBack = false,
   });
 
   final PlPlayerController controller;
   final Widget child;
   final VoidCallback? startPlayback;
   final bool canPop;
+  final bool externalBack;
 
   bool _hasControls(FocusNode node) =>
       controller.showControls.value || (node.hasFocus && !node.hasPrimaryFocus);
@@ -52,7 +54,7 @@ class TvPlayerFocus extends StatelessWidget {
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     final key = event.logicalKey;
     if (key == .goBack || key == .browserBack || key == .escape) {
-      if (!_hasControls(node)) return .ignored;
+      if (externalBack || !_hasControls(node)) return .ignored;
       if (event is KeyDownEvent) _closeControls(node);
       return .handled;
     }
@@ -108,6 +110,7 @@ class TvPlayerFocus extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (externalBack) return _PlayerSurface(onKeyEvent: _onKey, child: child);
     return _PlayerSurface(
       onKeyEvent: _onKey,
       child: Builder(

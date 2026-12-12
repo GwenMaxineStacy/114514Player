@@ -31,6 +31,7 @@ import 'package:PiliPlus/pages/setting/pages/fullscreen_sc.dart'
 import 'package:PiliPlus/plugin/pl_player/models/audio_output_type.dart';
 import 'package:PiliPlus/plugin/pl_player/models/bottom_progress_behavior.dart';
 import 'package:PiliPlus/plugin/pl_player/models/fullscreen_mode.dart';
+import 'package:PiliPlus/plugin/pl_player/models/video_fit_type.dart';
 import 'package:PiliPlus/plugin/pl_player/models/hwdec_type.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_repeat.dart';
 import 'package:PiliPlus/utils/device_utils.dart';
@@ -119,7 +120,10 @@ abstract final class Pref {
   );
 
   static List<Pair<SegmentType, SkipType>> get blockSettings {
-    final list = _setting.get(SettingBoxKey.blockSettings) as List?;
+    final list = _setting.get(
+      SettingBoxKey.blockSettings,
+      defaultValue: isTelevision ? const [0, 0] : null,
+    ) as List?;
     if (list == null || list.length > SegmentType.values.length) {
       return SegmentType.values
           .map((i) => Pair(first: i, second: SkipType.skipOnce))
@@ -152,6 +156,7 @@ abstract final class Pref {
   }
 
   static bool get feedBackEnable =>
+      showMobileFeatures &&
       _setting.get(SettingBoxKey.feedBackEnable, defaultValue: false);
 
   static int get picQuality =>
@@ -199,6 +204,7 @@ abstract final class Pref {
       )];
 
   static FullScreenMode get fullScreenMode {
+    if (isTelevision) return .horizontal;
     int? index = _setting.get(SettingBoxKey.fullScreenMode);
     if (index == null) {
       final FullScreenMode mode = horizontalScreen && DeviceUtils.isTablet
@@ -213,7 +219,9 @@ abstract final class Pref {
   static BtmProgressBehavior get btmProgressBehavior =>
       BtmProgressBehavior.values[_setting.get(
         SettingBoxKey.btmProgressBehavior,
-        defaultValue: BtmProgressBehavior.alwaysShow.index,
+        defaultValue: isTelevision
+            ? BtmProgressBehavior.onlyHideFullScreen.index
+            : BtmProgressBehavior.alwaysShow.index,
       )];
 
   static SubtitlePrefType get subtitlePreferenceV2 =>
@@ -223,6 +231,7 @@ abstract final class Pref {
       )];
 
   static bool get useRelativeSlide =>
+      showMobileFeatures &&
       _setting.get(SettingBoxKey.useRelativeSlide, defaultValue: false);
 
   static int get sliderDuration =>
@@ -253,6 +262,7 @@ abstract final class Pref {
     if (codecs is List) {
       return codecs.map((i) => VideoDecodeFormatType.values.byName(i)).toList();
     }
+    if (isTelevision) return const [.AVC, .HEVC, .AV1];
     return const <VideoDecodeFormatType>[.AVC, .AV1];
   }
 
@@ -349,7 +359,9 @@ abstract final class Pref {
 
   static String get blockServer => _setting.get(
     SettingBoxKey.blockServer,
-    defaultValue: HttpString.sponsorBlockBaseUrl,
+    defaultValue: isTelevision
+        ? 'https://eo.bsb.9612306.xyz'
+        : HttpString.sponsorBlockBaseUrl,
   );
 
   static bool get blockTrack =>
@@ -460,7 +472,7 @@ abstract final class Pref {
       _setting.get(SettingBoxKey.cdnSpeedTest, defaultValue: true);
 
   static bool get autoUpdate =>
-      _setting.get(SettingBoxKey.autoUpdate, defaultValue: true);
+      _setting.get(SettingBoxKey.autoUpdate, defaultValue: !isTelevision);
 
   static bool get horizontalPreview =>
       _setting.get(SettingBoxKey.horizontalPreview, defaultValue: false);
@@ -475,7 +487,7 @@ abstract final class Pref {
       _setting.get(SettingBoxKey.showVipDanmaku, defaultValue: true);
 
   static bool get mergeDanmaku =>
-      _setting.get(SettingBoxKey.mergeDanmaku, defaultValue: false);
+      _setting.get(SettingBoxKey.mergeDanmaku, defaultValue: isTelevision);
 
   static bool get showHotRcmd =>
       _setting.get(SettingBoxKey.showHotRcmd, defaultValue: false);
@@ -518,13 +530,14 @@ abstract final class Pref {
       _setting.get(SettingBoxKey.enableLivePhoto, defaultValue: true);
 
   static bool get showSeekPreview =>
+      showMobileFeatures &&
       _setting.get(SettingBoxKey.showSeekPreview, defaultValue: true);
 
   static bool get showDmChart =>
-      _setting.get(SettingBoxKey.showDmChart, defaultValue: false);
+      _setting.get(SettingBoxKey.showDmChart, defaultValue: isTelevision);
 
   static bool get enableCommAntifraud =>
-      _setting.get(SettingBoxKey.enableCommAntifraud, defaultValue: false);
+      _setting.get(SettingBoxKey.enableCommAntifraud, defaultValue: isTelevision);
 
   static bool get biliSendCommAntifraud =>
       Platform.isAndroid &&
@@ -540,23 +553,23 @@ abstract final class Pref {
       _setting.get(SettingBoxKey.isPureBlackTheme, defaultValue: false);
 
   static bool get antiGoodsDyn =>
-      _setting.get(SettingBoxKey.antiGoodsDyn, defaultValue: false);
+      _setting.get(SettingBoxKey.antiGoodsDyn, defaultValue: isTelevision);
 
   static bool get antiGoodsReply =>
-      _setting.get(SettingBoxKey.antiGoodsReply, defaultValue: false);
+      _setting.get(SettingBoxKey.antiGoodsReply, defaultValue: isTelevision);
 
   static bool get expandDynLivePanel =>
       _setting.get(SettingBoxKey.expandDynLivePanel, defaultValue: false);
 
-  static bool get slideDismissReplyPage => _setting.get(
-    SettingBoxKey.slideDismissReplyPage,
-    defaultValue: Platform.isIOS,
-  );
+  static bool get slideDismissReplyPage =>
+      showMobileFeatures &&
+      _setting.get(SettingBoxKey.slideDismissReplyPage, defaultValue: Platform.isIOS);
 
   static bool get showFSActionItem =>
       _setting.get(SettingBoxKey.showFSActionItem, defaultValue: true);
 
   static bool get enableShrinkVideoSize =>
+      showMobileFeatures &&
       _setting.get(SettingBoxKey.enableShrinkVideoSize, defaultValue: true);
 
   static bool get showDynActionBar =>
@@ -565,15 +578,16 @@ abstract final class Pref {
   static bool get darkVideoPage =>
       _setting.get(SettingBoxKey.darkVideoPage, defaultValue: false);
 
-  static bool get enableSlideVolumeBrightness => _setting.get(
-    SettingBoxKey.enableSlideVolumeBrightness,
-    defaultValue: true,
-  );
+  static bool get enableSlideVolumeBrightness =>
+      showMobileFeatures &&
+      _setting.get(SettingBoxKey.enableSlideVolumeBrightness, defaultValue: true);
 
   static bool get enableScrollVolume =>
+      showMobileFeatures &&
       _setting.get(SettingBoxKey.enableScrollVolume, defaultValue: true);
 
   static bool get enableSlideFS =>
+      showMobileFeatures &&
       _setting.get(SettingBoxKey.enableSlideFS, defaultValue: true);
 
   static int get retryCount =>
@@ -614,6 +628,7 @@ abstract final class Pref {
   }
 
   static bool get enableDragSubtitle =>
+      showMobileFeatures &&
       _setting.get(SettingBoxKey.enableDragSubtitle, defaultValue: false);
 
   static int get fastForBackwardDuration =>
@@ -641,9 +656,11 @@ abstract final class Pref {
       _setting.get(SettingBoxKey.maxCacheSize) ?? 1 << 30;
 
   static bool get optTabletNav =>
+      !isTelevision &&
       _setting.get(SettingBoxKey.optTabletNav, defaultValue: true);
 
   static bool get horizontalScreen {
+    if (isTelevision) return true;
     bool? horizontalScreen = _setting.get(SettingBoxKey.horizontalScreen);
     if (horizontalScreen == null) {
       final isTablet = DeviceUtils.isTablet;
@@ -680,7 +697,11 @@ abstract final class Pref {
   );
 
   static bool get enableBackgroundPlay =>
+      isTelevision ||
       _setting.get(SettingBoxKey.enableBackgroundPlay, defaultValue: true);
+
+  static bool get showMobileFeatures => !isTelevision ||
+      _setting.get(SettingBoxKey.showMobileFeatures, defaultValue: false);
 
   static bool get disableLikeMsg =>
       _setting.get(SettingBoxKey.disableLikeMsg, defaultValue: false);
@@ -695,9 +716,11 @@ abstract final class Pref {
       _setting.get(SettingBoxKey.autoPlayEnable, defaultValue: isTelevision);
 
   static bool get pipNoDanmaku =>
+      showMobileFeatures &&
       _setting.get(SettingBoxKey.pipNoDanmaku, defaultValue: false);
 
   static bool get enableVerticalExpand =>
+      showMobileFeatures &&
       _setting.get(SettingBoxKey.enableVerticalExpand, defaultValue: false);
 
   static double get defaultTextScale =>
@@ -711,15 +734,13 @@ abstract final class Pref {
     defaultValue: horizontalScreen,
   );
 
-  static bool get hideTopBar => _setting.get(
-    SettingBoxKey.hideTopBar,
-    defaultValue: PlatformUtils.isMobile,
-  );
+  static bool get hideTopBar =>
+      !isTelevision &&
+      _setting.get(SettingBoxKey.hideTopBar, defaultValue: PlatformUtils.isMobile);
 
-  static bool get hideBottomBar => _setting.get(
-    SettingBoxKey.hideBottomBar,
-    defaultValue: PlatformUtils.isMobile,
-  );
+  static bool get hideBottomBar =>
+      !isTelevision &&
+      _setting.get(SettingBoxKey.hideBottomBar, defaultValue: PlatformUtils.isMobile);
 
   static BarHideType get barHideType =>
       BarHideType.values[_setting.get(
@@ -731,6 +752,7 @@ abstract final class Pref {
       _setting.get(SettingBoxKey.enableSearchWord, defaultValue: false);
 
   static bool get useSideBar =>
+      isTelevision ||
       _setting.get(SettingBoxKey.useSideBar, defaultValue: false);
 
   static bool get hideSideBarLabel =>
@@ -785,6 +807,7 @@ abstract final class Pref {
       )];
 
   static bool get enableMYBar =>
+      !isTelevision &&
       _setting.get(SettingBoxKey.enableMYBar, defaultValue: true);
 
   static Transition get pageTransition =>
@@ -794,16 +817,18 @@ abstract final class Pref {
       )];
 
   static bool get enableQuickDouble =>
+      showMobileFeatures &&
       _setting.get(SettingBoxKey.enableQuickDouble, defaultValue: true);
 
   static bool get fullScreenGestureReverse =>
+      showMobileFeatures &&
       _setting.get(SettingBoxKey.fullScreenGestureReverse, defaultValue: false);
 
   static bool get autoPiP =>
-      _setting.get(SettingBoxKey.autoPiP, defaultValue: false);
+      showMobileFeatures && _setting.get(SettingBoxKey.autoPiP, defaultValue: false);
 
   static bool get enableSponsorBlock =>
-      _setting.get(SettingBoxKey.enableSponsorBlock, defaultValue: false);
+      _setting.get(SettingBoxKey.enableSponsorBlock, defaultValue: isTelevision);
 
   static bool get enableHA =>
       _setting.get(SettingBoxKey.enableHA, defaultValue: true);
@@ -896,12 +921,13 @@ abstract final class Pref {
       _setting.get(SettingBoxKey.enableAi, defaultValue: false);
 
   static bool get enableOnlineTotal =>
-      _setting.get(SettingBoxKey.enableOnlineTotal, defaultValue: false);
+      _setting.get(SettingBoxKey.enableOnlineTotal, defaultValue: isTelevision);
 
   static bool get autoEnterFullScreen =>
       _setting.get(SettingBoxKey.enableAutoEnter, defaultValue: false);
 
   static bool get enableAutoLongPressSpeed =>
+      showMobileFeatures &&
       _setting.get(SettingBoxKey.enableAutoLongPressSpeed, defaultValue: false);
 
   static double get playSpeedDefault =>
@@ -931,10 +957,12 @@ abstract final class Pref {
         defaultValue: PlayRepeat.pause.index,
       )];
 
-  static int get cacheVideoFit =>
-      _video.get(VideoBoxKey.cacheVideoFit, defaultValue: 1);
+  static int get cacheVideoFit => showMobileFeatures
+      ? _video.get(VideoBoxKey.cacheVideoFit, defaultValue: VideoFitType.contain.index)
+      : VideoFitType.contain.index;
 
   static bool get continuePlayInBackground =>
+      showMobileFeatures &&
       _setting.get(SettingBoxKey.continuePlayInBackground, defaultValue: false);
 
   static bool get directExitOnBack =>
@@ -960,6 +988,7 @@ abstract final class Pref {
       _setting.get(SettingBoxKey.showFsScreenshotBtn, defaultValue: true);
 
   static bool get showFsLockBtn =>
+      showMobileFeatures &&
       _setting.get(SettingBoxKey.showFsLockBtn, defaultValue: true);
 
   static bool get silentDownImg =>
@@ -1043,12 +1072,14 @@ abstract final class Pref {
       _setting.get(SettingBoxKey.enablePlayAll, defaultValue: true);
 
   static bool get enableTapDm =>
+      showMobileFeatures &&
       _setting.get(SettingBoxKey.enableTapDm, defaultValue: true);
 
   static bool get showTrayIcon =>
       _setting.get(SettingBoxKey.showTrayIcon, defaultValue: true);
 
   static bool get setSystemBrightness =>
+      showMobileFeatures &&
       _setting.get(SettingBoxKey.setSystemBrightness, defaultValue: false);
 
   static String? get downloadPath => _setting.get(SettingBoxKey.downloadPath);
@@ -1057,10 +1088,9 @@ abstract final class Pref {
 
   static String? get liveCdnUrl => _setting.get(SettingBoxKey.liveCdnUrl);
 
-  static bool get showBatteryLevel => _setting.get(
-    SettingBoxKey.showBatteryLevel,
-    defaultValue: PlatformUtils.isMobile,
-  );
+  static bool get showBatteryLevel =>
+      showMobileFeatures &&
+      _setting.get(SettingBoxKey.showBatteryLevel, defaultValue: PlatformUtils.isMobile);
 
   static FollowOrderType get followOrderType =>
       FollowOrderType.values[_setting.get(
@@ -1069,6 +1099,7 @@ abstract final class Pref {
       )];
 
   static bool get enableImgMenu =>
+      showMobileFeatures &&
       _setting.get(SettingBoxKey.enableImgMenu, defaultValue: false);
 
   static bool get showDynDispute =>
@@ -1083,9 +1114,11 @@ abstract final class Pref {
       _setting.get(SettingBoxKey.saveReply, defaultValue: true);
 
   static bool get floatingNavBar =>
+      !isTelevision &&
       _setting.get(SettingBoxKey.floatingNavBar, defaultValue: false);
 
   static bool get removeSafeArea =>
+      showMobileFeatures &&
       _setting.get(SettingBoxKey.removeSafeArea, defaultValue: false);
 
   static int get angleDegrees =>
@@ -1108,13 +1141,14 @@ abstract final class Pref {
       _setting.get(SettingBoxKey.enableDocProvider, defaultValue: false);
 
   static bool get enableEmoteTooltip =>
+      showMobileFeatures &&
       _setting.get(SettingBoxKey.enableEmoteTooltip, defaultValue: false);
 
   static Set<MineTabType> get mineTabs =>
       (_setting.get(SettingBoxKey.mineTabs) as List?)
           ?.map<MineTabType>((index) => .values[index])
           .toSet() ??
-      MineTabType.kDefault;
+      (isTelevision ? MineTabType.values.toSet() : MineTabType.kDefault);
 
   static bool get blockAtOnlyReply =>
       _setting.get(SettingBoxKey.blockAtOnlyReply, defaultValue: false);

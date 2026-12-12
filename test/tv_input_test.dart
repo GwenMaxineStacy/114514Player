@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/image_viewer/tv_viewport_controls.dart';
+import 'package:PiliPlus/pages/video/widgets/tv_video_detail_focus.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/view/view.dart'
     show PlayerPopupMenuButton;
@@ -6,8 +7,10 @@ import 'package:PiliPlus/plugin/pl_player/widgets/app_bar_ani.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/common_btn.dart';
 import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/tv_player_focus.dart';
+import 'package:PiliPlus/plugin/pl_player/widgets/tv_video_back_scope.dart';
 import 'package:PiliPlus/utils/tv.dart';
 import 'package:PiliPlus/utils/tv_focus_outline.dart';
+import 'package:flutter/gestures.dart' show kLongPressTimeout;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart' show Obx, RxBool;
@@ -23,6 +26,8 @@ class _Player extends Fake implements Player {
 }
 
 class _Controller extends Fake implements PlPlayerController {
+  @override
+  final tvResumePosition = ValueNotifier<Duration?>(null);
   @override
   final _Player videoPlayerController = _Player();
   @override
@@ -67,6 +72,38 @@ void main() {
     isTelevision = true;
   });
   tearDown(() => isTelevision = previousTv);
+
+  testWidgets('resume restart and timed double back', (tester) async {
+    final controller = _Controller();
+    await tester.pumpWidget(const MaterialApp(home: Text('列表')));
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    navigator.push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            TvVideoBackScope(controller: controller, child: const Text('视频')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    controller.tvResumePosition.value = const Duration(minutes: 1);
+    await tester.pump();
+    expect(find.textContaining('从头播放'), findsOneWidget);
+    await navigator.maybePop();
+    await tester.pump();
+    expect(controller.seeks, [Duration.zero]);
+    controller.tvResumePosition.value = const Duration(minutes: 2);
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.textContaining('从头播放'), findsNothing);
+    await navigator.maybePop();
+    await tester.pump();
+    expect(find.textContaining('再按一次'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.textContaining('再按一次'), findsNothing);
+    await navigator.maybePop();
+    await navigator.maybePop();
+    await tester.pumpAndSettle();
+    expect(find.text('列表'), findsOneWidget);
+    expect(controller.pops, [true]);
+  });
 
   testWidgets('outline follows focus and layout, then clears on unfocus', (
     tester,
@@ -260,6 +297,200 @@ void main() {
     expect(button.hasPrimaryFocus, isTrue);
     expect(controller.pops, isEmpty);
     expect(controller.toggles, 0);
+  });
+
+  testWidgets(
+    'video Menu waits for release and suppresses long press repeats',
+    (
+      tester,
+    ) async {
+      final controller = _Controller();
+      var menus = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StatefulBuilder(
+            builder: (context, setState) => TvVideoDetailFocus(
+              fullScreen: true,
+              onMenu: (_) => menus++,
+              child: TvPlayerFocus(
+                controller: controller,
+                externalBack: true,
+                child: Center(
+                  child: ComBtn(onTap: () {}, icon: const SizedBox()),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final surface = primaryFocus!;
+      const menu = LogicalKeyboardKey.contextMenu;
+      await tester.sendKeyDownEvent(menu);
+      await tester.sendKeyRepeatEvent(menu);
+      expect(menus, 0);
+      await tester.sendKeyUpEvent(menu);
+      expect(menus, 1);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(surface.hasPrimaryFocus, isFalse);
+      for (final expected in [1, 2]) {
+        await tester.sendKeyDownEvent(menu);
+        await tester.pump(kLongPressTimeout);
+        await tester.sendKeyRepeatEvent(menu);
+        await tester.pump(kLongPressTimeout);
+        await tester.pumpAndSettle();
+        expect(surface.hasPrimaryFocus, isFalse);
+        await tester.sendKeyUpEvent(menu);
+        expect(menus, expected + 1);
+      }
+      await tester.sendKeyEvent(
+        LogicalKeyboardKey.tvContentsMenu,
+        physicalKey: PhysicalKeyboardKey.contextMenu,
+      );
+      expect(menus, 4);
+      expect(controller.toggles, 0);
+    },
+  );
+
+  testWidgets('window mode keeps focus on details until fullscreen', (
+    tester,
+  ) async {
+    final key = GlobalKey<TvVideoDetailTabsState>();
+    final tabs = TabController(
+      length: 3,
+      vsync: const TestVSync(),
+      animationDuration: Duration.zero,
+    );
+    addTearDown(tabs.dispose);
+    var selected = -1;
+    var cardMenus = 0;
+    VoidCallback? itemAction;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Material(
+          child: TvVideoDetailFocus(
+            fullScreen: false,
+            onMenu: (action) {
+              itemAction = action;
+              if (action == null) key.currentState!.focusTab(1);
+            },
+            child: Row(
+              children: [
+                Expanded(
+                  child: TvPlayerFocus(
+                    controller: _Controller(),
+                    externalBack: true,
+                    child: const SizedBox.expand(),
+                  ),
+                ),
+                Expanded(
+                  child: TvVideoDetailTabs(
+                    key: key,
+                    controller: tabs,
+                    tabs: const [
+                      Tab(text: '相关视频'),
+                      Tab(text: '评论'),
+                      Tab(text: '简介'),
+                    ],
+                    children: [
+                      for (var index = 0; index < tabs.length; index++)
+                        Center(
+                          child: TvContextMenu(
+                            openMenu: () => cardMenus++,
+                            child: TextButton(
+                              onPressed: () => selected = index,
+                              child: Text('content $index'),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    key.currentState!.focusTab(0);
+    await tester.pumpAndSettle();
+    Future<void> press(LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+    }
+
+    await press(.contextMenu);
+    expect(tabs.index, 1);
+    await press(.arrowDown);
+    await press(.arrowDown);
+    expect(tabs.index, 2);
+    await press(.arrowRight);
+    await press(.enter);
+    expect(selected, 2);
+    await press(.contextMenu);
+    expect(cardMenus, 0);
+    itemAction!();
+    expect(cardMenus, 1);
+    await press(.arrowLeft);
+    await press(.arrowUp);
+    expect(tabs.index, 1);
+    await press(.enter);
+    await press(.arrowLeft);
+    await press(.arrowLeft);
+    expect(Focus.of(tester.element(find.text('评论'))).hasFocus, isTrue);
+    await press(.contextMenu);
+    await press(.arrowUp);
+    await press(.arrowUp);
+    expect(tabs.index, 0);
+    await press(.arrowRight);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.contextMenu);
+    await tester.pump(kLongPressTimeout);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.contextMenu);
+    await tester.pumpAndSettle();
+    expect(itemAction, isNotNull);
+    expect(cardMenus, 1);
+    expect(find.text('全屏'), findsNothing);
+  });
+
+  testWidgets('external Back bypasses the player scope and focused controls', (
+    tester,
+  ) async {
+    final controller = _Controller();
+    var backs = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Focus(
+          onKeyEvent: (_, event) {
+            if (event.logicalKey != .goBack) return .ignored;
+            if (event is KeyDownEvent) backs++;
+            return .handled;
+          },
+          child: TvPlayerFocus(
+            controller: controller,
+            externalBack: true,
+            child: Center(
+              child: ComBtn(onTap: () {}, icon: const SizedBox()),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(PopScope<Object?>), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    final button = primaryFocus;
+    await tester.sendKeyEvent(
+      LogicalKeyboardKey.goBack,
+      physicalKey: PhysicalKeyboardKey.escape,
+    );
+    await tester.pumpAndSettle();
+    expect(backs, 1);
+    expect(primaryFocus, button);
+    expect(controller.showControls.value, isTrue);
+    expect(controller.pops, isEmpty);
   });
 
   testWidgets(

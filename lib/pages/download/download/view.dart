@@ -17,6 +17,7 @@ import 'package:PiliPlus/services/download/download_service.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
@@ -163,6 +164,11 @@ class _DownloadPageState extends State<DownloadPage>
     final padding = MediaQuery.viewPaddingOf(context);
     return Obx(() {
       final enableMultiSelect = _controller.enableMultiSelect.value;
+      final focusSearch =
+          isTelevision &&
+          _controller.flag.value > 0 &&
+          downloadService.waitDownloadQueue.isEmpty &&
+          _controller.seasons.isEmpty;
       return popScope(
         canPop: !enableMultiSelect,
         onPopInvokedWithResult: (didPop, result) {
@@ -178,6 +184,7 @@ class _DownloadPageState extends State<DownloadPage>
               title: const Text('离线缓存'),
               actions: [
                 IconButton(
+                  autofocus: focusSearch,
                   tooltip: '搜索',
                   onPressed: () async {
                     await downloadService.waitForInitialization;
@@ -226,6 +233,7 @@ class _DownloadPageState extends State<DownloadPage>
                           child: SizedBox(
                             height: 110,
                             child: DetailItem(
+                              autofocus: true,
                               entry: entry,
                               progress: _progress,
                               downloadService: downloadService,
@@ -242,15 +250,15 @@ class _DownloadPageState extends State<DownloadPage>
                 }),
                 Obx(() {
                   if (_controller.seasons.isNotEmpty) {
+                    final hasQueue =
+                        downloadService.waitDownloadQueue.isNotEmpty;
                     return SliverMainAxisGroup(
                       slivers: [
                         SliverPadding(
                           padding: EdgeInsets.only(
                             left: 12,
                             bottom: 7,
-                            top: downloadService.waitDownloadQueue.isEmpty
-                                ? 0
-                                : 7,
+                            top: hasQueue ? 7 : 0,
                           ),
                           sliver: const SliverToBoxAdapter(
                             child: Text('已缓存视频'),
@@ -260,11 +268,13 @@ class _DownloadPageState extends State<DownloadPage>
                           gridDelegate: gridDelegate,
                           itemBuilder: (context, index) {
                             final season = _controller.seasons[index];
+                            final autofocus = !hasQueue && index == 0;
                             final seasonInfo = season.seasonInfo;
                             final pages = season.pages;
 
                             if (seasonInfo != null && pages.length > 1) {
                               return SeasonInfoItem(
+                                autofocus: autofocus,
                                 controller: _controller,
                                 downloadService: downloadService,
                                 seasonInfo: seasonInfo,
@@ -283,6 +293,7 @@ class _DownloadPageState extends State<DownloadPage>
                             if (pages.length == 1 && page.entries.length == 1) {
                               final entry = page.entries.first;
                               return DetailItem(
+                                autofocus: autofocus,
                                 entry: entry,
                                 progress: _progress,
                                 downloadService: downloadService,
@@ -303,6 +314,7 @@ class _DownloadPageState extends State<DownloadPage>
                             }
 
                             return PageInfoItem(
+                              autofocus: autofocus,
                               controller: _controller,
                               downloadService: downloadService,
                               seasonInfo: season,

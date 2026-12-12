@@ -64,6 +64,7 @@ import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/subtitle_utils.dart';
 import 'package:PiliPlus/utils/theme_utils.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:PiliPlus/utils/video_utils.dart';
 import 'package:collection/collection.dart';
@@ -122,6 +123,7 @@ class VideoDetailController extends GetxController
   final Rxn<VideoQuality> currentVideoQa = Rxn<VideoQuality>();
   AudioQuality? currentAudioQa;
   late VideoDecodeFormatType currentDecodeFormats;
+  TvQualitySession _tvQuality = TvQualitySession();
 
   // 是否开始自动播放 存在多p的情况下，第二p需要为true
   final RxBool _autoPlay = Pref.autoPlayEnable.obs;
@@ -139,6 +141,7 @@ class VideoDetailController extends GetxController
   String? videoUrl;
   String? audioUrl;
   Duration? defaultST;
+  bool _resumeFromHistory = false;
   Duration? playedTime;
   String playedTimePos(bool hasParams) {
     final pos = playedTime?.inMilliseconds;
@@ -683,6 +686,14 @@ class VideoDetailController extends GetxController
   }
 
   VideoItem findVideoByQa(int qa, {bool setCodecs = false}) {
+    if (isTelevision) {
+      final video = _tvQuality.selectVideo(data.dash!.video!, quality: qa);
+      if (setCodecs) {
+        currentDecodeFormats = VideoDecodeFormatType.fromString(video.codecs!);
+      }
+      return video;
+    }
+
     /// 根据currentVideoQa和currentDecodeFormats 重新设置videoUrl
     final videoList = data.dash!.video!.where((i) => i.id == qa).toList();
 
@@ -716,15 +727,41 @@ class VideoDetailController extends GetxController
     return bestVideo ?? videoList.first;
   }
 
+  void _applyTvTracks(Dash dash) {
+    firstVideo = _tvQuality.selectVideo(dash.video!);
+    currentDecodeFormats = VideoDecodeFormatType.fromString(firstVideo.codecs!);
+    videoUrl = VideoUtils.getCdnUrl(firstVideo.playUrls);
+    final audio = _tvQuality.selectAudio(dash.audio);
+    currentAudioQa = audio == null ? null : AudioQuality.fromCode(audio.id);
+    audioUrl = audio == null
+        ? ''
+        : VideoUtils.getCdnUrl(audio.playUrls, isAudio: true);
+    currentVideoQa.value = firstVideo.quality;
+    _setVideoHeight();
+  }
+
   /// 更新画质、音质
   void updatePlayer() {
     final currentVideoQa = this.currentVideoQa.value;
     if (currentVideoQa == null) return;
+    _resumeFromHistory = false;
     _autoPlay.value = true;
     playedTime = plPlayerController.videoPlayerController?.state.position;
     plPlayerController
       ..isBuffering.value = false
       ..buffered.value = 0;
+
+    if (isTelevision) {
+      _tvQuality.change(
+        playing: firstVideo,
+        videoId: currentVideoQa.code,
+        audioId: currentAudioQa?.code,
+        codec: currentDecodeFormats,
+      );
+      _applyTvTracks(data.dash!);
+      playerInit();
+      return;
+    }
 
     firstVideo = findVideoByQa(currentVideoQa.code, setCodecs: true);
     videoUrl = VideoUtils.getCdnUrl(firstVideo.playUrls);
@@ -742,13 +779,16 @@ class VideoDetailController extends GetxController
   }
 
   Future<void>? initPlayerIfNeeded(bool autoFullScreenFlag) {
+    if (isTelevision && autoFullScreenFlag) {
+      plPlayerController.triggerFullScreen(status: !isVertical.value);
+    }
     if (_autoPlay.value ||
         (plPlayerController.preInitPlayer && !plPlayerController.processing) &&
             (isFileSource
                 ? true
                 : videoPlayerKey.currentState?.mounted == true)) {
       return playerInit(
-        autoFullScreenFlag: autoFullScreenFlag && _autoPlay.value,
+        autoFullScreenFlag: !isTelevision && autoFullScreenFlag && _autoPlay.value,
       );
     }
     return null;
@@ -758,7 +798,10 @@ class VideoDetailController extends GetxController
     bool? autoplay,
     bool autoFullScreenFlag = false,
   }) async {
+    final generation = _sourceGeneration;
     Duration? seek = defaultST ?? playedTime;
+    final resumeFromHistory = _resumeFromHistory && defaultST != null;
+    _resumeFromHistory = false;
     if (seek == .zero) seek = null;
     seek ??= getFirstSegment();
     await plPlayerController.setDataSource(
@@ -774,6 +817,7 @@ class VideoDetailController extends GetxController
               audioSource: audioUrl,
             ),
       seekTo: seek,
+      resumeFromHistory: resumeFromHistory,
       duration: data.timeLength == null
           ? null
           : Duration(milliseconds: data.timeLength!),
@@ -787,6 +831,7 @@ class VideoDetailController extends GetxController
       pgcType: isUgc ? null : pgcType,
       videoType: videoType,
       onInit: () {
+        if (isClosed || generation != _sourceGeneration) return;
         videoState.value = true;
         setSubtitle(vttSubtitlesIndex.value);
       },
@@ -797,7 +842,7 @@ class VideoDetailController extends GetxController
       rotate: _rotate,
     );
 
-    if (isClosed) return;
+    if (isClosed || generation != _sourceGeneration) return;
 
     if (plPlayerController.enableBlock) {
       initSkip();
@@ -817,6 +862,7 @@ class VideoDetailController extends GetxController
   }
 
   bool isQuerying = false;
+  int _sourceGeneration = 0;
 
   final languages = Rxn<List<LanguageItem>>();
   final currLang = Rxn<String>();
@@ -844,13 +890,14 @@ class VideoDetailController extends GetxController
     );
   }
 
-  Future<void> _supplementVideoQualities() async {
+  Future<Dash?> _supplementVideoQualities(PlayUrlModel data) async {
     final quality = data.missingVideoQualityBelowHighest;
-    if (quality == -1) return;
+    if (quality == -1) return null;
     final result = await _getVideoUrl(quality);
     if (result case Success(:final response)) {
-      data.dash!.video!.merge(response.dash?.video);
+      return response.dash;
     }
+    return null;
   }
 
   Volume? volume;
@@ -868,19 +915,24 @@ class VideoDetailController extends GetxController
       return;
     }
     isQuerying = true;
+    final generation = _sourceGeneration;
     try {
-      await _queryVideoUrl(fromReset, autoFullScreenFlag);
+      await _queryVideoUrl(fromReset, autoFullScreenFlag, generation);
     } finally {
-      isQuerying = false;
+      if (generation == _sourceGeneration) isQuerying = false;
     }
   }
 
   @pragma('vm:prefer-inline')
-  Future<void> _queryVideoUrl(bool fromReset, bool autoFullScreenFlag) async {
+  Future<void> _queryVideoUrl(
+    bool fromReset,
+    bool autoFullScreenFlag,
+    int generation,
+  ) async {
     if (plPlayerController.enableSponsorBlock && isBlock && !fromReset) {
       querySponsorBlock(bvid: bvid, cid: cid.value);
     }
-    if (PlatformUtils.isMobile || Platform.isLinux) {
+    if (!isTelevision && (PlatformUtils.isMobile || Platform.isLinux)) {
       final isWiFi = await ConnectivityUtils.isWiFi;
       if (plPlayerController.cacheVideoQa == null) {
         plPlayerController
@@ -894,23 +946,47 @@ class VideoDetailController extends GetxController
       preferCodecs = isWiFi ? Pref.preferCodecs : Pref.preferCodecsCellular;
     }
 
+    final timing = isTelevision ? (Stopwatch()..start()) : null;
     final result = await _getVideoUrl(VideoQuality.hdrVivid.code);
+    if (timing != null) {
+      plPlayerController.tvPlaybackLog.clear();
+      plPlayerController.logTvPlayback('取流 ${timing.elapsedMilliseconds} ms');
+    }
+    if (isClosed || generation != _sourceGeneration) return;
 
     if (result case Success(:final response)) {
+      if (response.dash != null) {
+        final supplement = await _supplementVideoQualities(response);
+        if (timing != null) plPlayerController.logTvPlayback('画质列表就绪 ${timing.elapsedMilliseconds} ms');
+        if (isClosed || generation != _sourceGeneration) return;
+        if (isTelevision) {
+          VideoUtils.prepareTvDash(
+            response,
+            preferCodecs,
+            supplement: supplement,
+          );
+          if (response.dash!.video!.isEmpty) response.dash = null;
+        } else if (supplement != null) {
+          response.dash!.video!.merge(supplement.video);
+        }
+      }
       data = response;
-      if (data.dash != null) await _supplementVideoQualities();
 
       languages.value = data.language?.items;
       currLang.value = data.curLanguage;
 
       volume = data.volume;
 
+      _resumeFromHistory = false;
       if (!fromReset) {
         final progress = args.remove('progress');
         if (progress != null) {
           defaultST = Duration(milliseconds: progress);
         } else {
-          defaultST = Duration(milliseconds: data.lastPlayTime);
+          _resumeFromHistory = data.hasResumePosition(cid.value);
+          defaultST = isTelevision && !_resumeFromHistory
+              ? Duration.zero
+              : Duration(milliseconds: data.lastPlayTime);
         }
       }
 
@@ -929,7 +1005,11 @@ class VideoDetailController extends GetxController
       }
       final dash = data.dash;
       if (dash == null) {
-        if (data.durl case final durl?) {
+        if (isTelevision) {
+          currentAudioQa = null;
+          VideoUtils.prepareTvDurl(data);
+        }
+        if (data.durl case final durl? when durl.isNotEmpty) {
           // it will cause all files to be opened simultaneously
           if (durl.length > 1) {
             // TODO: refa
@@ -979,6 +1059,11 @@ class VideoDetailController extends GetxController
           'bvid: $bvid, cid: $cid, seasonId: $seasonId, epId: $epId, '
           'videoType: $_actualVideoType',
         );
+        return;
+      }
+      if (isTelevision) {
+        _applyTvTracks(dash);
+        await initPlayerIfNeeded(autoFullScreenFlag);
         return;
       }
       final cacheVideoQa = plPlayerController.cacheVideoQa!;
@@ -1308,12 +1393,20 @@ class VideoDetailController extends GetxController
   }
 
   void onReset({bool isStein = false}) {
+    if (isTelevision) {
+      _sourceGeneration++;
+      isQuerying = false;
+      _tvQuality = TvQualitySession();
+      currentVideoQa.value = null;
+      currentAudioQa = null;
+    }
     if (isFileSource) {
       cacheLocalProgress();
     }
 
     playedTime = null;
     defaultST = null;
+    _resumeFromHistory = false;
     videoUrl = null;
     audioUrl = null;
 

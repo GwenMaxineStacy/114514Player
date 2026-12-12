@@ -53,6 +53,12 @@ class PlayUrlModel {
   }
 
   int? lastPlayCid;
+
+  bool hasResumePosition(int cid) =>
+      lastPlayTime > 0 &&
+      (lastPlayCid == null || lastPlayCid == 0 || lastPlayCid == cid) &&
+      (timeLength == null || lastPlayTime < timeLength!);
+
   String? curLanguage;
   Language? language;
   List<SegmentItemModel>? clipInfoList;
@@ -195,15 +201,19 @@ class Dash {
     duration = json['duration'];
     minBufferTime = json['minBufferTime'];
     video = (json['video'] as List?)
-        ?.map<VideoItem>((e) => VideoItem.fromJson(e, supportFormats))
+        ?.whereType<Map<String, dynamic>>()
+        .where((item) => item['id'] is int)
+        .map((item) => VideoItem.fromJson(item, supportFormats))
         .toList();
-    final audio = [
-      if (json['flac']?['audio'] case Map<String, dynamic> flac)
-        AudioItem.fromJson(flac),
-      if (json['dolby']?['audio'] case List list)
-        ...list.map((e) => AudioItem.fromJson(e)),
-      if (json['audio'] case List list)
-        ...list.map((e) => AudioItem.fromJson(e)),
+    final audio = <AudioItem>[
+      for (final source in [
+        json['flac']?['audio'],
+        json['dolby']?['audio'],
+        json['audio'],
+      ])
+        for (final item in source is List ? source : [source])
+          if (item case Map<String, dynamic> track when track['id'] is int)
+            AudioItem.fromJson(track),
     ];
     this.audio = audio.isEmpty ? null : audio;
   }
@@ -236,7 +246,7 @@ class Durl {
       ahead: json['ahead'],
       vhead: json['vhead'],
       url: json['url'],
-      backupUrl: (json['backup_url'] as List?)?.fromCast<String>(),
+      backupUrl: (json['backup_url'] as List?)?.whereType<String>().toList(),
     );
   }
 
@@ -281,13 +291,15 @@ abstract class BaseItem {
     id = json['id'];
     baseUrl = json['baseUrl'] ?? json['base_url'];
     backupUrl = ((json['backupUrl'] ?? json['backup_url']) as List?)
-        ?.fromCast<String>();
+        ?.whereType<String>()
+        .toList();
     bandWidth = json['bandWidth'] ?? json['bandwidth'];
     mimeType = json['mime_type'];
     codecs = json['codecs'];
     width = json['width'];
     height = json['height'];
-    frameRate = json['frameRate'] ?? json['frame_rate'];
+    frameRate = (json['frameRate'] ?? json['frame_rate'] ?? json['fps'])
+        ?.toString();
     sar = json['sar'];
     startWithSap = json['startWithSap'] ?? json['start_with_sap'];
     segmentBase = json['segmentBase'] ?? json['segment_base'];

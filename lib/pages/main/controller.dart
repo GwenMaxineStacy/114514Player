@@ -11,6 +11,8 @@ import 'package:PiliPlus/models/common/msg/msg_unread_type.dart';
 import 'package:PiliPlus/models/common/nav_bar_config.dart';
 import 'package:PiliPlus/pages/dynamics/controller.dart';
 import 'package:PiliPlus/pages/home/controller.dart';
+import 'package:PiliPlus/pages/main/tv_browse_focus.dart';
+import 'package:PiliPlus/pages/main/tv_main_focus.dart';
 import 'package:PiliPlus/pages/mine/view.dart';
 import 'package:PiliPlus/services/account_service.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
@@ -279,10 +281,12 @@ class MainController extends GetxController
       setIndex(_mineIndex!);
     } else {
       Get.to(
-        const Material(
+        Material(
           child: ViewSafeArea(
             top: true,
-            child: MinePage(showBackBtn: true),
+            child: const MinePage(showBackBtn: true).withBrowseFocus(
+              priority: minePriority,
+            ),
           ),
         ),
       );

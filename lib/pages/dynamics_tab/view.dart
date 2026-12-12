@@ -8,8 +8,10 @@ import 'package:PiliPlus/models/dynamics/result.dart';
 import 'package:PiliPlus/pages/dynamics/controller.dart';
 import 'package:PiliPlus/pages/dynamics/widgets/dynamic_panel.dart';
 import 'package:PiliPlus/pages/dynamics_tab/controller.dart';
+import 'package:PiliPlus/pages/dynamics_tab/tv_dynamic_card.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/global_data.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:PiliPlus/utils/waterfall.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:get/get.dart';
@@ -56,7 +58,12 @@ class _DynamicsTabPageState extends State<DynamicsTabPage>
         physics: const AlwaysScrollableScrollPhysics(),
         controller: controller.scrollController,
         slivers: [
-          SliverPadding(
+          if (isTelevision)
+            SliverPadding(
+              padding: const EdgeInsets.all(8),
+              sliver: Obx(() => _buildBody(controller.loadingState.value)),
+            )
+          else SliverPadding(
             padding: const EdgeInsets.only(bottom: 100),
             sliver: buildPage(
               Obx(() => _buildBody(controller.loadingState.value)),
@@ -68,6 +75,34 @@ class _DynamicsTabPageState extends State<DynamicsTabPage>
   }
 
   Widget _buildBody(LoadingState<List<DynamicItemModel>?> loadingState) {
+    final items = loadingState.dataOrNull;
+    if (isTelevision && items != null && items.isNotEmpty) {
+      final indices = [
+        for (var index = 0; index < items.length; index++)
+          if (items[index].visible != false) index,
+      ];
+      return SliverGrid.builder(
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 3,
+          mainAxisExtent: 232,
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+        ),
+        itemCount: indices.length,
+        itemBuilder: (context, position) {
+          if (position == indices.length - 1) controller.onLoadMore();
+          final index = indices[position];
+          final item = items[index];
+          return TvDynamicCard(
+            key: ValueKey(item.idStr),
+            item: item,
+            onRemove: (id) => controller.onRemove(index, id),
+            onBlock: () => controller.onBlock(index),
+            onUnfold: () => controller.onUnfold(item, index),
+          );
+        },
+      );
+    }
     return switch (loadingState) {
       Loading() => dynSkeleton,
       Success(:final response) =>

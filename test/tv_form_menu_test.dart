@@ -115,9 +115,8 @@ void main() {
         expect(controller.editController.selection.extentOffset, 1);
         await press(tester, right);
         expect(controller.focusNode.hasPrimaryFocus, isTrue);
-        await press(tester, right);
-        await press(tester, right);
-        await press(tester, right);
+        await press(tester, down);
+        await press(tester, down);
       }
       expect(
         Focus.of(tester.element(find.byIcon(Icons.sort))).hasPrimaryFocus,

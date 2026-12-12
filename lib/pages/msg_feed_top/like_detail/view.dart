@@ -9,8 +9,10 @@ import 'package:PiliPlus/models/common/image_type.dart';
 import 'package:PiliPlus/models_new/msg/msg_like_detail/card.dart';
 import 'package:PiliPlus/models_new/msg/msg_like_detail/item.dart';
 import 'package:PiliPlus/pages/msg_feed_top/like_detail/controller.dart';
+import 'package:PiliPlus/pages/whisper/widgets/tv_message_columns.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -40,7 +42,9 @@ class _LikeDetailPageState extends State<LikeDetailPage> {
           slivers: [
             SliverPadding(
               padding: EdgeInsets.only(
-                bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
+                bottom: isTelevision
+                    ? 8
+                    : MediaQuery.viewPaddingOf(context).bottom + 100,
               ),
               sliver: Obx(
                 () => _buildBody(theme, _controller.loadingState.value),
@@ -48,7 +52,7 @@ class _LikeDetailPageState extends State<LikeDetailPage> {
             ),
           ],
         ),
-      ),
+      ).asMessageColumn(),
     );
   }
 
@@ -89,7 +93,7 @@ class _LikeDetailPageState extends State<LikeDetailPage> {
                 if (index == response.length - 1) {
                   _controller.onLoadMore();
                 }
-                return _buildItem(theme, response[index]);
+                return _buildItem(theme, response[index], index);
               },
               separatorBuilder: (context, index) => divider,
             ),
@@ -106,6 +110,7 @@ class _LikeDetailPageState extends State<LikeDetailPage> {
   Widget _buildCard(MsgLikeDetailCard card) {
     return SliverToBoxAdapter(
       child: ListTile(
+        autofocus: isTelevision && _controller.uri != null,
         onTap: () {
           if (_controller.uri != null) {
             PiliScheme.routePushFromUrl(_controller.uri!);
@@ -116,8 +121,12 @@ class _LikeDetailPageState extends State<LikeDetailPage> {
     );
   }
 
-  Widget _buildItem(ThemeData theme, MsgLikeDetailItem item) {
+  Widget _buildItem(ThemeData theme, MsgLikeDetailItem item, int index) {
     return ListTile(
+      autofocus:
+          isTelevision &&
+          index == 0 &&
+          (_controller.card == null || _controller.uri == null),
       onTap: () => Get.toNamed('/member?mid=${item.user!.mid}'),
       leading: NetworkImgLayer(
         width: 45,

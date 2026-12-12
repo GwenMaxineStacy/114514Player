@@ -73,6 +73,7 @@ class _DownloadSearchPageState
         itemBuilder: (context, index) {
           final entry = list[index];
           return DetailItem(
+            autofocus: index == 0,
             entry: entry,
             progress: widget.progress,
             downloadService: downloadService,

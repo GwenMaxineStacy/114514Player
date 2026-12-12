@@ -2,6 +2,7 @@ import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/models_new/search/search_trending/list.dart';
 import 'package:PiliPlus/utils/extension/string_ext.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:flutter/rendering.dart'
     show
@@ -34,7 +35,7 @@ class SliverHotKeyword extends StatelessWidget {
       child: _HotKeywordGrid(
         mainAxisSpacing: 5,
         crossAxisSpacing: 0.4,
-        crossAxisCount: 2,
+        crossAxisCount: isTelevision ? 1 : 2,
         children: hotSearchList
             .map(
               (i) => Material(
@@ -44,7 +45,9 @@ class SliverHotKeyword extends StatelessWidget {
                   borderRadius: const .all(.circular(3)),
                   onTap: () => onClick?.call(i.keyword),
                   child: Padding(
-                    padding: const .only(left: 2, right: 10),
+                    padding: isTelevision
+                        ? const EdgeInsets.symmetric(vertical: 5)
+                        : const EdgeInsets.only(left: 2, right: 10),
                     child: Tooltip(
                       message: i.showName,
                       child: Row(
@@ -81,7 +84,14 @@ class SliverHotKeyword extends StatelessWidget {
                               ),
                             )
                           else if (i.recommendReason?.isNotEmpty == true)
-                            Text(i.recommendReason!, style: style),
+                            Flexible(
+                              child: Text(
+                                i.recommendReason!,
+                                style: style,
+                                maxLines: 1,
+                                overflow: .ellipsis,
+                              ),
+                            ),
                         ],
                       ),
                     ),
@@ -177,7 +187,9 @@ class _RenderHotKeywordGrid extends RenderBox
     final childWidth =
         (constraints.maxWidth - mainAxisSpacing * (crossAxisCount - 1)) /
         crossAxisCount;
-    final c = BoxConstraints(maxWidth: childWidth);
+    final c = crossAxisCount == 1
+        ? BoxConstraints.tightFor(width: childWidth)
+        : BoxConstraints(maxWidth: childWidth);
     var child = firstChild;
     double? childHeight;
     int index = 0;

@@ -1,12 +1,15 @@
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
+import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/grpc/bilibili/app/im/v1.pb.dart'
     show IMSettingType, Setting;
 import 'package:PiliPlus/http/loading_state.dart';
+import 'package:PiliPlus/pages/whisper/widgets/tv_message_columns.dart';
 import 'package:PiliPlus/pages/whisper_block/view.dart';
 import 'package:PiliPlus/pages/whisper_settings/controller.dart';
 import 'package:PiliPlus/pages/whisper_settings/widgets/item.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -44,7 +47,8 @@ class _WhisperSettingsPageState extends State<WhisperSettingsPage> {
       appBar: AppBar(
         title: Obx(() => Text(_controller.title.value)),
       ),
-      body: Obx(() => _buildBody(theme, _controller.loadingState.value)),
+      body: Obx(() => _buildBody(theme, _controller.loadingState.value))
+          .asMessageColumn(),
     );
   }
 
@@ -112,11 +116,13 @@ class _WhisperSettingsPageState extends State<WhisperSettingsPage> {
                     }
                   }
                 },
-                child: Text(
-                  e.text,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: e.selected ? theme.colorScheme.primary : null,
+                child: tvMenuAutofocus(
+                  Text(
+                    e.text,
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: e.selected ? theme.colorScheme.primary : null,
+                    ),
                   ),
                 ),
               );
@@ -166,13 +172,16 @@ class _WhisperSettingsPageState extends State<WhisperSettingsPage> {
             final keys = response.keys.toList()..sort();
             return ListView.separated(
               padding: EdgeInsets.only(
-                bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
+                bottom: isTelevision
+                    ? 8
+                    : MediaQuery.viewPaddingOf(context).bottom + 100,
               ),
               itemCount: keys.length,
               itemBuilder: (context, index) {
                 final key = keys[index];
                 final item = response[key]!;
                 return ImSettingsItem(
+                  autofocus: isTelevision && index == 0,
                   item: item,
                   onSet: () => onSet(key, response, item),
                   onRedirect: () => onRedirect(theme, key, response, item),

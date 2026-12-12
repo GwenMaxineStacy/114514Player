@@ -6,6 +6,7 @@ import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/dialog/report.dart';
 import 'package:PiliPlus/common/widgets/pendant_avatar.dart';
 import 'package:PiliPlus/common/widgets/translucent_row.dart';
+import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/reply.dart';
@@ -27,6 +28,7 @@ import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/request_utils.dart';
 import 'package:PiliPlus/utils/share_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -141,7 +143,7 @@ class AuthorPanel extends StatelessWidget {
     } else {
       header = Row(spacing: 10, children: children);
     }
-    Widget? moreBtn = isSave
+    Widget? moreBtn = isSave || isTelevision
         ? null
         : SizedBox(
             width: 32,
@@ -240,6 +242,15 @@ class AuthorPanel extends StatelessWidget {
         ],
       );
     }
+    if (isTelevision && !isSave) {
+      void openMenu() => morePanel(context);
+      return TvContextMenu(
+        openMenu: openMenu,
+        child: moduleAuthor.type == 'AUTHOR_TYPE_NORMAL'
+            ? header
+            : withTvActivation(header, openMenu),
+      );
+    }
     return header;
   }
 
@@ -259,7 +270,7 @@ class AuthorPanel extends StatelessWidget {
         );
       }
     } catch (_) {}
-    final commentType = item.basic!.commentType;
+    final commentType = item.basic?.commentType;
 
     showModalBottomSheet(
       context: context,
@@ -271,7 +282,7 @@ class AuthorPanel extends StatelessWidget {
       builder: (context1) {
         final theme = Theme.of(context);
         final moduleAuthor = item.modules.moduleAuthor!;
-        return Padding(
+        final panel = Padding(
           padding: EdgeInsets.only(
             bottom: MediaQuery.viewPaddingOf(context1).bottom,
           ),
@@ -297,6 +308,7 @@ class AuthorPanel extends StatelessWidget {
               ),
               if (bvid != null)
                 ListTile(
+                  autofocus: isTelevision,
                   onTap: () {
                     Get.back();
                     UserHttp.toViewLater(bvid: bvid);
@@ -309,6 +321,7 @@ class AuthorPanel extends StatelessWidget {
                   ),
                 ),
               ListTile(
+                autofocus: isTelevision && bvid == null,
                 onTap: () {
                   Get.back();
                   SavePanel.toSavePanel(item: item);
@@ -662,6 +675,7 @@ class AuthorPanel extends StatelessWidget {
             ],
           ),
         );
+        return isTelevision ? SingleChildScrollView(child: panel) : panel;
       },
     );
   }

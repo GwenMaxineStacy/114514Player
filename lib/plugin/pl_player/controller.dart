@@ -703,12 +703,44 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   bool get isFileSource => dataSource is FileSource;
 
   // 初始化资源
+  final tvResumePosition = ValueNotifier<Duration?>(null);
+  Duration? _pendingResume;
+  Timer? _codecWarning;
+  Stopwatch? _tvStartup;
+  final tvPlaybackLog = <String>[];
+  Timer? _tvSampling;
+  final tvSamples = <String>[];
+
+  void _samplePlayback(NativePlayer player) {
+    String read(String key) {
+      final value = player.getProperty(key);
+      return value.isEmpty ? '—' : value;
+    }
+
+    final sample = '${player.state.position.inSeconds}s  '
+        '缓存 ${read('demuxer-cache-duration')}s  '
+        '等缓存 ${read('paused-for-cache')}  '
+        '解码丢帧 ${read('decoder-frame-drop-count')}  '
+        '输出丢帧 ${read('frame-drop-count')}  '
+        '音画差 ${read('avsync')}s';
+    if (tvSamples.length >= 4) tvSamples.removeAt(0);
+    tvSamples.add(sample);
+    debugPrint('TVPlayback $sample');
+  }
+
+  void logTvPlayback(String message) {
+    if (tvPlaybackLog.length >= 12) tvPlaybackLog.removeAt(0);
+    tvPlaybackLog.add(message);
+    debugPrint('TVPlayback $message');
+  }
+
   Future<void> setDataSource(
     DataSource dataSource, {
     bool isLive = false,
     bool autoplay = true,
     // 初始化播放位置
     Duration? seekTo,
+    bool resumeFromHistory = false,
     // 初始化播放速度
     double speed = 1.0,
     int? width,
@@ -731,6 +763,9 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   }) async {
     try {
       _processing = true;
+      _codecWarning?.cancel();
+      tvResumePosition.value = null;
+      _pendingResume = isTelevision && resumeFromHistory ? seekTo : null;
       this.isLive = isLive;
       _videoType = videoType ?? VideoType.ugc;
       this.width = width;
@@ -761,7 +796,13 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
         return;
       }
       // 配置Player 音轨、字幕等等
+      if (isTelevision) {
+        tvSamples.clear();
+        _tvStartup = Stopwatch()..start();
+      }
+      final startup = _tvStartup;
       await _createVideoController(dataSource, seekTo, volume, rotate);
+      if (startup != null) logTvPlayback('打开媒体 ${startup.elapsedMilliseconds} ms');
 
       if (_playerCount == 0) {
         _removeListeners();
@@ -1039,6 +1080,13 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     _subscriptions = [
       /// playing
       stream.playing.listen((bool playing) {
+        _tvSampling?.cancel();
+        if (isTelevision && playing) {
+          _tvSampling = Timer.periodic(
+            const Duration(seconds: 3),
+            (_) => _samplePlayback(player),
+          );
+        }
         if (playing) {
           playerStatus = .playing;
           _stopWakeLockTimer();
@@ -1072,6 +1120,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       ///completed
       stream.completed.listen((bool completed) {
         if (completed) {
+          _tvSampling?.cancel();
           playerStatus = .completed;
           _startWakeLockTimer();
 
@@ -1085,6 +1134,19 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
       /// position
       stream.position.listen((Duration position) {
+        if (_tvStartup != null && position > Duration.zero &&
+            player.state.playing && !player.state.buffering) {
+          final elapsed = _tvStartup!.elapsedMilliseconds;
+          _tvStartup = null;
+          logTvPlayback('播放进度开始 $elapsed ms · ${player.getProperty('video-format')} · ${player.getProperty('hwdec-current')}');
+        }
+        if (_pendingResume != null &&
+            position > Duration.zero &&
+            player.state.playing &&
+            !player.state.buffering) {
+          tvResumePosition.value = _pendingResume;
+          _pendingResume = null;
+        }
         final posInSeconds = position.inSeconds;
 
         if (posInSeconds != this.position.value) {
@@ -1110,6 +1172,9 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       }),
       stream.buffering.listen((bool buffering) {
         isBuffering.value = buffering;
+        if (isTelevision && buffering && player.state.playing) {
+          _samplePlayback(player);
+        }
         if (!playerStatus.isCompleted) {
           _stopWakeLockTimer();
           _updatePlaybackState();
@@ -1164,7 +1229,21 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
             }),
           );
         } else if (event.startsWith('Could not open codec')) {
-          SmartDialog.showToast('无法加载解码器, $event，可能会切换至软解');
+          if (isTelevision) {
+            _codecWarning?.cancel();
+            _codecWarning = Timer(const Duration(seconds: 5), () {
+              if (player == _videoPlayerController &&
+                  !onlyPlayAudio.value &&
+                  !player.state.completed &&
+                  !player.state.buffering &&
+                  player.state.width == 0 &&
+                  player.state.height == 0) {
+                SmartDialog.showToast('视频解码失败，请尝试切换画质或编码');
+              }
+            });
+          } else {
+            SmartDialog.showToast('无法加载解码器, $event，可能会切换至软解');
+          }
         } else if (!onlyPlayAudio.value) {
           if (event.startsWith("error running") ||
               event.startsWith("Failed to open .") ||
@@ -1183,6 +1262,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
   /// 移除事件监听
   void _removeListeners() {
+    _tvSampling?.cancel();
+    _codecWarning?.cancel();
     _subscriptions?.forEach((e) => e.cancel());
     _subscriptions?.clear();
     _subscriptions = null;
@@ -1191,6 +1272,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   /// 跳转至指定位置
   Future<void> seekTo(Duration position) async {
     if (_playerCount == 0) return;
+    _pendingResume = null;
+    tvResumePosition.value = null;
 
     _heartDuration = position.inSeconds;
 
@@ -1520,6 +1603,10 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   }) async {
     if (isDesktopPip) return;
     if (isFullScreen.value == status) return;
+    if (isTelevision && !Pref.showMobileFeatures) {
+      _setFullScreen(status);
+      return;
+    }
 
     if (_fsProcessing) return;
     _fsProcessing = true;

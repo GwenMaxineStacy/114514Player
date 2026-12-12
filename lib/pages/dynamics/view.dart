@@ -1,5 +1,6 @@
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
+import 'package:PiliPlus/common/widgets/tv_tab_rail.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/dynamic/dynamics_type.dart';
 import 'package:PiliPlus/models/common/dynamic/up_panel_position.dart';
@@ -87,6 +88,7 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
       ),
       Error() => Center(
         child: IconButton(
+          tooltip: '重新加载关注列表',
           icon: const Icon(Icons.refresh),
           onPressed: _dynamicsController.onReload,
         ),
@@ -132,6 +134,34 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
           .toList(),
     );
 
+    if (isTelevision) {
+      return Material(
+        type: .transparency,
+        child: Row(
+          children: [
+            TvTabRail(
+              controller: _dynamicsController.tabController,
+              labels: DynamicsTabType.values.map((tab) => tab.label).toList(),
+              onReselect: _dynamicsController.animateToTop,
+              actions: [
+                IconButton(
+                  tooltip: '推荐话题',
+                  onPressed: () => Get.toNamed('/dynTopicRcmd'),
+                  icon: const Icon(CustomIcons.topic_tag),
+                ),
+                IconButton(
+                  tooltip: '发布动态',
+                  onPressed: () => CreateDynPanel.onCreateDyn(context),
+                  icon: const Icon(Icons.add),
+                ),
+              ],
+            ),
+            TvRailColumn(tabs: true, child: upPanelPart(colorScheme)),
+            Expanded(child: TvRailColumn(grid: true, child: onBuild(child))),
+          ],
+        ),
+      );
+    }
     switch (upPanelPosition) {
       case .top:
         child = Column(
@@ -200,12 +230,6 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
                 },
               ),
             ),
-            if (isTelevision)
-              TextButton.icon(
-                onPressed: () => Get.toNamed('/dynTopicRcmd'),
-                icon: const Icon(CustomIcons.topic_tag, size: 18),
-                label: const Text('推荐话题'),
-              ),
             actions,
           ],
         ),

@@ -3,6 +3,9 @@ import 'package:PiliPlus/models_new/live/live_room_play_info/url_info.dart';
 
 class CodecItem {
   String? codecName;
+  String? frameRate;
+  int? width;
+  int? height;
   LiveQuality currentQn;
   List<LiveQuality> acceptQn;
   String baseUrl;
@@ -10,6 +13,9 @@ class CodecItem {
 
   CodecItem({
     this.codecName,
+    this.frameRate,
+    this.width,
+    this.height,
     required this.currentQn,
     required this.acceptQn,
     required this.baseUrl,
@@ -21,13 +27,19 @@ class CodecItem {
     List<LiveQuality>? liveQn,
   ) => CodecItem(
     codecName: json['codec_name'],
-    currentQn: LiveQuality.fromFormat(json['current_qn'] as int, liveQn),
-    acceptQn: (json['accept_qn'] as List)
+    frameRate: (json['frame_rate'] ?? json['frameRate'] ?? json['fps'])
+        ?.toString(),
+    width: int.tryParse('${json['width']}'),
+    height: int.tryParse('${json['height']}'),
+    currentQn: LiveQuality.fromFormat(json['current_qn'] ?? 0, liveQn),
+    acceptQn: (json['accept_qn'] as List? ?? const [])
+        .whereType<int>()
         .map((e) => LiveQuality.fromFormat(e, liveQn))
         .toList(),
-    baseUrl: json['base_url'] as String,
-    urlInfo: (json['url_info'] as List<dynamic>)
-        .map((e) => UrlInfo.fromJson(e as Map<String, dynamic>))
+    baseUrl: json['base_url'] ?? '',
+    urlInfo: (json['url_info'] as List? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(UrlInfo.fromJson)
         .toList(),
   );
 }

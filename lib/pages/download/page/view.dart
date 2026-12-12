@@ -184,6 +184,7 @@ class _DownloadPagePageState extends State<DownloadPagePage>
                         if (page.entries.length == 1) {
                           final entry = page.entries.first;
                           return DetailItem(
+                            autofocus: index == 0,
                             entry: entry,
                             progress: widget.progress,
                             downloadService: downloadService,
@@ -203,6 +204,7 @@ class _DownloadPagePageState extends State<DownloadPagePage>
                           );
                         }
                         return PageInfoItem(
+                          autofocus: index == 0,
                           controller: this,
                           downloadService: downloadService,
                           seasonInfo: page,

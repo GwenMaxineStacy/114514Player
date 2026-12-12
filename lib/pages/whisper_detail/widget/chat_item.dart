@@ -23,6 +23,7 @@ import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:material_ui/material_ui.dart';
@@ -725,7 +726,8 @@ class ChatItem extends StatelessWidget {
         return '';
       },
     );
-    return SelectionText.rich(TextSpan(children: children));
+    final span = TextSpan(children: children);
+    return isTelevision ? Text.rich(span) : SelectionText.rich(span);
   }
 
   Widget msgTypeNotifyMsg_10(ThemeData theme, content) {

@@ -5,7 +5,7 @@ class UrlInfo {
   UrlInfo({required this.host, required this.extra});
 
   factory UrlInfo.fromJson(Map<String, dynamic> json) => UrlInfo(
-    host: json['host'] as String,
-    extra: json['extra'] as String,
+    host: json['host'] ?? '',
+    extra: json['extra'] ?? '',
   );
 }

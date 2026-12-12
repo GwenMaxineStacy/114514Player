@@ -5,8 +5,10 @@ import 'package:PiliPlus/models_new/msg/im_user_infos/datum.dart';
 import 'package:PiliPlus/models_new/msg/msg_dnd/uid_setting.dart';
 import 'package:PiliPlus/models_new/msg/session_ss/data.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
+import 'package:PiliPlus/pages/whisper/widgets/tv_message_columns.dart';
 import 'package:PiliPlus/pages/whisper_link_setting/controller.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -52,7 +54,9 @@ class _WhisperLinkSettingPageState extends State<WhisperLinkSettingPage> {
       appBar: AppBar(title: const Text('聊天设置')),
       body: ListView(
         padding: EdgeInsets.only(
-          bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
+          bottom: isTelevision
+              ? 8
+              : MediaQuery.viewPaddingOf(context).bottom + 100,
         ),
         children: [
           divider,
@@ -87,7 +91,7 @@ class _WhisperLinkSettingPageState extends State<WhisperLinkSettingPage> {
           ),
           divider,
         ],
-      ),
+      ).asMessageColumn(),
     );
   }
 
@@ -99,9 +103,12 @@ class _WhisperLinkSettingPageState extends State<WhisperLinkSettingPage> {
       trailing: Transform.scale(
         alignment: Alignment.centerRight,
         scale: 0.8,
-        child: Switch(
-          value: isBlocked,
-          onChanged: (value) => _controller.setBlock(isBlocked),
+        child: ExcludeFocus(
+          excluding: isTelevision,
+          child: Switch(
+            value: isBlocked,
+            onChanged: (value) => _controller.setBlock(isBlocked),
+          ),
         ),
       ),
     );
@@ -124,6 +131,7 @@ class _WhisperLinkSettingPageState extends State<WhisperLinkSettingPage> {
                     builder: (context) {
                       final ImUserInfosData item = response.first;
                       return ListTile(
+                        autofocus: isTelevision,
                         onTap: () => Get.toNamed('/member?mid=${item.mid}'),
                         leading: PendantAvatar(
                           item.face,
@@ -200,10 +208,13 @@ class _WhisperLinkSettingPageState extends State<WhisperLinkSettingPage> {
                   trailing: Transform.scale(
                     alignment: Alignment.centerRight,
                     scale: 0.8,
-                    child: Switch(
-                      value: response.pushSetting == 0,
-                      onChanged: (value) =>
-                          _controller.setPush(response.pushSetting == 0),
+                    child: ExcludeFocus(
+                      excluding: isTelevision,
+                      child: Switch(
+                        value: response.pushSetting == 0,
+                        onChanged: (value) =>
+                            _controller.setPush(response.pushSetting == 0),
+                      ),
                     ),
                   ),
                 ),
@@ -216,9 +227,12 @@ class _WhisperLinkSettingPageState extends State<WhisperLinkSettingPage> {
                   trailing: Transform.scale(
                     alignment: Alignment.centerRight,
                     scale: 0.8,
-                    child: Switch(
-                      value: _controller.isPinned.value,
-                      onChanged: (value) => _controller.setPin(),
+                    child: ExcludeFocus(
+                      excluding: isTelevision,
+                      child: Switch(
+                        value: _controller.isPinned.value,
+                        onChanged: (value) => _controller.setPin(),
+                      ),
                     ),
                   ),
                 ),
@@ -246,10 +260,13 @@ class _WhisperLinkSettingPageState extends State<WhisperLinkSettingPage> {
                 trailing: Transform.scale(
                   alignment: Alignment.centerRight,
                   scale: 0.8,
-                  child: Switch(
-                    value: response.first.setting == 1,
-                    onChanged: (value) =>
-                        _controller.setMute(response.first.setting == 1),
+                  child: ExcludeFocus(
+                    excluding: isTelevision,
+                    child: Switch(
+                      value: response.first.setting == 1,
+                      onChanged: (value) =>
+                          _controller.setMute(response.first.setting == 1),
+                    ),
                   ),
                 ),
               )

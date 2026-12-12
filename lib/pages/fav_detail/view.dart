@@ -5,6 +5,7 @@ import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
+import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/http/fav.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/fav_order_type.dart';
@@ -15,6 +16,8 @@ import 'package:PiliPlus/pages/common/page_order/page_order_btn_mixin.dart';
 import 'package:PiliPlus/pages/dynamics_repost/view.dart';
 import 'package:PiliPlus/pages/fav_detail/controller.dart';
 import 'package:PiliPlus/pages/fav_detail/widget/fav_video_card.dart';
+import 'package:PiliPlus/pages/main/tv_browse_focus.dart';
+import 'package:PiliPlus/pages/member/widget/tv_page_columns.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/grid.dart';
@@ -57,7 +60,7 @@ class _FavDetailPageState extends State<FavDetailPage>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     padding = MediaQuery.viewPaddingOf(context);
-    return Obx(
+    final page = Obx(
       () {
         final enableMultiSelect = controller.enableMultiSelect.value;
         return popScope(
@@ -67,69 +70,126 @@ class _FavDetailPageState extends State<FavDetailPage>
               controller.handleSelect();
             }
           },
-          child: SimpleScaffold(
-            fab: Padding(
-              padding: .only(
-                right: kFloatingActionButtonMargin + padding.right,
-                bottom: kFloatingActionButtonMargin + padding.bottom,
-              ),
-              child: Obx(
-                () => controller.folderInfo.value.mediaCount > 0
-                    ? AnimatedSlide(
-                        offset: isTelevision || controller.isPlayAll.value
-                            ? Offset.zero
-                            : const Offset(0.75, 0),
-                        duration: const Duration(milliseconds: 120),
-                        child: GestureDetector(
-                          onHorizontalDragDown: (details) =>
-                              controller.dx = details.localPosition.dx,
-                          onHorizontalDragStart: (details) =>
-                              controller.setIsPlayAll(
-                                details.localPosition.dx < controller.dx,
-                              ),
-                          child: FloatingActionButton.extended(
-                            onPressed: () {
-                              if (isTelevision || controller.isPlayAll.value) {
-                                controller.toViewPlayAll();
-                              } else {
-                                controller.setIsPlayAll(true);
-                              }
-                            },
-                            label: const Text('播放全部'),
-                            icon: const Icon(Icons.playlist_play),
-                          ),
-                        ),
-                      )
-                    : const SizedBox.shrink(),
-              ),
-            ),
-            body: refreshIndicator(
-              onRefresh: controller.onRefresh,
-              child: CustomScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                controller: controller.scrollController,
-                slivers: [
-                  _buildHeader(enableMultiSelect, theme),
-                  SliverPadding(
-                    padding: EdgeInsets.only(
-                      left: padding.left,
-                      right: padding.right,
-                      bottom: padding.bottom + 100,
+          child: isTelevision
+              ? _tvPage(enableMultiSelect, theme)
+              : SimpleScaffold(
+                  fab: Padding(
+                    padding: .only(
+                      right: kFloatingActionButtonMargin + padding.right,
+                      bottom: kFloatingActionButtonMargin + padding.bottom,
                     ),
-                    sliver: Obx(
-                      () => _buildBody(
-                        enableMultiSelect,
-                        theme,
-                        controller.loadingState.value,
-                      ),
+                    child: Obx(
+                      () => controller.folderInfo.value.mediaCount > 0
+                          ? AnimatedSlide(
+                              offset: controller.isPlayAll.value
+                                  ? Offset.zero
+                                  : const Offset(0.75, 0),
+                              duration: const Duration(milliseconds: 120),
+                              child: GestureDetector(
+                                onHorizontalDragDown: (details) =>
+                                    controller.dx = details.localPosition.dx,
+                                onHorizontalDragStart: (details) =>
+                                    controller.setIsPlayAll(
+                                      details.localPosition.dx < controller.dx,
+                                    ),
+                                child: FloatingActionButton.extended(
+                                  onPressed: () {
+                                    if (controller.isPlayAll.value) {
+                                      controller.toViewPlayAll();
+                                    } else {
+                                      controller.setIsPlayAll(true);
+                                    }
+                                  },
+                                  label: const Text('播放全部'),
+                                  icon: const Icon(Icons.playlist_play),
+                                ),
+                              ),
+                            )
+                          : const SizedBox.shrink(),
                     ),
                   ),
-                ],
-              ),
-            ),
-          ),
+                  body: _videos(enableMultiSelect, theme),
+                ),
         );
       },
+    );
+    if (!isTelevision) return page;
+    return TvContextMenu(
+      openMenu: () {
+        if (!controller.account.isLogin || controller.enableMultiSelect.value) {
+          return;
+        }
+        showTvPageMenu(context, _menuItems(context, theme));
+      },
+      child: page,
+    );
+  }
+
+  Widget _videos(bool enableMultiSelect, ThemeData theme) => refreshIndicator(
+    onRefresh: controller.onRefresh,
+    child: CustomScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      controller: controller.scrollController,
+      slivers: [
+        if (!isTelevision) _buildHeader(enableMultiSelect, theme),
+        SliverPadding(
+          padding: isTelevision
+              ? EdgeInsets.zero
+              : EdgeInsets.only(
+                  left: padding.left,
+                  right: padding.right,
+                  bottom: padding.bottom + 100,
+                ),
+          sliver: Obx(
+            () => _buildBody(
+              enableMultiSelect,
+              theme,
+              controller.loadingState.value,
+            ),
+          ),
+        ),
+      ],
+    ).withBrowseFocus(priority: favVideoPriority),
+  );
+
+  Widget _tvPage(bool selecting, ThemeData theme) {
+    final folder = controller.folderInfo.value;
+    return TvPageColumns(
+      width: 200,
+      actions: [
+        if (selecting) ...[
+          IconButton(
+            autofocus: true,
+            tooltip: '取消',
+            onPressed: controller.handleSelect,
+            icon: const Icon(Icons.close_outlined),
+          ),
+          Obx(() => Text('已选 ${controller.checkedCount}')),
+          ..._selectActions(theme),
+        ] else ...[
+          const BackButton(),
+          ..._actions(theme),
+        ],
+        if (folder.mediaCount > 0)
+          TextButton.icon(
+            onPressed: controller.toViewPlayAll,
+            icon: const Icon(Icons.playlist_play),
+            label: const Text('播放全部'),
+          ),
+        Center(child: _cover(theme, folder)),
+        Text(folder.title, style: theme.textTheme.titleMedium),
+        if (folder.intro?.isNotEmpty == true)
+          Text(folder.intro!, maxLines: 2, overflow: .ellipsis),
+        Text(
+          '共${folder.mediaCount}条视频 · ${BiliUtils.isPublicFavText(folder.attr)}',
+        ),
+        if (folder.upper case final upper?)
+          TextButton(
+            onPressed: () => Get.toNamed('/member?mid=${upper.mid}'),
+            child: Text(upper.name ?? ''),
+          ),
+      ],
+      body: _videos(selecting, theme),
     );
   }
 
@@ -141,6 +201,7 @@ class _FavDetailPageState extends State<FavDetailPage>
               mainAxisSize: .min,
               children: [
                 IconButton(
+                  autofocus: isTelevision,
                   tooltip: '取消',
                   onPressed: controller.handleSelect,
                   icon: const Icon(Icons.close_outlined),
@@ -181,6 +242,7 @@ class _FavDetailPageState extends State<FavDetailPage>
   List<Widget> _actions(ThemeData theme) {
     return [
       IconButton(
+        autofocus: isTelevision,
         tooltip: '搜索',
         onPressed: () {
           final folderInfo = controller.folderInfo.value;
@@ -224,92 +286,98 @@ class _FavDetailPageState extends State<FavDetailPage>
                 .map(
                   (e) => PopupMenuItem(
                     value: e,
-                    child: Text(e.label),
+                    child: e == controller.order.value
+                        ? tvMenuAutofocus(Text(e.label))
+                        : Text(e.label),
                   ),
                 )
                 .toList(),
           );
         },
       ),
-      if (controller.account.isLogin)
+      if (controller.account.isLogin && !isTelevision)
         PopupMenuButton(
           icon: const Icon(Icons.more_vert),
-          itemBuilder: (context) {
-            final isOwner = controller.isOwner;
-            final folderInfo = controller.folderInfo.value;
-            return [
-              if (isOwner) ...[
-                PopupMenuItem(
-                  onTap: controller.onSort,
-                  child: const Text('排序'),
-                ),
-                PopupMenuItem(
-                  onTap: () =>
-                      Get.toNamed(
-                        '/createFav',
-                        parameters: {'mediaId': mediaId},
-                      )?.then((res) {
-                        if (res is FavFolderInfo) {
-                          controller.folderInfo.value = res;
-                        }
-                      }),
-                  child: const Text('编辑信息'),
-                ),
-              ] else
-                PopupMenuItem(
-                  onTap: () => controller.onFav(folderInfo.favState == 1),
-                  child: Text('${folderInfo.favState == 1 ? '取消' : ''}收藏'),
-                ),
-              if (BiliUtils.isPublicFav(folderInfo.attr))
-                PopupMenuItem(
-                  onTap: () => showModalBottomSheet(
-                    context: context,
-                    isScrollControlled: true,
-                    useSafeArea: true,
-                    builder: (context) => RepostPanel(
-                      rid: controller.mediaId,
-                      dynType: 4300,
-                      pic: folderInfo.cover,
-                      title: folderInfo.title,
-                      uname: folderInfo.upper?.name,
-                    ),
-                  ),
-                  child: const Text('分享至动态'),
-                ),
-              if (isOwner) ...<PopupMenuEntry>[
-                PopupMenuItem(
-                  onTap: controller.cleanFav,
-                  child: const Text('清除失效内容'),
-                ),
-                if (!BiliUtils.isDefaultFav(folderInfo.attr)) ...[
-                  const PopupMenuDivider(height: 12),
-                  PopupMenuItem(
-                    onTap: () => showConfirmDialog(
-                      context: context,
-                      title: const Text('确定删除该收藏夹?'),
-                      onConfirm: () =>
-                          FavHttp.deleteFolder(mediaIds: mediaId).then((res) {
-                            if (res.isSuccess) {
-                              SmartDialog.showToast('删除成功');
-                              Get.back(result: true);
-                            } else {
-                              res.toast();
-                            }
-                          }),
-                    ),
-                    child: Text(
-                      '删除',
-                      style: TextStyle(
-                        color: theme.colorScheme.error,
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ];
-          },
+          itemBuilder: (context) => _menuItems(context, theme),
         ),
       const SizedBox(width: 10),
+    ];
+  }
+
+  List<PopupMenuEntry> _menuItems(BuildContext context, ThemeData theme) {
+    final isOwner = controller.isOwner;
+    final folderInfo = controller.folderInfo.value;
+    return [
+      if (isOwner) ...[
+        PopupMenuItem(
+          onTap: controller.onSort,
+          child: tvMenuAutofocus(const Text('排序')),
+        ),
+        PopupMenuItem(
+          onTap: () =>
+              Get.toNamed(
+                '/createFav',
+                parameters: {'mediaId': mediaId},
+              )?.then((res) {
+                if (res is FavFolderInfo) {
+                  controller.folderInfo.value = res;
+                }
+              }),
+          child: const Text('编辑信息'),
+        ),
+      ] else
+        PopupMenuItem(
+          onTap: () => controller.onFav(folderInfo.favState == 1),
+          child: tvMenuAutofocus(
+            Text('${folderInfo.favState == 1 ? '取消' : ''}收藏'),
+          ),
+        ),
+      if (BiliUtils.isPublicFav(folderInfo.attr))
+        PopupMenuItem(
+          onTap: () => showModalBottomSheet(
+            context: context,
+            isScrollControlled: true,
+            useSafeArea: true,
+            builder: (context) => RepostPanel(
+              rid: controller.mediaId,
+              dynType: 4300,
+              pic: folderInfo.cover,
+              title: folderInfo.title,
+              uname: folderInfo.upper?.name,
+            ),
+          ),
+          child: const Text('分享至动态'),
+        ),
+      if (isOwner) ...<PopupMenuEntry>[
+        PopupMenuItem(
+          onTap: controller.cleanFav,
+          child: const Text('清除失效内容'),
+        ),
+        if (!BiliUtils.isDefaultFav(folderInfo.attr)) ...[
+          const PopupMenuDivider(height: 12),
+          PopupMenuItem(
+            onTap: () => showConfirmDialog(
+              context: context,
+              title: const Text('确定删除该收藏夹?'),
+              onConfirm: () =>
+                  FavHttp.deleteFolder(mediaIds: mediaId).then((res) {
+                    if (res.isSuccess) {
+                      SmartDialog.showToast('删除成功');
+                      Get.back(result: true);
+                    } else {
+                      res.toast();
+                    }
+                  }),
+            ),
+            child: Text(
+              '删除',
+              style: TextStyle(
+                color: theme.colorScheme.error,
+              ),
+            ),
+          ),
+        ],
+      ],
     ];
   }
 
@@ -356,6 +424,45 @@ class _FavDetailPageState extends State<FavDetailPage>
     ];
   }
 
+  Widget _cover(ThemeData theme, FavFolderInfo folderInfo) => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      Hero(
+        tag: controller.heroTag,
+        child: NetworkImgLayer(
+          width: 176,
+          height: 110,
+          src: folderInfo.cover,
+        ),
+      ),
+      Positioned(
+        right: 6,
+        top: 6,
+        child: Obx(() {
+          if (controller.isOwner || controller.loadingState.value is! Success) {
+            return const SizedBox.shrink();
+          }
+          bool isFav = folderInfo.favState == 1;
+          return iconButton(
+            size: 28,
+            iconSize: 18,
+            tooltip: '${isFav ? '取消' : ''}收藏',
+            onPressed: () => controller.onFav(isFav),
+            icon: isFav
+                ? const Icon(Icons.favorite)
+                : const Icon(Icons.favorite_border),
+            bgColor: isFav
+                ? theme.colorScheme.secondaryContainer
+                : theme.colorScheme.onInverseSurface,
+            iconColor: isFav
+                ? theme.colorScheme.onSecondaryContainer
+                : theme.colorScheme.onSurfaceVariant,
+          );
+        }),
+      ),
+    ],
+  );
+
   Widget _flexibleSpace(ThemeData theme) {
     final style = TextStyle(
       height: 1,
@@ -379,45 +486,7 @@ class _FavDetailPageState extends State<FavDetailPage>
                 spacing: 12,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Hero(
-                        tag: controller.heroTag,
-                        child: NetworkImgLayer(
-                          width: 176,
-                          height: 110,
-                          src: folderInfo.cover,
-                        ),
-                      ),
-                      Positioned(
-                        right: 6,
-                        top: 6,
-                        child: Obx(() {
-                          if (controller.isOwner ||
-                              controller.loadingState.value is! Success) {
-                            return const SizedBox.shrink();
-                          }
-                          bool isFav = folderInfo.favState == 1;
-                          return iconButton(
-                            size: 28,
-                            iconSize: 18,
-                            tooltip: '${isFav ? '取消' : ''}收藏',
-                            onPressed: () => controller.onFav(isFav),
-                            icon: isFav
-                                ? const Icon(Icons.favorite)
-                                : const Icon(Icons.favorite_border),
-                            bgColor: isFav
-                                ? theme.colorScheme.secondaryContainer
-                                : theme.colorScheme.onInverseSurface,
-                            iconColor: isFav
-                                ? theme.colorScheme.onSecondaryContainer
-                                : theme.colorScheme.onSurfaceVariant,
-                          );
-                        }),
-                      ),
-                    ],
-                  ),
+                  _cover(theme, folderInfo),
                   if (folderInfo.title.isNotEmpty)
                     Expanded(
                       child: Column(

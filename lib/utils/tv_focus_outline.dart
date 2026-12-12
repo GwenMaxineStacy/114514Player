@@ -24,6 +24,7 @@ class TvFocusOutline extends StatefulWidget {
 
 class _TvFocusOutlineState extends State<TvFocusOutline> {
   final _bounds = ValueNotifier<Rect?>(null);
+  Iterable<FocusNode>? _checkedScope;
 
   @override
   void initState() {
@@ -49,12 +50,24 @@ class _TvFocusOutlineState extends State<TvFocusOutline> {
         !editor.widget.controller.value.composing.isCollapsed) {
       return .ignored;
     }
-    if (key != .select && editor.widget.maxLines != 1) return .ignored;
     if (key == .select || key == .enter || key == .numpadEnter) {
+      if (key != .select && editor.widget.maxLines != 1) return .ignored;
       if (event is KeyDownEvent) editor.requestKeyboard();
       return .handled;
     }
     if (event is KeyUpEvent) return .ignored;
+    if (editor.widget.maxLines != 1) {
+      final value = editor.widget.controller.value;
+      if (!value.selection.isValid || !value.selection.isCollapsed) {
+        return .ignored;
+      }
+      final line = editor.renderEditable.getLineAtOffset(
+        value.selection.extent,
+      );
+      if (key == .arrowUp ? line.start > 0 : line.end < value.text.length) {
+        return .ignored;
+      }
+    }
     return field.focusInDirection(key == .arrowDown ? .down : .up)
         ? .handled
         : .ignored;
@@ -65,6 +78,14 @@ class _TvFocusOutlineState extends State<TvFocusOutline> {
     final focus = FocusManager.instance.primaryFocus;
     final target = focus?.context?.findRenderObject();
     final surface = context.findRenderObject();
+    if (focus is FocusScopeNode && surface is RenderBox && surface.hasSize) {
+      if (!identical(_checkedScope, focus.descendants)) {
+        _checkedScope = focus.descendants;
+        _focusVisibleControl(focus, surface);
+      }
+    } else {
+      _checkedScope = null;
+    }
     Rect? rect;
     if (focus is! FocusScopeNode &&
         focus?.context?.widget is! TvPlaybackSurface &&
@@ -84,6 +105,34 @@ class _TvFocusOutlineState extends State<TvFocusOutline> {
     _bounds.value = rect;
     // Recheck on the next application frame without scheduling idle frames.
     WidgetsBinding.instance.addPostFrameCallback(_afterLayout);
+  }
+
+  void _focusVisibleControl(FocusScopeNode scope, RenderBox surface) {
+    FocusNode? fallback;
+    for (final node in scope.traversalDescendants) {
+      final target = node.context;
+      if (node is FocusScopeNode || target == null || !target.mounted) continue;
+      if (ModalRoute.of(target)?.isCurrent != true) continue;
+      final box = target.findRenderObject();
+      if (box is! RenderBox || !box.attached || !box.hasSize) continue;
+      final bounds = MatrixUtils.transformRect(
+        box.getTransformTo(surface),
+        box.paintBounds,
+      );
+      if (!bounds.isFinite ||
+          bounds.isEmpty ||
+          !(Offset.zero & surface.size).contains(bounds.center))
+        continue;
+      if (target.findAncestorWidgetOfExactType<EditableText>() != null)
+        continue;
+      fallback ??= node;
+      if (target.findAncestorWidgetOfExactType<SliverGrid>() != null ||
+          target.findAncestorWidgetOfExactType<SliverList>() != null) {
+        fallback = node;
+        break;
+      }
+    }
+    fallback?.requestFocus();
   }
 
   @override

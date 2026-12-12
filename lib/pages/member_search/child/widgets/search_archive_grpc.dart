@@ -4,11 +4,12 @@ import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/image/image_save.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/stat/stat.dart';
+import 'package:PiliPlus/common/widgets/tv_focus.dart';
+import 'package:PiliPlus/common/widgets/video_popup_menu.dart';
 import 'package:PiliPlus/grpc/bilibili/app/interfaces/v1.pb.dart' show Arc;
 import 'package:PiliPlus/http/user.dart';
 import 'package:PiliPlus/models/common/badge_type.dart';
 import 'package:PiliPlus/models/common/stat_type.dart';
-import 'package:PiliPlus/pages/member/widget/member_menu.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/em.dart';
@@ -16,6 +17,7 @@ import 'package:PiliPlus/utils/extension/dimension_ext.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:fixnum/fixnum.dart' show Int64;
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
@@ -40,12 +42,25 @@ class SearchArchiveGrpc extends StatelessWidget {
       title: titleStr,
       cover: arc.pic,
     );
-    return Material(
+    List<VideoCardAction> actions(BuildContext context) => [
+      VideoCardAction(
+        bvid,
+        const Icon(CustomIcons.identifier_circle, size: 16),
+        () => Utils.copyText(bvid),
+      ),
+      VideoCardAction(
+        '稍后再看',
+        const Icon(MdiIcons.clockTimeEightOutline, size: 16),
+        () => UserHttp.toViewLater(bvid: bvid),
+      ),
+    ];
+    final card = Material(
       type: MaterialType.transparency,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
           InkWell(
+            focusColor: tvFocusColor(context),
             onLongPress: onLongPress,
             onSecondaryTap: PlatformUtils.isMobile ? null : onLongPress,
             onTap: () {
@@ -112,48 +127,33 @@ class SearchArchiveGrpc extends StatelessWidget {
                 ],
               ),
             ),
-          ).withMemberMenu(),
-          Positioned(
-            bottom: 0,
-            right: 12,
-            width: 29,
-            height: 29,
-            child: PopupMenuButton(
-              padding: EdgeInsets.zero,
-              icon: Icon(
-                Icons.more_vert_outlined,
-                color: Theme.of(context).colorScheme.outline,
-                size: 17,
-              ),
-              position: PopupMenuPosition.under,
-              itemBuilder: (context) => [
-                PopupMenuItem(
-                  height: 45,
-                  onTap: () => Utils.copyText(bvid),
-                  child: Row(
-                    spacing: 6,
-                    children: [
-                      const Icon(CustomIcons.identifier_circle, size: 16),
-                      Text(bvid, style: const TextStyle(fontSize: 13)),
-                    ],
-                  ),
-                ),
-                PopupMenuItem(
-                  height: 45,
-                  onTap: () => UserHttp.toViewLater(bvid: bvid),
-                  child: const Row(
-                    spacing: 6,
-                    children: [
-                      Icon(MdiIcons.clockTimeEightOutline, size: 16),
-                      Text('稍后再看', style: TextStyle(fontSize: 13)),
-                    ],
-                  ),
-                ),
-              ],
-            ),
           ),
+          if (!isTelevision)
+            Positioned(
+              bottom: 0,
+              right: 12,
+              width: 29,
+              height: 29,
+              child: PopupMenuButton<void>(
+                padding: EdgeInsets.zero,
+                icon: Icon(
+                  Icons.more_vert_outlined,
+                  color: Theme.of(context).colorScheme.outline,
+                  size: 17,
+                ),
+                position: PopupMenuPosition.under,
+                itemBuilder: (context) =>
+                    VideoCardAction.items(actions(context)),
+              ),
+            ),
         ],
       ),
+    );
+    return withVideoCardMenu(
+      context: context,
+      child: card,
+      onPreview: arc.pic.isNotEmpty ? onLongPress : null,
+      actions: actions,
     );
   }
 

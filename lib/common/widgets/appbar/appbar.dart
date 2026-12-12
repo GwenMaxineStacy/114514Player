@@ -18,7 +18,9 @@ class MultiSelectAppBarWidget extends StatelessWidget
   });
 
   @override
-  Widget build(BuildContext context) {
+  AppBar build(BuildContext context) => resolve(context);
+
+  AppBar resolve(BuildContext context) {
     if (visible ?? ctr.enableMultiSelect.value) {
       final style = TextButton.styleFrom(visualDensity: VisualDensity.compact);
       final colorScheme = ColorScheme.of(context);

@@ -9,6 +9,7 @@ import 'package:PiliPlus/models/common/later_view_type.dart';
 import 'package:PiliPlus/models_new/later/list.dart';
 import 'package:PiliPlus/pages/later/base_controller.dart';
 import 'package:PiliPlus/pages/later/controller.dart';
+import 'package:PiliPlus/pages/main/tv_browse_focus.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
@@ -112,7 +113,7 @@ class _LaterPageState extends State<LaterPage>
               ),
             ),
             body: ViewSafeArea(
-              child: Column(
+              child: PageTabs(
                 children: [
                   TabBar(
                     // isScrollable: true,
@@ -143,7 +144,7 @@ class _LaterPageState extends State<LaterPage>
                       children: LaterViewType.values
                           .map((item) => item.page)
                           .toList(),
-                    ),
+                    ).withBrowseFocus(tabs: _tabController),
                   ),
                 ],
               ),

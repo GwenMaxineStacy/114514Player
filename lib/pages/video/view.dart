@@ -48,6 +48,7 @@ import 'package:PiliPlus/pages/video/view_point/view.dart';
 import 'package:PiliPlus/pages/video/widgets/header_control.dart';
 import 'package:PiliPlus/pages/video/widgets/intro_layout.dart';
 import 'package:PiliPlus/pages/video/widgets/player_focus.dart';
+import 'package:PiliPlus/pages/video/widgets/tv_video_detail_focus.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/models/fullscreen_mode.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_repeat.dart';
@@ -55,6 +56,7 @@ import 'package:PiliPlus/plugin/pl_player/models/play_status.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
 import 'package:PiliPlus/plugin/pl_player/view/view.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/tv_player_focus.dart';
+import 'package:PiliPlus/plugin/pl_player/widgets/tv_video_back_scope.dart';
 import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/services/shutdown_timer_service.dart'
     show shutdownTimerService;
@@ -145,7 +147,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   final videoReplyPanelKey = GlobalKey();
   final videoRelatedKey = GlobalKey();
   final videoIntroKey = GlobalKey();
-  final _previewMenuKey = GlobalKey<PopupMenuButtonState<dynamic>>();
+  final _tvDetailKey = GlobalKey<TvVideoDetailTabsState>();
 
   @override
   void initState() {
@@ -686,27 +688,28 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                 ),
               ),
               Center(child: playBtn),
-              Align(
-                alignment: .centerRight,
-                child: videoDetailController.playedTime == null
-                    ? _moreBtn(colorScheme.onSurface)
-                    : SizedBox(
-                        width: 42,
-                        height: 34,
-                        child: IconButton(
-                          tooltip: "更多设置",
-                          style: const ButtonStyle(
-                            padding: WidgetStatePropertyAll(EdgeInsets.zero),
-                          ),
-                          onPressed: _openPlaybackMenu,
-                          icon: Icon(
-                            Icons.more_vert_outlined,
-                            size: 19,
-                            color: colorScheme.onSurface,
+              if (!isTelevision)
+                Align(
+                  alignment: .centerRight,
+                  child: videoDetailController.playedTime == null
+                      ? _moreBtn(colorScheme.onSurface)
+                      : SizedBox(
+                          width: 42,
+                          height: 34,
+                          child: IconButton(
+                            tooltip: "更多设置",
+                            style: const ButtonStyle(
+                              padding: WidgetStatePropertyAll(EdgeInsets.zero),
+                            ),
+                            onPressed: _openPlaybackMenu,
+                            icon: Icon(
+                              Icons.more_vert_outlined,
+                              size: 19,
+                              color: colorScheme.onSurface,
+                            ),
                           ),
                         ),
-                      ),
-              ),
+                ),
             ],
           ),
         ),
@@ -1132,16 +1135,16 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                   ),
                 ),
                 const Spacer(),
-                _moreBtn(
-                  Colors.white,
-                  key: _previewMenuKey,
-                  shadows: const [
-                    Shadow(
-                      blurRadius: 1.5,
-                      color: Colors.black,
-                    ),
-                  ],
-                ),
+                if (!isTelevision)
+                  _moreBtn(
+                    Colors.white,
+                    shadows: const [
+                      Shadow(
+                        blurRadius: 1.5,
+                        color: Colors.black,
+                      ),
+                    ],
+                  ),
               ],
             ),
           ),
@@ -1156,63 +1159,76 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     return const SizedBox.shrink();
   });
 
-  void _openPlaybackMenu() {
+  void _openPlaybackMenu({List<Widget> detailEntries = const []}) {
     if (videoDetailController.headerCtrKey.currentState
         case final HeaderControlState header) {
-      header.showSettingSheet();
-    } else {
-      _previewMenuKey.currentState?.showButtonMenu();
+      header.showSettingSheet(detailEntries: detailEntries);
+    } else if (isTelevision) {
+      PageUtils.showVideoBottomSheet(
+        context,
+        child: Theme(
+          data: theme,
+          child: TvContextMenu(
+            openMenu: Get.back,
+            child: Material(
+              child: ListView(
+                children: [...detailEntries, ..._previewMenuItems(context)],
+              ),
+            ),
+          ),
+        ),
+      );
     }
   }
 
-  Widget _moreBtn(Color color, {Key? key, List<Shadow>? shadows}) =>
-      PopupMenuButton(
-        key: key,
-        icon: Icon(
-          size: 22,
-          Icons.more_vert,
-          color: color,
-          shadows: shadows,
+  Widget _moreBtn(Color color, {List<Shadow>? shadows}) => PopupMenuButton(
+    icon: Icon(
+      size: 22,
+      Icons.more_vert,
+      color: color,
+      shadows: shadows,
+    ),
+    itemBuilder: _previewMenuItems,
+  );
+
+  List<PopupMenuEntry> _previewMenuItems(BuildContext context) =>
+      <PopupMenuEntry>[
+        PopupMenuItem(
+          onTap: introController.viewLater,
+          child: const Text('稍后再看'),
         ),
-        itemBuilder: (BuildContext context) => <PopupMenuEntry>[
+        if (videoDetailController.epId == null)
           PopupMenuItem(
-            onTap: introController.viewLater,
-            child: tvMenuAutofocus(const Text('稍后再看')),
+            onTap: () => videoDetailController.showNoteList(context),
+            child: const Text('查看笔记'),
           ),
-          if (videoDetailController.epId == null)
-            PopupMenuItem(
-              onTap: () => videoDetailController.showNoteList(context),
-              child: const Text('查看笔记'),
-            ),
-          if (!videoDetailController.isFileSource)
-            PopupMenuItem(
-              onTap: () => videoDetailController.onDownload(this.context),
-              child: const Text('缓存视频'),
-            ),
-          if (videoDetailController.cover.value.isNotEmpty)
-            PopupMenuItem(
-              onTap: () =>
-                  ImageUtils.downloadImg([videoDetailController.cover.value]),
-              child: const Text('保存封面'),
-            ),
-          if (!videoDetailController.isFileSource &&
-              videoDetailController.isUgc)
-            PopupMenuItem(
-              onTap: videoDetailController.toAudioPage,
-              child: const Text('听音频'),
-            ),
+        if (!videoDetailController.isFileSource)
           PopupMenuItem(
-            onTap: () {
-              if (!Accounts.main.isLogin) {
-                SmartDialog.showToast('账号未登录');
-              } else {
-                PageUtils.reportVideo(videoDetailController.aid);
-              }
-            },
-            child: const Text('举报'),
+            onTap: () => videoDetailController.onDownload(this.context),
+            child: const Text('缓存视频'),
           ),
-        ],
-      );
+        if (videoDetailController.cover.value.isNotEmpty)
+          PopupMenuItem(
+            onTap: () =>
+                ImageUtils.downloadImg([videoDetailController.cover.value]),
+            child: const Text('保存封面'),
+          ),
+        if (!videoDetailController.isFileSource && videoDetailController.isUgc)
+          PopupMenuItem(
+            onTap: videoDetailController.toAudioPage,
+            child: const Text('听音频'),
+          ),
+        PopupMenuItem(
+          onTap: () {
+            if (!Accounts.main.isLogin) {
+              SmartDialog.showToast('账号未登录');
+            } else {
+              PageUtils.reportVideo(videoDetailController.aid);
+            }
+          },
+          child: const Text('举报'),
+        ),
+      ];
 
   bool get _canPopPlayer =>
       !isFullScreen &&
@@ -1283,6 +1299,8 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     Widget child;
     if (videoDetailController.plPlayerController.isPipMode) {
       child = plPlayer(width: maxWidth, height: maxHeight, isPipMode: true);
+    } else if (isTelevision) {
+      child = Obx(_buildTvVideo);
     } else if (!videoDetailController.horizontalScreen) {
       child = childWhenDisabled;
     } else if (maxWidth / maxHeight >= kScreenRatio) {
@@ -1292,9 +1310,8 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     } else {
       child = childWhenDisabledAlmostSquare;
     }
-    if (isTelevision) {
-      child = TvContextMenu(openMenu: _openPlaybackMenu, child: child);
-    } else if (videoDetailController.plPlayerController.keyboardControl) {
+    if (!isTelevision &&
+        videoDetailController.plPlayerController.keyboardControl) {
       child = PlayerFocus(
         plPlayerController: videoDetailController.plPlayerController,
         introController: introController,
@@ -1315,6 +1332,148 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         : child;
   }
 
+  Widget _buildTvVideo() {
+    final detail = videoDetailController;
+    final player = detail.plPlayerController;
+    final fullScreen = isFullScreen;
+    final panelWidth = min(
+      maxWidth * 0.48,
+      clampDouble(maxWidth * 0.38, 340, 512),
+    );
+    final videoWidth = fullScreen ? maxWidth : maxWidth - panelWidth;
+    final hasRelated = detail.isUgc && detail.showRelatedVideo;
+    final intro = videoIntro(
+      width: panelWidth - TvVideoDetailTabs.railWidth,
+      isHorizontal: false,
+      needRelated: false,
+      needCtr: !hasRelated,
+    );
+    final panels = <String, Widget>{
+      if (hasRelated)
+        '相关视频': KeepAliveWrapper(
+          child: CustomScrollView(
+            controller: detail.effectiveIntroScrollCtr,
+            slivers: [
+              RelatedVideoPanel(key: videoRelatedKey, heroTag: heroTag),
+            ],
+          ),
+        )
+      else
+        (detail.isFileSource ? '离线视频' : '简介'): intro,
+      if (detail.showReply) '评论': videoReplyPanel(),
+      if (hasRelated) '简介': intro,
+      if (_shouldShowSeasonPanel) '播放列表': seasonPanel,
+    };
+    final tabs = panels.keys.toList();
+    _ensureTabController(tabs.length);
+
+    Future<void> openTab(int index) async {
+      Get.back();
+      if (isFullScreen) await player.triggerFullScreen(status: false);
+      if (!mounted || isFullScreen || index >= detail.tabCtr.length) return;
+      detail.tabCtr.animateTo(index, duration: Duration.zero);
+      _tvDetailKey.currentState?.focusTab(index);
+    }
+
+    return TvVideoDetailFocus(
+      fullScreen: fullScreen,
+      onMenu: (itemMenu) => _openPlaybackMenu(
+        detailEntries: [
+          ListTile(
+            dense: true,
+            autofocus: true,
+            title: Text(fullScreen ? '退出全屏' : '全屏播放'),
+            onTap: () {
+              Get.back();
+              player.triggerFullScreen(status: !fullScreen);
+            },
+          ),
+          if (itemMenu != null)
+            ListTile(
+              dense: true,
+              title: const Text('当前项操作'),
+              onTap: () {
+                Get.back();
+                itemMenu();
+              },
+            ),
+          for (final (index, label) in tabs.indexed)
+            ListTile(
+              dense: true,
+              title: Text(label),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => openTab(index),
+            ),
+          const Divider(),
+        ],
+      ),
+      child: SimpleScaffold(
+        body: Row(
+          children: [
+            Expanded(
+              child: ExcludeFocus(
+                excluding: !fullScreen,
+                child: videoPlayer(width: videoWidth, height: maxHeight),
+              ),
+            ),
+            ExcludeFocus(
+              excluding: fullScreen,
+              child: Offstage(
+                offstage: fullScreen,
+                child: SizedBox(
+                  width: panelWidth,
+                  height: maxHeight,
+                  child: MiniScaffold(
+                    key: detail.childKey,
+                    body: SafeArea(
+                      child: TvVideoDetailTabs(
+                        key: _tvDetailKey,
+                        controller: detail.tabCtr,
+                        tabs: tabs.map(_detailTab).toList(),
+                        children: panels.values.toList(),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _ensureTabController(int length) {
+    final old = videoDetailController.tabCtr;
+    if (old.length == length &&
+        (!isTelevision || old.animationDuration == Duration.zero)) {
+      return;
+    }
+    videoDetailController.tabCtr = TabController(
+      vsync: videoDetailController,
+      length: length,
+      initialIndex: length == 0 ? 0 : old.index.clamp(0, length - 1),
+      animationDuration: isTelevision ? Duration.zero : null,
+    );
+    old.dispose();
+  }
+
+  Widget _detailTab(String text) {
+    if (text != '评论') {
+      return Tab(child: Text(text, softWrap: false, overflow: .visible));
+    }
+    return Obx(() {
+      final count = _videoReplyController.count.value;
+      return Tab(
+        child: Text(
+          '评论${count == -1 ? '' : ' ${NumUtils.numFormat(count)}'}',
+          softWrap: false,
+          overflow: isTelevision ? .ellipsis : .visible,
+        ),
+      );
+    });
+  }
+
   Widget buildTabBar({
     bool needIndicator = true,
     String? introText,
@@ -1327,16 +1486,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       if (videoDetailController.showReply) '评论',
       if (_shouldShowSeasonPanel) '播放列表',
     ];
-    if (videoDetailController.tabCtr.length != tabs.length) {
-      videoDetailController.tabCtr.dispose();
-      videoDetailController.tabCtr = TabController(
-        vsync: videoDetailController,
-        length: tabs.length,
-        initialIndex: tabs.isEmpty
-            ? 0
-            : videoDetailController.tabCtr.index.clamp(0, tabs.length - 1),
-      );
-    }
+    _ensureTabController(tabs.length);
 
     Widget tabBar() {
       final flag = !needIndicator || tabs.length == 1;
@@ -1373,24 +1523,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
             animToTop();
           }
         },
-        tabs: tabs.map((text) {
-          if (text == '评论') {
-            return Obx(() {
-              final count = _videoReplyController.count.value;
-              return Tab(
-                child: Text(
-                  '评论${count == -1 ? '' : ' ${NumUtils.numFormat(count)}'}',
-                  softWrap: false,
-                  overflow: .visible,
-                ),
-              );
-            });
-          } else {
-            return Tab(
-              child: Text(text, softWrap: false, overflow: .visible),
-            );
-          }
-        }).toList(),
+        tabs: tabs.map(_detailTab).toList(),
       );
     }
 
@@ -1629,11 +1762,14 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     );
     if (!isTelevision) return child;
     return Obx(
-      () => TvPlayerFocus(
+      () => TvVideoBackScope(
         controller: videoDetailController.plPlayerController,
-        canPop: _canPopPlayer,
-        startPlayback: videoDetailController.autoPlay ? null : handlePlay,
-        child: child,
+        child: TvPlayerFocus(
+          controller: videoDetailController.plPlayerController,
+          externalBack: true,
+          startPlayback: videoDetailController.autoPlay ? null : handlePlay,
+          child: child,
+        ),
       ),
     );
   }

@@ -53,6 +53,36 @@ mixin SearchVideoPanelMixin<S extends SearchVideoPanel>
   @override
   SearchVideoController get controller;
 
+  void _sort(ArchiveFilterType type) {
+    controller
+      ..order = type == .totalrank ? '' : type.name
+      ..selectedType.value = type
+      ..onSortSearch(getBack: false);
+  }
+
+  @override
+  List<Widget> buildTvFilters() => [
+    const Divider(),
+    tvFilterButton(() => controller.onShowFilterDialog(context)),
+    for (final type in ArchiveFilterType.values)
+      Obx(() {
+        final selected = controller.selectedType.value == type;
+        return Semantics(
+          selected: selected,
+          child: TextButton(
+            style: selected
+                ? TextButton.styleFrom(
+                    backgroundColor: colorScheme.secondaryContainer,
+                    foregroundColor: colorScheme.onSecondaryContainer,
+                  )
+                : null,
+            onPressed: () => _sort(type),
+            child: Text(type.desc),
+          ),
+        );
+      }),
+  ];
+
   @override
   Widget buildHeader() {
     return SliverFloatingHeaderWidget(
@@ -75,10 +105,7 @@ mixin SearchVideoPanelMixin<S extends SearchVideoPanel>
                           textColor: controller.selectedType.value == e
                               ? colorScheme.primary
                               : colorScheme.outline,
-                          onTap: (_) => controller
-                            ..order = e == .totalrank ? '' : e.name
-                            ..selectedType.value = e
-                            ..onSortSearch(getBack: false),
+                          onTap: (_) => _sort(e),
                         ),
                       ),
                   ],

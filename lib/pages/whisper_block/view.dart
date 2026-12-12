@@ -8,7 +8,9 @@ import 'package:PiliPlus/grpc/bilibili/app/im/v1.pb.dart'
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
+import 'package:PiliPlus/pages/whisper/widgets/tv_message_columns.dart';
 import 'package:PiliPlus/pages/whisper_block/controller.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
 import 'package:flutter_svg/svg.dart';
 import 'package:get/get.dart';
@@ -29,6 +31,45 @@ class _WhisperBlockPageState extends State<WhisperBlockPage> {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    if (isTelevision) {
+      return Obx(() {
+        final state = _controller.loadingState.value;
+        final words = state.dataOrNull;
+        return TvMessageColumns(
+          title: '消息屏蔽词',
+          hasItems: state is Loading ? null : words?.isNotEmpty == true,
+          actions: [
+            if (words != null) ...[
+              TextButton.icon(
+                onPressed: _onAdd,
+                icon: const Icon(Icons.add),
+                label: const Text('添加屏蔽词'),
+              ),
+              if (_controller.listLimit != null)
+                Text(
+                  '${_controller.count.value}/${_controller.listLimit}',
+                  textAlign: .center,
+                ),
+            ],
+          ],
+          body: words == null
+              ? _buildBody(theme, state)
+              : words.isEmpty
+              ? const Center(child: Text('还未添加屏蔽词'))
+              : ListView.builder(
+                  itemCount: words.length,
+                  itemBuilder: (context, index) {
+                    final word = words[index];
+                    return ListTile(
+                      title: Text(word.keyword),
+                      trailing: const Icon(Icons.delete_outline),
+                      onTap: () => _confirmRemove(word),
+                    );
+                  },
+                ),
+        );
+      });
+    }
     return SimpleScaffold(
       appBar: AppBar(title: const Text('消息屏蔽词')),
       body: Obx(() => _buildBody(theme, _controller.loadingState.value)),
@@ -81,14 +122,7 @@ class _WhisperBlockPageState extends State<WhisperBlockPage> {
                             .map(
                               (e) => SearchText(
                                 text: e.keyword,
-                                onTap: (keyword) {
-                                  showConfirmDialog(
-                                    context: context,
-                                    title: const Text('删除屏蔽词？'),
-                                    content: const Text('该屏蔽词将不再生效'),
-                                    onConfirm: () => _controller.onRemove(e),
-                                  );
-                                },
+                                onTap: (keyword) => _confirmRemove(e),
                               ),
                             )
                             .toList(),
@@ -149,8 +183,41 @@ class _WhisperBlockPageState extends State<WhisperBlockPage> {
     };
   }
 
+  void _confirmRemove(KeywordBlockingItem word) {
+    showConfirmDialog(
+      context: context,
+      title: const Text('删除屏蔽词？'),
+      content: const Text('该屏蔽词将不再生效'),
+      onConfirm: () => _controller.onRemove(word),
+    );
+  }
+
   void _onAdd() {
     String keyword = '';
+    if (isTelevision) {
+      void add() {
+        if (keyword.isNotEmpty) _controller.onAdd(keyword);
+      }
+
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('添加消息屏蔽词'),
+          content: TextField(
+            autofocus: true,
+            maxLength: _controller.charLimit,
+            inputFormatters: [LengthLimitingTextInputFormatter(20)],
+            onChanged: (value) => keyword = value,
+            onSubmitted: (_) => add(),
+          ),
+          actions: [
+            TextButton(onPressed: Get.back, child: const Text('取消')),
+            FilledButton(onPressed: add, child: const Text('添加')),
+          ],
+        ),
+      );
+      return;
+    }
     showModalBottomSheet(
       context: context,
       enableDrag: false,

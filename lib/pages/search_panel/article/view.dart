@@ -44,6 +44,18 @@ class _SearchArticlePanelState
   }
 
   @override
+  List<Widget> buildTvFilters() => [
+    const Divider(),
+    Obx(
+      () => tvFilterButton(
+        () => controller.onShowFilterDialog(context),
+        summary:
+            '${controller.articleOrderType.value.label} · ${controller.articleZoneType!.value.label}',
+      ),
+    ),
+  ];
+
+  @override
   Widget buildHeader() {
     return SliverFloatingHeaderWidget(
       backgroundColor: colorScheme.surface,

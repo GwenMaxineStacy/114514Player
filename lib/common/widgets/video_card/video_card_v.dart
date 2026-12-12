@@ -16,6 +16,7 @@ import 'package:PiliPlus/utils/extension/dimension_ext.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -82,17 +83,15 @@ class VideoCardV extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (videoItem.goto != 'av') return _buildCard(context, null);
-    return VideoCardMenuScope(builder: _buildCard);
-  }
-
-  Widget _buildCard(BuildContext context, VideoMenuKey? menuKey) {
     void onLongPress() => imageSaveDialog(
       title: videoItem.title,
       cover: videoItem.cover,
       bvid: videoItem.bvid,
     );
-    return Stack(
+    final menu = videoItem.goto == 'av'
+        ? VideoPopupMenu(iconSize: 17, videoItem: videoItem, onRemove: onRemove)
+        : null;
+    final card = Stack(
       clipBehavior: Clip.none,
       children: [
         Card(
@@ -140,20 +139,21 @@ class VideoCardV extends StatelessWidget {
             ),
           ),
         ),
-        if (videoItem.goto == 'av')
+        if (menu != null)
           Positioned(
             right: -5,
             bottom: -2,
             width: 29,
             height: 29,
-            child: VideoPopupMenu(
-              menuKey: menuKey,
-              iconSize: 17,
-              videoItem: videoItem,
-              onRemove: onRemove,
-            ),
+            child: menu,
           ),
       ],
+    );
+    return withVideoCardMenu(
+      context: context,
+      child: card,
+      onPreview: videoItem.cover?.isNotEmpty == true ? onLongPress : null,
+      actions: menu?.actions,
     );
   }
 
@@ -221,7 +221,8 @@ class VideoCardV extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (videoItem.goto == 'av') const SizedBox(width: 10),
+                if (!isTelevision && videoItem.goto == 'av')
+                  const SizedBox(width: 10),
               ],
             ),
           ],

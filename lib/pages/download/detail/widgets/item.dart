@@ -3,8 +3,6 @@ import 'dart:io';
 
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
-import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
-import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/progress_bar/video_progress_indicator.dart';
 import 'package:PiliPlus/common/widgets/select_mask.dart';
@@ -13,13 +11,13 @@ import 'package:PiliPlus/models/common/sponsor_block/segment_type.dart';
 import 'package:PiliPlus/models/common/video/source_type.dart';
 import 'package:PiliPlus/models_new/download/bili_download_entry_info.dart';
 import 'package:PiliPlus/pages/common/multi_select/base.dart';
+import 'package:PiliPlus/pages/download/download_menu.dart';
 import 'package:PiliPlus/pages/download/downloading/view.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/path_utils.dart';
-import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/tv.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -36,6 +34,7 @@ class DetailItem extends StatelessWidget {
     this.onDelete,
     required this.showTitle,
     this.isCurr = false,
+    this.autofocus = false,
     //
     required this.controller,
     this.checked,
@@ -48,6 +47,7 @@ class DetailItem extends StatelessWidget {
   final VoidCallback? onDelete;
   final bool showTitle;
   final bool isCurr;
+  final bool autofocus;
   //
   final MultiSelectBase controller;
   final bool? checked;
@@ -75,7 +75,6 @@ class DetailItem extends StatelessWidget {
   );
 
   Future<void> _onUpdate(Future<bool> Function() onUpdate) async {
-    Get.back();
     final res = await onUpdate();
     if (res) {
       SmartDialog.showToast('更新成功');
@@ -91,86 +90,38 @@ class DetailItem extends StatelessWidget {
     final cid = entry.source?.cid ?? entry.pageData?.cid;
     final canDel = onDelete != null;
     final enableMultiSelect = controller.enableMultiSelect.value;
-    void onLongPress() => canDel && !enableMultiSelect
-        ? showDialog(
-            context: context,
-            builder: (context) => SimpleDialog(
-              clipBehavior: Clip.hardEdge,
-              contentPadding: const EdgeInsets.symmetric(vertical: 12),
-              children: [
-                DialogOption(
-                  onPressed: () {
-                    Get.back();
-                    showConfirmDialog(
-                      context: context,
-                      title: const Text('确定删除该视频？'),
-                      onConfirm: onDelete,
-                    );
-                  },
-                  child: const Text('删除'),
-                ),
-                DialogOption(
-                  onPressed: () => _onUpdate(
-                    () => downloadService.downloadDanmaku(
-                      entry: entry,
-                      isUpdate: true,
-                    ),
-                  ),
-                  child: const Text('更新弹幕'),
-                ),
-                if (entry.segments != null)
-                  DialogOption(
-                    onPressed: () {
-                      Get.back();
-                      showSegmentsDetail(context);
-                    },
-                    child: const Text('空降片段'),
-                  ),
-                if (entry.isCompleted) ...[
-                  if (entry.ep != null)
-                    DialogOption(
-                      onPressed: () => _onUpdate(
-                        () => downloadService.updatePgcSegmentsAndVolume(entry),
-                      ),
-                      child: const Text('更新空降、音量均衡'),
-                    )
-                  else ...[
-                    DialogOption(
-                      onPressed: () => _onUpdate(
-                        () => downloadService.updateUgcSeasonInfo(
-                          entry,
-                          refresh: true,
-                        ),
-                      ),
-                      child: const Text('更新合集信息'),
-                    ),
-                    DialogOption(
-                      onPressed: () => _onUpdate(
-                        () => downloadService.updateUgcSegments(entry),
-                      ),
-                      child: const Text('更新空降片段'),
-                    ),
-                    DialogOption(
-                      onPressed: () => _onUpdate(
-                        () => downloadService.updateUgcVolume(entry),
-                      ),
-                      child: const Text('更新音量均衡'),
-                    ),
-                  ],
-                  DialogOption(
-                    onPressed: () =>
-                        _onUpdate(() => downloadService.updatePlayInfo(entry)),
-                    child: const Text('更新字幕、分段信息'),
-                  ),
-                ],
-              ],
-            ),
-          )
-        : null;
-
     return Material(
       type: MaterialType.transparency,
-      child: InkWell(
+      child: DownloadInkWell(
+        autofocus: autofocus,
+        entry: entry.isCompleted ? entry : null,
+        onDelete: enableMultiSelect ? null : onDelete,
+        deleteTitle: '确定删除该视频？',
+        managementOptions: () => {
+          '更新弹幕': () => _onUpdate(
+            () => downloadService.downloadDanmaku(entry: entry, isUpdate: true),
+          ),
+          if (entry.segments != null) '空降片段': () => showSegmentsDetail(context),
+          if (entry.isCompleted) ...{
+            if (entry.ep != null)
+              '更新空降、音量均衡': () => _onUpdate(
+                () => downloadService.updatePgcSegmentsAndVolume(entry),
+              )
+            else ...{
+              '更新合集信息': () => _onUpdate(
+                () => downloadService.updateUgcSeasonInfo(entry, refresh: true),
+              ),
+              '更新空降片段': () => _onUpdate(
+                () => downloadService.updateUgcSegments(entry),
+              ),
+              '更新音量均衡': () => _onUpdate(
+                () => downloadService.updateUgcVolume(entry),
+              ),
+            },
+            '更新字幕、分段信息': () =>
+                _onUpdate(() => downloadService.updatePlayInfo(entry)),
+          },
+        },
         onTap: () async {
           if (!canDel) {
             Get.to(const DownloadingPage());
@@ -215,8 +166,6 @@ class DetailItem extends StatelessWidget {
             }
           }
         },
-        onLongPress: onLongPress,
-        onSecondaryTap: PlatformUtils.isMobile ? null : onLongPress,
         child: Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: Style.safeSpace,
@@ -399,11 +348,12 @@ class DetailItem extends StatelessWidget {
                           ),
                         ),
                       ),
-                      Positioned(
-                        right: 0,
-                        bottom: 0,
-                        child: entry.moreBtn(theme.colorScheme),
-                      ),
+                      if (!isTelevision)
+                        Positioned(
+                          right: 0,
+                          bottom: 0,
+                          child: entry.moreBtn(theme.colorScheme),
+                        ),
                     ] else
                       Positioned(
                         left: 0,
@@ -447,12 +397,6 @@ class DetailItem extends StatelessWidget {
                   ],
                 ),
               ),
-              if (isTelevision && canDel && !enableMultiSelect)
-                IconButton(
-                  tooltip: '更多操作',
-                  onPressed: onLongPress,
-                  icon: const Icon(Icons.more_vert),
-                ),
             ],
           ),
         ),

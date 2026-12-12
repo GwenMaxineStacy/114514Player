@@ -64,6 +64,7 @@ import 'package:PiliPlus/utils/path_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
+import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/tv.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:canvas_danmaku/canvas_danmaku.dart';
@@ -864,18 +865,21 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
       if (!isNotFileSource || anySeason) ...[.pre, .next],
     ];
 
-    final flag =
-        isFullScreen || plPlayerController.isDesktopPip || maxWidth >= 500;
+    final showExtendedControls =
+        (isTelevision && !plPlayerController.isLive) ||
+        isFullScreen ||
+        plPlayerController.isDesktopPip ||
+        maxWidth >= 500;
     final List<BottomControlType> userSpecifyItemRight = [
       if (isNotFileSource && plPlayerController.showDmChart) .dmChart,
       if (plPlayerController.isAnim) .superResolution,
       if (plPlayerController.showViewPoints) .viewPoints,
       if (isNotFileSource && anySeason) .episode,
-      if (flag) .fit,
+      if (Pref.showMobileFeatures && showExtendedControls) .fit,
       if (isNotFileSource) .aiTranslate,
       .subtitle,
       .speed,
-      if (isNotFileSource && flag) .qa,
+      if (isNotFileSource && showExtendedControls) .qa,
       if (!plPlayerController.isDesktopPip) .fullscreen,
     ];
     return PlayerBar(
@@ -1213,7 +1217,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
     final controlsUnlock = !plPlayerController.controlsLock.value;
     if (PlatformUtils.isMobile) {
       _tapGestureRecognizer.addPointer(event);
-      if (controlsUnlock) {
+      if (controlsUnlock && Pref.showMobileFeatures) {
         if (!plPlayerController.isLive) {
           _doubleTapGestureRecognizer.addPointer(event);
           longPressRecognizer.addPointer(event);
@@ -1775,7 +1779,9 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
             () => mounted,
           ),
 
-        if (isFullScreen || plPlayerController.isDesktopPip) ...[
+        if (isFullScreen ||
+            plPlayerController.isDesktopPip ||
+            (isTelevision && !isLive)) ...[
           // 锁
           if (plPlayerController.showFsLockBtn)
             ViewSafeArea(

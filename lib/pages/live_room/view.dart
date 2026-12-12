@@ -99,7 +99,6 @@ class _LiveRoomPageState extends State<LiveRoomPage>
   late final GlobalKey chatKey = GlobalKey();
   late final GlobalKey scKey = GlobalKey();
   late final GlobalKey playerKey = GlobalKey();
-  final _playbackMenuKey = GlobalKey<PopupMenuButtonState<dynamic>>();
 
   @override
   void initState() {
@@ -268,9 +267,12 @@ class _LiveRoomPageState extends State<LiveRoomPage>
       child = childWhenDisabled;
     }
     if (isTelevision) {
-      child = TvContextMenu(
-        openMenu: () => _playbackMenuKey.currentState?.showButtonMenu(),
-        child: child,
+      final page = child;
+      child = Builder(
+        builder: (context) => TvContextMenu(
+          openMenu: () => _openTvMenu(context),
+          child: page,
+        ),
       );
     } else if (plPlayerController.keyboardControl) {
       child = PlayerFocus(
@@ -311,7 +313,6 @@ class _LiveRoomPageState extends State<LiveRoomPage>
             plPlayerController: plPlayerController,
             headerControl: LiveHeaderControl(
               key: liveController.headerKey,
-              menuKey: _playbackMenuKey,
               title: roomInfoH5?.roomInfo?.title,
               upName: roomInfoH5?.anchorInfo?.baseInfo?.uname,
               plPlayerController: plPlayerController,
@@ -680,113 +681,114 @@ class _LiveRoomPageState extends State<LiveRoomPage>
         //   onPressed: liveController.queryLiveUrl,
         //   icon: const Icon(Icons.refresh, size: 20),
         // ),
-        PopupMenuButton(
-          icon: const Icon(Icons.more_vert, size: 20),
-          itemBuilder: (BuildContext context) {
-            final liveUrl =
-                'https://live.bilibili.com/${liveController.roomId}';
-            return [
-              if (kDebugMode || liveController.isMainLogin)
-                PopupMenuItem(
-                  onTap: () => Get.key.currentState!.push(
-                    PublishRoute(
-                      transitionDuration: const Duration(milliseconds: 120),
-                      transitionBuilder: (_, animation, _, child) =>
-                          FadeTransition(opacity: animation, child: child),
-                      pageBuilder: (_, _, _) => SafeArea(
-                        child: Align(
-                          heightFactor: 1.0,
-                          alignment: .bottomCenter,
-                          child: ConstrainedBox(
-                            constraints: const .new(maxWidth: 600),
-                            child: WebviewPage(
-                              url: liveController.fansPanelUrl,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  child: const Row(
-                    spacing: 10,
-                    mainAxisSize: .min,
-                    children: [
-                      Icon(Icons.favorite_border, size: 19),
-                      Text('粉丝团'),
-                    ],
-                  ),
-                ),
-              PopupMenuItem(
-                onTap: () => Utils.copyText(liveUrl),
-                child: const Row(
-                  spacing: 10,
-                  mainAxisSize: .min,
-                  children: [
-                    Icon(Icons.copy, size: 19),
-                    Text('复制链接'),
-                  ],
-                ),
-              ),
-              if (PlatformUtils.isMobile)
-                PopupMenuItem(
-                  onTap: () => ShareUtils.shareText(liveUrl),
-                  child: const Row(
-                    spacing: 10,
-                    mainAxisSize: .min,
-                    children: [
-                      Icon(Icons.share, size: 19),
-                      Text('分享直播间'),
-                    ],
-                  ),
-                ),
-              PopupMenuItem(
-                onTap: () => PageUtils.inAppWebview(liveUrl, off: true),
-                child: const Row(
-                  spacing: 10,
-                  mainAxisSize: .min,
-                  children: [
-                    Icon(Icons.open_in_browser, size: 19),
-                    Text('浏览器打开'),
-                  ],
-                ),
-              ),
-              if (liveController.roomInfoH5.value != null)
-                PopupMenuItem(
-                  onTap: () {
-                    try {
-                      RoomInfoH5Data roomInfo =
-                          liveController.roomInfoH5.value!;
-                      PageUtils.pmShare(
-                        this.context,
-                        content: {
-                          "cover": roomInfo.roomInfo!.cover!,
-                          "sourceID": liveController.roomId.toString(),
-                          "title": roomInfo.roomInfo!.title!,
-                          "url": liveUrl,
-                          "authorID": roomInfo.roomInfo!.uid.toString(),
-                          "source": "直播",
-                          "desc": roomInfo.roomInfo!.title!,
-                          "author": roomInfo.anchorInfo!.baseInfo!.uname,
-                        },
-                      );
-                    } catch (e) {
-                      SmartDialog.showToast(e.toString());
-                    }
-                  },
-                  child: const Row(
-                    spacing: 10,
-                    mainAxisSize: .min,
-                    children: [
-                      Icon(Icons.forward_to_inbox, size: 19),
-                      Text('分享至消息'),
-                    ],
-                  ),
-                ),
-            ];
-          },
-        ),
+        if (!isTelevision)
+          PopupMenuButton(
+            icon: const Icon(Icons.more_vert, size: 20),
+            itemBuilder: (_) => _roomMenuItems(),
+          ),
       ],
     );
+  }
+
+  void _openTvMenu(BuildContext context) {
+    final player = plPlayerController.videoPlayerController;
+    final playback =
+        liveController.isLoaded.value &&
+            plPlayerController.isLive &&
+            player != null
+        ? livePlaybackMenuItems(context, liveController, player)
+        : const <PopupMenuEntry>[];
+    showMenu(
+      context: context,
+      requestFocus: true,
+      position: RelativeRect.fromLTRB(
+        MediaQuery.sizeOf(context).width,
+        0,
+        0,
+        0,
+      ),
+      items: [
+        ...playback,
+        if (playback.isNotEmpty) const PopupMenuDivider(),
+        ..._roomMenuItems(autofocus: playback.isEmpty),
+      ],
+    );
+  }
+
+  List<PopupMenuEntry> _roomMenuItems({bool autofocus = false}) {
+    final liveUrl = 'https://live.bilibili.com/${liveController.roomId}';
+    final showFans = kDebugMode || liveController.isMainLogin;
+    Widget label(IconData icon, String text, {bool first = false}) {
+      final row = Row(
+        spacing: 10,
+        mainAxisSize: .min,
+        children: [Icon(icon, size: 19), Text(text)],
+      );
+      return autofocus && first ? tvMenuAutofocus(row) : row;
+    }
+
+    return [
+      if (showFans)
+        PopupMenuItem(
+          onTap: () => Get.key.currentState!.push(
+            PublishRoute(
+              transitionDuration: const Duration(milliseconds: 120),
+              transitionBuilder: (_, animation, _, child) =>
+                  FadeTransition(opacity: animation, child: child),
+              pageBuilder: (_, _, _) => SafeArea(
+                child: Align(
+                  heightFactor: 1.0,
+                  alignment: .bottomCenter,
+                  child: ConstrainedBox(
+                    constraints: const .new(maxWidth: 600),
+                    child: WebviewPage(
+                      url: liveController.fansPanelUrl,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          child: label(Icons.favorite_border, '粉丝团', first: true),
+        ),
+      PopupMenuItem(
+        onTap: () => Utils.copyText(liveUrl),
+        child: label(Icons.copy, '复制链接', first: !showFans),
+      ),
+      if (PlatformUtils.isMobile)
+        PopupMenuItem(
+          onTap: () => ShareUtils.shareText(liveUrl),
+          child: label(Icons.share, '分享直播间'),
+        ),
+      PopupMenuItem(
+        onTap: () => PageUtils.inAppWebview(liveUrl, off: true),
+        child: label(Icons.open_in_browser, '浏览器打开'),
+      ),
+      if (liveController.roomInfoH5.value != null)
+        PopupMenuItem(
+          onTap: () {
+            try {
+              RoomInfoH5Data roomInfo = liveController.roomInfoH5.value!;
+              PageUtils.pmShare(
+                context,
+                content: {
+                  "cover": roomInfo.roomInfo!.cover!,
+                  "sourceID": liveController.roomId.toString(),
+                  "title": roomInfo.roomInfo!.title!,
+                  "url": liveUrl,
+                  "authorID": roomInfo.roomInfo!.uid.toString(),
+                  "source": "直播",
+                  "desc": roomInfo.roomInfo!.title!,
+                  "author": roomInfo.anchorInfo!.baseInfo!.uname,
+                },
+              );
+            } catch (e) {
+              SmartDialog.showToast(e.toString());
+            }
+          },
+          child: label(Icons.forward_to_inbox, '分享至消息'),
+        ),
+    ];
   }
 
   Widget _buildBodyH(bool isFullScreen) {

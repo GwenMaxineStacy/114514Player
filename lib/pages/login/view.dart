@@ -30,6 +30,15 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
+  final _firstFields = [FocusNode(), FocusNode(), null, FocusNode()];
+
+  @override
+  void dispose() {
+    for (final field in _firstFields) {
+      field?.dispose();
+    }
+    super.dispose();
+  }
   final LoginPageController _loginPageCtr = Get.put(LoginPageController());
   // 二维码生成时间
   bool showPassword = false;
@@ -208,6 +217,7 @@ class _LoginPageState extends State<LoginPage> {
           child: TextField(
             minLines: 1,
             maxLines: isTelevision ? 1 : 10,
+            focusNode: _firstFields[3],
             controller: _loginPageCtr.cookieTextController,
             inputFormatters: [FilteringTextInputFormatter.deny(RegExp(r"\s"))],
             decoration: InputDecoration(
@@ -243,6 +253,7 @@ class _LoginPageState extends State<LoginPage> {
               spacing: 10,
               children: [
                 TextField(
+                  focusNode: _firstFields[0],
                   controller: _loginPageCtr.usernameTextController,
                   autofillHints: const [
                     AutofillHints.telephoneNumber,
@@ -446,6 +457,7 @@ class _LoginPageState extends State<LoginPage> {
                 const SizedBox(width: 6),
                 Expanded(
                   child: TextField(
+                    focusNode: _firstFields[1],
                     controller: _loginPageCtr.telTextController,
                     keyboardType: TextInputType.number,
                     inputFormatters: <TextInputFormatter>[
@@ -541,7 +553,7 @@ class _LoginPageState extends State<LoginPage> {
         title: Row(
           children: [
             const Text('登录'),
-            if (!isPortrait)
+            if (!isPortrait && !isTelevision)
               Expanded(
                 child: Align(
                   alignment: Alignment.centerRight,
@@ -584,9 +596,10 @@ class _LoginPageState extends State<LoginPage> {
           ],
         ),
       ),
-      body: Column(
+      body: PageTabs(
+        firstField: (index) => _firstFields[index],
         children: [
-          if (isPortrait)
+          if (isPortrait || isTelevision)
             TabBar(
               tabs: const [
                 Tab(icon: Icon(Icons.password), text: '密码'),

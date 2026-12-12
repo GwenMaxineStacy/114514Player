@@ -11,6 +11,7 @@ import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
     show tabBarScrollPhysics;
 import 'package:PiliPlus/common/widgets/sliver/sliver_to_box_adapter.dart';
+import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/models/common/dynamic/article_type.dart';
 import 'package:PiliPlus/models/common/image_preview_type.dart';
 import 'package:PiliPlus/models/dynamics/article_content_model.dart' show Pic;
@@ -23,6 +24,7 @@ import 'package:PiliPlus/common/widgets/sliver/sliver_reverse.dart';
 import 'package:PiliPlus/pages/article/widgets/sliver_to_box_adapter.dart';
 import 'package:PiliPlus/pages/common/dyn/common_dyn_page.dart';
 import 'package:PiliPlus/pages/dynamics_repost/view.dart';
+import 'package:PiliPlus/pages/member/widget/tv_page_columns.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
@@ -35,8 +37,10 @@ import 'package:PiliPlus/utils/num_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/reply_scheme_helper.dart';
 import 'package:PiliPlus/utils/share_utils.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:cached_network_image_ce/cached_network_image.dart';
+import 'package:flutter/services.dart' show KeyUpEvent;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:get/get.dart';
@@ -84,6 +88,10 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
 
   UniqueKey? _centerKey;
   bool get reverse => _centerKey != null;
+  String get _articleUrl =>
+      controller.type == .read && !controller.isLoaded.value
+      ? 'https://www.bilibili.com/read/cv${controller.id}'
+      : controller.url;
 
   @override
   void initState() {
@@ -100,12 +108,42 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
 
   @override
   Widget build(BuildContext context) {
+    if (isTelevision) {
+      final bar = _buildAppBar();
+      return TvContextMenu(
+        openMenu: () => showTvPageMenu(context, _menuItems(context)),
+        child: TvPageColumns(
+          width: 146,
+          actions: [
+            const BackButton(),
+            ?bar.title,
+            ...?bar.actions,
+            Obx(() {
+              if (!controller.isLoaded.value) return const SizedBox.shrink();
+              final count = max(0, controller.count.value);
+              return TextButton.icon(
+                onPressed: controller.queryBySort,
+                icon: const Icon(Icons.sort, size: 16),
+                label: Text(
+                  '${NumUtils.numFormat(count)}条回复\n${controller.sortType.value.descShort}',
+                  textAlign: .center,
+                ),
+              );
+            }),
+            _buildBottom(),
+          ],
+          body: LayoutBuilder(
+            builder: (context, constraints) => _buildPage(constraints.maxWidth),
+          ),
+        ),
+      );
+    }
     return fabAnimWrapper(
       child: SimpleScaffold(
         appBar: _buildAppBar(),
         body: Padding(
           padding: .only(left: padding.left, right: padding.right),
-          child: _buildPage(),
+          child: _buildPage(maxWidth - padding.horizontal),
         ),
         fab: SlideTransition(
           position: fabAnimation,
@@ -115,44 +153,100 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
     );
   }
 
-  Widget _buildPage() {
-    double padding = max(maxWidth / 2 - Grid.smallCardWidth, 0);
+  Widget _readingPane({required Widget child, bool replies = false}) {
+    if (!isTelevision) return child;
+    final scroll = replies
+        ? controller.scrollController
+        : PrimaryScrollController.of(context);
+    return Focus(
+      onKeyEvent: (pane, event) {
+        final key = event.logicalKey;
+        if (key != .arrowUp && key != .arrowDown) return .ignored;
+        if (event is KeyUpEvent || !scroll.hasClients) return .handled;
+        final down = key == .arrowDown;
+        final bounds = pane.rect;
+        final current = primaryFocus;
+        final origin = current == pane || current == null
+            ? (down ? bounds.top : bounds.bottom)
+            : current.rect.center.dy;
+        FocusNode? next;
+        var distance = double.infinity;
+        for (final node in pane.traversalDescendants) {
+          if (node is FocusScopeNode || node == current) continue;
+          final rect = node.rect;
+          if (!bounds.overlaps(rect) || rect.height >= bounds.height) continue;
+          final delta = (rect.center.dy - origin) * (down ? 1 : -1);
+          if (delta > 0 && delta < distance) {
+            distance = delta;
+            next = node;
+          }
+        }
+        if (next != null) {
+          FocusTraversalPolicy.defaultTraversalRequestFocusCallback(
+            next,
+            alignmentPolicy: down ? .keepVisibleAtEnd : .keepVisibleAtStart,
+          );
+        } else {
+          final position = scroll.position;
+          final step = position.viewportDimension * (down ? 0.75 : -0.75);
+          final target = (position.pixels + step).clamp(
+            position.minScrollExtent,
+            position.maxScrollExtent,
+          );
+          if (target != position.pixels) {
+            pane.requestFocus();
+            position.jumpTo(target);
+          }
+        }
+        return .handled;
+      },
+      child: child,
+    );
+  }
+
+  Widget _buildPage(double availableWidth) {
+    final width = isTelevision ? availableWidth : maxWidth;
+    double padding = max(width / 2 - Grid.smallCardWidth, 0);
     if (isPortrait) {
-      return Padding(
-        padding: .symmetric(horizontal: padding),
-        child: SelectionArea(
-          child: CustomScrollView(
-            primary: true,
-            key: _centerKey,
-            center: _centerKey,
-            physics: const AlwaysScrollableScrollPhysics(),
-            slivers: [
-              _buildContent(
-                maxWidth - this.padding.horizontal - 2 * padding - 24,
-              ),
-              SelectionContainer.disabled(
-                child: SliverToBoxAdapter(
-                  child: Divider(
-                    thickness: 8,
-                    color: theme.dividerColor.withValues(alpha: 0.05),
+      return _readingPane(
+        child: Padding(
+          padding: .symmetric(horizontal: padding),
+          child: SelectionArea(
+            child: CustomScrollView(
+              primary: true,
+              key: _centerKey,
+              center: _centerKey,
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                _buildContent(
+                  availableWidth - 2 * padding - 24,
+                ),
+                SelectionContainer.disabled(
+                  child: SliverToBoxAdapter(
+                    child: Divider(
+                      thickness: 8,
+                      color: theme.dividerColor.withValues(alpha: 0.05),
+                    ),
                   ),
                 ),
-              ),
-              SelectionContainer.disabled(
-                key: _centerKey,
-                child: buildReplyHeader(),
-              ),
-              SelectionContainer.disabled(
-                child: Obx(() => replyList(controller.loadingState.value)),
-              ),
-            ],
+                SelectionContainer.disabled(
+                  key: _centerKey,
+                  child: isTelevision
+                      ? const SliverToBoxAdapter()
+                      : buildReplyHeader(),
+                ),
+                SelectionContainer.disabled(
+                  child: Obx(() => replyList(controller.loadingState.value)),
+                ),
+              ],
+            ),
           ),
         ),
       );
     }
 
     _centerKey = null;
-    padding = padding / 4;
+    padding = isTelevision ? 0 : padding / 4;
     final flex = controller.ratio[0].toInt();
     final flex1 = controller.ratio[1].toInt();
     return Row(
@@ -160,25 +254,23 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
       children: [
         Expanded(
           flex: flex,
-          child: SelectionArea(
-            child: CustomScrollView(
-              primary: true,
-              physics: const AlwaysScrollableScrollPhysics(),
-              slivers: [
-                SliverPadding(
-                  padding: .only(
-                    left: padding,
-                    bottom: this.padding.bottom + 100,
+          child: _readingPane(
+            child: SelectionArea(
+              child: CustomScrollView(
+                primary: true,
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  SliverPadding(
+                    padding: .only(
+                      left: padding,
+                      bottom: isTelevision ? 0 : this.padding.bottom + 100,
+                    ),
+                    sliver: _buildContent(
+                      availableWidth * flex / (flex + flex1) - padding - 32,
+                    ),
                   ),
-                  sliver: _buildContent(
-                    (maxWidth - this.padding.horizontal) *
-                            flex /
-                            (flex + flex1) -
-                        padding -
-                        32,
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -190,15 +282,21 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
           flex: flex1,
           child: Padding(
             padding: .only(right: padding),
-            child: MiniScaffold(
-              body: refreshIndicator(
-                onRefresh: controller.onRefresh,
-                child: CustomScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  slivers: [
-                    buildReplyHeader(),
-                    Obx(() => replyList(controller.loadingState.value)),
-                  ],
+            child: _readingPane(
+              replies: true,
+              child: MiniScaffold(
+                body: refreshIndicator(
+                  onRefresh: controller.onRefresh,
+                  child: CustomScrollView(
+                    controller: isTelevision
+                        ? controller.scrollController
+                        : null,
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    slivers: [
+                      if (!isTelevision) buildReplyHeader(),
+                      Obx(() => replyList(controller.loadingState.value)),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -354,10 +452,14 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
     );
   }
 
-  PreferredSizeWidget _buildAppBar() => AppBar(
+  AppBar _buildAppBar() => AppBar(
     title: Obx(() {
       if (controller.isLoaded.value && controller.showTitle.value) {
-        return Text(controller.summary.title!);
+        return Text(
+          controller.summary.title!,
+          maxLines: isTelevision ? 3 : null,
+          overflow: isTelevision ? .ellipsis : null,
+        );
       }
       return const SizedBox.shrink();
     }),
@@ -365,83 +467,89 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
       const SizedBox(width: 4),
       if (!isPortrait) ratioWidget(maxWidth),
       IconButton(
+        autofocus: isTelevision,
         tooltip: '浏览器打开',
-        onPressed: () => PageUtils.inAppWebview(controller.url),
+        onPressed: () => PageUtils.inAppWebview(_articleUrl),
         icon: const Icon(Icons.open_in_browser_outlined, size: 19),
       ),
-      PopupMenuButton(
-        icon: const Icon(Icons.more_vert, size: 19),
-        itemBuilder: (BuildContext context) => <PopupMenuEntry>[
-          PopupMenuItem(
-            onTap: () => ShareUtils.shareText(controller.url),
-            child: const Row(
-              spacing: 10,
-              mainAxisSize: .min,
-              children: [
-                Icon(Icons.share_outlined, size: 19),
-                Text('分享'),
-              ],
-            ),
-          ),
-          PopupMenuItem(
-            onTap: () => Utils.copyText(controller.url),
-            child: const Row(
-              spacing: 10,
-              mainAxisSize: .min,
-              children: [
-                Icon(Icons.copy_rounded, size: 19),
-                Text('复制链接'),
-              ],
-            ),
-          ),
-          if (controller.commentType == 12 &&
-              controller.stats.value != null &&
-              controller.opusData?.modules.moduleBlocked == null)
-            PopupMenuItem(
-              onTap: () async {
-                final summary = controller.summary;
-                try {
-                  if (summary.cover == null) {
-                    if (!await controller.getArticleInfo(true)) {
-                      return;
-                    }
-                  }
-                  if (mounted) {
-                    PageUtils.pmShare(
-                      this.context,
-                      content: {
-                        "id": controller.commentId,
-                        "title": "- 哔哩哔哩专栏",
-                        "headline": summary.title!, // throw
-                        "source": 6,
-                        "thumb": summary.cover!,
-                        "author": summary.author!.name,
-                        "author_id": summary.author!.mid.toString(),
-                      },
-                    );
-                  }
-                } catch (e) {
-                  SmartDialog.showToast(e.toString());
-                }
-              },
-              child: const Row(
-                spacing: 10,
-                mainAxisSize: .min,
-                children: [
-                  Icon(Icons.forward_to_inbox, size: 19),
-                  Text('分享至消息'),
-                ],
-              ),
-            ),
-        ],
-      ),
+      if (!isTelevision)
+        PopupMenuButton(
+          icon: const Icon(Icons.more_vert, size: 19),
+          itemBuilder: _menuItems,
+        ),
       const SizedBox(width: 6),
     ],
   );
 
+  List<PopupMenuEntry> _menuItems(BuildContext context) => [
+    PopupMenuItem(
+      onTap: () => ShareUtils.shareText(_articleUrl),
+      child: tvMenuAutofocus(
+        const Row(
+          spacing: 10,
+          mainAxisSize: .min,
+          children: [
+            Icon(Icons.share_outlined, size: 19),
+            Text('分享'),
+          ],
+        ),
+      ),
+    ),
+    PopupMenuItem(
+      onTap: () => Utils.copyText(_articleUrl),
+      child: const Row(
+        spacing: 10,
+        mainAxisSize: .min,
+        children: [
+          Icon(Icons.copy_rounded, size: 19),
+          Text('复制链接'),
+        ],
+      ),
+    ),
+    if (controller.stats.value != null &&
+        controller.commentType == 12 &&
+        controller.opusData?.modules.moduleBlocked == null)
+      PopupMenuItem(
+        onTap: () async {
+          final summary = controller.summary;
+          try {
+            if (summary.cover == null) {
+              if (!await controller.getArticleInfo(true)) {
+                return;
+              }
+            }
+            if (mounted) {
+              PageUtils.pmShare(
+                this.context,
+                content: {
+                  "id": controller.commentId,
+                  "title": "- 哔哩哔哩专栏",
+                  "headline": summary.title!, // throw
+                  "source": 6,
+                  "thumb": summary.cover!,
+                  "author": summary.author!.name,
+                  "author_id": summary.author!.mid.toString(),
+                },
+              );
+            }
+          } catch (e) {
+            SmartDialog.showToast(e.toString());
+          }
+        },
+        child: const Row(
+          spacing: 10,
+          mainAxisSize: .min,
+          children: [
+            Icon(Icons.forward_to_inbox, size: 19),
+            Text('分享至消息'),
+          ],
+        ),
+      ),
+  ];
+
   Widget _buildBottom() {
     if (!controller.showDynActionBar) {
-      return fabButton;
+      return isTelevision ? Center(child: replyButton) : fabButton;
     }
 
     late final primary = theme.colorScheme.primary;
@@ -453,22 +561,28 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
     );
 
     return Padding(
-      padding: .only(left: padding.left, right: padding.right),
+      padding: isTelevision
+          ? .zero
+          : .only(left: padding.left, right: padding.right),
       child: Obx(() {
         final stats = controller.stats.value;
 
-        final fab = Padding(
-          padding: .only(
-            right: kFloatingActionButtonMargin,
-            bottom:
-                kFloatingActionButtonMargin +
-                (stats != null ? 0 : padding.bottom),
-          ),
-          child: replyButton,
-        );
+        final fab = isTelevision
+            ? Center(child: replyButton)
+            : Padding(
+                padding: .only(
+                  right: kFloatingActionButtonMargin,
+                  bottom:
+                      kFloatingActionButtonMargin +
+                      (stats != null ? 0 : padding.bottom),
+                ),
+                child: replyButton,
+              );
 
         if (stats == null) {
-          return Align(alignment: .bottomRight, child: fab);
+          return isTelevision
+              ? fab
+              : Align(alignment: .bottomRight, child: fab);
         }
 
         Widget textIconButton({
@@ -498,7 +612,7 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
 
         return Column(
           mainAxisSize: .min,
-          crossAxisAlignment: .end,
+          crossAxisAlignment: isTelevision ? .stretch : .end,
           children: [
             fab,
             Container(
@@ -510,10 +624,13 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
                   ),
                 ),
               ),
-              padding: .only(bottom: padding.bottom),
-              child: Row(
+              padding: isTelevision ? .zero : .only(bottom: padding.bottom),
+              child: Flex(
+                direction: isTelevision ? Axis.vertical : Axis.horizontal,
+                mainAxisSize: isTelevision ? .min : .max,
                 children: [
                   Expanded(
+                    flex: isTelevision ? 0 : 1,
                     child: Builder(
                       builder: (btnContext) {
                         final forward = stats.forward;
@@ -571,6 +688,7 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
                   //   ),
                   // ),
                   Expanded(
+                    flex: isTelevision ? 0 : 1,
                     child: textIconButton(
                       icon: FontAwesomeIcons.star,
                       activatedIcon: FontAwesomeIcons.solidStar,
@@ -580,6 +698,7 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
                     ),
                   ),
                   Expanded(
+                    flex: isTelevision ? 0 : 1,
                     child: textIconButton(
                       icon: FontAwesomeIcons.comment,
                       text: '评论',
@@ -588,6 +707,7 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
                     ),
                   ),
                   Expanded(
+                    flex: isTelevision ? 0 : 1,
                     child: textIconButton(
                       icon: FontAwesomeIcons.thumbsUp,
                       activatedIcon: FontAwesomeIcons.solidThumbsUp,
@@ -744,7 +864,12 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
   }
 
   void _jumpToComment() {
-    if (!isPortrait) return;
+    if (!isPortrait) {
+      if (isTelevision && controller.scrollController.hasClients) {
+        controller.scrollController.jumpToTop();
+      }
+      return;
+    }
     if (_centerKey == null) {
       _centerKey = UniqueKey();
       setState(() {});

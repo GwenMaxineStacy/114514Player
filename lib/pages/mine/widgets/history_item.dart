@@ -1,6 +1,6 @@
-import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/models_new/history/list.dart';
 import 'package:PiliPlus/pages/history/widgets/item.dart' show onPushHistory;
+import 'package:PiliPlus/pages/mine/widgets/mine_cover.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -26,11 +26,7 @@ class MineHistoryItem extends StatelessWidget {
           Stack(
             clipBehavior: .none,
             children: [
-              NetworkImgLayer(
-                src: item.cover,
-                width: 180,
-                height: 110,
-              ),
+              MineCover(src: item.cover),
               if (hasDuration)
                 ...item.progressIndicator(ColorScheme.of(context)),
               ?item.label,

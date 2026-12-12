@@ -4,6 +4,7 @@ import 'package:PiliPlus/models/common/search/user_search_type.dart';
 import 'package:PiliPlus/models/search/result.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
 import 'package:PiliPlus/pages/search_panel/controller.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -53,6 +54,7 @@ class SearchUserController
                   (e) {
                     final isCurr = e == userOrderType!.value;
                     return SearchText(
+                      autofocus: isTelevision && isCurr,
                       text: e.label,
                       onTap: (_) {
                         userOrderType!.value = e;

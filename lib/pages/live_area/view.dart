@@ -82,7 +82,7 @@ class _LiveAreaPageState extends State<LiveAreaPage> {
       Loading() => const SizedBox.shrink(),
       Success(:final response) =>
         response != null && response.isNotEmpty
-            ? Column(
+            ? PageTabs(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   TabBar(

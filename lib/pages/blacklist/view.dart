@@ -73,7 +73,7 @@ class _BlackListPageState extends State<BlackListPage>
   Widget build(BuildContext context) {
     return SimpleScaffold(
       appBar: AppBar(title: const Text('黑名单管理')),
-      body: Column(
+      body: PageTabs(
         children: [
           TabBar(
             controller: _tabController,

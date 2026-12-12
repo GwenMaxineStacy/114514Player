@@ -57,6 +57,53 @@ void main() {
   GStorage.setting = Settings();
   Accounts.account = LocalAccounts();
   tearDown(Get.reset);
+  testWidgets('remote leaves a multiline field only at the outer lines', (
+    tester,
+  ) async {
+    final controller = TextEditingController(text: 'first\nmiddle\nlast');
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      TvFocusOutline(
+        child: MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                TextButton(onPressed: () {}, child: const Text('above')),
+                TextField(
+                  autofocus: true,
+                  controller: controller,
+                  maxLines: null,
+                ),
+                TextButton(onPressed: () {}, child: const Text('below')),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final field = tester
+        .widget<EditableText>(find.byType(EditableText))
+        .focusNode;
+    for (final direction in [up, down]) {
+      if (direction == down) await tester.sendKeyEvent(down);
+      await tester.pumpAndSettle();
+      controller.selection = const TextSelection.collapsed(offset: 8);
+      await tester.pump();
+      await tester.sendKeyEvent(direction);
+      await tester.pumpAndSettle();
+      expect(field.hasFocus, isTrue);
+      expect(controller.selection.extentOffset, direction == up ? 2 : 15);
+      await tester.sendKeyEvent(direction);
+      await tester.pumpAndSettle();
+      final label = direction == up ? 'above' : 'below';
+      expect(
+        Focus.of(tester.element(find.text(label))).hasFocus,
+        isTrue,
+        reason: '$label $primaryFocus ${controller.selection}',
+      );
+    }
+  });
   testWidgets('account picker lets the remote reach confirmation', (
     tester,
   ) async {
@@ -123,19 +170,20 @@ void main() {
         isTrue,
       );
       final refreshes = controller.refreshes;
+      await press([ok, menu, left]);
+      const labels = ['密码', '短信', '扫码', 'Cookie'];
+      final current = labels.indexWhere(
+        (label) => Focus.of(tester.element(find.text(label).first)).hasFocus,
+      );
+      expect(current, greaterThanOrEqualTo(0));
       await press([
+        for (var index = 0; index < (tab - current).abs(); index++)
+          tab < current ? up : down,
         ok,
-        menu,
         right,
-        left,
-        up,
-        for (var index = 0; index < tab; index++) right,
-        ok,
-        down,
       ]);
       expect(controller.refreshes, refreshes + 1);
       expect(controller.tabController.index, tab);
-      if (tab == 3) await press([left]);
       final field = switch (tab) {
         0 => controller.usernameTextController,
         1 => controller.telTextController,

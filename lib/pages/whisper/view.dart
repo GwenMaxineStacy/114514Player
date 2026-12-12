@@ -1,16 +1,11 @@
-import 'package:PiliPlus/common/skeleton/whisper_item.dart';
-import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
-import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
-import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
-import 'package:PiliPlus/grpc/bilibili/app/im/v1.pb.dart';
-import 'package:PiliPlus/http/loading_state.dart';
-import 'package:PiliPlus/pages/tv_page_controls.dart';
+import 'package:PiliPlus/grpc/bilibili/app/im/v1.pb.dart' show ThreeDotItem;
 import 'package:PiliPlus/pages/whisper/controller.dart';
-import 'package:PiliPlus/pages/whisper/widgets/item.dart';
+import 'package:PiliPlus/pages/whisper/widgets/session_list.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/extension/three_dot_ext.dart';
 import 'package:PiliPlus/utils/theme_utils.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,20 +23,66 @@ class _WhisperPageState extends State<WhisperPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final padding = MediaQuery.viewPaddingOf(context);
+    void openFans() => Get.toNamed(
+      '/webview',
+      parameters: {
+        'url':
+            'https://www.bilibili.com/h5/follow/newFans?navhide=1&${ThemeUtils.themeUrl(theme.isDark)}',
+      },
+    );
+    if (isTelevision) {
+      return WhisperSessionList(
+        controller: _controller,
+        menu: _controller.threeDotItems,
+        title: '消息',
+        actions: [
+          for (final (index, item) in _controller.msgFeedTopItems.indexed)
+            TextButton.icon(
+              onPressed: () => _openEntry(index),
+              icon: Obx(() {
+                final count = _controller.unreadCounts[index];
+                return Badge.count(
+                  count: count,
+                  isLabelVisible: count > 0,
+                  child: Icon(item.icon),
+                );
+              }),
+              label: Text(item.name),
+            ),
+          TextButton.icon(
+            onPressed: openFans,
+            icon: const Icon(Icons.account_circle_outlined),
+            label: const Text('新增粉丝'),
+          ),
+          Obx(
+            () => Column(
+              crossAxisAlignment: .stretch,
+              spacing: 4,
+              children: [
+                for (final item
+                    in _controller.outsideItem.value ?? const <ThreeDotItem>[])
+                  TextButton.icon(
+                    onPressed: () => item.type.action(
+                      context: context,
+                      controller: _controller,
+                      item: item,
+                    ),
+                    icon: item.type.icon,
+                    label: Text(item.title),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
     return SimpleScaffold(
       appBar: AppBar(
         title: const Text('消息'),
         actions: [
           IconButton(
             tooltip: '新增粉丝',
-            onPressed: () => Get.toNamed(
-              '/webview',
-              parameters: {
-                'url':
-                    'https://www.bilibili.com/h5/follow/newFans?navhide=1&${ThemeUtils.themeUrl(theme.isDark)}',
-              },
-            ),
+            onPressed: openFans,
             icon: const Icon(Icons.account_circle_outlined),
           ),
           Obx(() {
@@ -94,66 +135,23 @@ class _WhisperPageState extends State<WhisperPage> {
           const SizedBox(width: 5),
         ],
       ),
-      body: refreshIndicator(
-        onRefresh: _controller.onRefresh,
-        child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            _buildTopItems(theme, padding),
-            SliverPadding(
-              padding: EdgeInsets.only(bottom: padding.bottom + 100),
-              sliver: Obx(() => _buildBody(_controller.loadingState.value)),
-            ),
-          ],
-        ),
+      body: WhisperSessionList(
+        controller: _controller,
+        menu: _controller.threeDotItems,
+        title: '消息',
+        header: _buildTopItems(theme, MediaQuery.viewPaddingOf(context)),
       ),
     );
   }
 
-  Widget _buildBody(LoadingState<List<Session>?> loadingState) {
-    switch (loadingState) {
-      case Loading():
-        return const SliverPrototypeExtentList(
-          prototypeItem: WhisperItemSkeleton(),
-          delegate: SliverSingleChildDelegate(
-            count: 12,
-            child: WhisperItemSkeleton(),
-          ),
-        );
-      case Success(:final response):
-        if (response != null && response.isNotEmpty) {
-          final divider = Divider(
-            indent: 72,
-            endIndent: 20,
-            height: 0,
-            color: Colors.grey.withValues(alpha: 0.1),
-          );
-          return SliverList.separated(
-            itemCount: response.length,
-            itemBuilder: (context, index) {
-              if (index == response.length - 1) {
-                _controller.onLoadMore();
-              }
-              final item = response[index];
-              return WhisperSessionItem(
-                item: item,
-                onSetTop: (isTop, id) =>
-                    _controller.onSetTop(item, index, isTop, id),
-                onSetMute: (isMuted, talkerUid) =>
-                    _controller.onSetMute(item, isMuted, talkerUid),
-                onRemove: (talkerId) => _controller.onRemove(index, talkerId),
-              );
-            },
-            separatorBuilder: (context, index) => divider,
-          );
-        }
-        return HttpError(onReload: _controller.onReload);
-      case Error(:final errMsg):
-        return HttpError(
-          errMsg: errMsg,
-          onReload: _controller.onReload,
-        );
+  void _openEntry(int index) {
+    final item = _controller.msgFeedTopItems[index];
+    if (!item.enabled) {
+      SmartDialog.showToast('已禁用');
+      return;
     }
+    _controller.unreadCounts[index] = 0;
+    Get.toNamed(item.route);
   }
 
   Widget _buildTopItems(ThemeData theme, EdgeInsets padding) {
@@ -204,15 +202,8 @@ class _WhisperPageState extends State<WhisperPage> {
                   ],
                 ),
               ),
-              onTap: () {
-                if (!item.enabled) {
-                  SmartDialog.showToast('已禁用');
-                  return;
-                }
-                _controller.unreadCounts[index] = 0;
-                Get.toNamed(item.route);
-              },
-            ).withRemoteFocus();
+              onTap: () => _openEntry(index),
+            );
           }),
         ),
       ),

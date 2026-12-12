@@ -75,6 +75,7 @@ class _DownloadingPageState extends State<DownloadingPage>
                         final entry = _waitDownloadQueue[index];
                         final isCurr = entry.cid == _downloadService.curCid;
                         return DetailItem(
+                          autofocus: index == 0,
                           entry: entry,
                           downloadService: _downloadService,
                           showTitle: true,

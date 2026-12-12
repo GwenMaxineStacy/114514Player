@@ -4,9 +4,11 @@ import 'dart:io' show Platform;
 import 'package:PiliPlus/common/widgets/route_aware_mixin.dart'
     show routeObserver;
 import 'package:PiliPlus/common/widgets/selection_text.dart';
+import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/http/browser_ua.dart';
 import 'package:PiliPlus/main.dart' show webViewEnvironment;
 import 'package:PiliPlus/models/common/webview_menu_type.dart';
+import 'package:PiliPlus/pages/member/widget/tv_page_columns.dart';
 import 'package:PiliPlus/pages/webview/tv_webview_controls.dart';
 import 'package:PiliPlus/plugin/linux_webview.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
@@ -98,32 +100,32 @@ class _WebviewPageState extends State<WebviewPage> with RouteAware {
     super.didPop();
   }
 
-  List<Widget> get _actions {
-    return [
-      PopupMenuButton<WebviewMenuItem>(
-        onSelected: _handleMenuItem,
-        itemBuilder: (context) => <PopupMenuEntry<WebviewMenuItem>>[
-          ...WebviewMenuItem.values
-              .take(WebviewMenuItem.values.length - 1)
-              .map(
-                (item) => PopupMenuItem(
-                  value: item,
-                  child: Text(item.title),
-                ),
-              ),
-          const PopupMenuDivider(),
-          PopupMenuItem(
-            value: WebviewMenuItem.goBack,
-            child: Text(
-              WebviewMenuItem.goBack.title,
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.error,
-              ),
-            ),
+  List<PopupMenuEntry<WebviewMenuItem>> _menuItems(BuildContext context) => [
+    ...WebviewMenuItem.values
+        .take(WebviewMenuItem.values.length - 1)
+        .map(
+          (item) => PopupMenuItem(
+            value: item,
+            child: item == WebviewMenuItem.refresh
+                ? tvMenuAutofocus(Text(item.title))
+                : Text(item.title),
           ),
-        ],
+        ),
+    const PopupMenuDivider(),
+    PopupMenuItem(
+      value: WebviewMenuItem.goBack,
+      child: Text(
+        WebviewMenuItem.goBack.title,
+        style: TextStyle(
+          color: Theme.of(context).colorScheme.error,
+        ),
       ),
-    ];
+    ),
+  ];
+
+  Future<void> _openMenu() async {
+    final item = await showTvPageMenu(context, _menuItems(context));
+    if (mounted && !_isPop && item != null) await _handleMenuItem(item);
   }
 
   List<Widget> get _linuxActions => [
@@ -338,8 +340,40 @@ document.addEventListener('click', function(e) {
     );
   }
 
-  Widget _webviewBody({required Widget child}) => SafeArea(
-    child: isTelevision ? ExcludeFocusTraversal(child: child) : child,
+  Widget _webviewBody({required Widget child}) {
+    if (!isTelevision) return SafeArea(child: child);
+    return TvWebviewControls(
+      controller: () => _webViewController,
+      header: widget.url == null ? _appBar() : null,
+      body: ExcludeFocusTraversal(child: child),
+    );
+  }
+
+  AppBar _appBar() => AppBar(
+    primary: !isTelevision,
+    title: Obx(
+      () => Text(
+        _title.value.isNotEmpty ? _title.value : _currentUrl,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    ),
+    bottom: PreferredSize(
+      preferredSize: Size.zero,
+      child: Obx(
+        () => _progress.value < 1
+            ? LinearProgressIndicator(value: _progress.value)
+            : const SizedBox.shrink(),
+      ),
+    ),
+    actions: _isPop || isTelevision
+        ? null
+        : [
+            PopupMenuButton<WebviewMenuItem>(
+              onSelected: _handleMenuItem,
+              itemBuilder: _menuItems,
+            ),
+          ],
   );
 
   @override
@@ -347,33 +381,8 @@ document.addEventListener('click', function(e) {
     if (Platform.isLinux) {
       return _buildLinuxView(context);
     }
-    return Scaffold(
-      appBar: widget.url != null
-          ? null
-          : AppBar(
-              title: Obx(
-                () => Text(
-                  _title.value.isNotEmpty ? _title.value : _currentUrl,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              bottom: PreferredSize(
-                preferredSize: Size.zero,
-                child: Obx(
-                  () => _progress.value < 1
-                      ? LinearProgressIndicator(value: _progress.value)
-                      : const SizedBox.shrink(),
-                ),
-              ),
-              actions: _isPop ? null : _actions,
-            ),
-      bottomNavigationBar: isTelevision && !_isPop
-          ? TvWebviewControls(
-              controller: () => _webViewController,
-              hasAppBar: widget.url == null,
-            )
-          : null,
+    final page = Scaffold(
+      appBar: widget.url != null || isTelevision ? null : _appBar(),
       body: _isPop
           ? null
           : _webviewBody(
@@ -559,6 +568,8 @@ document.styleSheets[0].insertRule('#app__display-area > div.control-panel {disp
               ),
             ),
     );
+    if (!isTelevision || widget.url != null || _isPop) return page;
+    return TvContextMenu(openMenu: _openMenu, child: page);
   }
 }
 

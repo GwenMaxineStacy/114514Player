@@ -1,5 +1,6 @@
 import 'package:PiliPlus/models/common/video/cdn_type.dart';
 import 'package:PiliPlus/utils/video_utils.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -14,6 +15,22 @@ void main() {
   setUp(() {
     VideoUtils.cdnService = CDNService.akamai;
     VideoUtils.disableAudioCDN = false;
+  });
+
+  test('TV picks a signed direct mirror before peer and proxy sources', () {
+    final previous = isTelevision;
+    addTearDown(() => isTelevision = previous);
+    isTelevision = true;
+    VideoUtils.cdnService = CDNService.backupUrl;
+    for (final audio in [false, true]) {
+      expect(VideoUtils.getCdnUrl([mcdn], isAudio: audio), mcdn);
+      expect(VideoUtils.getCdnUrl([
+        mcdn,
+        'https://proxy-tf-all-ws.bilivideo.com/upgcxcode/01/video.m4s',
+        cosov.replaceFirst('os=cosovbv', 'os=mcdn'),
+        cosov,
+      ], isAudio: audio), cosov);
+    }
   });
 
   test('Akamai selects its signed backup without changing any bytes', () {

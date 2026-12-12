@@ -2,6 +2,7 @@ import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
+import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:material_ui/material_ui.dart' hide ListTile;
 
@@ -41,7 +42,16 @@ class _SetSwitchItemState extends State<SetSwitchItem> {
   late bool val;
 
   void _setVal() {
-    val = GStorage.setting.get(widget.setKey, defaultValue: widget.defaultVal);
+    val = switch (widget.setKey) {
+      SettingBoxKey.mergeDanmaku => Pref.mergeDanmaku,
+      SettingBoxKey.showDmChart => Pref.showDmChart,
+      SettingBoxKey.enableCommAntifraud => Pref.enableCommAntifraud,
+      SettingBoxKey.antiGoodsDyn => Pref.antiGoodsDyn,
+      SettingBoxKey.antiGoodsReply => Pref.antiGoodsReply,
+      SettingBoxKey.enableSponsorBlock => Pref.enableSponsorBlock,
+      SettingBoxKey.enableOnlineTotal => Pref.enableOnlineTotal,
+      _ => GStorage.setting.get(widget.setKey, defaultValue: widget.defaultVal),
+    };
   }
 
   @override

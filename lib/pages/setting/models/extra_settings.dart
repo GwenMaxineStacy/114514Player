@@ -29,6 +29,7 @@ import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:PiliPlus/utils/update.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:file_picker/file_picker.dart';
@@ -96,19 +97,21 @@ List<SettingsModel> get extraSettings => [
     setKey: SettingBoxKey.openInBrowser,
     defaultVal: false,
   ),
-  NormalModel(
-    title: '横向滑动阈值',
-    getSubtitle: () => '当前:「${Pref.touchSlopH}」，系统默认值: $deviceTouchSlop',
-    onTap: _showTouchSlopDialog,
-    leading: const Icon(Icons.pan_tool_alt_outlined),
-  ),
-  NormalModel(
-    title: '刷新指示器高度',
-    leading: const Icon(Icons.height),
-    getSubtitle: () =>
-        '当前指示器高度: ${Pref.refreshDisplacement}, 刷新滑动距离: $refreshDragExtent',
-    onTap: _showRefreshDialog,
-  ),
+  if (Pref.showMobileFeatures) ...[
+    NormalModel(
+      title: '横向滑动阈值',
+      getSubtitle: () => '当前:「${Pref.touchSlopH}」，系统默认值: $deviceTouchSlop',
+      onTap: _showTouchSlopDialog,
+      leading: const Icon(Icons.pan_tool_alt_outlined),
+    ),
+    NormalModel(
+      title: '刷新指示器高度',
+      leading: const Icon(Icons.height),
+      getSubtitle: () =>
+          '当前指示器高度: ${Pref.refreshDisplacement}, 刷新滑动距离: $refreshDragExtent',
+      onTap: _showRefreshDialog,
+    ),
+  ],
   const SwitchModel(
     title: '显示热门推荐',
     subtitle: '热门页面显示每周必看等推荐内容入口',
@@ -137,13 +140,14 @@ List<SettingsModel> get extraSettings => [
     defaultVal: true,
     onChanged: (value) => ImageModel.enableLivePhoto = value,
   ),
-  SwitchModel(
-    title: '侧滑关闭二级页面',
-    leading: const Icon(CustomIcons.touch_app_rotate_270),
-    setKey: SettingBoxKey.slideDismissReplyPage,
-    defaultVal: Platform.isIOS,
-    onChanged: (value) => CommonSlideMixin.slideDismissReplyPage = value,
-  ),
+  if (Pref.showMobileFeatures)
+    SwitchModel(
+      title: '侧滑关闭二级页面',
+      leading: const Icon(CustomIcons.touch_app_rotate_270),
+      setKey: SettingBoxKey.slideDismissReplyPage,
+      defaultVal: Platform.isIOS,
+      onChanged: (value) => CommonSlideMixin.slideDismissReplyPage = value,
+    ),
   const SwitchModel(
     title: '展示追番时间表',
     leading: Icon(MdiIcons.chartTimelineVariantShimmer),
@@ -159,23 +163,25 @@ List<SettingsModel> get extraSettings => [
     defaultVal: false,
     onChanged: (value) => ImageUtils.silentDownImg = value,
   ),
-  SwitchModel(
-    title: '长按/右键显示图片菜单',
-    leading: const Icon(Icons.menu),
-    setKey: SettingBoxKey.enableImgMenu,
-    defaultVal: false,
-    onChanged: (value) => ImageGridView.enableImgMenu = value,
-  ),
-  SwitchModel(
-    setKey: SettingBoxKey.feedBackEnable,
-    onChanged: (value) {
-      enableFeedback = value;
-      feedBack();
-    },
-    leading: const Icon(Icons.vibration_outlined),
-    title: '震动反馈',
-    subtitle: '请确定手机设置中已开启震动反馈',
-  ),
+  if (Pref.showMobileFeatures) ...[
+    SwitchModel(
+      title: '长按/右键显示图片菜单',
+      leading: const Icon(Icons.menu),
+      setKey: SettingBoxKey.enableImgMenu,
+      defaultVal: false,
+      onChanged: (value) => ImageGridView.enableImgMenu = value,
+    ),
+    SwitchModel(
+      setKey: SettingBoxKey.feedBackEnable,
+      onChanged: (value) {
+        enableFeedback = value;
+        feedBack();
+      },
+      leading: const Icon(Icons.vibration_outlined),
+      title: '震动反馈',
+      subtitle: '请确定手机设置中已开启震动反馈',
+    ),
+  ],
   const SwitchModel(
     title: '大家都在搜',
     subtitle: '是否展示「大家都在搜」',
@@ -271,7 +277,7 @@ List<SettingsModel> get extraSettings => [
     subtitle: '每次启动时检查是否需要更新',
     leading: const Icon(Icons.system_update_alt),
     setKey: SettingBoxKey.autoUpdate,
-    defaultVal: true,
+    defaultVal: !isTelevision,
     onChanged: (val) {
       if (val) {
         Update.checkUpdate(false);

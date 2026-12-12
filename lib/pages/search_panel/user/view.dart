@@ -46,6 +46,18 @@ class _SearchUserPanelState
   }
 
   @override
+  List<Widget> buildTvFilters() => [
+    const Divider(),
+    Obx(
+      () => tvFilterButton(
+        () => controller.onShowFilterDialog(context),
+        summary:
+            '${controller.userOrderType!.value.label} · ${controller.userType!.value.label}',
+      ),
+    ),
+  ];
+
+  @override
   Widget buildHeader() {
     return SliverFloatingHeaderWidget(
       backgroundColor: colorScheme.surface,

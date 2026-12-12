@@ -13,6 +13,9 @@ import 'package:PiliPlus/pages/setting/widgets/multi_select_dialog.dart';
 import 'package:PiliPlus/pages/webdav/view.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
+import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/storage_key.dart';
+import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/tv.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -135,7 +138,11 @@ class _SettingPageState extends State<SettingPage> {
                         showAppBar: false,
                       ),
                       .about => const AboutPage(showAppBar: false),
-                      _ => CommonSetting(settingType: _type, showAppBar: false),
+                      _ => CommonSetting(
+                        settingType: _type,
+                        key: ValueKey(Pref.showMobileFeatures),
+                        showAppBar: false,
+                      ),
                     },
                   ),
                 ],
@@ -183,6 +190,19 @@ class _SettingPageState extends State<SettingPage> {
       padding: EdgeInsets.only(bottom: padding.bottom + 100),
       children: [
         _buildSearchItem(theme),
+        if (isTelevision)
+          SwitchListTile(
+            value: Pref.showMobileFeatures,
+            title: Text('显示隐藏功能', style: titleStyle),
+            subtitle: Text('画中画、后台播放、触屏手势等', style: subTitleStyle),
+            onChanged: (value) async {
+              await GStorage.setting.put(
+                SettingBoxKey.showMobileFeatures,
+                value,
+              );
+              if (mounted) setState(() {});
+            },
+          ),
         if (Platform.isAndroid && !isSystemTelevision)
           SwitchListTile(
             value: televisionOverride,

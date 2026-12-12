@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/models_new/download/bili_download_entry_info.dart';
 import 'package:PiliPlus/models_new/download/download_info.dart';
 import 'package:PiliPlus/pages/common/multi_select/base.dart';
@@ -150,7 +151,7 @@ mixin BaseDownloadActionMixin<
       items: [
         PopupMenuItem(
           onTap: _onUpdateDm,
-          child: const Text('更新弹幕'),
+          child: tvMenuAutofocus(const Text('更新弹幕')),
         ),
         PopupMenuItem(
           onTap: _onUpdateSeg,
