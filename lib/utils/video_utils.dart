@@ -1,5 +1,6 @@
 import 'package:PiliPlus/models/common/video/base_quality.dart';
 import 'package:PiliPlus/models/common/video/cdn_type.dart';
+import 'package:PiliPlus/models/common/video/tv_codec.dart';
 import 'package:PiliPlus/models/common/video/video_decode_type.dart';
 import 'package:PiliPlus/models/video/play/url.dart';
 import 'package:PiliPlus/models_new/live/live_room_play_info/codec.dart';
@@ -9,6 +10,8 @@ import 'package:PiliPlus/utils/extension/iterable_ext.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/tv.dart';
 import 'package:flutter/foundation.dart' show kDebugMode, debugPrint;
+
+typedef TvLiveSelection = ({int stream, int format, int codec, int url});
 
 class TvQualitySession {
   int? _videoId;
@@ -22,7 +25,10 @@ class TvQualitySession {
     required int? audioId,
     required VideoDecodeFormatType codec,
   }) {
-    if (videoId != playing.id) _videoId = videoId;
+    if (videoId != playing.id) {
+      _videoId = videoId;
+      _codec = null;
+    }
     if (audioId != _playingAudioId) _audioId = audioId;
     if (!codec.codes.any(playing.codecs!.startsWith)) _codec = codec;
   }
@@ -68,7 +74,8 @@ abstract final class VideoUtils {
   static bool isDirectCdn(String url) {
     if (!_mirrorRegex.hasMatch(url)) return false;
     final uri = Uri.tryParse(url);
-    return uri != null && uri.host != _proxyTf &&
+    return uri != null &&
+        uri.host != _proxyTf &&
         uri.queryParameters['os'] != 'mcdn';
   }
 
@@ -170,7 +177,7 @@ abstract final class VideoUtils {
   }
 
   static double _videoFps(VideoItem video) {
-    final fps = _fps(video.frameRate);
+    final fps = parseFrameRate(video.frameRate);
     if (fps > 0) return fps;
     return video.quality == VideoQuality.high108060 ||
             video.quality == VideoQuality.high72060
@@ -178,7 +185,119 @@ abstract final class VideoUtils {
         : 0;
   }
 
-  static double _fps(String? raw) {
+  // Treat 59.937, 60000/1001 and 60 as the same frame-rate class.
+  static int _fpsClass(double fps) => fps.round();
+
+  static Future<void> filterTvHdr(
+    PlayUrlModel data,
+    Future<TvHdrSupport> Function(List<Map<String, Object>>) query, {
+    required bool enabled,
+  }) async {
+    final videos = data.dash!.video!;
+    final candidates = <VideoItem>[];
+    final tracks = <Map<String, Object>>[];
+    for (final video in videos) {
+      final codec = video.codecs!;
+      final range = TvDynamicRange.of(video.id, codec);
+      if (range == .sdr) continue;
+      candidates.add(video);
+      final mime = switch (VideoDecodeFormatType.fromString(codec)) {
+        .AVC => 'video/avc',
+        .HEVC => 'video/hevc',
+        .AV1 => 'video/av01',
+        .DVH1 => 'video/dolby-vision',
+      };
+      tracks.add({
+        'mime': range == .vision ? 'video/dolby-vision' : mime,
+        'codec': codec,
+        'width': ?video.width,
+        'height': ?video.height,
+        'fps': _videoFps(video),
+      });
+    }
+    if (tracks.isEmpty) return;
+    final support = enabled ? await query(tracks) : const TvHdrSupport();
+    final excluded = {
+      for (final (index, track) in candidates.indexed)
+        if (!support.supported.contains(index)) track,
+    };
+    if (excluded.isEmpty) return;
+    videos.removeWhere(excluded.contains);
+    final changed = excluded.map((item) => item.id).toSet();
+    data.supportFormats?.removeWhere((format) {
+      if (!changed.contains(format.quality)) return false;
+      final codecs = [
+        for (final video in videos)
+          if (video.id == format.quality) video.codecs!,
+      ];
+      format.codecs = codecs;
+      return codecs.isEmpty;
+    });
+  }
+
+  /// Prefer a codec within each quality, then start on the highest usable
+  /// track. Keep every track available for the playback menu.
+  static Future<void> checkTvDecoderRates(
+    List<VideoItem> videos,
+    Future<Map<String, double>> Function(int, int) readRates, {
+    TvCodecPreferences preferences = const {},
+  }) async {
+    final groups = <(int, int, int, int, TvDynamicRange), List<int>>{};
+    for (final (index, video) in videos.indexed) {
+      final key = (
+        video.id,
+        video.width ?? 0,
+        video.height ?? 0,
+        _fpsClass(_videoFps(video)),
+        TvDynamicRange.of(video.id, video.codecs!),
+      );
+      (groups[key] ??= []).add(index);
+    }
+    int? automaticIndex;
+    for (final entry in groups.entries) {
+      final indices = entry.value;
+      if (indices.length == 1 &&
+          (automaticIndex != null || videos.length == 1)) {
+        continue;
+      }
+      final (id, width, height, fps, range) = entry.key;
+      final tier = TvResolution.of(width, height, quality: id);
+      final options = <VideoDecodeFormatType, int>{};
+      for (final index in indices) {
+        options[tvBaseCodec(videos[index].codecs!)] ??= index;
+      }
+      final selected = preferences[(tier, tvFrameRate(fps.toDouble()), range)];
+      final rates =
+          options.containsKey(selected) ||
+              width <= 0 ||
+              height <= 0 ||
+              range == TvDynamicRange.vision
+          ? const <String, double>{}
+          : await readRates(width, height);
+      final preferred = tvPreferredCodec(
+        tvCodecOrder.where(options.containsKey),
+        rates,
+        _videoFps(videos[indices.first]),
+        override: selected,
+      );
+      final index = options[preferred];
+      if (index != null && index != indices.first) {
+        final track = videos[index];
+        videos[index] = videos[indices.first];
+        videos[indices.first] = track;
+      }
+      // Dolby Vision has already passed the native profile and display check.
+      // Its base codec may have different limits from the Dolby decoder.
+      if (preferred != null && tvDecoderRate(preferred, rates) != 0) {
+        automaticIndex ??= indices.first;
+      }
+    }
+    if (automaticIndex != null && automaticIndex > 0) {
+      videos.insert(0, videos.removeAt(automaticIndex));
+    }
+  }
+
+  static double parseFrameRate(String? raw) {
     if (raw == null) return 0;
     final parts = raw.split('/');
     if (parts.length > 2) return 0;
@@ -209,16 +328,24 @@ abstract final class VideoUtils {
     };
   }
 
-  static int _codecRank(String? name, List<VideoDecodeFormatType> preferred) {
-    final codec = switch (name) {
+  static VideoDecodeFormatType? _codecType(String? name) {
+    final codec = switch (name?.toLowerCase()) {
       'av1' => 'av01',
       'hevc' => 'hev1',
       'avc' => 'avc1',
-      _ => name ?? '',
+      final value => value ?? '',
     };
-    final index = preferred.indexWhere(
-      (type) => type.codes.any(codec.startsWith),
-    );
+    return VideoDecodeFormatType.values
+        .where(
+          (type) => type.codes.any(codec.startsWith),
+        )
+        .firstOrNull;
+  }
+
+  static int _codecRank(String? name, List<VideoDecodeFormatType> preferred) {
+    final codec = _codecType(name);
+    if (codec == null) return 0;
+    final index = preferred.indexOf(codec);
     return index < 0 ? 0 : preferred.length - index;
   }
 
@@ -247,36 +374,98 @@ abstract final class VideoUtils {
     data.quality ??= 0;
   }
 
-  static ({int stream, int format, int codec, int url})? selectTvLive(
+  static Iterable<(CodecItem, TvLiveSelection)> _liveSources(
     List<live.Stream> streams,
-    List<VideoDecodeFormatType> preferred, {
-    LiveQuality? requested,
-  }) {
-    CodecItem? best;
-    ({int stream, int format, int codec, int url})? selection;
-    for (final (streamIndex, stream) in streams.indexed) {
-      for (final (formatIndex, format) in stream.format.indexed) {
-        for (final (codecIndex, item) in format.codec.indexed) {
+  ) sync* {
+    for (final (i, stream) in streams.indexed) {
+      for (final (j, format) in stream.format.indexed) {
+        for (final (k, item) in format.codec.indexed) {
           if (item.currentQn.code <= 0 || item.baseUrl.trim().isEmpty) continue;
           final urlIndex = item.urlInfo.indexWhere(
             (url) =>
                 isStreamUrl(url.host) &&
                 isStreamUrl(url.host + item.baseUrl + url.extra),
           );
-          if (urlIndex < 0) continue;
-          if (best == null || _betterLive(item, best, preferred, requested)) {
-            best = item;
-            selection = (
-              stream: streamIndex,
-              format: formatIndex,
-              codec: codecIndex,
-              url: urlIndex,
-            );
+          if (urlIndex >= 0) {
+            yield (item, (stream: i, format: j, codec: k, url: urlIndex));
           }
         }
       }
     }
-    return selection;
+  }
+
+  static TvLiveSelection? selectTvLive(
+    List<live.Stream> streams,
+    List<VideoDecodeFormatType> preferred, {
+    LiveQuality? requested,
+  }) => _bestLive(_liveSources(streams), preferred, requested)?.$2;
+
+  static (CodecItem, TvLiveSelection)? _bestLive(
+    Iterable<(CodecItem, TvLiveSelection)> sources,
+    List<VideoDecodeFormatType> preferred,
+    LiveQuality? requested,
+  ) {
+    (CodecItem, TvLiveSelection)? best;
+    for (final source in sources) {
+      if (best == null ||
+          _betterLive(source.$1, best.$1, preferred, requested)) {
+        best = source;
+      }
+    }
+    return best;
+  }
+
+  static Future<TvLiveSelection?> selectTvLiveForDevice(
+    List<live.Stream> streams,
+    Future<Map<String, double>> Function(int, int) readRates, {
+    required TvCodecPreferences preferences,
+    LiveQuality? requested,
+  }) async {
+    final sources = _liveSources(streams).toList();
+    TvLiveSelection? fallback;
+    while (sources.isNotEmpty) {
+      final (track, best) = _bestLive(sources, tvCodecOrder, requested)!;
+      fallback ??= best;
+      final tier =
+          TvResolution.of(track.width, track.height) ??
+          switch (track.currentQn.code) {
+            20000 || 25000 => TvResolution.uhd4k,
+            15000 => TvResolution.qhd,
+            _ => null,
+          };
+      if (tier == null) return best;
+      final fps = parseFrameRate(track.frameRate);
+      final options = <VideoDecodeFormatType, TvLiveSelection>{};
+      bool sameTier(CodecItem item) =>
+          item.currentQn == track.currentQn &&
+          item.width == track.width &&
+          item.height == track.height &&
+          _fpsClass(parseFrameRate(item.frameRate)) == _fpsClass(fps);
+      for (final (item, source) in sources) {
+        if (!sameTier(item)) continue;
+        final codec = _codecType(item.codecName);
+        if (codec != null) options[codec] ??= source;
+      }
+      if (options.isEmpty) return best;
+      final selected =
+          preferences[(tier, tvFrameRate(fps), TvDynamicRange.sdr)];
+      if (options.containsKey(selected)) return options[selected];
+      final rates = await readRates(
+        track.width ?? tier.width,
+        track.height ?? tier.height,
+      );
+      final codec = tvPreferredCodec(
+        tvCodecOrder.where(options.containsKey),
+        rates,
+        fps,
+      );
+      if (codec == null) return best;
+      if (requested == track.currentQn || tvDecoderRate(codec, rates) != 0) {
+        return options[codec];
+      }
+      sources.removeWhere((source) => sameTier(source.$1));
+    }
+    return fallback;
   }
 
   static bool _betterLive(
@@ -296,7 +485,9 @@ abstract final class VideoUtils {
     } else if (item.currentQn != best.currentQn) {
       return item.currentQn.code > best.currentQn.code;
     }
-    final fps = _fps(item.frameRate).compareTo(_fps(best.frameRate));
+    final fps = _fpsClass(parseFrameRate(item.frameRate)).compareTo(
+      _fpsClass(parseFrameRate(best.frameRate)),
+    );
     if (fps != 0) return fps > 0;
     final codec = _codecRank(
       item.codecName,
@@ -330,22 +521,25 @@ abstract final class VideoUtils {
           ..sort((left, right) {
             final resolution = _pixels(right).compareTo(_pixels(left));
             if (resolution != 0) return resolution;
-            final fps = _videoFps(right).compareTo(_videoFps(left));
+            final fps = _fpsClass(_videoFps(right)).compareTo(
+              _fpsClass(_videoFps(left)),
+            );
             if (fps != 0) return fps;
+            final quality = right.id.compareTo(left.id);
+            if (quality != 0) return quality;
             final codec = _codecRank(
               right.codecs,
               preferred,
             ).compareTo(_codecRank(left.codecs, preferred));
             if (codec != 0) return codec;
-            final quality = right.id.compareTo(left.id);
-            if (quality != 0) return quality;
             return (right.bandWidth ?? 0).compareTo(left.bandWidth ?? 0);
           });
-    final seen = <(int, VideoDecodeFormatType)>{};
+    final seen = <(int, VideoDecodeFormatType, TvDynamicRange)>{};
     dash.video = videos.where((video) {
       return seen.add((
         video.id,
-        VideoDecodeFormatType.fromString(video.codecs!),
+        tvBaseCodec(video.codecs!),
+        TvDynamicRange.of(video.id, video.codecs!),
       ));
     }).toList();
 

@@ -96,7 +96,9 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
             onPressed: () {
               try {
                 final val = double.parse(initialValue);
-                if (speedList.contains(val)) {
+                if (!val.isFinite || val <= 0) {
+                  SmartDialog.showToast('请输入大于零的倍速');
+                } else if (speedList.contains(val)) {
                   SmartDialog.showToast('该倍速已存在');
                 } else {
                   Get.back();
@@ -158,24 +160,25 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
     );
   }
 
-  //
+  void _setDefault(double speed, {required bool longPress}) {
+    if (longPress) {
+      longPressSpeedDefault = speed;
+      video.put(VideoBoxKey.longPressSpeedDefault, speed);
+    } else {
+      playSpeedDefault = speed;
+      video.put(VideoBoxKey.playSpeedDefault, speed);
+    }
+  }
+
+  bool _canRemove(double speed) =>
+      speed != 1 && speed != playSpeedDefault && speed != longPressSpeedDefault;
+
   void menuAction(int index, int id) {
     double speed = speedList[index];
-    // 设置
-    if (id == 1) {
-      // 设置默认倍速
-      playSpeedDefault = speed;
-      video.put(VideoBoxKey.playSpeedDefault, playSpeedDefault);
-    } else if (id == 2) {
-      // 设置默认长按倍速
-      longPressSpeedDefault = speed;
-      video.put(VideoBoxKey.longPressSpeedDefault, longPressSpeedDefault);
+    if (id == 1 || id == 2) {
+      _setDefault(speed, longPress: id == 2);
     } else if (id == -1) {
-      if ([
-        1.0,
-        playSpeedDefault,
-        longPressSpeedDefault,
-      ].contains(speed)) {
+      if (!_canRemove(speed)) {
         SmartDialog.showToast('不支持删除默认倍速');
         return;
       }
@@ -185,19 +188,113 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
     setState(() {});
   }
 
+  Future<void> _resetSpeeds() async {
+    await video.delete(VideoBoxKey.speedsList);
+    if (mounted) setState(() => speedList = Pref.speedList);
+  }
+
+  Future<void> _chooseTvSpeed(
+    String title,
+    List<double> choices, {
+    double? current,
+    required ValueChanged<double> onSelected,
+  }) async {
+    final speed = await showDialog<double>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(title),
+        children: [
+          for (final value in choices)
+            ListTile(
+              autofocus: value == (current ?? choices.first),
+              selected: value == current,
+              title: Text('$value×'),
+              trailing: value == current ? const Icon(Icons.check) : null,
+              onTap: () => Navigator.pop(context, value),
+            ),
+        ],
+      ),
+    );
+    if (mounted && speed != null) onSelected(speed);
+  }
+
+  Widget _tvSpeedRow({required bool longPress}) {
+    final title = longPress ? '长按确认键倍速' : '默认播放倍速';
+    final current = longPress ? longPressSpeedDefault : playSpeedDefault;
+    return ListTile(
+      autofocus: longPress || enableAutoLongPressSpeed,
+      leading: Icon(longPress ? Icons.fast_forward_outlined : Icons.speed),
+      title: Text(title),
+      trailing: Text('$current×'),
+      onTap: () => _chooseTvSpeed(
+        title,
+        {...speedList, current}.toList()..sort(),
+        current: current,
+        onSelected: (value) =>
+            setState(() => _setDefault(value, longPress: longPress)),
+      ),
+    );
+  }
+
+  Widget _tvSpeeds() {
+    final removable = speedList.where(_canRemove).toList();
+    return SimpleScaffold(
+      appBar: AppBar(title: const Text('倍速设置')),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              if (!enableAutoLongPressSpeed) _tvSpeedRow(longPress: true),
+              _tvSpeedRow(longPress: false),
+              if (Pref.showMobileFeatures)
+                SetSwitchItem(
+                  title: '长按时使用当前播放速度的两倍',
+                  setKey: SettingBoxKey.enableAutoLongPressSpeed,
+                  defaultVal: enableAutoLongPressSpeed,
+                  onChanged: (value) =>
+                      setState(() => enableAutoLongPressSpeed = value),
+                ),
+              const Divider(),
+              ListTile(
+                leading: const Icon(Icons.add),
+                title: const Text('添加倍速'),
+                onTap: onAddSpeed,
+              ),
+              if (removable.isNotEmpty)
+                ListTile(
+                  leading: const Icon(Icons.remove_circle_outline),
+                  title: const Text('删除倍速'),
+                  onTap: () => _chooseTvSpeed(
+                    '删除倍速',
+                    removable,
+                    onSelected: (value) =>
+                        menuAction(speedList.indexOf(value), -1),
+                  ),
+                ),
+              ListTile(
+                leading: const Icon(Icons.restore),
+                title: const Text('重置倍速列表'),
+                onTap: _resetSpeeds,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (isTelevision) return _tvSpeeds();
     final theme = Theme.of(context);
     return SimpleScaffold(
       appBar: AppBar(
         title: const Text('倍速设置'),
         actions: [
           TextButton(
-            onPressed: () async {
-              await video.delete(VideoBoxKey.speedsList);
-              speedList = Pref.speedList;
-              setState(() {});
-            },
+            onPressed: _resetSpeeds,
             child: const Text('重置'),
           ),
           const SizedBox(width: 16),

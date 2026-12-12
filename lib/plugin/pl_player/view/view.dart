@@ -42,6 +42,7 @@ import 'package:PiliPlus/plugin/pl_player/models/double_tap_type.dart';
 import 'package:PiliPlus/plugin/pl_player/models/fullscreen_mode.dart';
 import 'package:PiliPlus/plugin/pl_player/models/gesture_type.dart';
 import 'package:PiliPlus/plugin/pl_player/models/video_fit_type.dart';
+import 'package:PiliPlus/plugin/pl_player/tv_media3.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/app_bar_ani.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/backward_seek.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/bottom_control.dart';
@@ -49,6 +50,7 @@ import 'package:PiliPlus/plugin/pl_player/widgets/common_btn.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/forward_seek.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/mpv_convert_webp.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/play_pause_btn.dart';
+import 'package:PiliPlus/plugin/pl_player/widgets/tv_subtitle_view.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
 import 'package:PiliPlus/utils/cache_manager.dart';
 import 'package:PiliPlus/utils/connectivity_utils.dart';
@@ -124,7 +126,6 @@ class PLVideoPlayer extends StatefulWidget {
 class _PLVideoPlayerState extends State<PLVideoPlayer>
     with WidgetsBindingObserver, TickerProviderStateMixin {
   late AnimationController _animationController;
-  late VideoController videoController;
   late final CommonIntroController introController = widget.introController!;
   PgcIntroController get pgcController => introController as PgcIntroController;
   UgcIntroController get ugcController => introController as UgcIntroController;
@@ -266,7 +267,6 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
       vsync: this,
       duration: const Duration(milliseconds: 100),
     );
-    videoController = plPlayerController.videoController!;
 
     if (PlatformUtils.isMobile) {
       Future.microtask(() {
@@ -1343,13 +1343,15 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         if (widget.danmuWidget case final danmaku?)
           Positioned.fill(top: 4, child: danmaku),
 
-        if (!isLive)
+        if (!isLive && isTelevision)
+          Positioned.fill(child: IgnorePointer(child: TvSubtitleView(controller: videoDetailController)))
+        else if (!isLive)
           Positioned.fill(
             child: IgnorePointer(
               ignoring: !plPlayerController.enableDragSubtitle,
               child: Obx(
                 () => SubtitleView(
-                  controller: videoController,
+                  controller: plPlayerController.videoController!,
                   configuration: plPlayerController.subtitleConfig.value,
                   enableDragSubtitle: plPlayerController.enableDragSubtitle,
                   onUpdatePadding: plPlayerController.onUpdatePadding,
@@ -1412,7 +1414,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
           ),
 
         /// 时间进度 toast
-        if (!isLive)
+        if (!isLive && !isTelevision)
           IgnorePointer(
             ignoring: true,
             child: Align(
@@ -1573,6 +1575,61 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         ),
 
         // 头部、底部控制条
+        if (isTelevision && !isLive) ...[
+          Offstage(child: widget.headerControl),
+          Positioned(
+            bottom: 0,
+            left: 0,
+            right: 0,
+            child: IgnorePointer(
+              child: Obx(() {
+                final player = plPlayerController;
+                if (!player.isSeeking.value) return const SizedBox.shrink();
+                final total = player.duration.value;
+                final preview = player.seekPosition.value;
+                return DecoratedBox(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Colors.transparent, Colors.black87],
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(32, 42, 32, 26),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(children: [
+                          StreamBuilder<bool>(
+                            stream: player.videoPlayerController!.stream.playing,
+                            initialData: player.videoPlayerController!.state.playing,
+                            builder: (_, snapshot) => Icon(
+                              snapshot.data == true ? Icons.pause : Icons.play_arrow,
+                              color: Colors.white,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            '${DurationUtils.formatDuration(preview)} / ${DurationUtils.formatDuration(total)}',
+                            style: const TextStyle(color: Colors.white, fontSize: 16),
+                          ),
+                        ]),
+                        const SizedBox(height: 10),
+                        LinearProgressIndicator(
+                          value: total > 0 ? (preview / total).clamp(0.0, 1.0) : 0,
+                          minHeight: 5,
+                          color: primary,
+                          backgroundColor: Colors.white30,
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }),
+            ),
+          ),
+        ] else
         Positioned.fill(
           top: -1,
           bottom: -1,
@@ -1685,7 +1742,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         ),
 
         /// 进度条 live模式下禁用
-        if (!isLive)
+        if (!isLive && !isTelevision)
           Positioned(
             bottom: -2.2,
             left: 0,
@@ -1771,7 +1828,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
             ),
           ),
 
-        if (!isLive && plPlayerController.showSeekPreview)
+        if (!isLive && !isTelevision && plPlayerController.showSeekPreview)
           buildSeekPreviewWidget(
             plPlayerController,
             maxWidth,
@@ -1779,9 +1836,8 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
             () => mounted,
           ),
 
-        if (isFullScreen ||
-            plPlayerController.isDesktopPip ||
-            (isTelevision && !isLive)) ...[
+        if ((!isTelevision || isLive) &&
+            (isFullScreen || plPlayerController.isDesktopPip)) ...[
           // 锁
           if (plPlayerController.showFsLockBtn)
             ViewSafeArea(
@@ -1996,6 +2052,24 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
   }
 
   Widget get _videoWidget {
+    if (isTelevision) {
+      return SizedBox(
+        width: maxWidth,
+        height: maxHeight,
+        child: Obx(() {
+          final player = plPlayerController.nativeVideo.value;
+          if (player == null) return const SizedBox.shrink();
+          return TvMediaSurface(
+            player,
+            transparentBackground: !plPlayerController.isLive &&
+                !plPlayerController.isPipMode,
+            initialRatio:
+                (plPlayerController.width ?? 16) /
+                (plPlayerController.height ?? 9),
+          );
+        }),
+      );
+    }
     return Container(
       clipBehavior: .none,
       width: maxWidth,
@@ -2004,10 +2078,9 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
       child: Obx(
         () => MouseInteractiveViewer(
           scaleEnabled: !plPlayerController.controlsLock.value,
-          showViewportControls:
-              !isTelevision || plPlayerController.showControls.value,
+          showViewportControls: true,
           pointerSignalFallback:
-              !isTelevision && plPlayerController.enableScrollVolume
+              plPlayerController.enableScrollVolume
               ? _onPointerSignal
               : null,
           onPointerPanZoomUpdate: _onPointerPanZoomUpdate,

@@ -2,6 +2,8 @@
 
 abstract final class SettingBoxKey {
   static const showMobileFeatures = 'showMobileFeatures';
+  static const tvResolutionCodecs = 'tvResolutionCodecs';
+  static const tvEnableHdr = 'tvEnableHdr';
   static const String btmProgressBehavior = 'btmProgressBehavior',
       defaultVideoQa = 'defaultVideoQa',
       defaultVideoQaCellular = 'defaultVideoQaCellular',

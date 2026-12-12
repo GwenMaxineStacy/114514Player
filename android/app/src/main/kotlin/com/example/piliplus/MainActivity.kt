@@ -3,12 +3,19 @@ package com.example.piliplus
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.WindowManager.LayoutParams
 import androidx.lifecycle.Lifecycle
 import com.ryanheise.audioservice.AudioServiceActivity
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterSurfaceView
+import io.flutter.embedding.android.FlutterView
+import io.flutter.embedding.android.RenderMode
+import io.flutter.embedding.android.TransparencyMode
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.util.WeakHashMap
@@ -21,8 +28,10 @@ class MainActivity : AudioServiceActivity() {
 
     private val tvPreferences by lazy { getSharedPreferences("piliplus_tv", MODE_PRIVATE) }
     private var leanbackLaunch = false
+    private var useVideoUnderlay = false
     private var pointer: TvRemotePointer? = null
     private var tvChannel: MethodChannel? = null
+    private var videoOutput: TvVideoOutput? = null
     private class ShortBack {
         var reachedActivity = false
     }
@@ -32,15 +41,32 @@ class MainActivity : AudioServiceActivity() {
     @Suppress("DEPRECATION") // Older TV boxes may advertise only FEATURE_TELEVISION.
     private fun isSystemTelevision(): Boolean {
         val mode = resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK
-        return leanbackLaunch || mode == Configuration.UI_MODE_TYPE_TELEVISION ||
+        return BuildConfig.TV_BUILD || leanbackLaunch || mode == Configuration.UI_MODE_TYPE_TELEVISION ||
             packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
             packageManager.hasSystemFeature(PackageManager.FEATURE_TELEVISION)
     }
 
     private fun isTelevision() = tvPreferences.getBoolean(FORCE_TELEVISION, false) || isSystemTelevision()
 
+    override fun getRenderMode(): RenderMode {
+        if (!useVideoUnderlay) return super.getRenderMode()
+        // On Chromecast 4K the second SurfaceView stalls Flutter's raster
+        // thread. Only the UI uses a texture; video stays on its own surface.
+        return if (Build.DEVICE == "sabrina") RenderMode.texture else RenderMode.surface
+    }
+
+    override fun getTransparencyMode(): TransparencyMode =
+        if (useVideoUnderlay) TransparencyMode.transparent else super.getTransparencyMode()
+
+    override fun onFlutterSurfaceViewCreated(flutterSurfaceView: FlutterSurfaceView) {
+        super.onFlutterSurfaceViewCreated(flutterSurfaceView)
+        if (!useVideoUnderlay) return
+        flutterSurfaceView.setZOrderMediaOverlay(true)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        videoOutput = TvVideoOutput(flutterEngine, applicationContext)
         tvChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "piliplus/tv").also {
             it.setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -74,6 +100,8 @@ class MainActivity : AudioServiceActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        videoOutput?.close()
+        videoOutput = null
         pointer?.close()
         pointer = null
         tvChannel?.setMethodCallHandler(null)
@@ -148,7 +176,15 @@ class MainActivity : AudioServiceActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         leanbackLaunch = savedInstanceState?.getBoolean(LEANBACK_LAUNCH) == true ||
             intent?.hasCategory(Intent.CATEGORY_LEANBACK_LAUNCHER) == true
+        // Keep video on its own surface so Flutter can draw the overlay at
+        // display refresh rate even while MediaCodec is decoding 4K video.
+        useVideoUnderlay = isTelevision()
         super.onCreate(savedInstanceState)
+        if (useVideoUnderlay) {
+            // Letterbox bars live behind the transparent Flutter overlay.
+            window.setBackgroundDrawable(ColorDrawable(Color.BLACK))
+            videoOutput?.underlayHost = findViewById<FlutterView>(FlutterActivity.FLUTTER_VIEW_ID)
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             window.attributes.layoutInDisplayCutoutMode =
                 LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES

@@ -36,6 +36,8 @@ import 'package:PiliPlus/pages/video/widgets/header_mixin.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/models/data_source.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_repeat.dart';
+import 'package:PiliPlus/plugin/pl_player/tv_media3.dart';
+import 'package:PiliPlus/plugin/pl_player/widgets/tv_playback_info.dart';
 import 'package:PiliPlus/services/shutdown_timer_service.dart'
     show shutdownTimerService, ShutdownPanel;
 import 'package:PiliPlus/utils/accounts.dart';
@@ -67,7 +69,7 @@ import 'package:hive_ce/hive.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart' hide showBottomSheet;
-import 'package:media_kit/media_kit.dart' show NativePlayer;
+import 'package:media_kit/media_kit.dart' show NativePlayer, PlatformPlayer;
 
 mixin TimeBatteryMixin<T extends StatefulWidget> on State<T> {
   PlPlayerController get plPlayerController;
@@ -326,7 +328,7 @@ class HeaderControlState extends State<HeaderControl>
   @override
   late final PlPlayerController plPlayerController = widget.controller;
   late final VideoDetailController videoDetailCtr = widget.videoDetailCtr;
-  late final PlayUrlModel videoInfo = videoDetailCtr.data;
+  PlayUrlModel get videoInfo => videoDetailCtr.data;
   static const TextStyle subTitleStyle = TextStyle(fontSize: 12);
   static const TextStyle titleStyle = TextStyle(fontSize: 14);
 
@@ -345,7 +347,7 @@ class HeaderControlState extends State<HeaderControl>
   @override
   late final horizontalScreen = videoDetailCtr.horizontalScreen;
 
-  Box setting = GStorage.setting;
+  late final Box setting = GStorage.setting;
 
   @override
   void initState() {
@@ -357,6 +359,354 @@ class HeaderControlState extends State<HeaderControl>
     } else {
       introController = Get.find<PgcIntroController>(tag: heroTag);
     }
+  }
+
+  bool get _canChangeVideoQuality {
+    final current = videoDetailCtr.currentVideoQa.value;
+    final available = videoInfo.dash?.video?.availableVideoQualities;
+    return current != null &&
+        available != null &&
+        available.contains(current.code) &&
+        videoInfo.supportFormats?.any(
+              (format) =>
+                  format.quality != current.code &&
+                  available.contains(format.quality),
+            ) ==
+            true;
+  }
+
+  bool get _canChangeAudioQuality {
+    final current = videoDetailCtr.currentAudioQa;
+    final audio = videoInfo.dash?.audio;
+    return current != null &&
+        audio != null &&
+        audio.any((track) => track.id == current.code) &&
+        audio.any((track) => track.id != current.code);
+  }
+
+  bool get _canChangeCodec {
+    final quality = videoDetailCtr.currentVideoQa.value;
+    if (quality == null || videoInfo.dash == null) return false;
+    final codecs = videoInfo.supportFormats
+        ?.firstWhereOrNull((format) => format.quality == quality.code)
+        ?.codecs;
+    return codecs != null && codecs.length > 1;
+  }
+
+  Map<int, String> get _tvSubtitleTracks {
+    final tracks = <int, String>{};
+    for (final (index, sub) in videoDetailCtr.subtitles.indexed) {
+      if (sub is! LocalSubtitle &&
+          !videoDetailCtr.vttSubtitles.containsKey(index) &&
+          (sub.subtitleUrl?.trim().isEmpty ?? true)) {
+        continue;
+      }
+      final name = sub.lanDoc?.trim();
+      tracks[index + 1] = name != null && name.isNotEmpty && name != 'null'
+          ? name
+          : sub.lan.isNotEmpty
+          ? sub.lan
+          : '字幕 ${index + 1}';
+    }
+    return tracks;
+  }
+
+  ({bool previous, bool next}) get _tvEpisodeActions {
+    final intro = introController;
+    final repeat = plPlayerController.playRepeat;
+    final cycle = repeat == PlayRepeat.listCycle;
+    if (intro is LocalIntroController) {
+      final index = intro.index.value;
+      final count = intro.list.length;
+      return (
+        previous: index > 0,
+        next: index >= 0 && count > 1 && (index + 1 < count || cycle),
+      );
+    }
+
+    final cid = videoDetailCtr.cid.value;
+    if (intro is PgcIntroController) {
+      final episodes = intro.episodes;
+      final index = episodes.indexWhere((episode) => episode.cid == cid);
+      final valid = index >= 0 && episodes.length > 1;
+      return (
+        previous: valid && (cycle || index > 0),
+        next: valid && (cycle || index + 1 < episodes.length),
+      );
+    }
+
+    final detail = intro.videoDetail.value;
+    if (!detail.hasSeasonOrParts && !videoDetailCtr.isPlayAll) {
+      return (previous: false, next: false);
+    }
+    final parts = detail.hasParts ? detail.pages! : null;
+    final partIndex = parts?.indexWhere((part) => part.cid == cid) ?? -1;
+    final hasList = videoDetailCtr.isPlayAll || detail.hasSeason;
+    final episodes = videoDetailCtr.isPlayAll
+        ? videoDetailCtr.mediaList
+        : detail.ugcSeason?.sections
+              ?.expand((section) => section.episodes ?? const [])
+              .toList();
+    final target = parts == null
+        ? cid
+        : (intro as UgcIntroController).seasonCid;
+    final index =
+        episodes?.indexWhere((episode) => episode.cid == target) ?? -1;
+    final canLoop =
+        cycle && (hasList ? (episodes?.length ?? 0) > 1 : partIndex >= 0);
+    return (
+      previous: partIndex > 0 || index > 0 || canLoop,
+      next:
+          (partIndex >= 0 && partIndex + 1 < parts!.length) ||
+          (index >= 0 && index + 1 < episodes!.length) ||
+          canLoop ||
+          (repeat == PlayRepeat.autoPlayRelated &&
+              plPlayerController.showRelatedVideo),
+    );
+  }
+
+  void showTvMenu(List<Widget> entries) {
+    final detail = introController.videoDetail.value;
+    final owner = detail.owner;
+    final player = plPlayerController..controls = false;
+    final speeds = player.speedList;
+    final tracks = _tvSubtitleTracks;
+    final subtitleIndex = videoDetailCtr.vttSubtitlesIndex.value;
+    final episodes = _tvEpisodeActions;
+    Widget item(
+      IconData icon,
+      String label,
+      VoidCallback action, {
+      String? value,
+    }) => ListTile(
+      dense: true,
+      leading: Icon(icon, size: 21),
+      title: Text(label, maxLines: 1, overflow: .ellipsis),
+      trailing: value == null
+          ? null
+          : ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 116),
+              child: Text(value, maxLines: 1, overflow: .ellipsis),
+            ),
+      onTap: () {
+        Get.back();
+        action();
+      },
+    );
+    Widget section(String name, List<Widget> children) => Expanded(
+      child: Column(
+        crossAxisAlignment: .stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+            child: Text(
+              name,
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: ColorScheme.of(context).primary,
+              ),
+            ),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              primary: false,
+              child: Column(children: children),
+            ),
+          ),
+        ],
+      ),
+    );
+    void options(
+      String title,
+      List<String> labels,
+      int current,
+      ValueChanged<int> select,
+    ) {
+      showDialog<void>(
+        context: context,
+        builder: (dialog) => SimpleDialog(
+          title: Text(title),
+          children: [
+            for (final (index, label) in labels.indexed)
+              ListTile(
+                autofocus: index == (current < 0 ? 0 : current),
+                selected: index == current,
+                title: Text(label),
+                trailing: index == current ? const Icon(Icons.check) : null,
+                onTap: () {
+                  Navigator.pop(dialog);
+                  select(index);
+                },
+              ),
+          ],
+        ),
+      );
+    }
+
+    showDialog<void>(
+      context: context,
+      builder: (dialog) => Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+        constraints: const BoxConstraints(maxWidth: 900, maxHeight: 490),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 15, 20, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      detail.title ?? '播放菜单',
+                      maxLines: 1,
+                      overflow: .ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  if (owner?.mid != null)
+                    Flexible(
+                      child: TextButton.icon(
+                        icon: CircleAvatar(
+                          radius: 15,
+                          backgroundImage: owner!.face == null
+                              ? null
+                              : NetworkImage(owner.face!),
+                        ),
+                        label: Text(
+                          owner.name ?? 'UP 主',
+                          maxLines: 1,
+                          overflow: .ellipsis,
+                        ),
+                        onPressed: () {
+                          Get
+                            ..back()
+                            ..toNamed('/member?mid=${owner.mid}');
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: Row(
+                crossAxisAlignment: .stretch,
+                children: [
+                  section('视频', [
+                    ...entries,
+                    if (episodes.previous)
+                      item(
+                        Icons.skip_previous,
+                        '上一集',
+                        () => introController.prevPlay(),
+                      ),
+                    if (episodes.next)
+                      item(
+                        Icons.skip_next,
+                        '下一集',
+                        () => introController.nextPlay(),
+                      ),
+                  ]),
+                  const VerticalDivider(width: 1),
+                  section('播放', [
+                    if (!isFileSource && _canChangeVideoQuality)
+                      item(
+                        Icons.hd_outlined,
+                        '画质',
+                        showSetVideoQa,
+                        value: videoDetailCtr.currentVideoQa.value?.shortDesc,
+                      ),
+                    if (speeds.any((speed) => speed != player.playbackSpeed))
+                      item(Icons.speed, '倍速', () {
+                        options(
+                          '播放倍速',
+                          [for (final speed in speeds) '$speed×'],
+                          speeds.indexOf(player.playbackSpeed),
+                          (index) => player.setPlaybackSpeed(speeds[index]),
+                        );
+                      }, value: '${player.playbackSpeed}×'),
+                    if (!isFileSource && _canChangeAudioQuality)
+                      item(
+                        Icons.headphones,
+                        '音质',
+                        showSetAudioQa,
+                        value: videoDetailCtr.currentAudioQa!.desc,
+                      ),
+                    if (!isFileSource && _canChangeCodec)
+                      item(
+                        Icons.memory,
+                        '解码格式',
+                        showSetDecodeFormats,
+                        value: videoDetailCtr.currentDecodeFormats.description,
+                      ),
+                    if (tracks.isNotEmpty)
+                      item(Icons.subtitles_outlined, '字幕', () {
+                        final indices = [0, ...tracks.keys];
+                        options(
+                          '字幕',
+                          ['关闭字幕', ...tracks.values],
+                          indices.indexOf(subtitleIndex),
+                          (index) => videoDetailCtr.setSubtitle(indices[index]),
+                        );
+                      }, value: tracks[subtitleIndex] ?? '关'),
+                    if (player.videoPlayerController case final activePlayer?)
+                      item(
+                        Icons.info_outline,
+                        '播放信息',
+                        () => showPlayerInfo(
+                          context,
+                          player: activePlayer,
+                          controller: player,
+                        ),
+                      ),
+                    item(Icons.tune, '更多设置', showSettingSheet),
+                  ]),
+                  const VerticalDivider(width: 1),
+                  section('互动', [
+                    item(CustomIcons.dm_on, '弹幕', () {
+                      final enabled = !player.enableShowDanmaku.value;
+                      player.enableShowDanmaku.value = enabled;
+                      if (!player.tempPlayerConf) {
+                        setting.put(SettingBoxKey.enableShowDanmaku, enabled);
+                      }
+                    }, value: player.enableShowDanmaku.value ? '开' : '关'),
+                    item(Icons.settings_outlined, '弹幕设置', showSetDanmaku),
+                    if (!isFileSource) ...[
+                      item(
+                        Icons.edit_outlined,
+                        '发弹幕',
+                        videoDetailCtr.showShootDanmakuSheet,
+                      ),
+                      item(
+                        Icons.thumb_up_outlined,
+                        introController.hasLike.value ? '取消点赞' : '点赞',
+                        introController.actionLikeVideo,
+                      ),
+                      item(
+                        Icons.monetization_on_outlined,
+                        '投币',
+                        introController.actionCoinVideo,
+                      ),
+                      item(
+                        Icons.star_border,
+                        '收藏',
+                        () => introController.showFavBottomSheet(context),
+                      ),
+                      item(
+                        Icons.share_outlined,
+                        '分享',
+                        () => introController.actionShareVideo(context),
+                      ),
+                    ],
+                  ]),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+        ),
+      ),
+    );
   }
 
   /// 设置面板
@@ -467,28 +817,31 @@ class HeaderControlState extends State<HeaderControl>
                     title: const Text('重载视频', style: titleStyle),
                   ),
                 ],
-                PopupListTile<SuperResolutionType>(
-                  dense: true,
-                  leading: const Icon(
-                    Icons.stay_current_landscape_outlined,
-                    size: 20,
+                if (!isTelevision ||
+                    plPlayerController.nativeVideo.value == null)
+                  PopupListTile<SuperResolutionType>(
+                    dense: true,
+                    leading: const Icon(
+                      Icons.stay_current_landscape_outlined,
+                      size: 20,
+                    ),
+                    title: const Text('超分辨率', style: titleStyle),
+                    titleStyle: theme.textTheme.bodyLarge,
+                    value: () {
+                      final value =
+                          plPlayerController.superResolutionType.value;
+                      return (value, value.label);
+                    },
+                    itemBuilder: (_) => enumItemBuilder(
+                      SuperResolutionType.values,
+                    ),
+                    onSelected: (value, setState) {
+                      plPlayerController.setShader(value);
+                      setState();
+                    },
+                    descPosType: .subtitle,
+                    descStyle: subTitleStyle,
                   ),
-                  title: const Text('超分辨率', style: titleStyle),
-                  titleStyle: theme.textTheme.bodyLarge,
-                  value: () {
-                    final value = plPlayerController.superResolutionType.value;
-                    return (value, value.label);
-                  },
-                  itemBuilder: (_) => enumItemBuilder(
-                    SuperResolutionType.values,
-                  ),
-                  onSelected: (value, setState) {
-                    plPlayerController.setShader(value);
-                    setState();
-                  },
-                  descPosType: .subtitle,
-                  descStyle: subTitleStyle,
-                ),
                 if (PlatformUtils.isMobile && !isTelevision)
                   if (plPlayerController.videoPlayerController
                       case final player?)
@@ -571,11 +924,19 @@ class HeaderControlState extends State<HeaderControl>
                           ),
                         ),
                       ],
-                      if ((isFileSource &&
-                              !(plPlayerController.dataSource as FileSource)
-                                  .isMp4) ||
-                          (!isFileSource &&
-                              videoDetailCtr.audioUrl?.isNotEmpty == true))
+                      if (isTelevision
+                          ? plPlayerController
+                                    .dataSource
+                                    .audioSource
+                                    ?.isNotEmpty ==
+                                true
+                          : (isFileSource &&
+                                    !(plPlayerController.dataSource
+                                            as FileSource)
+                                        .isMp4) ||
+                                (!isFileSource &&
+                                    videoDetailCtr.audioUrl?.isNotEmpty ==
+                                        true))
                         Obx(
                           () {
                             final onlyPlayAudio =
@@ -587,10 +948,17 @@ class HeaderControlState extends State<HeaderControl>
                                     !onlyPlayAudio;
                                 final player =
                                     plPlayerController.videoPlayerController!;
-                                if (onlyPlayAudio &&
+                                if (plPlayerController.nativeVideo.value !=
+                                    null) {
+                                  videoDetailCtr
+                                    ..playedTime = player.state.position
+                                    ..playerInit(
+                                      autoplay: player.state.playing,
+                                    );
+                                } else if (onlyPlayAudio &&
                                     player.state.tracks.video.length <= 2) {
                                   videoDetailCtr.playerInit();
-                                } else {
+                                } else if (player is NativePlayer) {
                                   player.setProperty(
                                     'file-local-options/vid',
                                     onlyPlayAudio ? 'auto' : 'no',
@@ -618,20 +986,23 @@ class HeaderControlState extends State<HeaderControl>
                   ),
                 ),
                 if (!isFileSource) ...[
-                  ListTile(
-                    dense: true,
-                    onTap: () {
-                      Get.back();
-                      showSetVideoQa();
-                    },
-                    leading: const Icon(Icons.play_circle_outline, size: 20),
-                    title: const Text('选择画质', style: titleStyle),
-                    subtitle: Text(
-                      '当前画质 ${videoDetailCtr.currentVideoQa.value?.desc}',
-                      style: subTitleStyle,
+                  if (!isTelevision || _canChangeVideoQuality)
+                    ListTile(
+                      dense: true,
+                      onTap: () {
+                        Get.back();
+                        showSetVideoQa();
+                      },
+                      leading: const Icon(Icons.play_circle_outline, size: 20),
+                      title: const Text('选择画质', style: titleStyle),
+                      subtitle: Text(
+                        '当前画质 ${videoDetailCtr.currentVideoQa.value?.desc}',
+                        style: subTitleStyle,
+                      ),
                     ),
-                  ),
-                  if (videoDetailCtr.currentAudioQa != null)
+                  if (isTelevision
+                      ? _canChangeAudioQuality
+                      : videoDetailCtr.currentAudioQa != null)
                     ListTile(
                       dense: true,
                       onTap: () {
@@ -645,19 +1016,20 @@ class HeaderControlState extends State<HeaderControl>
                         style: subTitleStyle,
                       ),
                     ),
-                  ListTile(
-                    dense: true,
-                    onTap: () {
-                      Get.back();
-                      showSetDecodeFormats();
-                    },
-                    leading: const Icon(Icons.av_timer_outlined, size: 20),
-                    title: const Text('解码格式', style: titleStyle),
-                    subtitle: Text(
-                      '当前解码格式 ${videoDetailCtr.currentDecodeFormats.description}',
-                      style: subTitleStyle,
+                  if (!isTelevision || _canChangeCodec)
+                    ListTile(
+                      dense: true,
+                      onTap: () {
+                        Get.back();
+                        showSetDecodeFormats();
+                      },
+                      leading: const Icon(Icons.av_timer_outlined, size: 20),
+                      title: const Text('解码格式', style: titleStyle),
+                      subtitle: Text(
+                        '当前解码格式 ${videoDetailCtr.currentDecodeFormats.description}',
+                        style: subTitleStyle,
+                      ),
                     ),
-                  ),
                 ],
                 PopupListTile(
                   dense: true,
@@ -753,7 +1125,11 @@ class HeaderControlState extends State<HeaderControl>
                     dense: true,
                     title: const Text('播放信息', style: titleStyle),
                     leading: const Icon(Icons.info_outline, size: 20),
-                    onTap: () => showPlayerInfo(context, player: player, controller: plPlayerController),
+                    onTap: () => showPlayerInfo(
+                      context,
+                      player: player,
+                      controller: plPlayerController,
+                    ),
                   ),
                 ListTile(
                   dense: true,
@@ -778,11 +1154,22 @@ class HeaderControlState extends State<HeaderControl>
 
   static void showPlayerInfo(
     BuildContext context, {
-    required NativePlayer player,
+    required PlatformPlayer player,
     PlPlayerController? controller,
   }) {
-    final hwdec = player.getProperty('hwdec-current');
-    final volume = isTelevision ? null : player.getProperty('volume');
+    if (player is TvMedia3) {
+      showDialog<void>(
+        context: context,
+        builder: (_) => TvPlaybackInfo(player: player, controller: controller),
+      );
+      return;
+    }
+    final hwdec = player is NativePlayer
+        ? player.getProperty('hwdec-current')
+        : 'Media3';
+    final volume = player is NativePlayer && !isTelevision
+        ? player.getProperty('volume')
+        : null;
     showDialog(
       context: context,
       builder: (context) {
@@ -798,19 +1185,6 @@ class HeaderControlState extends State<HeaderControl>
               child: SingleChildScrollView(
                 child: Column(
                   children: [
-                    if (isTelevision && controller != null)
-                      ListTile(
-                        dense: true,
-                        title: Text('${player.getProperty('video-format')} · $hwdec'),
-                        subtitle: Text([
-                          if (!controller.isFileSource)
-                            VideoUtils.isDirectCdn(controller.dataSource.videoSource)
-                                ? '视频线路 · 普通 CDN'
-                                : '视频线路 · 其他或未知',
-                          ...controller.tvSamples,
-                          ...controller.tvPlaybackLog,
-                        ].join('\n')),
-                      ),
                     ListTile(
                       dense: true,
                       title: const Text("Resolution"),
@@ -942,6 +1316,7 @@ class HeaderControlState extends State<HeaderControl>
                     final item = videoFormat[index];
                     final isCurr = currentVideoQa.code == item.quality;
                     return ListTile(
+                      autofocus: isTelevision && isCurr,
                       dense: true,
                       onTap: () async {
                         if (isCurr) {
@@ -1022,6 +1397,7 @@ class HeaderControlState extends State<HeaderControl>
                     final item = audio[index];
                     final isCurr = currentAudioQa.code == item.id;
                     return ListTile(
+                      autofocus: isTelevision && isCurr,
                       dense: true,
                       onTap: () async {
                         if (isCurr) {
@@ -1113,6 +1489,7 @@ class HeaderControlState extends State<HeaderControl>
                           final format = VideoDecodeFormatType.fromString(item);
                           final isCurr = curCodecs.any(item.startsWith);
                           return ListTile(
+                            autofocus: isTelevision && isCurr,
                             dense: true,
                             onTap: () {
                               if (isCurr) return;
@@ -1634,6 +2011,7 @@ class HeaderControlState extends State<HeaderControl>
 
   @override
   Widget build(BuildContext context) {
+    if (isTelevision) return const SizedBox.shrink();
     final isFullScreen = this.isFullScreen;
     final isFSOrPip = isFullScreen || plPlayerController.isDesktopPip;
     final showFSActionItem =

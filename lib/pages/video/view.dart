@@ -1162,7 +1162,11 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   void _openPlaybackMenu({List<Widget> detailEntries = const []}) {
     if (videoDetailController.headerCtrKey.currentState
         case final HeaderControlState header) {
-      header.showSettingSheet(detailEntries: detailEntries);
+      if (isTelevision) {
+        header.showTvMenu(detailEntries);
+      } else {
+        header.showSettingSheet(detailEntries: detailEntries);
+      }
     } else if (isTelevision) {
       PageUtils.showVideoBottomSheet(
         context,
@@ -1245,7 +1249,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       () =>
           !videoDetailController.videoState.value ||
               !videoDetailController.autoPlay ||
-              plPlayerController?.videoController == null
+              plPlayerController?.videoPlayerController == null
           ? const SizedBox.shrink()
           : PLVideoPlayer(
               maxWidth: width,
@@ -1370,8 +1374,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     Future<void> openTab(int index) async {
       Get.back();
       if (isFullScreen) await player.triggerFullScreen(status: false);
-      if (!mounted || isFullScreen || index >= detail.tabCtr.length) return;
-      detail.tabCtr.animateTo(index, duration: Duration.zero);
+      if (!mounted || isFullScreen) return;
       _tvDetailKey.currentState?.focusTab(index);
     }
 
@@ -1382,6 +1385,9 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
           ListTile(
             dense: true,
             autofocus: true,
+            leading: Icon(
+              fullScreen ? Icons.fullscreen_exit : Icons.fullscreen,
+            ),
             title: Text(fullScreen ? '退出全屏' : '全屏播放'),
             onTap: () {
               Get.back();
@@ -1397,6 +1403,12 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                 itemMenu();
               },
             ),
+          if (!fullScreen && tabs[detail.tabCtr.index] == '评论')
+            ...VideoReplyPanel.tvMenuEntries(
+              context,
+              _videoReplyController,
+              () => _tvDetailKey.currentState?.focusTab(detail.tabCtr.index),
+            ),
           for (final (index, label) in tabs.indexed)
             ListTile(
               dense: true,
@@ -1407,8 +1419,9 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
           const Divider(),
         ],
       ),
-      child: SimpleScaffold(
-        body: Row(
+      child: Material(
+        type: MaterialType.transparency,
+        child: Row(
           children: [
             Expanded(
               child: ExcludeFocus(
@@ -1423,14 +1436,16 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                 child: SizedBox(
                   width: panelWidth,
                   height: maxHeight,
-                  child: MiniScaffold(
-                    key: detail.childKey,
-                    body: SafeArea(
-                      child: TvVideoDetailTabs(
-                        key: _tvDetailKey,
-                        controller: detail.tabCtr,
-                        tabs: tabs.map(_detailTab).toList(),
-                        children: panels.values.toList(),
+                  child: Material(
+                    child: MiniScaffold(
+                      key: detail.childKey,
+                      body: SafeArea(
+                        child: TvVideoDetailTabs(
+                          key: _tvDetailKey,
+                          controller: detail.tabCtr,
+                          tabs: tabs.map(_detailTab).toList(),
+                          children: panels.values.toList(),
+                        ),
                       ),
                     ),
                   ),
@@ -1609,12 +1624,13 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     final child = Stack(
       clipBehavior: Clip.none,
       children: [
-        const Positioned.fill(
-          child: ColoredBox(
-            color: Colors.black,
-            isAntiAlias: false,
+        if (!isTelevision)
+          const Positioned.fill(
+            child: ColoredBox(
+              color: Colors.black,
+              isAntiAlias: false,
+            ),
           ),
-        ),
 
         plPlayer(width: width, height: height),
 

@@ -26,7 +26,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:media_kit/media_kit.dart' show NativePlayer;
+import 'package:media_kit/media_kit.dart' show NativePlayer, PlatformPlayer;
 
 class LiveHeaderControl extends StatefulWidget {
   const LiveHeaderControl({
@@ -265,7 +265,7 @@ class _LiveHeaderControlState extends State<LiveHeaderControl>
 List<PopupMenuEntry> livePlaybackMenuItems(
   BuildContext context,
   LiveRoomController controller,
-  NativePlayer player,
+  PlatformPlayer player,
 ) => [
   PopupMenuItem(
     height: 35,
@@ -292,11 +292,11 @@ List<PopupMenuEntry> livePlaybackMenuItems(
     onTap: () {
       if (controller.plPlayerController.videoPlayerController
           case final currentPlayer?) {
-        HeaderControlState.showPlayerInfo(context, player: currentPlayer);
+        HeaderControlState.showPlayerInfo(context, player: currentPlayer, controller: controller.plPlayerController);
       }
     },
   ),
-  if (PlatformUtils.isMobile && !isTelevision)
+  if (PlatformUtils.isMobile && !isTelevision && player is NativePlayer)
     PopupMenuItem(
       height: 35,
       child: Row(

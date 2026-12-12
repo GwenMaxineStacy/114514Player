@@ -1,0 +1,536 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:PiliPlus/pages/danmaku/danmaku_model.dart';
+import 'package:PiliPlus/pages/danmaku/tv_danmaku.dart';
+import 'package:canvas_danmaku/canvas_danmaku.dart';
+import 'package:canvas_danmaku/scroll_danmaku_painter.dart';
+import 'package:canvas_danmaku/special_danmaku_painter.dart';
+import 'package:canvas_danmaku/static_danmaku_painter.dart';
+import 'package:canvas_danmaku/utils/utils.dart';
+import 'package:flutter/scheduler.dart' show Ticker;
+import 'package:material_ui/material_ui.dart';
+
+typedef _Item = DanmakuItem<DanmakuExtra>;
+
+class TvDanmakuScreen extends StatefulWidget {
+  const TvDanmakuScreen({
+    super.key,
+    required this.createdController,
+    required this.budget,
+    required this.option,
+    required this.size,
+    required this.visible,
+    this.blocked = false,
+  });
+
+  final ValueChanged<DanmakuController<DanmakuExtra>> createdController;
+  final TvDanmakuBudget budget;
+  final DanmakuOption option;
+  final Size size;
+  final bool visible;
+  final bool blocked;
+
+  @override
+  State<TvDanmakuScreen> createState() => _TvDanmakuScreenState();
+}
+
+class _TvDanmakuScreenState extends State<TvDanmakuScreen>
+    with SingleTickerProviderStateMixin {
+  final _scroll = <List<_Item>>[];
+  final _fixed = <_Item?>[];
+  final _special = <_Item>[];
+  final _scrollPaint = ValueNotifier(0);
+  final _specialPaint = ValueNotifier(0);
+  final _fixedPaint = ValueNotifier(0);
+  final _clock = Stopwatch();
+  late final Ticker _ticker;
+  Timer? _expiry;
+  late DanmakuOption _option;
+  late double _lineHeight;
+  bool _playing = true;
+  bool _running = false;
+  int _scrollCount = 0;
+  int _tick = 0;
+  int _tickBase = 0;
+
+  bool get _moving => _scrollCount > 0 || _special.isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = createTicker(_onTick);
+    _option = widget.option;
+    _layoutTracks();
+    _syncRunning();
+    widget.createdController(
+      DanmakuController<DanmakuExtra>(
+        addDanmaku: _add,
+        updateOption: _updateOption,
+        pause: () => _setPlaying(false),
+        resume: () => _setPlaying(true),
+        clear: _clear,
+        getOption: () => _option,
+        isRunning: () => _running && mounted,
+        findDanmaku: _find,
+        findSingleDanmaku: (position) => _find(position).firstOrNull,
+        getTrackCount: () => _scroll.length,
+        scrollDanmaku: _scroll,
+        staticDanmaku: _fixed,
+        specialDanmaku: _special,
+      ),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final ratio = MediaQuery.devicePixelRatioOf(context);
+    final family = DefaultTextStyle.of(context).style.fontFamily;
+    if (ratio != DmUtils.devicePixelRatio || family != DmUtils.fontFamily) {
+      DmUtils.devicePixelRatio = ratio;
+      DmUtils.fontFamily = family;
+      _invalidateImages();
+    }
+  }
+
+  @override
+  void didUpdateWidget(TvDanmakuScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncRunning();
+    if (!widget.visible || widget.size.isEmpty) {
+      _clear();
+    }
+    if (oldWidget.size != widget.size || oldWidget.option != widget.option) {
+      _updateOption(
+        oldWidget.option != widget.option ? widget.option : _option,
+        previousWidth: oldWidget.size.width,
+      );
+    }
+  }
+
+  void _layoutTracks() {
+    DmUtils.updateSelfSendPaint(_option.strokeWidth);
+    final text = TextPainter(
+      text: TextSpan(
+        text: '弹幕',
+        style: TextStyle(
+          fontSize: _option.fontSize,
+          height: _option.lineHeight,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    _lineHeight = text.height;
+    text.dispose();
+    final rows = widget.size.height * _option.area ~/ _lineHeight;
+    final reserve = _option.safeArea && _option.area == 1 ? 1 : 0;
+    final count = math.max(1, rows - reserve);
+    while (_scroll.length > count) {
+      final track = _scroll.removeLast();
+      _scrollCount -= track.length;
+      for (final item in track) {
+        item.dispose();
+      }
+      _fixed.removeLast()?.dispose();
+    }
+    while (_scroll.length < count) {
+      _scroll.add([]);
+      _fixed.add(null);
+    }
+  }
+
+  void _invalidateImages() {
+    final normal = _scroll.expand((track) => track).followedBy(_fixed.nonNulls);
+    for (final item in normal.followedBy(_special)) {
+      item.dispose();
+    }
+    _scrollPaint.value++;
+    _specialPaint.value++;
+    _fixedPaint.value++;
+  }
+
+  void _updateOption(DanmakuOption option, {double? previousWidth}) {
+    if (!mounted) return;
+    final old = _option;
+    _option = option;
+    _layoutTracks();
+    if (option.hideScroll) _clearScroll();
+    if (option.hideSpecial) _clearSpecial();
+    for (int index = 0; index < _fixed.length; index++) {
+      final item = _fixed[index];
+      if (item != null && option.hideWhat(item.content.type)) {
+        item.dispose();
+        _fixed[index] = null;
+      }
+    }
+    final textChanged =
+        old.fontSize != option.fontSize ||
+        old.fontWeight != option.fontWeight ||
+        old.strokeWidth != option.strokeWidth;
+    if (textChanged) _invalidateImages();
+    final oldWidth = previousWidth ?? widget.size.width;
+    if (textChanged || oldWidth != widget.size.width) {
+      for (final track in _scroll) {
+        for (final item in track) {
+          final distance = oldWidth + item.width;
+          final progress = item.drawTick == null || distance <= 0
+              ? 0.0
+              : ((oldWidth - item.xPosition) / distance).clamp(0.0, 1.0);
+          item.drawParagraphIfNeeded(
+            option.fontSize,
+            option.fontWeight,
+            option.strokeWidth,
+          );
+          item.xPosition =
+              widget.size.width - progress * (widget.size.width + item.width);
+        }
+      }
+    }
+    _refresh();
+  }
+
+  bool _add(DanmakuContentItem<DanmakuExtra> content) {
+    if (!mounted ||
+        !widget.visible ||
+        widget.size.isEmpty ||
+        _option.hideWhat(content.type)) {
+      return false;
+    }
+    if (content is SpecialDanmakuContentItem<DanmakuExtra>) {
+      _special.add(
+        _Item(
+          content: content,
+          width: 0,
+          height: 0,
+          image: DmUtils.recordSpecialDanmakuImg(
+            content: content,
+            fontWeight: _option.fontWeight,
+            strokeWidth: _option.strokeWidth,
+          ),
+        ),
+      );
+      _specialPaint.value++;
+    } else {
+      final paragraph = DmUtils.generateParagraph(
+        content: content,
+        fontSize: _option.fontSize,
+        fontWeight: _option.fontWeight,
+      );
+      try {
+        final width =
+            paragraph.maxIntrinsicWidth +
+            _option.strokeWidth +
+            (content.selfSend ? 4 : 0);
+        final slot = _slot(content, width);
+        if (slot == null) return false;
+        final item = _Item(
+          content: content,
+          width: width,
+          height: paragraph.height + _option.strokeWidth,
+          xPosition: widget.size.width,
+          image: DmUtils.recordDanmakuImage(
+            contentParagraph: paragraph,
+            content: content,
+            fontSize: _option.fontSize,
+            fontWeight: _option.fontWeight,
+            strokeWidth: _option.strokeWidth,
+          ),
+        );
+        if (slot.fixed) {
+          _fixed[slot.index] = item..drawTick = _clock.elapsedMilliseconds;
+          _fixedPaint.value++;
+          if (_expiry == null) _scheduleExpiry();
+          return true;
+        }
+        _scroll[slot.index].add(item);
+        _scrollCount++;
+        _scrollPaint.value++;
+      } finally {
+        paragraph.dispose();
+      }
+    }
+    _syncTicker();
+    return true;
+  }
+
+  ({int index, bool fixed})? _slot(
+    DanmakuContentItem<DanmakuExtra> content,
+    double width,
+  ) {
+    final viewWidth = widget.size.width;
+    if (content.type != DanmakuItemType.scroll) {
+      if (!_option.static2Scroll || width <= viewWidth) {
+        final index = content.type == DanmakuItemType.bottom
+            ? _fixed.lastIndexOf(null)
+            : _fixed.indexOf(null);
+        if (index >= 0) return (index: index, fixed: true);
+      }
+      if (!content.selfSend && (!_option.static2Scroll || _option.hideScroll)) {
+        return null;
+      }
+    }
+    for (int index = 0; index < _scroll.length; index++) {
+      final last = _scroll[index].lastOrNull;
+      if (last != null) {
+        final right = last.xPosition + last.width;
+        if (right > viewWidth) continue;
+        if (!_option.scrollFixedVelocity &&
+            last.width < width &&
+            right * width > viewWidth * (viewWidth - last.xPosition)) {
+          continue;
+        }
+      }
+      return (index: index, fixed: false);
+    }
+    if (content.selfSend) return (index: 0, fixed: false);
+    if (!_option.massiveMode) return null;
+    return (index: _scrollCount % _scroll.length, fixed: false);
+  }
+
+  void _setPlaying(bool playing) {
+    if (!mounted) return;
+    _playing = playing;
+    _syncRunning();
+  }
+
+  void _syncRunning() {
+    final running =
+        _playing && widget.visible && !widget.blocked && !widget.size.isEmpty;
+    if (running == _running) return;
+    _running = running;
+    if (running) {
+      _clock.start();
+    } else {
+      _clock.stop();
+    }
+    _refresh();
+  }
+
+  void _refresh() {
+    _syncTicker();
+    _scheduleExpiry();
+    _scrollPaint.value++;
+    _specialPaint.value++;
+    _fixedPaint.value++;
+  }
+
+  void _syncTicker() {
+    if (_running && _moving) {
+      if (!_ticker.isActive) {
+        _tickBase = _tick;
+        _ticker.start();
+      }
+    } else if (_ticker.isActive) {
+      _ticker.stop();
+    }
+  }
+
+  void _scheduleExpiry() {
+    _expiry?.cancel();
+    _expiry = null;
+    if (!_running) return;
+    final now = _clock.elapsedMilliseconds;
+    int? delay;
+    for (int index = 0; index < _fixed.length; index++) {
+      final item = _fixed[index];
+      if (item == null) continue;
+      final left =
+          _option.staticDurationInMilliseconds.ceil() + item.drawTick! - now;
+      if (item.expired || (left <= 0 && !item.suspend)) {
+        item.dispose();
+        _fixed[index] = null;
+        _fixedPaint.value++;
+      } else {
+        final next = left > 0 ? left : 250;
+        if (delay == null || next < delay) delay = next;
+      }
+    }
+    if (delay != null) {
+      _expiry = Timer(Duration(milliseconds: delay), _scheduleExpiry);
+    }
+  }
+
+  void _onTick(Duration elapsed) {
+    _tick = _tickBase + elapsed.inMilliseconds;
+    if (_scrollCount > 0) {
+      for (final track in _scroll) {
+        if (track.isNotEmpty) _scrollCount -= _removeExpired(track);
+      }
+      _scrollPaint.value++;
+    }
+    if (_special.isNotEmpty) {
+      _removeExpired(_special);
+      _specialPaint.value++;
+    }
+    if (!_moving) _ticker.stop();
+  }
+
+  static int _removeExpired(List<_Item> items) {
+    final length = items.length;
+    for (int index = length - 1; index >= 0; index--) {
+      if (items[index].expired) items.removeAt(index).dispose();
+    }
+    return length - items.length;
+  }
+
+  void _paintScroll(Canvas canvas, Size size) {
+    if (_scrollCount > 0) {
+      ScrollDanmakuPainter(
+        length: _scrollCount,
+        trackHeight: _lineHeight,
+        danmakuItems: _scroll,
+        durationInMilliseconds: _option.scrollFixedVelocity
+            ? -size.width / _option.durationInMilliseconds
+            : _option.durationInMilliseconds,
+        fontSize: _option.fontSize,
+        fontWeight: _option.fontWeight,
+        strokeWidth: _option.strokeWidth,
+        running: _running,
+        tick: _tick,
+        batchThreshold: _scrollCount,
+      ).paint(canvas, size);
+    }
+  }
+
+  void _paintSpecial(Canvas canvas, Size size) {
+    if (_special.isNotEmpty) {
+      SpecialDanmakuPainter(
+        length: _special.length,
+        danmakuItems: _special,
+        fontSize: _option.fontSize,
+        fontWeight: _option.fontWeight,
+        strokeWidth: _option.strokeWidth,
+        running: _running,
+        tick: _tick,
+        batchThreshold: _special.length,
+      ).paint(canvas, size);
+    }
+  }
+
+  void _paintFixed(Canvas canvas, Size size) {
+    final count = _fixed.nonNulls.length;
+    if (count == 0) return;
+    StaticDanmakuPainter(
+      count: count,
+      trackHeight: _lineHeight,
+      danmakuItems: _fixed,
+      staticDurationInMilliseconds: _option.staticDurationInMilliseconds,
+      fontSize: _option.fontSize,
+      fontWeight: _option.fontWeight,
+      strokeWidth: _option.strokeWidth,
+      tick: _clock.elapsedMilliseconds,
+    ).paint(canvas, size);
+  }
+
+  Iterable<(double, _Item)> _find(Offset position) sync* {
+    if (!widget.visible || !widget.size.contains(position)) return;
+    final index = position.dy ~/ _lineHeight;
+    if (index < 0 || index >= _scroll.length) return;
+    final top = index * _lineHeight;
+    bool hit(_Item item) =>
+        !item.expired &&
+        position.dx >= item.xPosition &&
+        position.dx <= item.xPosition + item.width;
+    final fixed = _fixed[index];
+    if (fixed != null && hit(fixed)) yield (top, fixed);
+    for (final item in _scroll[index].reversed) {
+      if (hit(item)) yield (top, item);
+    }
+  }
+
+  void _clearScroll() {
+    for (final track in _scroll) {
+      for (final item in track) {
+        item.dispose();
+      }
+      track.clear();
+    }
+    _scrollCount = 0;
+  }
+
+  void _clearSpecial() {
+    for (final item in _special) {
+      item.dispose();
+    }
+    _special.clear();
+  }
+
+  void _clear() {
+    if (!mounted) return;
+    _clearScroll();
+    _clearSpecial();
+    for (int index = 0; index < _fixed.length; index++) {
+      _fixed[index]?.dispose();
+      _fixed[index] = null;
+    }
+    _refresh();
+  }
+
+  @override
+  void dispose() {
+    _running = false;
+    _clock.stop();
+    _clear();
+    _ticker.dispose();
+    _scrollPaint.dispose();
+    _specialPaint.dispose();
+    _fixedPaint.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: ClipRect(
+      clipBehavior: Clip.hardEdge,
+      child: Stack(
+        alignment: Alignment.topLeft,
+        fit: StackFit.expand,
+        children: [
+          RepaintBoundary(
+            child: CustomPaint(
+              willChange: true,
+              painter: _LayerPainter(_scrollPaint, _paintScroll, widget.budget),
+            ),
+          ),
+          RepaintBoundary(
+            child: CustomPaint(
+              painter: _LayerPainter(_fixedPaint, _paintFixed, widget.budget),
+            ),
+          ),
+          RepaintBoundary(
+            child: CustomPaint(
+              willChange: true,
+              painter: _LayerPainter(
+                _specialPaint,
+                _paintSpecial,
+                widget.budget,
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _LayerPainter extends CustomPainter {
+  const _LayerPainter(Listenable signal, this.draw, this.budget)
+    : super(repaint: signal);
+
+  final void Function(Canvas, Size) draw;
+  final TvDanmakuBudget budget;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    budget.startPaint();
+    try {
+      draw(canvas, size);
+    } finally {
+      budget.endPaint();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_LayerPainter oldDelegate) => oldDelegate.draw != draw;
+}

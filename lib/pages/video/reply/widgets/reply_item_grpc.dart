@@ -272,11 +272,13 @@ Widget _replyTextButton({
   required String label,
   required TextStyle textStyle,
   required VoidCallback? onPressed,
+  bool autofocus = false,
   Widget? icon,
 }) {
   return SizedBox(
     height: 32,
     child: TextButton(
+      autofocus: autofocus,
       style: _replyTextButtonStyle,
       onPressed: onPressed,
       child: icon == null
@@ -370,7 +372,9 @@ Widget _replySubReplyListLayout({
 Widget _morePanelLayout({
   required BuildContext context,
   required List<Widget> items,
+  required bool useDialog,
 }) {
+  if (useDialog) return SimpleDialog(children: items);
   final colorScheme = ColorScheme.of(context);
   return Padding(
     padding: EdgeInsets.only(
@@ -407,6 +411,7 @@ class ReplyItemGrpc extends StatelessWidget {
     super.key,
     required this.replyItem,
     required this.replyLevel,
+    this.actionsInMenu = false,
     this.replyReply,
     this.needDivider = true,
     this.onReply,
@@ -427,6 +432,7 @@ class ReplyItemGrpc extends StatelessWidget {
   });
   final ReplyInfo replyItem;
   final int replyLevel;
+  final bool actionsInMenu;
   final void Function(ReplyInfo replyItem, int? rpid)? replyReply;
   final bool needDivider;
   final ValueChanged<ReplyInfo>? onReply;
@@ -450,20 +456,35 @@ class ReplyItemGrpc extends StatelessWidget {
   static bool enableWordRe = Pref.enableWordRe;
   static int? replyLengthLimit = Pref.replyLengthLimit;
 
-  void _showMore(BuildContext context) => showModalBottomSheet(
-    context: context,
-    useSafeArea: true,
-    isScrollControlled: true,
-    constraints: BoxConstraints(
-      maxWidth: min(640, MediaQuery.shortestSideOf(context)),
-    ),
-    builder: (context) => _morePanel(
-      context: context,
+  void _showMore(BuildContext context) {
+    Widget panel(BuildContext dialog) => _morePanel(
+      context: dialog,
       item: replyItem,
       onDelete: onDelete == null ? null : () => onDelete!(replyItem, null),
       isSubReply: false,
-    ),
-  );
+      actions: actionsInMenu
+          ? _buttonAction(
+              context,
+              ColorScheme.of(context),
+              replyItem.replyControl,
+              true,
+            )
+          : null,
+    );
+    if (actionsInMenu) {
+      showDialog<void>(context: context, builder: panel);
+      return;
+    }
+    showModalBottomSheet(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      constraints: BoxConstraints(
+        maxWidth: min(640, MediaQuery.shortestSideOf(context)),
+      ),
+      builder: panel,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -472,11 +493,16 @@ class ReplyItemGrpc extends StatelessWidget {
     final child = reason != null
         ? _buildPlaceholder(context, colorScheme)
         : _buildCommon(context, colorScheme);
-    if (!isTelevision || replyLevel != 1 || replyReply == null || reason != null) {
+    if (!isTelevision ||
+        replyLevel != 1 ||
+        replyReply == null ||
+        reason != null) {
       return child;
     }
     return TvContextMenu(
-      openMenu: () => _showMore(context),
+      openMenu: () {
+        if (context.mounted) _showMore(context);
+      },
       child: withTvActivation(
         ExcludeFocus(child: child),
         () => replyReply!(replyItem, null),
@@ -537,7 +563,7 @@ class ReplyItemGrpc extends StatelessWidget {
             : null,
         message: _buildMessageWidget(context, colorScheme, replyControl),
         pictures: _buildPictures(),
-        actions: replyLevel == 0
+        actions: replyLevel == 0 || actionsInMenu
             ? null
             : _buttonAction(context, colorScheme, replyControl, noPad),
         subReplies: replyLevel == 1 && replyItem.count > Int64.ZERO
@@ -557,12 +583,7 @@ class ReplyItemGrpc extends StatelessWidget {
 
     return _replyHeaderLayout(
       context: context,
-      onTap: replyItem.mid.isZero
-          ? null
-          : () {
-              feedBack();
-              Get.toNamed('/member?mid=${replyItem.mid}');
-            },
+      onTap: replyItem.mid.isZero ? null : _openMember,
       avatar: PendantAvatar(
         member.face,
         size: 34,
@@ -584,6 +605,11 @@ class ReplyItemGrpc extends StatelessWidget {
           ? ColourUtils.parseColor(replyItem.memberV2.garb.cardFanColor)
           : null,
     );
+  }
+
+  void _openMember() {
+    feedBack();
+    Get.toNamed('/member?mid=${replyItem.mid}');
   }
 
   Widget _buildUserInfo(ColorScheme colorScheme) {
@@ -751,6 +777,7 @@ class ReplyItemGrpc extends StatelessWidget {
       color: color,
       textStyle: textStyle,
       onPressed: () async {
+        if (actionsInMenu) Get.back();
         if (replyControl.showTranslation) {
           replyControl.showTranslation = false;
           (context as Element).markNeedsBuild();
@@ -829,6 +856,7 @@ class ReplyItemGrpc extends StatelessWidget {
         if (onReply != null)
           _replyTextButton(
             label: '回复',
+            autofocus: actionsInMenu,
             textStyle: textStyle,
             icon: Icon(
               Icons.reply,
@@ -836,6 +864,7 @@ class ReplyItemGrpc extends StatelessWidget {
               color: colorScheme.outline.withValues(alpha: 0.8),
             ),
             onPressed: () {
+              if (actionsInMenu) Get.back();
               feedBack();
               onReply!(replyItem);
             },
@@ -1281,6 +1310,7 @@ class ReplyItemGrpc extends StatelessWidget {
     required ReplyInfo item,
     required VoidCallback? onDelete,
     required bool isSubReply,
+    Widget? actions,
   }) {
     late final message = item.content.message;
     final ownerMid = Int64(Accounts.main.mid);
@@ -1291,7 +1321,23 @@ class ReplyItemGrpc extends StatelessWidget {
 
     return _morePanelLayout(
       context: context,
+      useDialog: actions != null,
       items: [
+        if (actions != null) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: actions,
+          ),
+          if (!item.mid.isZero)
+            ListTile(
+              leading: const Icon(Icons.person_outline, size: 19),
+              title: const Text('查看个人主页'),
+              onTap: () {
+                Get.back();
+                _openMember();
+              },
+            ),
+        ],
         if (kDebugMode && GStorage.reply != null) ...[
           ListTile(
             onTap: () {

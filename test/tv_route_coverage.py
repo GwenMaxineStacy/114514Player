@@ -245,11 +245,14 @@ class RouteCoverage(unittest.TestCase):
                 if key not in models:
                     self.assertRegex(branch[1], rf"\.{key}\s*=>\s*(?:const\s+)?{value}\s*\(")
             self.assertRegex(branch[1], rf"_\s*=>\s*CommonSetting\s*\(\s*settingType:\s*{variable}\b")
-        self.assertRegex(
-            page,
-            r"if\s*\(Platform\.isAndroid\s*&&\s*!isSystemTelevision\)"
-            r"\s*SwitchListTile\([^;]*setTelevisionOverride\(",
-        )
+        # Both the TV category rail and the mobile list keep the device override.
+        override = r"if\s*\(Platform\.isAndroid\s*&&\s*!isSystemTelevision\)\s*_televisionOverrideTile\(\)"
+        self.assertEqual(len(re.findall(override, page)), 2)
+        self.assertRegex(page, r"_televisionOverrideTile\(\)\s*=>\s*SwitchListTile\([^;]*setTelevisionOverride\(")
+        rail = page.split("Widget _buildTvRail()")[1].split("Widget _televisionOverrideTile()")[0]
+        self.assertRegex(rail, r"TvRailColumn\(\s*tabs:\s*true")
+        self.assertRegex(rail, r"onTap:\s*enableTvPointer\b")
+        self.assertRegex(rail, r"onTap:\s*\(\)\s*=>\s*_showMobileFeatures\(!Pref\.showMobileFeatures\)")
         self.assertRegex(page, r"if\s*\(isTelevision\)\s*ListTile\(\s*onTap:\s*enableTvPointer\b")
         for action in ("switchAccountDialog", "_logoutDialog"):
             self.assertRegex(page, rf"\bonTap:[^;]*\b{action}\b")

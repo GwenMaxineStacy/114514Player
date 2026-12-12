@@ -10,6 +10,7 @@ import 'package:PiliPlus/pages/setting/models/model.dart';
 import 'package:PiliPlus/pages/setting/pages/fullscreen_sc.dart';
 import 'package:PiliPlus/pages/setting/widgets/select_dialog.dart';
 import 'package:PiliPlus/pages/setting/widgets/slider_dialog.dart';
+import 'package:PiliPlus/pages/setting/widgets/tv_codec_dialog.dart';
 import 'package:PiliPlus/pages/setting/widgets/tv_volume_dialog.dart';
 import 'package:PiliPlus/plugin/pl_player/models/bottom_progress_behavior.dart';
 import 'package:PiliPlus/plugin/pl_player/models/fullscreen_mode.dart';
@@ -37,7 +38,7 @@ List<SettingsModel> get playSettings => [
       title: '整体音量',
       leading: const Icon(Icons.volume_up),
       getSubtitle: () => '${Pref.playerVolume.toStringAsFixed(0)}% · 所有视频共用',
-      onTap: (context, refresh) => _editTvSound<double>(
+      onTap: (context, refresh) => _editTvSetting<double>(
         context,
         refresh,
         SettingBoxKey.playerVolume,
@@ -49,19 +50,64 @@ List<SettingsModel> get playSettings => [
       leading: const Icon(Icons.multitrack_audio),
       getSubtitle: () =>
           '${TvNormalizationDialog.label(Pref.audioNormalization)} · 减少音量忽大忽小',
-      onTap: (context, refresh) => _editTvSound<String>(
+      onTap: (context, refresh) => _editTvSetting<String>(
         context,
         refresh,
         SettingBoxKey.audioNormalization,
         TvNormalizationDialog(value: Pref.audioNormalization),
       ),
     ),
+    const SwitchModel(
+      title: 'HDR 与杜比视界',
+      leading: Icon(Icons.hdr_on_outlined),
+      subtitle: '根据当前显示设备和解码能力自动选择，关闭后使用 SDR',
+      setKey: SettingBoxKey.tvEnableHdr,
+      defaultVal: true,
+    ),
+    NormalModel(
+      title: '分辨率与编码',
+      leading: const Icon(Icons.video_settings_outlined),
+      getSubtitle: () => TvCodecDialog.summary(Pref.tvResolutionCodecs),
+      onTap: (context, refresh) => _editTvSetting<Map<String, String>>(
+        context,
+        refresh,
+        SettingBoxKey.tvResolutionCodecs,
+        TvCodecDialog(value: Pref.tvResolutionCodecs),
+      ),
+    ),
+    NormalModel(
+      title: '左右键快进快退',
+      leading: const Icon(Icons.fast_forward_outlined),
+      getSubtitle: () => '每次 ${Pref.fastForBackwardDuration} 秒 · 长按连续跳转',
+      onTap: (context, refresh) {
+        final current = Pref.fastForBackwardDuration;
+        final steps = {5, 10, 15, 30, 60, current}.toList()..sort();
+        _editTvSetting<int>(
+          context,
+          refresh,
+          SettingBoxKey.fastForBackwardDuration,
+          SimpleDialog(
+            title: const Text('左右键快进快退'),
+            children: [
+              for (final seconds in steps)
+                ListTile(
+                  autofocus: seconds == current,
+                  selected: seconds == current,
+                  title: Text('$seconds 秒'),
+                  trailing: seconds == current ? const Icon(Icons.check) : null,
+                  onTap: () => Navigator.pop(context, seconds),
+                ),
+            ],
+          ),
+        );
+      },
+    ),
   ],
   NormalModel(
     onTap: (context, setState) => Get.toNamed('/playSpeedSet'),
     leading: const Icon(Icons.speed_outlined),
     title: '倍速设置',
-    subtitle: '设置视频播放速度',
+    subtitle: isTelevision ? '选择默认播放速度和长按确认键时的速度' : '设置视频播放速度',
   ),
   if (!isTelevision && (kDebugMode || Platform.isAndroid))
     NormalModel(
@@ -89,13 +135,14 @@ List<SettingsModel> get playSettings => [
       },
       onTap: audioNormalization,
     ),
-  NormalModel(
-    title: '超分辨率',
-    leading: const Icon(Icons.stay_current_landscape_outlined),
-    getSubtitle: () =>
-        '当前:「${Pref.superResolutionType.label}」\n默认设置对番剧生效, 其他视频默认关闭\n超分辨率需要启用硬件解码, 若启用硬件解码后仍然不生效, 尝试切换硬件解码器为 auto-copy',
-    onTap: _showSuperResolutionDialog,
-  ),
+  if (!isTelevision)
+    NormalModel(
+      title: '超分辨率',
+      leading: const Icon(Icons.stay_current_landscape_outlined),
+      getSubtitle: () =>
+          '当前:「${Pref.superResolutionType.label}」\n默认设置对番剧生效, 其他视频默认关闭\n超分辨率需要启用硬件解码, 若启用硬件解码后仍然不生效, 尝试切换硬件解码器为 auto-copy',
+      onTap: _showSuperResolutionDialog,
+    ),
   SwitchModel(
     title: '自动播放',
     subtitle: '进入详情页自动播放',
@@ -110,13 +157,13 @@ List<SettingsModel> get playSettings => [
       setKey: SettingBoxKey.showFsLockBtn,
       defaultVal: true,
     ),
-  const SwitchModel(
-    title: '全屏显示截图按钮',
-    leading: Icon(Icons.photo_camera_outlined),
-    setKey: SettingBoxKey.showFsScreenshotBtn,
-    defaultVal: true,
-  ),
   if (Pref.showMobileFeatures) ...[
+    const SwitchModel(
+      title: '全屏显示截图按钮',
+      leading: Icon(Icons.photo_camera_outlined),
+      setKey: SettingBoxKey.showFsScreenshotBtn,
+      defaultVal: true,
+    ),
     SwitchModel(
       title: '全屏显示电池电量',
       leading: const Icon(Icons.battery_3_bar),
@@ -306,12 +353,13 @@ List<SettingsModel> get playSettings => [
       defaultVal: false,
       onChanged: (value) => WindowController.instance.pauseOnMinimize = value,
     ),
-  const SwitchModel(
-    title: '启用键盘控制',
-    leading: Icon(Icons.keyboard_alt_outlined),
-    setKey: SettingBoxKey.keyboardControl,
-    defaultVal: true,
-  ),
+  if (Pref.showMobileFeatures)
+    const SwitchModel(
+      title: '启用键盘控制',
+      leading: Icon(Icons.keyboard_alt_outlined),
+      setKey: SettingBoxKey.keyboardControl,
+      defaultVal: true,
+    ),
   const SwitchModel(
     title: '自动佩戴直播间粉丝牌',
     leading: Icon(MdiIcons.medalOutline),
@@ -341,13 +389,14 @@ List<SettingsModel> get playSettings => [
       setKey: SettingBoxKey.enableVerticalExpand,
       defaultVal: false,
     ),
-  const SwitchModel(
-    title: '自动全屏',
-    subtitle: '视频开始播放时进入全屏',
-    leading: Icon(Icons.fullscreen_outlined),
-    setKey: SettingBoxKey.enableAutoEnter,
-    defaultVal: false,
-  ),
+  if (!isTelevision)
+    const SwitchModel(
+      title: '自动全屏',
+      subtitle: '视频开始播放时进入全屏',
+      leading: Icon(Icons.fullscreen_outlined),
+      setKey: SettingBoxKey.enableAutoEnter,
+      defaultVal: false,
+    ),
   const SwitchModel(
     title: '自动退出全屏',
     subtitle: '视频结束播放时退出全屏',
@@ -404,12 +453,13 @@ List<SettingsModel> get playSettings => [
       setKey: SettingBoxKey.fullScreenGestureReverse,
       defaultVal: false,
     ),
-  const SwitchModel(
-    title: '全屏展示点赞/投币/收藏等操作按钮',
-    leading: Icon(MdiIcons.dotsHorizontalCircleOutline),
-    setKey: SettingBoxKey.showFSActionItem,
-    defaultVal: true,
-  ),
+  if (Pref.showMobileFeatures)
+    const SwitchModel(
+      title: '全屏展示点赞/投币/收藏等操作按钮',
+      leading: Icon(MdiIcons.dotsHorizontalCircleOutline),
+      setKey: SettingBoxKey.showFSActionItem,
+      defaultVal: true,
+    ),
   const SwitchModel(
     title: '观看人数',
     subtitle: '展示同时在看人数',
@@ -522,7 +572,7 @@ Future<void> _showAngleDegreesDialog(
   }
 }
 
-Future<void> _editTvSound<T>(
+Future<void> _editTvSetting<T>(
   BuildContext context,
   VoidCallback refresh,
   String key,

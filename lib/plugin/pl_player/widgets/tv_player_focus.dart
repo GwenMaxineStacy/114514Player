@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/models/duration.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/app_bar_ani.dart';
 import 'package:PiliPlus/utils/tv_focus_outline.dart';
+import 'package:flutter/gestures.dart' show kLongPressTimeout;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart' show Obx;
@@ -13,7 +16,7 @@ class _PlayerSurface extends TvPlaybackSurface {
   bool get skipTraversal => true;
 }
 
-class TvPlayerFocus extends StatelessWidget {
+class TvPlayerFocus extends StatefulWidget {
   const TvPlayerFocus({
     super.key,
     required this.controller,
@@ -28,6 +31,134 @@ class TvPlayerFocus extends StatelessWidget {
   final VoidCallback? startPlayback;
   final bool canPop;
   final bool externalBack;
+
+  @override
+  State<TvPlayerFocus> createState() => _TvPlayerFocusState();
+}
+
+class _TvPlayerFocusState extends State<TvPlayerFocus> {
+  PlPlayerController get controller => widget.controller;
+  Timer? _previewTimer;
+  Timer? _holdTimer;
+  LogicalKeyboardKey? _heldKey;
+  Future<void>? _speedChange;
+  Duration? _repeatPosition;
+  FocusNode? _surface;
+
+  bool get _previewing => _previewTimer != null && controller.isSeeking.value;
+
+  void _watchSurface(FocusNode node) {
+    if (_surface == node) return;
+    _surface?.removeListener(_focusChanged);
+    _surface = node..addListener(_focusChanged);
+  }
+
+  void _focusChanged() {
+    if (_surface?.hasPrimaryFocus != true) _reset(controller);
+  }
+
+  void _reset(PlPlayerController owner) {
+    _surface?.removeListener(_focusChanged);
+    _surface = null;
+    _repeatPosition = null;
+    _releaseOk(owner);
+    _endPreview(owner);
+  }
+
+  @override
+  void didUpdateWidget(TvPlayerFocus oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != controller ||
+        (oldWidget.startPlayback == null && widget.startPlayback != null)) {
+      _reset(oldWidget.controller);
+    }
+  }
+
+  @override
+  void dispose() {
+    _reset(controller);
+    super.dispose();
+  }
+
+  void _showPreview(Duration target) {
+    controller.seekPosition.value = target.inSeconds;
+    controller.isSeeking.value = true;
+    controller.controls = true;
+    _previewTimer?.cancel();
+    _previewTimer = Timer(const Duration(seconds: 4), () {
+      _endPreview(controller);
+    });
+  }
+
+  void _endPreview(PlPlayerController owner, {bool commit = false}) {
+    if (_previewTimer == null) return;
+    _previewTimer?.cancel();
+    _previewTimer = null;
+    if (!owner.isSeeking.value) return;
+    owner.isSeeking.value = false;
+    owner.controls = false;
+    final player = owner.videoPlayerController;
+    if (commit && player != null && !owner.isLive) {
+      final target = Duration(seconds: owner.seekPosition.value);
+      owner.seekTo(target.clamp(Duration.zero, player.state.duration));
+    }
+  }
+
+  void _step(KeyEvent event, {required bool forward}) {
+    if (event is KeyUpEvent) {
+      _repeatPosition = null;
+      return;
+    }
+    final player = controller.videoPlayerController;
+    if (player == null || controller.isLive || widget.startPlayback != null) {
+      return;
+    }
+    var position = player.state.position;
+    if (_previewing) {
+      position = Duration(seconds: controller.seekPosition.value);
+    } else if (event is KeyRepeatEvent) {
+      position = _repeatPosition ?? position;
+    }
+    final step = controller.fastForBackwardDuration;
+    final target = (forward ? position + step : position - step).clamp(
+      Duration.zero,
+      player.state.duration,
+    );
+    if (_previewing) {
+      _showPreview(target);
+    } else {
+      _repeatPosition = target;
+      controller.seekTo(target);
+    }
+  }
+
+  void _releaseOk(PlPlayerController owner) {
+    _holdTimer?.cancel();
+    _holdTimer = null;
+    _heldKey = null;
+    final change = _speedChange;
+    _speedChange = null;
+    change?.whenComplete(() => owner.setLongPressStatus(false));
+  }
+
+  void _handleOk(KeyEvent event) {
+    if (event is KeyDownEvent && !event.synthesized && _heldKey == null) {
+      _heldKey = event.logicalKey;
+      if (!controller.isLive) {
+        _holdTimer = Timer(kLongPressTimeout, () {
+          if (controller.videoPlayerController?.state.playing == true) {
+            _speedChange = controller.setLongPressStatus(true);
+          }
+        });
+      }
+    } else if (event is KeyUpEvent && event.logicalKey == _heldKey) {
+      final toggle = !event.synthesized && _speedChange == null;
+      _releaseOk(controller);
+      if (toggle && controller.videoPlayerController != null) {
+        controller.onDoubleTapCenter();
+      }
+    }
+  }
 
   bool _hasControls(FocusNode node) =>
       controller.showControls.value || (node.hasFocus && !node.hasPrimaryFocus);
@@ -47,14 +178,18 @@ class TvPlayerFocus extends StatelessWidget {
         return;
       }
     }
-    if (startPlayback == null) controller.controls = true;
+    if (widget.startPlayback == null) controller.controls = true;
     buttons.firstOrNull?.requestFocus();
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     final key = event.logicalKey;
     if (key == .goBack || key == .browserBack || key == .escape) {
-      if (externalBack || !_hasControls(node)) return .ignored;
+      if (_previewing) {
+        if (event is KeyDownEvent) _endPreview(controller);
+        return .handled;
+      }
+      if (widget.externalBack || !_hasControls(node)) return .ignored;
       if (event is KeyDownEvent) _closeControls(node);
       return .handled;
     }
@@ -62,7 +197,7 @@ class TvPlayerFocus extends StatelessWidget {
         key == .select || key == .enter || key == .numpadEnter || key == .space;
     if (activate && event is KeyRepeatEvent) return .handled;
     if (!node.hasPrimaryFocus) {
-      if (startPlayback == null &&
+      if (widget.startPlayback == null &&
           (event is KeyDownEvent || event is KeyRepeatEvent) &&
           (key == .arrowUp ||
               key == .arrowDown ||
@@ -72,35 +207,53 @@ class TvPlayerFocus extends StatelessWidget {
       }
       return .ignored;
     }
+    _watchSurface(node);
     if (key == .arrowUp || key == .arrowDown) {
-      if (event is KeyDownEvent) _focusBar(node, top: key == .arrowUp);
+      if (event is! KeyDownEvent) return .handled;
+      _releaseOk(controller);
+      if (controller.isLive || widget.startPlayback != null) {
+        _focusBar(node, top: key == .arrowUp);
+      } else if (key == .arrowUp) {
+        _endPreview(controller);
+      } else if (controller.videoPlayerController case final player?) {
+        _showPreview(
+          _previewing
+              ? Duration(seconds: controller.seekPosition.value)
+              : player.state.position.clamp(
+                  Duration.zero,
+                  player.state.duration,
+                ),
+        );
+      }
       return .handled;
     }
-    final toggle = activate || key == .mediaPlayPause;
     final forward = key == .arrowRight || key == .mediaFastForward;
     final backward = key == .arrowLeft || key == .mediaRewind;
-    final seek = forward || backward;
-    if (seek && controller.isLive) return .handled;
-    if (!toggle && key != .mediaPlay && key != .mediaPause && !seek) {
-      return .ignored;
-    }
-    if (event is! KeyDownEvent && !(seek && event is KeyRepeatEvent)) {
+    if (forward || backward) {
+      _step(event, forward: forward);
       return .handled;
     }
-
-    if (startPlayback case final start?) {
-      if (toggle || key == .mediaPlay) start();
+    final toggle = key == .mediaPlayPause;
+    if (!activate && !toggle && key != .mediaPlay && key != .mediaPause) {
+      return .ignored;
+    }
+    if (_previewing) {
+      if (activate && event is KeyDownEvent) {
+        _endPreview(controller, commit: true);
+      }
+      return .handled;
+    }
+    if (widget.startPlayback case final start?) {
+      if (event is KeyDownEvent && key != .mediaPause) start();
+      return .handled;
+    }
+    if (activate) {
+      _handleOk(event);
       return .handled;
     }
     final player = controller.videoPlayerController;
-    if (player == null) return .handled;
-    controller.controls = true;
-    if (seek) {
-      final position = player.state.position;
-      final step = controller.fastForBackwardDuration;
-      final target = forward ? position + step : position - step;
-      controller.seekTo(target.clamp(Duration.zero, player.state.duration));
-    } else if (toggle || (key == .mediaPlay && !player.state.playing)) {
+    if (player == null || event is! KeyDownEvent) return .handled;
+    if (toggle || (key == .mediaPlay && !player.state.playing)) {
       controller.onDoubleTapCenter();
     } else if (key == .mediaPause && player.state.playing) {
       controller.pause();
@@ -110,7 +263,9 @@ class TvPlayerFocus extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (externalBack) return _PlayerSurface(onKeyEvent: _onKey, child: child);
+    if (widget.externalBack) {
+      return _PlayerSurface(onKeyEvent: _onKey, child: widget.child);
+    }
     return _PlayerSurface(
       onKeyEvent: _onKey,
       child: Builder(
@@ -119,15 +274,19 @@ class TvPlayerFocus extends StatelessWidget {
           return Obx(() {
             final closeControls = _hasControls(surface);
             return PopScope<Object?>(
-              canPop: canPop && !closeControls,
+              canPop: widget.canPop && !closeControls,
               onPopInvokedWithResult: (didPop, result) {
+                if (!didPop && _previewing) {
+                  _endPreview(controller);
+                  return;
+                }
                 if (!didPop && closeControls) {
                   _closeControls(surface);
                   return;
                 }
                 controller.onPopInvokedWithResult(didPop, result);
               },
-              child: child,
+              child: widget.child,
             );
           });
         },

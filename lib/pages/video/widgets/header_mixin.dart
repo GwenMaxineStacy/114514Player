@@ -5,6 +5,7 @@ import 'package:PiliPlus/plugin/pl_player/utils/danmaku_options.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/theme_utils.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -184,7 +185,11 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                       Row(
                         mainAxisAlignment: .spaceBetween,
                         children: [
-                          Text('智能云屏蔽 ${DanmakuOptions.danmakuWeight} 级'),
+                          Text(
+                            isTelevision
+                                ? '智能云屏蔽最低 ${DanmakuOptions.danmakuWeight} 级'
+                                : '智能云屏蔽 ${DanmakuOptions.danmakuWeight} 级',
+                          ),
                           TextButton(
                             style: TextButton.styleFrom(
                               padding: EdgeInsets.zero,
@@ -203,6 +208,11 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                           ),
                         ],
                       ),
+                      if (isTelevision)
+                        Text(
+                          '以 60 帧为目标，自动调节屏蔽等级和同屏数量，保留自己发送的弹幕。',
+                          style: theme.textTheme.bodySmall,
+                        ),
                       Padding(
                         padding: sliderPadding,
                         child: Slider(

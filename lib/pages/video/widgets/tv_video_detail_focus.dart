@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/tv_focus.dart';
+import 'package:PiliPlus/pages/video/reply/widgets/reply_item_grpc.dart';
 import 'package:PiliPlus/utils/tv_focus_outline.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -34,7 +35,7 @@ class _TvVideoDetailFocusState extends State<TvVideoDetailFocus> {
       if (widget.fullScreen) {
         _surface?.requestFocus();
       } else if (_lastDetail?.context != null && _lastDetail!.canRequestFocus) {
-        _lastDetail!.requestFocus();
+        FocusTraversalPolicy.defaultTraversalRequestFocusCallback(_lastDetail!);
       } else {
         _page.traversalDescendants
             .where((node) => node is! FocusScopeNode)
@@ -152,32 +153,116 @@ class TvVideoDetailTabsState extends State<TvVideoDetailTabs> {
 
   void focusTab(int index) {
     if (index < 0 || index >= _buttons.length) return;
+    final page = context.findAncestorStateOfType<_TvVideoDetailFocusState>();
+    if (page != null && page.widget.fullScreen) {
+      page._lastDetail = _buttons[index];
+      widget.controller.index = index;
+      return;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
       final button = _buttons.elementAtOrNull(index);
       if (button != null && button.canRequestFocus) {
+        widget.controller.index = index;
         FocusTraversalPolicy.defaultTraversalRequestFocusCallback(button);
       }
     });
     WidgetsBinding.instance.ensureVisualUpdate();
   }
 
+  bool _isReply(FocusNode node) =>
+      node.context
+          ?.findAncestorWidgetOfExactType<ReplyItemGrpc>()
+          ?.actionsInMenu ==
+      true;
+
+  Iterable<FocusNode> get _items => _content.traversalDescendants.where((node) {
+    if (node is FocusScopeNode) return false;
+    final box = node.context?.findRenderObject();
+    return box is RenderBox && box.attached && box.hasSize && !box.size.isEmpty;
+  });
+
   void _enterContent() {
-    final target = _content.traversalDescendants
-        .where(
-          (node) =>
-              node is! FocusScopeNode && node.rect.overlaps(_content.rect),
-        )
-        .firstOrNull;
-    if (target != null) {
-      FocusTraversalPolicy.defaultTraversalRequestFocusCallback(target);
+    final viewport = _content.rect;
+    FocusNode? first;
+    FocusNode? reply;
+    for (final node in _items) {
+      final rect = node.rect;
+      if (!rect.isFinite || !rect.overlaps(viewport)) continue;
+      first ??= node;
+      if (_isReply(node) && (reply == null || rect.top < reply.rect.top)) {
+        reply = node;
+      }
     }
+    if (reply != null) {
+      reply.requestFocus();
+    } else if (first != null) {
+      FocusTraversalPolicy.defaultTraversalRequestFocusCallback(first);
+    }
+  }
+
+  void _moveReply(FocusNode current, {required bool down}) {
+    final viewport = _content.rect;
+    final origin = current.rect;
+    final position = Scrollable.of(
+      current.context!,
+      axis: Axis.vertical,
+    ).position;
+    final remaining = down
+        ? origin.bottom - viewport.bottom
+        : viewport.top - origin.top;
+    if (origin.height > viewport.height && remaining > 0.5) {
+      final step = remaining.clamp(0.0, viewport.height * 0.85);
+      final offset = position.pixels + (down ? step : -step);
+      position.jumpTo(
+        offset.clamp(position.minScrollExtent, position.maxScrollExtent),
+      );
+      return;
+    }
+
+    FocusNode? next;
+    var distance = double.infinity;
+    for (final node in _items) {
+      if (node == current || !_isReply(node)) continue;
+      final rect = node.rect;
+      if (!rect.isFinite || rect.isEmpty) continue;
+      final delta = (rect.top - origin.top) * (down ? 1 : -1);
+      if (delta > 0 && delta < distance) {
+        next = node;
+        distance = delta;
+      }
+    }
+    if (next == null) return;
+    next.requestFocus();
+    final alignmentPolicy = down
+        ? ScrollPositionAlignmentPolicy.keepVisibleAtEnd
+        : ScrollPositionAlignmentPolicy.keepVisibleAtStart;
+    position.ensureVisible(
+      next.context!.findRenderObject()!,
+      alignment: down ? 0 : 1,
+      alignmentPolicy: next.rect.height > viewport.height
+          ? .explicit
+          : alignmentPolicy,
+    );
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     final key = event.logicalKey;
     final index = widget.controller.index;
     if (_content.hasFocus) {
+      final current = primaryFocus;
+      if (current != null && _isReply(current)) {
+        if (key == .arrowUp || key == .arrowDown) {
+          if (event is! KeyUpEvent) {
+            _moveReply(current, down: key == .arrowDown);
+          }
+          return .handled;
+        }
+        if (key == .arrowLeft || key == .arrowRight) {
+          if (key == .arrowLeft && event is KeyDownEvent) focusTab(index);
+          return .handled;
+        }
+      }
       if (key != .arrowLeft) return .ignored;
       if (event is KeyDownEvent &&
           primaryFocus?.focusInDirection(.left) != true) {

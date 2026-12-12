@@ -29,6 +29,7 @@ import 'package:PiliPlus/pages/live_room/send_danmaku/view.dart';
 import 'package:PiliPlus/pages/video/widgets/header_control.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/models/data_source.dart';
+import 'package:PiliPlus/plugin/pl_player/tv_media3.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/danmaku_options.dart';
 import 'package:PiliPlus/services/logger.dart' show logger;
 import 'package:PiliPlus/services/service_locator.dart';
@@ -123,12 +124,17 @@ class LiveRoomController extends GetxController
   Future<void>? playerInit({
     bool autoplay = true,
     bool autoFullScreenFlag = false,
+    double? frameRate,
   }) {
     if (videoUrl == null) {
       return null;
     }
     return plPlayerController.setDataSource(
-      NetworkSource(videoSource: videoUrl!, audioSource: null),
+      NetworkSource(
+        videoSource: videoUrl!,
+        audioSource: null,
+        frameRate: frameRate,
+      ),
       isLive: true,
       autoplay: autoplay,
       isVertical: isPortrait.value,
@@ -167,11 +173,13 @@ class LiveRoomController extends GetxController
         return;
       }
       if (isTelevision) {
-        final selection = VideoUtils.selectTvLive(
+        final selection = await VideoUtils.selectTvLiveForDevice(
           playurl.stream,
-          Pref.preferCodecs,
+          TvMedia3.decoderRates,
+          preferences: Pref.tvResolutionCodecs,
           requested: _manualQuality,
         );
+        if (isClosed || request != _liveRequest) return;
         if (selection == null) {
           _showDialog('无法获取播放地址');
           return;
@@ -287,7 +295,9 @@ class LiveRoomController extends GetxController
     // 以服务端返回的码率为准
     currentQn.value = item.currentQn;
     videoUrl = VideoUtils.getLiveCdnUrl(item, index: liveUrlIndex);
-    return playerInit()?.whenComplete(_startSizeSub);
+    return playerInit(
+      frameRate: VideoUtils.parseFrameRate(item.frameRate),
+    )?.whenComplete(_startSizeSub);
   }
 
   Future<void> queryLiveInfoH5() async {

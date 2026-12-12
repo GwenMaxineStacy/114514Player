@@ -16,6 +16,7 @@ import 'package:PiliPlus/pages/main/tv_browse_focus.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
 import 'package:PiliPlus/utils/grid.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -31,6 +32,7 @@ class HistoryPage extends StatefulWidget {
 class _HistoryPageState extends State<HistoryPage>
     with AutomaticKeepAliveClientMixin, GridMixin {
   late final HistoryController _historyController;
+  late final _tvBodyKey = GlobalKey();
 
   @override
   void initState() {
@@ -102,6 +104,7 @@ class _HistoryPageState extends State<HistoryPage>
               child: _buildAppBar,
             ),
             body: Padding(
+              key: isTelevision ? _tvBodyKey : null,
               padding: .only(left: padding.left, right: padding.right),
               child: Obx(() {
                 final tabs = _historyController.tabs;
@@ -110,6 +113,9 @@ class _HistoryPageState extends State<HistoryPage>
                 }
                 return PageTabs(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  tvTrailing: isTelevision && !enableMultiSelect
+                      ? _searchButton
+                      : null,
                   children: [
                     ?_buildPauseTip,
                     TabBar(
@@ -133,23 +139,24 @@ class _HistoryPageState extends State<HistoryPage>
                       ],
                     ),
                     Expanded(
-                      child: TabBarView(
-                        physics: enableMultiSelect
-                            ? const NeverScrollableScrollPhysics()
-                            : tabBarScrollPhysics,
-                        controller: _historyController.tabController,
-                        horizontalDragGestureRecognizer:
-                            CustomHorizontalDragGestureRecognizer.new,
-                        children: [
-                          KeepAliveWrapper(child: child),
-                          ...tabs.map(
-                            (item) => HistoryPage(type: item.type),
+                      child:
+                          TabBarView(
+                            physics: enableMultiSelect
+                                ? const NeverScrollableScrollPhysics()
+                                : tabBarScrollPhysics,
+                            controller: _historyController.tabController,
+                            horizontalDragGestureRecognizer:
+                                CustomHorizontalDragGestureRecognizer.new,
+                            children: [
+                              KeepAliveWrapper(child: child),
+                              ...tabs.map(
+                                (item) => HistoryPage(type: item.type),
+                              ),
+                            ],
+                          ).withBrowseFocus(
+                            tabs: _historyController.tabController,
+                            priority: _historyPriority,
                           ),
-                        ],
-                      ).withBrowseFocus(
-                        tabs: _historyController.tabController,
-                        priority: _historyPriority,
-                      ),
                     ),
                   ],
                 );
@@ -172,14 +179,17 @@ class _HistoryPageState extends State<HistoryPage>
     };
   }
 
+  Widget get _searchButton => IconButton(
+    tooltip: '搜索',
+    onPressed: () => Get.toNamed('/historySearch'),
+    icon: const Icon(Icons.search_outlined),
+  );
+
   AppBar get _buildAppBar => AppBar(
-    title: const Text('观看记录'),
+    automaticallyImplyLeading: !isTelevision,
+    title: isTelevision ? null : const Text('观看记录'),
     actions: [
-      IconButton(
-        tooltip: '搜索',
-        onPressed: () => Get.toNamed('/historySearch'),
-        icon: const Icon(Icons.search_outlined),
-      ),
+      if (!isTelevision || _historyController.tabs.isEmpty) _searchButton,
       PopupMenuButton(
         itemBuilder: (_) => [
           PopupMenuItem(

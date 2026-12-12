@@ -1,4 +1,5 @@
 import com.android.build.gradle.internal.api.ApkVariantOutputImpl
+import java.util.Base64
 import org.jetbrains.kotlin.konan.properties.Properties
 
 plugins {
@@ -36,6 +37,12 @@ android {
     }
 
     packagingOptions.jniLibs.useLegacyPackaging = true
+    val tvDefine = Base64.getEncoder().encodeToString("pili.tv=true".toByteArray())
+    val tvBuild = tvDefine in providers.gradleProperty("dart-defines").orNull.orEmpty().split(',')
+    defaultConfig.buildConfigField("boolean", "TV_BUILD", tvBuild.toString())
+    if (tvBuild) {
+        packaging.jniLibs.excludes.addAll(listOf("**/libmpv.so", "**/libmedia_kit_native_event_loop.so", "**/libmediakitandroidhelper.so"))
+    }
 
     val keyProperties = Properties().also {
         val properties = rootProject.file("key.properties")
@@ -55,6 +62,7 @@ android {
     }
 
     buildFeatures {
+        buildConfig = true
         if (project.hasProperty("dev")) {
             resValues = true
         }
@@ -99,4 +107,9 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    implementation("androidx.media3:media3-exoplayer:1.10.1")
+    implementation("androidx.media3:media3-exoplayer-hls:1.10.1")
 }

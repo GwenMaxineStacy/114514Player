@@ -398,27 +398,28 @@ class _MainAppState extends PopScopeState<MainApp>
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _pages() {
+    if (isTelevision) return TvMainPages(controller: _mainController);
     final pages = _mainController.navigationBars
-        .map((page) => mainBrowsePage(_mainController, page))
+        .map((page) => page.page)
         .toList();
-    Widget child;
     if (_mainController.mainTabBarView) {
-      child = TabBarView(
-        controller: _mainController.controller,
+      return TabBarView(
+        controller: _mainController.tabController,
         physics: const NeverScrollableScrollPhysics(),
         scrollDirection: _mainController.useBottomNav ? .horizontal : .vertical,
         children: pages,
       );
-    } else {
-      child = PageView(
-        controller: _mainController.controller,
-        physics: const NeverScrollableScrollPhysics(),
-        children: pages,
-      );
     }
+    return PageView(
+      controller: _mainController.pageController,
+      physics: const NeverScrollableScrollPhysics(),
+      children: pages,
+    );
+  }
 
+  @override
+  Widget build(BuildContext context) {
     Widget? sideBar;
     Widget? bottomNav;
     final EdgeInsets padding;
@@ -446,11 +447,11 @@ class _MainAppState extends PopScopeState<MainApp>
       padding = .only(top: _padding.top, right: _padding.right);
     }
 
-    child = Material(
+    final child = Material(
       child: MainLayout(
         sideBar: sideBar,
         bottomNav: bottomNav,
-        body: Padding(padding: padding, child: child),
+        body: Padding(padding: padding, child: _pages()),
       ),
     );
 

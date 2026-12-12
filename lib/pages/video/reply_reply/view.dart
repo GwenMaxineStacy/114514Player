@@ -19,9 +19,11 @@ import 'package:PiliPlus/pages/video/reply_reply/controller.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/extension/widget_ext.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:extended_nested_scroll_view/extended_nested_scroll_view.dart';
 import 'package:fixnum/fixnum.dart' show Int64;
+import 'package:flutter/services.dart' show KeyDownEvent, KeyUpEvent;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -106,6 +108,7 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
   @override
   ColorScheme get colorScheme => theme.colorScheme;
   late final bool isDialogue = widget.dialog != null;
+  FocusScopeNode? _readerScope;
 
   @override
   void didChangeDependencies() {
@@ -136,6 +139,7 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
 
   @override
   void dispose() {
+    _readerScope?.dispose();
     Get.delete<VideoReplyReplyController>(tag: _tag);
     super.dispose();
   }
@@ -143,6 +147,25 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
   @override
   Widget buildPage() {
     Widget child() => enableSlide ? slideList() : buildList();
+    if (isTelevision && widget.isVideoDetail) {
+      return FocusScope(
+        node: _readerScope ??= FocusScopeNode(
+          directionalTraversalEdgeBehavior: .stop,
+        ),
+        child: Material(
+          color: theme.canvasColor,
+          child: MiniScaffold(
+            body: TvReadOnlyHeader(
+              title: Text(isDialogue ? '对话列表' : '评论详情'),
+              body: TvReplyReader(
+                controller: scrollController,
+                child: buildList(),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return SimpleColoredBox(
       color: theme.canvasColor,
       child: MiniScaffold(
@@ -438,4 +461,63 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
       ),
     );
   }
+}
+
+class TvReplyReader extends StatelessWidget {
+  const TvReplyReader({
+    super.key,
+    required this.controller,
+    required this.child,
+  });
+
+  final ScrollController controller;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    autofocus: true,
+    onKeyEvent: (node, event) {
+      final key = event.logicalKey;
+      if (!node.hasPrimaryFocus) {
+        if (key != .arrowLeft) return .ignored;
+        if (event is KeyDownEvent &&
+            primaryFocus?.focusInDirection(.left) != true) {
+          node.requestFocus();
+        }
+        return .handled;
+      }
+      if (key == .arrowUp || key == .arrowDown) {
+        if (event is! KeyUpEvent && controller.hasClients) {
+          final position = controller.positions.last;
+          final step = position.viewportDimension * 0.45;
+          final target = position.pixels + (key == .arrowDown ? step : -step);
+          position.jumpTo(
+            target.clamp(position.minScrollExtent, position.maxScrollExtent),
+          );
+        }
+        return .handled;
+      }
+      if (key == .arrowLeft) return .handled;
+      if (key != .select &&
+          key != .enter &&
+          key != .numpadEnter &&
+          key != .arrowRight) {
+        return .ignored;
+      }
+      if (event is KeyDownEvent) {
+        final viewport = node.rect;
+        for (final item in node.traversalDescendants) {
+          if (item is FocusScopeNode) continue;
+          final box = item.context?.findRenderObject();
+          if (box is! RenderBox || !box.attached || !box.hasSize) continue;
+          if (viewport.contains(item.rect.center)) {
+            item.requestFocus();
+            break;
+          }
+        }
+      }
+      return .handled;
+    },
+    child: child,
+  );
 }

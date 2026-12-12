@@ -38,6 +38,7 @@ import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/tv.dart';
+import 'package:media_kit/media_kit.dart' show NativePlayer;
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -659,7 +660,7 @@ class _AudioPageState extends State<AudioPage> {
                     }
                   },
                 ),
-                if (PlatformUtils.isMobile && !isTelevision)
+                if (PlatformUtils.isMobile && !isTelevision && player is NativePlayer)
                   ListTile(
                     dense: true,
                     leading: const Icon(Icons.volume_up, size: 20),

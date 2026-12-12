@@ -51,6 +51,8 @@ import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
+import 'package:PiliPlus/utils/tv.dart';
+import 'package:PiliPlus/plugin/pl_player/tv_media3.dart';
 
 class AudioController extends GetxController
     with
@@ -73,7 +75,7 @@ class AudioController extends GetxController
 
   bool _hasInit = false;
   @override
-  Player? player;
+  PlatformPlayer? player;
   late int cacheAudioQa;
 
   late bool isDragging = false;
@@ -376,11 +378,17 @@ class AudioController extends GetxController
   }) async {
     await _initPlayerIfNeeded();
     if (player == null) return;
-    player!.setMediaHeader(
-      userAgent: ua,
-      // mpv cannot clear referer option
-      headers: {'Referer': ?referer},
-    );
+    if (player case final TvMedia3 native) {
+      native
+        ..userAgent = ua
+        ..referer = referer ?? '';
+    } else {
+      (player! as NativePlayer).setMediaHeader(
+        userAgent: ua,
+        // mpv cannot clear referer option
+        headers: {'Referer': ?referer},
+      );
+    }
     await player!.open(
       Media(url, start: _start, extras: audioFilterExtras(volume)),
       play: false,
@@ -405,7 +413,7 @@ class AudioController extends GetxController
     if (_hasInit) return;
     _hasInit = true;
     assert(player == null, _subscriptions = null);
-    player = await Player.create(
+    player = isTelevision ? TvMedia3(audioOnly: true) : await Player.create(
       configuration: PlayerConfiguration(
         options: {
           if (Platform.isAndroid) 'ao': Pref.audioOutput,

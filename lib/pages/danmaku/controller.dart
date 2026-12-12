@@ -29,10 +29,12 @@ class PlDanmakuController {
   final Map<int, List<DanmakuElem>> _dmSegMap = HashMap();
   // 已请求的段落标记
   late final Set<int> _requestedSeg = HashSet();
+  final Set<int> _loadedSeg = {};
 
   void dispose() {
     _dmSegMap.clear();
     _requestedSeg.clear();
+    _loadedSeg.clear();
   }
 
   Future<void> queryDanmaku(int segmentIndex) async {
@@ -53,6 +55,7 @@ class PlDanmakuController {
         _plPlayerController.dmState.add(_cid);
       }
       handleDanmaku(response.elems);
+      _loadedSeg.add(segmentIndex);
     } else {
       _requestedSeg.remove(segmentIndex);
     }
@@ -90,24 +93,26 @@ class PlDanmakuController {
     }
   }
 
-  List<DanmakuElem>? getCurrentDanmaku(int progress) {
+  bool isBucketReady(int progress) {
     if (_isFileSource) {
       initFileDmIfNeeded();
-    } else {
-      final int segmentIndex = DmUtils.calcSegment(progress);
-      if (!_requestedSeg.contains(segmentIndex)) {
-        queryDanmaku(segmentIndex);
-        return null;
-      }
+      return _fileDmLoaded;
     }
-    return _dmSegMap[progress ~/ 100];
+    final segment = DmUtils.calcSegment(progress);
+    if (_loadedSeg.contains(segment)) return true;
+    if (!_requestedSeg.contains(segment)) queryDanmaku(segment);
+    return false;
   }
 
+  List<DanmakuElem>? getCurrentDanmaku(int progress) =>
+      _dmSegMap[progress ~/ 100];
+
+  bool _fileDmRequested = false;
   bool _fileDmLoaded = false;
 
   void initFileDmIfNeeded() {
-    if (_fileDmLoaded) return;
-    _fileDmLoaded = true;
+    if (_fileDmRequested) return;
+    _fileDmRequested = true;
     _initFileDm();
   }
 
@@ -127,6 +132,8 @@ class PlDanmakuController {
       handleDanmaku(elem);
     } catch (e, s) {
       Utils.reportError(e, s);
+    } finally {
+      _fileDmLoaded = true;
     }
   }
 }

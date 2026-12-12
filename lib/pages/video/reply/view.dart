@@ -8,12 +8,15 @@ import 'package:PiliPlus/common/widgets/sliver/sliver_floating_header.dart';
 import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
     show ReplyInfo, MainListReply;
 import 'package:PiliPlus/http/loading_state.dart';
+import 'package:PiliPlus/models/common/reply/reply_sort_type.dart';
 import 'package:PiliPlus/pages/common/fab_mixin.dart';
 import 'package:PiliPlus/pages/common/reply/reply_footer_mixin.dart';
 import 'package:PiliPlus/pages/common/reply/vote/reply_vote_item.dart';
+import 'package:PiliPlus/pages/dynamics/widgets/vote.dart' show showVoteDialog;
 import 'package:PiliPlus/pages/video/reply/controller.dart';
 import 'package:PiliPlus/pages/video/reply/widgets/reply_item_grpc.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -28,6 +31,44 @@ class VideoReplyPanel extends StatefulWidget {
   final int replyLevel;
   final String heroTag;
   final bool isNested;
+
+  static void _post(VideoReplyController controller) {
+    feedBack();
+    controller.onReply(
+      null,
+      oid: controller.videoCtr.aid,
+      replyType: controller.replyType,
+      mentionItem: controller.mentionItem,
+    );
+  }
+
+  static List<Widget> tvMenuEntries(
+    BuildContext context,
+    VideoReplyController controller,
+    VoidCallback focusTab,
+  ) {
+    Widget entry(String label, VoidCallback action) => ListTile(
+      dense: true,
+      title: Text(label, maxLines: 1, overflow: .ellipsis),
+      onTap: () {
+        Get.back();
+        action();
+      },
+    );
+    final sort = controller.sortType.value;
+    return [
+      entry('发表评论', () => _post(controller)),
+      if (sort == ReplySortType.hot || sort == ReplySortType.time)
+        entry(sort == ReplySortType.hot ? '按时间排序' : '按热度排序', () {
+          focusTab();
+          controller.queryBySort();
+        }),
+      if (controller.voteCard case final vote?)
+        entry('查看投票', () => showVoteDialog(context, vote.voteId.toInt())),
+      if (controller.foldCard case final fold?)
+        entry(fold.bottomText, controller.loadFoldList),
+    ];
+  }
 
   @override
   State<VideoReplyPanel> createState() => _VideoReplyPanelState();
@@ -79,66 +120,73 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
             physics: const AlwaysScrollableScrollPhysics(),
             key: const PageStorageKey(_VideoReplyPanelState),
             slivers: [
-              SliverFloatingHeaderWidget(
-                backgroundColor: colorScheme.surface,
-                child: Padding(
-                  padding: const .fromLTRB(12, 2.5, 6, 2.5),
-                  child: Obx(() {
-                    final sortType = controller.sortType.value;
-                    return Row(
-                      mainAxisAlignment: .spaceBetween,
-                      children: [
-                        Text(
-                          sortType.desc,
-                          style: const TextStyle(fontSize: 13),
-                        ),
-                        TextButton.icon(
-                          style: Style.buttonStyle,
-                          onPressed: controller.queryBySort,
-                          icon: Icon(
-                            Icons.sort,
-                            size: 16,
-                            color: colorScheme.secondary,
+              if (isTelevision)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 12, 6, 4),
+                    child: Obx(
+                      () => Text(
+                        controller.sortType.value.desc,
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                    ),
+                  ),
+                )
+              else
+                SliverFloatingHeaderWidget(
+                  backgroundColor: colorScheme.surface,
+                  child: Padding(
+                    padding: const .fromLTRB(12, 2.5, 6, 2.5),
+                    child: Obx(() {
+                      final sortType = controller.sortType.value;
+                      return Row(
+                        mainAxisAlignment: .spaceBetween,
+                        children: [
+                          Text(
+                            sortType.desc,
+                            style: const TextStyle(fontSize: 13),
                           ),
-                          label: Text(
-                            sortType.descShort,
-                            style: TextStyle(
-                              fontSize: 13,
+                          TextButton.icon(
+                            style: Style.buttonStyle,
+                            onPressed: controller.queryBySort,
+                            icon: Icon(
+                              Icons.sort,
+                              size: 16,
                               color: colorScheme.secondary,
                             ),
+                            label: Text(
+                              sortType.descShort,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: colorScheme.secondary,
+                              ),
+                            ),
                           ),
-                        ),
-                      ],
-                    );
-                  }),
+                        ],
+                      );
+                    }),
+                  ),
                 ),
-              ),
               Obx(() => _buildBody(controller.loadingState.value)),
             ],
           ),
-          fab: SlideTransition(
-            position: fabAnimation,
-            child: Padding(
-              padding: .only(
-                right: kFloatingActionButtonMargin,
-                bottom: kFloatingActionButtonMargin + padding.bottom,
-              ),
-              child: FloatingActionButton(
-                heroTag: null,
-                onPressed: () {
-                  feedBack();
-                  controller.onReply(
-                    null,
-                    oid: controller.videoCtr.aid,
-                    replyType: controller.replyType,
-                    mentionItem: controller.mentionItem,
-                  );
-                },
-                tooltip: '发表评论',
-                child: const Icon(Icons.reply),
-              ),
-            ),
-          ),
+          fab: isTelevision
+              ? null
+              : SlideTransition(
+                  position: fabAnimation,
+                  child: Padding(
+                    padding: .only(
+                      right: kFloatingActionButtonMargin,
+                      bottom: kFloatingActionButtonMargin + padding.bottom,
+                    ),
+                    child: FloatingActionButton(
+                      heroTag: null,
+                      onPressed: () => VideoReplyPanel._post(controller),
+                      tooltip: '发表评论',
+                      child: const Icon(Icons.reply),
+                    ),
+                  ),
+                ),
         ),
       ),
     );
@@ -177,6 +225,7 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
                 final item = response[index];
                 final child = ReplyItemGrpc(
                   replyItem: item,
+                  actionsInMenu: isTelevision,
                   replyLevel: widget.replyLevel,
                   replyReply: controller.replyReply,
                   onReply: controller.onReply,

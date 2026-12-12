@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
+import 'package:PiliPlus/common/widgets/tv_tab_rail.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/http/login.dart';
 import 'package:PiliPlus/models/common/setting_type.dart';
@@ -113,6 +114,22 @@ class _SettingPageState extends State<SettingPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (isTelevision && !_isPortrait) {
+      return SimpleScaffold(
+        body: ViewSafeArea(
+          child: Row(
+            children: [
+              SizedBox(
+                width: (MediaQuery.sizeOf(context).width * .24).clamp(174.0, 260.0),
+                child: _buildTvRail(),
+              ),
+              const VerticalDivider(width: 1),
+              Expanded(child: TvRailColumn(grid: true, child: _buildContent())),
+            ],
+          ),
+        ),
+      );
+    }
     return SimpleScaffold(
       appBar: AppBar(
         title: _isPortrait ? const Text('设置') : Text(_type.title),
@@ -131,25 +148,136 @@ class _SettingPageState extends State<SettingPage> {
                     width: 1,
                     color: theme.colorScheme.outline.withValues(alpha: 0.1),
                   ),
-                  Expanded(
-                    flex: 6,
-                    child: switch (_type) {
-                      .webdavSetting => const WebDavSettingPage(
-                        showAppBar: false,
-                      ),
-                      .about => const AboutPage(showAppBar: false),
-                      _ => CommonSetting(
-                        settingType: _type,
-                        key: ValueKey(Pref.showMobileFeatures),
-                        showAppBar: false,
-                      ),
-                    },
-                  ),
+                  Expanded(flex: 6, child: _buildContent()),
                 ],
               ),
       ),
     );
   }
+
+  Widget _buildContent() => switch (_type) {
+    .webdavSetting => const WebDavSettingPage(showAppBar: false),
+    .about => const AboutPage(showAppBar: false),
+    _ => CommonSetting(
+      settingType: _type,
+      key: ValueKey(Pref.showMobileFeatures),
+      showAppBar: false,
+    ),
+  };
+
+  Future<void> _showMobileFeatures(bool value) async {
+    await GStorage.setting.put(SettingBoxKey.showMobileFeatures, value);
+    if (mounted) setState(() {});
+  }
+
+  Widget _buildTvRail() {
+    final colors = theme.colorScheme;
+    const playback = [
+      SettingType.playSetting,
+      SettingType.videoSetting,
+      SettingType.dmSetting,
+    ];
+    Widget category(_SettingsModel item) {
+      final selected = _type == item.type;
+      final player = item.type == .playSetting;
+      return Semantics(
+        selected: selected,
+        child: ListTile(
+          autofocus: player,
+          selected: selected,
+          selectedTileColor: colors.secondaryContainer,
+          selectedColor: colors.onSecondaryContainer,
+          leading: player ? const Icon(Icons.play_circle_outline) : item.icon,
+          title: Text(item.type.title),
+          onTap: () => _toPage(item.type),
+        ),
+      );
+    }
+
+    return TvRailColumn(
+      tabs: true,
+      child: Material(
+        color: colors.surfaceContainerLow,
+        child: SingleChildScrollView(
+          primary: false,
+          padding: const EdgeInsets.all(8),
+          child: ListTileTheme(
+            data: ListTileThemeData(
+              dense: true,
+              minLeadingWidth: 24,
+              horizontalTitleGap: 12,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+              shape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.all(Radius.circular(12)),
+              ),
+              titleTextStyle: theme.textTheme.titleMedium,
+            ),
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.search),
+                  title: const Text('搜索设置'),
+                  onTap: () => Get.toNamed('/settingsSearch'),
+                ),
+                const Divider(),
+                for (final type in playback)
+                  category(_items.firstWhere((item) => item.type == type)),
+                for (final item in _items)
+                  if (!playback.contains(item.type)) category(item),
+                const Divider(),
+                const ListTile(
+                  leading: Icon(Icons.mouse_outlined),
+                  title: Text('遥控器指针'),
+                  onTap: enableTvPointer,
+                ),
+                ListTile(
+                  leading: Icon(
+                    Pref.showMobileFeatures
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                  ),
+                  title: const Text('显示隐藏功能'),
+                  trailing: Text(Pref.showMobileFeatures ? '开' : '关'),
+                  onTap: () => _showMobileFeatures(!Pref.showMobileFeatures),
+                ),
+                if (Platform.isAndroid && !isSystemTelevision)
+                  _televisionOverrideTile(),
+                ListTile(
+                  leading: const Icon(Icons.switch_account_outlined),
+                  title: const Text('切换账号'),
+                  onTap: () => LoginPageController.switchAccountDialog(context),
+                ),
+                _logoutTile(),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _televisionOverrideTile() => SwitchListTile(
+    value: televisionOverride,
+    title: Text('电视遥控模式', style: theme.textTheme.titleMedium),
+    subtitle: Text(
+      '适用于未自动识别的安卓盒子，重启应用后生效',
+      style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.outline),
+    ),
+    onChanged: (value) async {
+      await setTelevisionOverride(value);
+      if (mounted) setState(() {});
+    },
+  );
+
+  Widget _logoutTile() => Obx(
+    () => _noAccount.value
+        ? const SizedBox.shrink()
+        : ListTile(
+            leading: const Icon(Icons.logout_outlined),
+            onTap: () => _logoutDialog(context),
+            title: Text('退出登录', style: theme.textTheme.titleMedium),
+          ),
+  );
 
   @override
   void dispose() {
@@ -195,24 +323,10 @@ class _SettingPageState extends State<SettingPage> {
             value: Pref.showMobileFeatures,
             title: Text('显示隐藏功能', style: titleStyle),
             subtitle: Text('画中画、后台播放、触屏手势等', style: subTitleStyle),
-            onChanged: (value) async {
-              await GStorage.setting.put(
-                SettingBoxKey.showMobileFeatures,
-                value,
-              );
-              if (mounted) setState(() {});
-            },
+            onChanged: _showMobileFeatures,
           ),
         if (Platform.isAndroid && !isSystemTelevision)
-          SwitchListTile(
-            value: televisionOverride,
-            title: Text('电视遥控模式', style: titleStyle),
-            subtitle: Text('适用于未自动识别的安卓盒子，重启应用后生效', style: subTitleStyle),
-            onChanged: (value) async {
-              await setTelevisionOverride(value);
-              if (mounted) setState(() {});
-            },
-          ),
+          _televisionOverrideTile(),
         if (isTelevision)
           ListTile(
             onTap: enableTvPointer,
@@ -238,15 +352,7 @@ class _SettingPageState extends State<SettingPage> {
           leading: const Icon(Icons.switch_account_outlined),
           title: Text('切换账号', style: titleStyle),
         ),
-        Obx(
-          () => _noAccount.value
-              ? const SizedBox.shrink()
-              : ListTile(
-                  leading: const Icon(Icons.logout_outlined),
-                  onTap: () => _logoutDialog(context),
-                  title: Text('退出登录', style: titleStyle),
-                ),
-        ),
+        _logoutTile(),
         ListTile(
           tileColor: _getTileColor(theme, _items.last.type),
           onTap: () => _toPage(_items.last.type),

@@ -23,6 +23,7 @@ import 'package:PiliPlus/models/common/theme/theme_type.dart';
 import 'package:PiliPlus/models/common/video/base_quality.dart';
 import 'package:PiliPlus/models/common/video/cdn_type.dart';
 import 'package:PiliPlus/models/common/video/subtitle_pref_type.dart';
+import 'package:PiliPlus/models/common/video/tv_codec.dart';
 import 'package:PiliPlus/models/common/video/video_decode_type.dart';
 import 'package:PiliPlus/models/user/danmaku_rule.dart';
 import 'package:PiliPlus/models/user/info.dart';
@@ -112,12 +113,16 @@ abstract final class Pref {
   );
   //   [0.5, 100.0, 2.2 * math.sqrt(50)], // [mass, stiffness, damping]
 
-  static List<double> get speedList => List<double>.from(
-    _video.get(
-      VideoBoxKey.speedsList,
-      defaultValue: const [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 3.0],
-    ),
-  );
+  static List<double> get speedList {
+    const defaults = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 3.0];
+    final saved = _video.get(VideoBoxKey.speedsList);
+    if (saved is! List) return defaults.toList();
+    final speeds = <double>{
+      for (final value in saved)
+        if (value is num && value.isFinite && value > 0) value.toDouble(),
+    };
+    return speeds.isEmpty ? defaults.toList() : speeds.toList();
+  }
 
   static List<Pair<SegmentType, SkipType>> get blockSettings {
     final list = _setting.get(
@@ -257,12 +262,18 @@ abstract final class Pref {
     defaultValue: AudioQuality.k192.code,
   );
 
+  static TvCodecPreferences get tvResolutionCodecs =>
+      readTvCodecs(_setting.get(SettingBoxKey.tvResolutionCodecs));
+
+  static bool get tvEnableHdr =>
+      _setting.get(SettingBoxKey.tvEnableHdr, defaultValue: true);
+
   static List<VideoDecodeFormatType> get preferCodecs {
     final codecs = _setting.get(SettingBoxKey.preferCodecs);
     if (codecs is List) {
       return codecs.map((i) => VideoDecodeFormatType.values.byName(i)).toList();
     }
-    if (isTelevision) return const [.AVC, .HEVC, .AV1];
+    if (isTelevision) return tvCodecOrder;
     return const <VideoDecodeFormatType>[.AVC, .AV1];
   }
 
@@ -631,8 +642,13 @@ abstract final class Pref {
       showMobileFeatures &&
       _setting.get(SettingBoxKey.enableDragSubtitle, defaultValue: false);
 
-  static int get fastForBackwardDuration =>
-      _setting.get(SettingBoxKey.fastForBackwardDuration, defaultValue: 10);
+  static int get fastForBackwardDuration {
+    final int seconds = _setting.get(
+      SettingBoxKey.fastForBackwardDuration,
+      defaultValue: 10,
+    );
+    return isTelevision && seconds <= 0 ? 10 : seconds;
+  }
 
   static bool get recordSearchHistory =>
       _setting.get(SettingBoxKey.recordSearchHistory, defaultValue: true);
@@ -930,11 +946,18 @@ abstract final class Pref {
       showMobileFeatures &&
       _setting.get(SettingBoxKey.enableAutoLongPressSpeed, defaultValue: false);
 
+  static double _savedSpeed(String key, double fallback) {
+    final speed = _video.get(key);
+    return speed is num && speed.isFinite && speed > 0
+        ? speed.toDouble()
+        : fallback;
+  }
+
   static double get playSpeedDefault =>
-      _video.get(VideoBoxKey.playSpeedDefault, defaultValue: 1.0);
+      _savedSpeed(VideoBoxKey.playSpeedDefault, 1);
 
   static double get longPressSpeedDefault =>
-      _video.get(VideoBoxKey.longPressSpeedDefault, defaultValue: 3.0);
+      _savedSpeed(VideoBoxKey.longPressSpeedDefault, 3);
 
   static bool get defaultShowComment =>
       _setting.get(SettingBoxKey.defaultShowComment, defaultValue: false);

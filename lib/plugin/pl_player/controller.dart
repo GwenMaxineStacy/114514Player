@@ -50,6 +50,7 @@ import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/tv.dart';
+import 'package:PiliPlus/plugin/pl_player/tv_media3.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:archive/archive.dart' show getCrc32;
 import 'package:canvas_danmaku/canvas_danmaku.dart';
@@ -75,7 +76,9 @@ typedef PlayCallback = Future<void>? Function();
 typedef PlayOwner = ({String tag, Type? type});
 
 class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
-  Player? _videoPlayerController;
+  PlatformPlayer? _videoPlayerController;
+  final nativeVideo = Rxn<TvMedia3>();
+
   VideoController? _videoController;
 
   static PlPlayerController? _instance;
@@ -175,7 +178,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   double get longPressSpeed => _longPressSpeed.value;
 
   /// [videoPlayerController] instance of Player
-  Player? get videoPlayerController => _videoPlayerController;
+  PlatformPlayer? get videoPlayerController => _videoPlayerController;
 
   /// [videoController] instance of Player
   VideoController? get videoController => _videoController;
@@ -711,13 +714,21 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   Timer? _tvSampling;
   final tvSamples = <String>[];
 
-  void _samplePlayback(NativePlayer player) {
+  void _samplePlayback(PlatformPlayer player) {
+    final native = nativeVideo.value;
+    if (native != null) {
+      if (tvSamples.length >= 4) tvSamples.removeAt(0);
+      tvSamples.add(native.summary);
+      debugPrint('TVPlayback ${native.summary}');
+      return;
+    }
     String read(String key) {
-      final value = player.getProperty(key);
+      final value = (player as NativePlayer).getProperty(key);
       return value.isEmpty ? '—' : value;
     }
 
-    final sample = '${player.state.position.inSeconds}s  '
+    final sample =
+        '${player.state.position.inSeconds}s  '
         '缓存 ${read('demuxer-cache-duration')}s  '
         '等缓存 ${read('paused-for-cache')}  '
         '解码丢帧 ${read('decoder-frame-drop-count')}  '
@@ -802,7 +813,9 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       }
       final startup = _tvStartup;
       await _createVideoController(dataSource, seekTo, volume, rotate);
-      if (startup != null) logTvPlayback('打开媒体 ${startup.elapsedMilliseconds} ms');
+      if (startup != null) {
+        logTvPlayback('打开媒体 ${startup.elapsedMilliseconds} ms');
+      }
 
       if (_playerCount == 0) {
         _removeListeners();
@@ -859,7 +872,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
         setting.put(SettingBoxKey.superResolutionType, type.index);
       }
     }
-    pp ??= _videoPlayerController!;
+    if (nativeVideo.value != null) return;
+    pp ??= _videoPlayerController! as NativePlayer;
     switch (type) {
       case SuperResolutionType.disable:
         return pp.command(const ['change-list', 'glsl-shaders', 'clr', '']);
@@ -886,8 +900,15 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     }
   }
 
-  Future<Player> _initPlayer() async {
+  Future<PlatformPlayer> _initPlayer() async {
     assert(_videoPlayerController == null);
+    if (isTelevision && Platform.isAndroid) {
+      final player = TvMedia3();
+      nativeVideo.value = player;
+      await setVolumeCapped(player, volume.value);
+      _startListeners(player);
+      return player;
+    }
     final opt = {
       'video-sync': Pref.videoSync,
       if (Platform.isAndroid) 'ao': Pref.audioOutput,
@@ -964,6 +985,31 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       }
     }
 
+    if (player is TvMedia3) {
+      audioFilterExtras(volume);
+      player.state
+        ..position = seekTo ?? Duration.zero
+        ..duration = Duration.zero
+        ..playing = false
+        ..completed = false
+        ..rate = isLive ? 1 : playbackSpeed;
+      await player.start({
+        'video': dataSource.videoSource,
+        if (dataSource is NetworkSource) ...{
+          'segments': ?dataSource.segments,
+          'sourceFps': ?dataSource.frameRate,
+        },
+        'audio': dataSource.audioSource,
+        'audioOnly': onlyPlayAudio.value,
+        'live': isLive,
+        'rotate': rotate ?? 0,
+        'ua': BrowserUa.pc,
+        'referer': HttpString.baseUrl,
+        'position': player.state.position.inMilliseconds,
+        'rate': player.state.rate,
+      });
+      return;
+    }
     final Map<String, String> extras = {
       if (dataSource is FileSource)
         'cache': 'no'
@@ -996,21 +1042,16 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     }
 
     assert(!isLive || seekTo == null);
-    await player.open(
-      Media(
-        video,
-        start: seekTo,
-        extras: extras.isEmpty ? null : extras,
-      ),
-      play: false,
-    );
+    final media = Media(video, start: seekTo, extras: extras);
+    await player.open(media, play: false);
   }
 
   Future<void>? refreshPlayer() {
+    if (nativeVideo.value case final player?) return player.reload();
     if (dataSource is FileSource) {
       return null;
     }
-    if (_videoPlayerController case final ctr? when (ctr.current.isNotEmpty)) {
+    if (_videoPlayerController case final NativePlayer ctr when ctr.current.isNotEmpty) {
       var media = ctr.current.last;
       if (!isLive) media = media.copyWith(start: ctr.state.position);
       if (isTelevision) applyTvAudioSettings();
@@ -1064,7 +1105,9 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   void _updatePlaybackState({Duration? position, String? debugLabel}) {
     videoPlayerServiceHandler?.onUpdateState(
       playerStatus,
-      isBuffering.value,
+      // Media3 can fill its cache while paused. Keep the system transport
+      // paused so its position does not advance during a seek.
+      isBuffering.value && (!isTelevision || playerStatus.isPlaying),
       isLive,
       position: position ?? _videoPlayerController!.state.position,
       speed: playbackSpeed,
@@ -1074,7 +1117,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   }
 
   /// 播放事件监听
-  void _startListeners(NativePlayer player) {
+  void _startListeners(PlatformPlayer player) {
     assert(_subscriptions == null);
     final stream = player.stream;
     _subscriptions = [
@@ -1134,11 +1177,16 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
       /// position
       stream.position.listen((Duration position) {
-        if (_tvStartup != null && position > Duration.zero &&
-            player.state.playing && !player.state.buffering) {
+        if (_tvStartup != null &&
+            position > Duration.zero &&
+            player.state.playing &&
+            !player.state.buffering) {
           final elapsed = _tvStartup!.elapsedMilliseconds;
           _tvStartup = null;
-          logTvPlayback('播放进度开始 $elapsed ms · ${player.getProperty('video-format')} · ${player.getProperty('hwdec-current')}');
+          final format =
+              nativeVideo.value?.summary ??
+              '${(player as NativePlayer).getProperty('video-format')} · ${player.getProperty('hwdec-current')}';
+          logTvPlayback('播放进度开始 $elapsed ms · $format');
         }
         if (_pendingResume != null &&
             position > Duration.zero &&
@@ -1176,7 +1224,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
           _samplePlayback(player);
         }
         if (!playerStatus.isCompleted) {
-          _stopWakeLockTimer();
+          if (!isTelevision || playerStatus.isPlaying) _stopWakeLockTimer();
           _updatePlaybackState();
         }
       }),
@@ -1192,6 +1240,11 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
           }
         })),
       stream.error.listen((String event) {
+        if (player is TvMedia3) {
+          isBuffering.value = false;
+          SmartDialog.showToast('播放失败，请重载或切换线路');
+          return;
+        }
         if (dataSource is FileSource &&
             event.startsWith("Failed to open file")) {
           return;
@@ -1279,8 +1332,17 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
     danmakuController?.clear();
     try {
-      await _videoPlayerController?.seek(position);
-      _updateIOSPip(position);
+      final player = _videoPlayerController;
+      await player?.seek(position);
+      if (player is TvMedia3) {
+        // A buffered seek may not change either playing or buffering. The
+        // system session still needs the new position, even when paused.
+        if (player == _videoPlayerController && player.active) {
+          _updatePlaybackState(position: player.state.position);
+        }
+      } else {
+        _updateIOSPip(position);
+      }
     } catch (e) {
       if (kDebugMode) debugPrint('seek failed: $e');
     }
@@ -1473,8 +1535,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   // 双击播放、暂停
   Future<void> onDoubleTapCenter() async {
     if (!isLive && isCompleted) {
-      await videoPlayerController!.seek(Duration.zero);
-      await videoPlayerController!.play();
+      await play(repeat: true, hideControls: false);
     } else if (videoPlayerController!.state.playing) {
       await pause();
     } else {
@@ -1792,6 +1853,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     }
 
     _removeListeners();
+    nativeVideo.value = null;
     _positionListeners.clear();
     _statusListeners.clear();
     _stopWakeLockTimer();

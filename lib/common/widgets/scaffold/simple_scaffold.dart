@@ -191,11 +191,13 @@ class PageTabs extends StatelessWidget {
     super.key,
     required this.children,
     this.firstField,
+    this.tvTrailing,
     this.crossAxisAlignment = CrossAxisAlignment.center,
   });
 
   final List<Widget> children;
   final FocusNode? Function(int)? firstField;
+  final Widget? tvTrailing;
   final CrossAxisAlignment crossAxisAlignment;
 
   @override
@@ -242,6 +244,7 @@ class PageTabs extends StatelessWidget {
                           child: tab,
                         ),
                       ),
+                    ?tvTrailing,
                   ],
                 ),
               ),

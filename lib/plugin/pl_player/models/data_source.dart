@@ -12,9 +12,14 @@ sealed class DataSource {
 }
 
 class NetworkSource extends DataSource {
+  final List<Map<String, Object>>? segments;
+  final double? frameRate;
+
   NetworkSource({
     required super.videoSource,
     required super.audioSource,
+    this.segments,
+    this.frameRate,
   });
 }
 

@@ -40,6 +40,7 @@ import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/tv.dart';
+import 'package:PiliPlus/plugin/pl_player/tv_media3.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:flutter/gestures.dart' show LongPressGestureRecognizer;
@@ -86,7 +87,7 @@ class _GalleryViewerState extends State<GalleryViewer>
   EdgeInsets? _padding;
 
   late bool _hasInit = false;
-  Player? _player;
+  PlatformPlayer? _player;
   VideoController? _videoController;
 
   late final PageController _pageController;
@@ -116,8 +117,8 @@ class _GalleryViewerState extends State<GalleryViewer>
 
   Future<void> _initPlayer() async {
     assert(_player == null);
-    final player = await Player.create();
-    _videoController = await VideoController.create(player);
+    final player = isTelevision ? TvMedia3() : await Player.create();
+    if (player is NativePlayer) _videoController = await VideoController.create(player);
     if (!mounted) {
       player.dispose();
       _videoController = null;
@@ -530,7 +531,7 @@ class _GalleryViewerState extends State<GalleryViewer>
       case SourceType.livePhoto:
         child = Obx(
           key: _key,
-          () => _currIndex.value == index && _videoController != null
+          () => _currIndex.value == index && _player != null
               ? Viewer(
                   minScale: widget.minScale,
                   maxScale: widget.maxScale,
@@ -543,12 +544,17 @@ class _GalleryViewerState extends State<GalleryViewer>
                   horizontalDragGestureRecognizer:
                       _horizontalDragGestureRecognizer,
                   onChangePage: _onChangePage,
-                  child: FittedBox(
-                    child: SimpleVideo(
-                      controller: _videoController!,
-                      fill: Colors.transparent,
-                    ),
-                  ),
+                  child: _player is TvMedia3
+                      ? TvMediaSurface(
+                          _player! as TvMedia3,
+                          initialRatio: _containerSize.aspectRatio,
+                        )
+                      : FittedBox(
+                          child: SimpleVideo(
+                            controller: _videoController!,
+                            fill: Colors.transparent,
+                          ),
+                        ),
                 )
               : const SizedBox.shrink(),
         );

@@ -11,10 +11,10 @@
 ## 重点回归路径
 
 1. **评论插入**。普通视频 → 评论 → 回复编辑器 → 更多 → 插入内容 → 确定。应进入 `ReplySearchPage`，返回时保留草稿。
-2. **菜单焦点**。播放中按下进入底栏，依次检查超分、画面适配、翻译、字幕、倍速、画质。按上下移动并确认或返回，检查底层播放器是否误响应、原按钮是否恢复焦点。同样复验收藏搜索排序、动态隐私、回复范围、投票选项数和预约类型。
+2. **菜单焦点**。播放中按菜单键，初始焦点在全屏切换。依次检查相关视频、评论、简介、播放列表、字幕、倍速和画质。选中评论，按右进入列表，确定打开详情，上下翻阅，按一次返回应回到原评论。全屏时按下显示进度预览，左右调整，确定跳转，上键、返回或等待四秒取消预览。
 3. **弹幕样式**。视频 → 发送弹幕 → 输入 → 返回收键盘 → 弹幕样式 → 依次选模式、字号、颜色、自定义色 → 返回。检查选中值和草稿，避免触发输入法发送键。
 4. **AI 总结**。启用 AI 且有大纲的普通视频 → 简介 → AI 总结 → 方向键滚至第二屏时间戳 → 确定 → 返回。核对跳转时间与简介焦点。
-5. **话题推荐**。动态页顶部 → 推荐话题 → 选一个话题 → 话题详情。连续两次返回，检查列表位置和入口焦点。
+5. **话题推荐**。动态页 → 推荐话题 → 选一个话题 → 话题详情。连续两次返回，检查列表位置和入口焦点。
 6. **长记录**。本人空间 → 更多 → 登录、硬币、经验记录。分别准备超过两屏的数据，连续按下再按上，核对首尾行和返回位置，另验空态和失败重试。
 
 ## 路由入口与设置
@@ -28,7 +28,7 @@
 /createVote pages/dynamics_create/view.dart
 ```
 
-从 TV 侧栏搜索下方的设置图标和「我的」设置图标分别进入 `/setting`。前者依赖侧栏布局与 `isTelevision`，见 `pages/main/view.dart:338,407`，后者见 `pages/mine/view.dart:223`。横屏初始播放器设置，逐项确定后右移进内容，滚到底，再左移换组，核对标题、列表和焦点。竖屏逐项打开新页并返回原项。`pages/setting/view.dart:43,133,155,186` 同时包含以下特殊入口。
+从 TV 主侧栏的齿轮和「我的」设置图标分别进入 `/setting`。横屏打开后焦点应在「播放器设置」。右移进入「整体音量」，在「HDR 与杜比视界」按左应回到「播放器设置」。改选「弹幕设置」，右移进入「弹幕开关」，确定一次切换一次。检查「左右键快进快退」保存、取消和上次自定义值。竖屏逐项打开新页并返回原项。`pages/setting/view.dart` 同时包含以下特殊入口。
 
 - 未自动识别为电视的 Android 设备检查「电视遥控模式」和重启提示。在已识别的 TV 模式检查「遥控器指针」。长按返回的指针路径另测，输入法可见或窗口无焦点时检查原生限制，见 `utils/tv.dart` 和仓库根目录 `android/app/src/main/kotlin/com/example/piliplus/TvRemotePointer.kt:104`。
 - 检查「切换账号」、有账号时的「退出登录」弹窗及取消回焦。「关于」→ 日志，长列表和菜单分别返回。WebDAV 的地址、用户、密码、显隐按钮、路径、备份、恢复和保存浮钮逐项导航，见 `pages/webdav/view.dart:54`。
@@ -272,6 +272,7 @@ pages/whisper_settings/view.dart WhisperBlockPage
 ```embedded
 pages/common/dyn/like_list/view.dart DynLikePage
 pages/common/dyn/repost_list/view.dart DynRepostPage
+pages/danmaku/tv_danmaku_screen.dart TvDanmakuScreen
 pages/danmaku/view.dart PlDanmaku
 pages/dynamics/widgets/action_panel.dart ActionPanel
 pages/dynamics/widgets/author_panel.dart AuthorPanel
@@ -336,6 +337,7 @@ pages/setting/widgets/ordered_multi_select_dialog.dart OrderedMultiSelectDialog
 pages/setting/widgets/select_dialog.dart SelectDialog
 pages/setting/widgets/select_dialog.dart CdnSelectDialog
 pages/setting/widgets/slider_dialog.dart SliderDialog
+pages/setting/widgets/tv_codec_dialog.dart TvCodecDialog
 pages/setting/widgets/tv_volume_dialog.dart TvVolumeDialog
 pages/setting/widgets/tv_volume_dialog.dart TvNormalizationDialog
 pages/share/view.dart SharePanel
@@ -356,6 +358,7 @@ pages/video/note/view.dart NoteListPage
 pages/video/post_panel/view.dart PostPanel
 pages/video/related/view.dart RelatedVideoPanel
 pages/video/reply/view.dart VideoReplyPanel
+pages/video/reply_reply/view.dart TvReplyReader
 pages/video/reply_search_item/child/view.dart ReplySearchChildPage
 pages/video/view_point/view.dart ViewPointsPage
 ```
@@ -370,7 +373,7 @@ pages/dynamics_create/view.dart onSelectTopic CreateVotePage CreateReservePage E
 pages/common/publish/common_rich_text_pub_page.dart onDynMention
 pages/login/controller.dart geetest
 pages/search_result/view.dart SearchAllPanel SearchVideoPanel SearchPgcPanel SearchLivePanel SearchUserPanel SearchArticlePanel
-pages/setting/models/play_settings.dart TvVolumeDialog TvNormalizationDialog FullScreenSc
+pages/setting/models/play_settings.dart TvVolumeDialog TvNormalizationDialog TvCodecDialog FullScreenSc
 pages/setting/pages/bar_set.dart remoteReorderButtons
 pages/live_room/view.dart TvContextMenu TvPlayerFocus LiveRoomChatPanel
 pages/video/view.dart TvContextMenu TvPlayerFocus showSettingSheet LocalIntroPanel UgcIntroPanel PgcIntroPage RelatedVideoPanel VideoReplyPanel

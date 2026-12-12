@@ -3,15 +3,16 @@ import 'dart:io' show Platform;
 import 'package:flutter/services.dart';
 
 const _tvChannel = MethodChannel('piliplus/tv');
+const tvBuild = bool.fromEnvironment('pili.tv');
 bool isTelevision = false;
 bool isSystemTelevision = false;
 bool televisionOverride = false;
 
 Future<void> initializeTvInput() async {
   if (!Platform.isAndroid) return;
-  isTelevision = await _tvChannel.invokeMethod<bool>('isTelevision') ?? false;
+  isTelevision = tvBuild || (await _tvChannel.invokeMethod<bool>('isTelevision') ?? false);
   isSystemTelevision =
-      await _tvChannel.invokeMethod<bool>('isSystemTelevision') ?? false;
+      tvBuild || (await _tvChannel.invokeMethod<bool>('isSystemTelevision') ?? false);
   televisionOverride = isTelevision && !isSystemTelevision;
 }
 

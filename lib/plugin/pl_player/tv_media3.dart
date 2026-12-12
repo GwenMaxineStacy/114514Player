@@ -1,0 +1,404 @@
+import 'dart:ui' as ui;
+
+import 'package:PiliPlus/models/common/audio_normalization.dart';
+import 'package:PiliPlus/models/common/video/tv_codec.dart';
+import 'package:PiliPlus/utils/tv.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:media_kit/media_kit.dart';
+
+class TvMedia3 extends PlatformPlayer with TvAudioSettings {
+  TvMedia3({this.audioOnly = false})
+    : super(configuration: const PlayerConfiguration()) {
+    if (isTelevision) watchTvAudioSettings();
+  }
+
+  final bool audioOnly;
+  final aspectRatio = ValueNotifier<double?>(null);
+  static final _sessions = <int, TvMedia3>{};
+  String userAgent = 'Mozilla/5.0';
+  String referer = 'https://www.bilibili.com/';
+  double _gain = 0.125;
+  double get gain => _gain;
+  bool _leveling = false;
+  Map<String, Object?> _options = {};
+  List<int>? _underlayBounds;
+  static const _channel = MethodChannel('piliplus/media3');
+  static final _decoderRates = <(int, int), Future<Map<String, double>>>{};
+
+  static Future<TvHdrSupport> hdrSupport(
+    List<Map<String, Object>> tracks,
+  ) async {
+    try {
+      final result = await _channel.invokeMapMethod<String, Object?>(
+        'hdrSupport',
+        {'tracks': tracks},
+      );
+      return TvHdrSupport(
+        hdr: result?['hdr'] == true,
+        dolbyVision: result?['dolbyVision'] == true,
+        supported:
+            (result?['supported'] as List?)?.whereType<int>().toSet() ??
+            const {},
+      );
+    } on PlatformException {
+      return const TvHdrSupport();
+    } on MissingPluginException {
+      return const TvHdrSupport();
+    }
+  }
+
+  static Future<Map<String, double>> decoderRates(int width, int height) =>
+      _decoderRates.putIfAbsent((width, height), () async {
+        try {
+          return await _channel.invokeMapMethod<String, double>(
+                'decoderRates',
+                {'width': width, 'height': height},
+              ) ??
+              const {};
+        } on PlatformException {
+          return const {};
+        } on MissingPluginException {
+          return const {};
+        }
+      });
+
+  static int _nextId = 0;
+  final id = ++_nextId;
+  String summary = 'Media3';
+  String? videoDecoder;
+  String? videoFormat;
+  String? audioFormat;
+  double? frameRate;
+  int? audioSampleRate;
+  int? frames;
+  int? droppedFrames;
+  int? skippedFrames;
+  bool active = true;
+
+  Future<void> start(Map<String, Object?> options) async {
+    if (!active) return;
+    _sessions[id] = this;
+    _channel.setMethodCallHandler((call) async {
+      final session = _sessions[(call.arguments as Map)['id']];
+      await session?._receive(call);
+    });
+    _options = options;
+    summary = 'Media3';
+    videoDecoder = videoFormat = audioFormat = null;
+    frameRate = null;
+    frames = droppedFrames = skippedFrames = audioSampleRate = null;
+    aspectRatio.value = null;
+    _underlayBounds = _RenderVideoHole.visible[id]?.bounds;
+    await _channel.invokeMethod<void>('open', {
+      ...options,
+      'id': id,
+      'volume': gain,
+      'leveling': _leveling,
+      'bounds': ?_underlayBounds,
+    });
+  }
+
+  Future<void> _syncUnderlay(List<int>? bounds) async {
+    if (!active || listEquals(_underlayBounds, bounds)) return;
+    _underlayBounds = bounds;
+    await _channel.invokeMethod<void>('underlay', {'id': id, 'bounds': bounds});
+  }
+
+  @override
+  Future<void> open(Playable playable, {bool play = true}) async {
+    final media = playable as Media;
+    await start({
+      'video': media.uri,
+      'audioOnly': audioOnly,
+      'ua': userAgent,
+      'referer': referer,
+      'position': media.start?.inMilliseconds ?? 0,
+      'rate': state.rate,
+    });
+    if (play) await this.play();
+  }
+
+  Future<void> reload() async {
+    await start({
+      ..._options,
+      'position': _options['live'] == true ? 0 : state.position.inMilliseconds,
+      'rate': state.rate,
+    });
+    await play();
+  }
+
+  @override
+  Future<void> play() => send('play');
+  @override
+  Future<void> pause() => send('pause');
+  @override
+  Future<void> seek(Duration duration) {
+    state.position = duration;
+    return send('seek', duration.inMilliseconds);
+  }
+
+  @override
+  Future<void> setRate(double rate) {
+    state.rate = rate;
+    return send('rate', rate);
+  }
+
+  @override
+  void updateTvAudio(double gain, {required bool leveling}) {
+    if (!active || (_gain == gain && _leveling == leveling)) return;
+    _gain = gain;
+    _leveling = leveling;
+    if (_options.isEmpty) return;
+    _channel.invokeMethod<void>('volume', {
+      'id': id,
+      'value': gain,
+      'leveling': leveling,
+    });
+  }
+
+  @override
+  Future<void> setVolume(double volume) async {
+    if (isTelevision) refreshTvAudio();
+  }
+
+  @override
+  Future<ui.Image?> screenshot() async {
+    final bytes = await _channel.invokeMethod<Uint8List>('screenshot', {
+      'id': id,
+    });
+    if (bytes == null) return null;
+    final codec = await ui.instantiateImageCodec(bytes);
+    try {
+      return (await codec.getNextFrame()).image;
+    } finally {
+      codec.dispose();
+    }
+  }
+
+  Future<void> send(String action, [num? value]) async {
+    if (!active || _options.isEmpty) return;
+    await _channel.invokeMethod<void>(action, {'id': id, 'value': value});
+  }
+
+  Future<void> _receive(MethodCall call) async {
+    final data = call.arguments as Map;
+    if (!active || data['id'] != id) return;
+    if (call.method == 'failed') {
+      errorController.add('Media3 播放失败');
+      return;
+    }
+    final current = state;
+    final position = Duration(milliseconds: data['position'] as int);
+    final duration = Duration(milliseconds: data['duration'] as int);
+    current
+      ..position = position
+      ..buffer = Duration(milliseconds: data['buffer'] as int)
+      ..playing = data['playing'] as bool
+      ..completed = data['ended'] as bool
+      ..buffering = data['buffering'] as bool
+      ..width = data['width'] as int
+      ..height = data['height'] as int;
+    if (current.width > 0 && current.height > 0) {
+      final pixelRatio = data['pixelRatio'] as num? ?? 1;
+      aspectRatio.value = current.width * pixelRatio / current.height;
+    }
+    videoDecoder = data['decoder'] as String?;
+    videoFormat = data['format'] as String?;
+    audioFormat = data['audioFormat'] as String?;
+    audioSampleRate = data['audioRate'] as int?;
+    frames = data['frames'] as int?;
+    droppedFrames = data['drops'] as int?;
+    skippedFrames = data['skipped'] as int?;
+    // Progressive DASH segments may omit the frame rate reported by the manifest.
+    final fps = (data['fps'] as num?)?.toDouble() ?? 0;
+    final rate = fps.isFinite && fps > 0
+        ? fps
+        : (_options['sourceFps'] as num?)?.toDouble() ?? 0.0;
+    frameRate = rate.isFinite && rate > 0 ? rate : null;
+    summary =
+        'Media3 ${videoFormat ?? '—'} ${current.width}×${current.height} '
+        '${frameRate == null ? '' : '${frameRate!.toStringAsFixed(2)} fps '}'
+        '${position.inSeconds}s 缓存 ${(current.buffer - position).inMilliseconds}ms '
+        '输出 ${frames ?? '—'} 丢帧 ${droppedFrames ?? '—'} 跳过 ${skippedFrames ?? '—'}';
+    if (duration > Duration.zero) {
+      current.duration = duration;
+      durationController.add(duration);
+    }
+    playingController.add(current.playing);
+    bufferingController.add(current.buffering);
+    positionController.add(position);
+    bufferController.add(current.buffer);
+    completedController.add(current.completed);
+  }
+
+  @override
+  Future<void> dispose() async {
+    if (!active) return;
+    active = false;
+    aspectRatio.dispose();
+    _sessions.remove(id);
+    if (_sessions.isEmpty) _channel.setMethodCallHandler(null);
+    try {
+      await _channel.invokeMethod<void>('release', {'id': id});
+    } finally {
+      await super.dispose();
+    }
+  }
+}
+
+class TvMediaSurface extends StatelessWidget {
+  const TvMediaSurface(
+    this.player, {
+    super.key,
+    required this.initialRatio,
+    this.transparentBackground = false,
+  });
+
+  final TvMedia3 player;
+  final double initialRatio;
+  final bool transparentBackground;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<double?>(
+    valueListenable: player.aspectRatio,
+    child: _VideoHole(
+      player.id,
+      View.of(context),
+      transparentBackground,
+      key: ValueKey((player.id, transparentBackground)),
+    ),
+    builder: (context, ratio, child) {
+      final aspect = ratio ?? initialRatio;
+      return Center(
+        child: AspectRatio(
+          aspectRatio: aspect.isFinite && aspect > 0 ? aspect : 16 / 9,
+          child: child,
+        ),
+      );
+    },
+  );
+}
+
+class _VideoHole extends LeafRenderObjectWidget {
+  const _VideoHole(this.id, this.view, this.transparentBackground, {super.key});
+
+  final int id;
+  final ui.FlutterView view;
+  final bool transparentBackground;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderVideoHole(id, view, transparentBackground);
+}
+
+class _RenderVideoHole extends RenderBox {
+  _RenderVideoHole(this.id, this.view, this.transparentBackground);
+
+  static final visible = <int, _RenderVideoHole>{};
+  final int id;
+  final ui.FlutterView view;
+  final bool transparentBackground;
+  final _layers = <ContainerLayer>[];
+  final _transform = Matrix4.identity();
+  VoidCallback? _removeCallback;
+  List<int>? bounds;
+  static final _pending = <int>{};
+
+  @override
+  bool get isRepaintBoundary => true;
+
+  @override
+  bool get sizedByParent => true;
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) => constraints.biggest;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    _removeCallback?.call();
+    // The dedicated video route already exposes the native SurfaceView.
+    // Embedded previews still need to punch through their page background.
+    if (!transparentBackground) {
+      context.canvas.drawRect(
+        offset & size,
+        Paint()
+          ..blendMode = BlendMode.clear
+          ..isAntiAlias = false,
+      );
+      context.setWillChangeHint();
+    }
+    _removeCallback = context.addCompositionCallback(_onComposition);
+  }
+
+  void _onComposition(Layer layer) {
+    _layers.clear();
+    if (!layer.attached || !attached || size.isEmpty) {
+      _update(null);
+      return;
+    }
+    final container = layer as ContainerLayer;
+    for (
+      ContainerLayer? current = container;
+      current != null;
+      current = current.parent
+    ) {
+      _layers.add(current);
+    }
+    _transform.setIdentity();
+    var clip = Offset.zero & view.physicalSize;
+    for (var index = _layers.length - 1; index >= 0; index--) {
+      final ancestor = _layers[index];
+      if (ancestor is OpacityLayer && ancestor.alpha == 0) {
+        _update(null);
+        return;
+      }
+      if (ancestor.describeClipBounds() case final rect?) {
+        clip = clip.intersect(MatrixUtils.transformRect(_transform, rect));
+      }
+      final child = index == 0 ? container.firstChild : _layers[index - 1];
+      ancestor.applyTransform(child, _transform);
+    }
+    final frame = MatrixUtils.transformRect(_transform, Offset.zero & size);
+    clip = clip.intersect(frame);
+    if (!frame.isFinite || !clip.isFinite || clip.isEmpty) {
+      _update(null);
+      return;
+    }
+    _update([
+      frame.left.round(),
+      frame.top.round(),
+      frame.right.round(),
+      frame.bottom.round(),
+      clip.left.round(),
+      clip.top.round(),
+      clip.right.round(),
+      clip.bottom.round(),
+    ]);
+  }
+
+  void _update(List<int>? next) {
+    if (next == null) {
+      if (visible[id] != this) return;
+      visible.remove(id);
+    } else {
+      if (visible[id] == this && listEquals(bounds, next)) return;
+      visible[id] = this;
+    }
+    bounds = next;
+    if (!_pending.add(id)) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _pending.remove(id);
+      TvMedia3._sessions[id]?._syncUnderlay(visible[id]?.bounds);
+    });
+  }
+
+  @override
+  void dispose() {
+    _removeCallback?.call();
+    _update(null);
+    super.dispose();
+  }
+}

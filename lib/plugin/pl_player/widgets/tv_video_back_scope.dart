@@ -66,8 +66,24 @@ class _TvVideoBackScopeState extends State<TvVideoBackScope> {
       controller.onPopInvokedWithResult(true, result);
       return;
     }
-    if (ModalRoute.isCurrentOf(context) != true) return;
-    if (_resume != null) {
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isCurrent) return;
+    // MiniScaffold uses local history for reply threads and other sheets.
+    if (route.willHandlePopInternally) {
+      _timer?.cancel();
+      if (_confirmExit) setState(() => _confirmExit = false);
+      controller.tvResumePosition.value = null;
+      Navigator.of(context).pop();
+      return;
+    }
+    if (controller.isSeeking.value) {
+      controller.isSeeking.value = false;
+      controller.controls = false;
+      if (_confirmExit) {
+        _timer?.cancel();
+        setState(() => _confirmExit = false);
+      }
+    } else if (_resume != null) {
       controller.tvResumePosition.value = null;
       controller.seekTo(Duration.zero);
     } else if (_confirmExit) {

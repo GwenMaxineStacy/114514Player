@@ -40,7 +40,8 @@ class MainController extends GetxController
   late final bool hideBottomBar;
   late final barHideType = Pref.barHideType;
   bool useBottomNav = !isTelevision;
-  late dynamic controller;
+  TabController? tabController;
+  PageController? pageController;
   final RxInt selectedIndex = 0.obs;
 
   final RxInt dynCount = 0.obs;
@@ -81,13 +82,17 @@ class MainController extends GetxController
 
     setNavBarConfig();
 
-    controller = mainTabBarView
-        ? TabController(
-            vsync: this,
-            initialIndex: selectedIndex.value,
-            length: navigationBars.length,
-          )
-        : PageController(initialPage: selectedIndex.value);
+    if (!isTelevision) {
+      if (mainTabBarView) {
+        tabController = TabController(
+          vsync: this,
+          initialIndex: selectedIndex.value,
+          length: navigationBars.length,
+        );
+      } else {
+        pageController = PageController(initialPage: selectedIndex.value);
+      }
+    }
 
     hideBottomBar =
         !useSideBar && navigationBars.length > 1 && Pref.hideBottomBar;
@@ -299,11 +304,8 @@ class MainController extends GetxController
     final currentNav = navigationBars[value];
     if (value != selectedIndex.value) {
       selectedIndex.value = value;
-      if (mainTabBarView) {
-        controller.animateTo(value);
-      } else {
-        controller.jumpToPage(value);
-      }
+      tabController?.animateTo(value);
+      pageController?.jumpToPage(value);
       if (currentNav == NavigationBarType.home) {
         checkDefaultSearch();
         checkUnread();
@@ -352,7 +354,8 @@ class MainController extends GetxController
   @override
   void onClose() {
     barOffset?.close();
-    controller.dispose();
+    tabController?.dispose();
+    pageController?.dispose();
     super.onClose();
   }
 

@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'dart:convert' show utf8, jsonDecode;
-import 'dart:io' show Platform, File;
+import 'dart:convert' show LineSplitter, utf8, jsonDecode;
+import 'dart:io' show File, FileSystemException, Platform;
 import 'dart:math' show min;
 import 'dart:ui';
 
@@ -23,6 +23,7 @@ import 'package:PiliPlus/models/common/sponsor_block/post_segment_model.dart';
 import 'package:PiliPlus/models/common/sponsor_block/segment_model.dart';
 import 'package:PiliPlus/models/common/sponsor_block/segment_type.dart';
 import 'package:PiliPlus/models/common/video/base_quality.dart';
+import 'package:PiliPlus/models/common/video/tv_codec.dart';
 import 'package:PiliPlus/models/common/video/source_type.dart';
 import 'package:PiliPlus/models/common/video/video_decode_type.dart';
 import 'package:PiliPlus/models/common/video/video_type.dart';
@@ -51,6 +52,7 @@ import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/models/data_source.dart';
 import 'package:PiliPlus/plugin/pl_player/models/heart_beat_type.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_status.dart';
+import 'package:PiliPlus/plugin/pl_player/tv_media3.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/connectivity_utils.dart';
@@ -155,13 +157,17 @@ class VideoDetailController extends GetxController
   double? brightness;
 
   int? _rotate = PlatformUtils.isDesktop ? 0 : null;
-  int calcRotate(int value) => (_rotate! + value) % 360;
+  int calcRotate(int value) => ((_rotate ?? 0) + value) % 360;
   set rotate(int value) {
     if (_rotate == value) return;
-    final player = plPlayerController.videoPlayerController;
+    final player = this.player;
     if (player == null) return;
     _rotate = value;
-    player.setProperty('video-rotate', _rotate.toString());
+    if (player is NativePlayer) {
+      player.setProperty('video-rotate', _rotate.toString());
+    } else if (player is TvMedia3) {
+      player.send('rotate', _rotate);
+    }
   }
 
   late final headerCtrKey = GlobalKey<TimeBatteryMixin>();
@@ -576,7 +582,7 @@ class VideoDetailController extends GetxController
   @override
   BlockConfigMixin get blockConfig => plPlayerController;
   @override
-  Player? get player => plPlayerController.videoPlayerController;
+  PlatformPlayer? get player => plPlayerController.videoPlayerController;
   @override
   bool get isFullScreen => plPlayerController.isFullScreen.value;
   @override
@@ -729,6 +735,10 @@ class VideoDetailController extends GetxController
 
   void _applyTvTracks(Dash dash) {
     firstVideo = _tvQuality.selectVideo(dash.video!);
+    plPlayerController.logTvPlayback(
+      '片源 ${firstVideo.width}×${firstVideo.height} '
+      '${firstVideo.frameRate} fps · ${firstVideo.codecs}',
+    );
     currentDecodeFormats = VideoDecodeFormatType.fromString(firstVideo.codecs!);
     videoUrl = VideoUtils.getCdnUrl(firstVideo.playUrls);
     final audio = _tvQuality.selectAudio(dash.audio);
@@ -815,6 +825,17 @@ class VideoDetailController extends GetxController
           : NetworkSource(
               videoSource: videoUrl!,
               audioSource: audioUrl,
+              frameRate: VideoUtils.parseFrameRate(firstVideo.frameRate),
+              segments: isTelevision && data.dash == null &&
+                      (data.durl?.length ?? 0) > 1
+                  ? [
+                      for (final segment in data.durl!)
+                        {
+                          'url': VideoUtils.getCdnUrl(segment.playUrls),
+                          'duration': segment.length!,
+                        },
+                    ]
+                  : null,
             ),
       seekTo: seek,
       resumeFromHistory: resumeFromHistory,
@@ -957,15 +978,54 @@ class VideoDetailController extends GetxController
     if (result case Success(:final response)) {
       if (response.dash != null) {
         final supplement = await _supplementVideoQualities(response);
-        if (timing != null) plPlayerController.logTvPlayback('画质列表就绪 ${timing.elapsedMilliseconds} ms');
+        if (timing != null) {
+          plPlayerController.logTvPlayback('画质列表就绪 ${timing.elapsedMilliseconds} ms');
+        }
         if (isClosed || generation != _sourceGeneration) return;
         if (isTelevision) {
           VideoUtils.prepareTvDash(
             response,
-            preferCodecs,
+            tvCodecOrder,
             supplement: supplement,
           );
-          if (response.dash!.video!.isEmpty) response.dash = null;
+          await VideoUtils.filterTvHdr(
+            response,
+            TvMedia3.hdrSupport,
+            enabled: Pref.tvEnableHdr,
+          );
+          if (isClosed || generation != _sourceGeneration) return;
+          if (response.dash!.video!.isEmpty && (response.durl?.isEmpty ?? true)) {
+            // Some manifests contain just the requested HDR rendition.
+            final fallback = await _getVideoUrl(VideoQuality.super4K.code);
+            if (isClosed || generation != _sourceGeneration) return;
+            if (fallback case Success(response: final sdr)) {
+              VideoUtils.prepareTvDash(
+                response,
+                tvCodecOrder,
+                supplement: sdr.dash,
+              );
+              await VideoUtils.filterTvHdr(
+                response,
+                TvMedia3.hdrSupport,
+                enabled: false,
+              );
+              if (isClosed || generation != _sourceGeneration) return;
+              response
+                ..durl = sdr.durl
+                ..quality = sdr.quality;
+            }
+          }
+          final videos = response.dash!.video!;
+          if (videos.isEmpty) {
+            response.dash = null;
+          } else {
+            await VideoUtils.checkTvDecoderRates(
+              videos,
+              TvMedia3.decoderRates,
+              preferences: Pref.tvResolutionCodecs,
+            );
+            if (isClosed || generation != _sourceGeneration) return;
+          }
         } else if (supplement != null) {
           response.dash!.video!.merge(supplement.video);
         }
@@ -1011,7 +1071,7 @@ class VideoDetailController extends GetxController
         }
         if (data.durl case final durl? when durl.isNotEmpty) {
           // it will cause all files to be opened simultaneously
-          if (durl.length > 1) {
+          if (durl.length > 1 && !isTelevision) {
             // TODO: refa
             final sb = StringBuffer('edl://!no_chapters;');
             for (var i in durl) {
@@ -1020,7 +1080,7 @@ class VideoDetailController extends GetxController
             }
             videoUrl = sb.toString();
           } else {
-            videoUrl = VideoUtils.getCdnUrl(durl.single.playUrls);
+            videoUrl = VideoUtils.getCdnUrl(durl.first.playUrls);
           }
 
           audioUrl = '';
@@ -1151,12 +1211,44 @@ class VideoDetailController extends GetxController
   final RxList<Subtitle> subtitles = RxList<Subtitle>();
   final Map<int, SubtitleData> vttSubtitles = {};
   late final vttSubtitlesIndex = (-1).obs;
+  final tvSubtitleText = ''.obs;
+  _TvSubtitleTrack? _tvSubtitleTrack;
+  int _subtitleRequest = 0;
+
+  void _clearTvSubtitle() {
+    if (_tvSubtitleTrack == null) return;
+    plPlayerController.removePositionListener(_updateTvSubtitle);
+    _tvSubtitleTrack = null;
+    tvSubtitleText.value = '';
+  }
+
+  void _updateTvSubtitle(Duration position) {
+    if (isClosed || plPlayerController.cid != cid.value) return;
+    if (player is! TvMedia3) {
+      final request = _subtitleRequest;
+      scheduleMicrotask(() {
+        if (isClosed ||
+            request != _subtitleRequest ||
+            plPlayerController.cid != cid.value ||
+            player is TvMedia3) {
+          return;
+        }
+        _clearTvSubtitle();
+        setSubtitle(vttSubtitlesIndex.value);
+      });
+      return;
+    }
+    tvSubtitleText.value = _tvSubtitleTrack?.at(position.inMilliseconds) ?? '';
+  }
+
   Future<SubtitleData?> loadFileSubtitle({
     required String path,
     required String fileName,
+    int? cacheIndex,
   }) async {
     SubtitleData? data;
-    final length = subtitles.length;
+    final index = cacheIndex ?? subtitles.length;
+    final generation = _sourceGeneration;
     if (SubtitleUtils.isJson(fileName)) {
       final file = File(path);
       final stream = file.openRead().transform(utf8.decoder);
@@ -1171,59 +1263,85 @@ class VideoDetailController extends GetxController
         SubtitleUtils.json2Vtt,
         jsonDecode(sub)['body'],
       );
-      if (isClosed) return null;
+      if (isClosed || generation != _sourceGeneration) return null;
       data = (isData: true, id: sub);
-      vttSubtitles[length] = data;
     } else {
       data = (isData: false, id: path);
-      vttSubtitles[length] = data;
     }
+    vttSubtitles[index] = data;
     return data;
   }
 
   // 设定字幕轨道
   Future<void> setSubtitle(int index) async {
+    if (isClosed || index > subtitles.length) return;
+    final request = ++_subtitleRequest;
+    bool stale() => isClosed || request != _subtitleRequest;
     if (index <= 0) {
-      await plPlayerController.videoPlayerController?.setSubtitleTrack(.no());
-      vttSubtitlesIndex.value = index;
+      _clearTvSubtitle();
+      if (player is! TvMedia3) {
+        await player?.setSubtitleTrack(.no());
+      }
+      if (!stale()) vttSubtitlesIndex.value = index;
       return;
     }
 
+    final rawSub = subtitles[index - 1];
     var subtitle = vttSubtitles[index - 1];
     if (subtitle == null) {
-      final rawSub = subtitles[index - 1];
       if (rawSub is LocalSubtitle) {
         subtitle = await loadFileSubtitle(
           path: rawSub.path,
           fileName: PathUtils.subtitleExt,
+          cacheIndex: index - 1,
         );
       } else {
-        final result = await VideoHttp.getSubtitles(
-          subtitles[index - 1].subtitleUrl!,
-        );
-        if (!isClosed && result != null) {
-          subtitle = (isData: true, id: result);
-          vttSubtitles[index - 1] = subtitle;
-        } else {
+        final url = rawSub.subtitleUrl;
+        if (url == null || url.isEmpty) return;
+        final String? result;
+        try {
+          result = await VideoHttp.getSubtitles(url);
+        } catch (error) {
+          if (!stale()) SmartDialog.showToast('字幕加载失败');
           return;
         }
+        if (stale()) return;
+        if (result == null) {
+          SmartDialog.showToast('字幕加载失败');
+          return;
+        }
+        subtitle = (isData: true, id: result);
+        vttSubtitles[index - 1] = subtitle;
       }
     }
-    if (subtitle == null) return;
-    await _setSub(index, subtitle);
-  }
+    if (stale() || subtitle == null) return;
+    if (player is TvMedia3) {
+      final track = await compute(_TvSubtitleTrack.load, subtitle);
+      if (stale()) return;
+      if (track == null) {
+        SmartDialog.showToast('字幕加载失败');
+        return;
+      }
+      if (player is TvMedia3) {
+        _tvSubtitleTrack = track;
+        vttSubtitlesIndex.value = index;
+        plPlayerController.addPositionListener(_updateTvSubtitle);
+        _updateTvSubtitle(
+          Duration(milliseconds: plPlayerController.positionInMilliseconds),
+        );
+        return;
+      }
+    }
 
-  Future<void> _setSub(int index, SubtitleData subtitle) async {
-    final sub = subtitles[index - 1];
-
+    _clearTvSubtitle();
     String subUri = subtitle.id;
     if (subtitle.isData) {
       subUri = 'memory://$subUri';
     }
-    await plPlayerController.videoPlayerController?.setSubtitleTrack(
-      SubtitleTrack(subUri, sub.lanDoc, sub.lan, uri: true),
+    await player?.setSubtitleTrack(
+      SubtitleTrack(subUri, rawSub.lanDoc, rawSub.lan, uri: true),
     );
-    vttSubtitlesIndex.value = index;
+    if (!stale()) vttSubtitlesIndex.value = index;
   }
 
   // interactive video
@@ -1257,6 +1375,9 @@ class VideoDetailController extends GetxController
   late bool continuePlayingPart = Pref.continuePlayingPart;
 
   Future<void> _queryPlayInfo() async {
+    final generation = _sourceGeneration;
+    _subtitleRequest++;
+    _clearTvSubtitle();
     vttSubtitles.clear();
     vttSubtitlesIndex.value = 0;
     if (plPlayerController.showViewPoints) {
@@ -1268,6 +1389,7 @@ class VideoDetailController extends GetxController
       seasonId: seasonId,
       epId: epId,
     );
+    if (isClosed || generation != _sourceGeneration) return;
     if (res case Success(:final response)) {
       // interactive video
       if (isUgc && graphVersion == null) {
@@ -1307,10 +1429,12 @@ class VideoDetailController extends GetxController
         } catch (_) {}
       }
 
+      if (isClosed || generation != _sourceGeneration) return;
       if (response.subtitle?.subtitles case final sub? when (sub.isNotEmpty)) {
         _setSubtitle(sub);
       } else if (!Accounts.main.isLogin) {
         final res = await DmGrpc.dmView(aid, cid.value);
+        if (isClosed || generation != _sourceGeneration) return;
         if (res case Success(:final response)) {
           if (DmGrpc.dmViewToSubtitle(response) case final sub?
               when (sub.isNotEmpty)) {
@@ -1324,6 +1448,7 @@ class VideoDetailController extends GetxController
   }
 
   Future<void> _setSubtitle(List<Subtitle> sub) async {
+    final request = _subtitleRequest;
     subtitles.value = sub;
     final idx = switch (Pref.subtitlePreferenceV2) {
       .off => 0,
@@ -1336,7 +1461,7 @@ class VideoDetailController extends GetxController
             ? 1
             : 0,
     };
-    await setSubtitle(idx);
+    if (!isClosed && request == _subtitleRequest) await setSubtitle(idx);
   }
 
   void updateMediaListHistory(int aid) {
@@ -1376,6 +1501,8 @@ class VideoDetailController extends GetxController
 
   @override
   void onClose() {
+    _subtitleRequest++;
+    _clearTvSubtitle();
     cid.close();
     if (isFileSource) {
       cacheLocalProgress();
@@ -1414,6 +1541,8 @@ class VideoDetailController extends GetxController
     savedDanmaku = null;
 
     // subtitle
+    _subtitleRequest++;
+    _clearTvSubtitle();
     subtitles.clear();
     vttSubtitlesIndex.value = -1;
     vttSubtitles.clear();
@@ -1748,5 +1877,92 @@ class VideoDetailController extends GetxController
     } else {
       res.toast();
     }
+  }
+}
+
+typedef _TvCue = ({int start, int end, String text});
+
+class _TvSubtitleTrack {
+  _TvSubtitleTrack(this._cues) {
+    _cues.sort((first, second) => first.start.compareTo(second.start));
+    var latestEnd = 0;
+    for (final cue in _cues) {
+      if (cue.end > latestEnd) latestEnd = cue.end;
+      _latestEnds.add(latestEnd);
+    }
+  }
+
+  final List<_TvCue> _cues;
+  final _latestEnds = <int>[];
+  static final _timing = RegExp(r'^\s*(\S+)\s+-->\s+(\S+)');
+  static final _timestamp = RegExp(
+    r'^(?:(\d+):)?(\d{2}):(\d{2})[.,](\d{1,3})$',
+  );
+  static final _ass = RegExp(
+    r'^Dialogue:\s*[^,]*,([^,]+),([^,]+),(?:[^,]*,){6}(.*)$',
+  );
+  static final _tags = RegExp(
+    r'</?(?:b|i|u|c|font|v|lang|ruby|rt)(?:[ .][^>]*)?>|<[\d:.]+>|\{\\[^}]*\}',
+    caseSensitive: false,
+  );
+
+  static int? _milliseconds(String value) {
+    final match = _timestamp.firstMatch(value);
+    if (match == null) return null;
+    final hours = int.tryParse(match[1] ?? '0');
+    if (hours == null) return null;
+    final minutes = hours * 60 + int.parse(match[2]!);
+    final seconds = minutes * 60 + int.parse(match[3]!);
+    return seconds * 1000 + int.parse(match[4]!.padRight(3, '0'));
+  }
+
+  static Future<_TvSubtitleTrack?> load(SubtitleData data) async {
+    final String source;
+    try {
+      source = data.isData ? data.id : await File(data.id).readAsString();
+    } on FileSystemException {
+      return null;
+    } on FormatException {
+      return null;
+    }
+    final cues = <_TvCue>[];
+    final lines = LineSplitter.split(source).iterator;
+    while (lines.moveNext()) {
+      final line = lines.current;
+      final timing = _timing.firstMatch(line) ?? _ass.firstMatch(line);
+      if (timing == null) continue;
+      final start = _milliseconds(timing[1]!);
+      final end = _milliseconds(timing[2]!);
+      if (start == null || end == null || end <= start) continue;
+      String text;
+      if (timing.groupCount == 3) {
+        text = timing[3]!.replaceAll(r'\N', '\n').replaceAll(r'\n', '\n');
+      } else {
+        final body = <String>[];
+        while (lines.moveNext() && lines.current.trim().isNotEmpty) {
+          body.add(lines.current);
+        }
+        text = body.join('\n');
+      }
+      text = text
+          .replaceAll(_tags, '')
+          .replaceAll('&lt;', '<')
+          .replaceAll('&gt;', '>')
+          .replaceAll('&amp;', '&')
+          .trim();
+      if (text.isNotEmpty) cues.add((start: start, end: end, text: text));
+    }
+    return cues.isEmpty ? null : _TvSubtitleTrack(cues);
+  }
+
+  String at(int milliseconds) {
+    final first = lowerBound(_latestEnds, milliseconds + 1);
+    final active = <String>[];
+    for (var index = first; index < _cues.length; index++) {
+      final cue = _cues[index];
+      if (cue.start > milliseconds) break;
+      if (cue.end > milliseconds) active.add(cue.text);
+    }
+    return active.join('\n');
   }
 }
