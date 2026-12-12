@@ -8,6 +8,7 @@ import 'package:PiliPlus/models_new/sub/sub_detail/media.dart';
 import 'package:PiliPlus/pages/common/page_order/page_order_btn_mixin.dart';
 import 'package:PiliPlus/pages/subscription_detail/controller.dart';
 import 'package:PiliPlus/pages/subscription_detail/widget/sub_video_card.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
@@ -199,7 +200,7 @@ class _SubDetailPageState extends State<SubDetailPage>
                         info.upper!.name!,
                         style: TextStyle(color: theme.colorScheme.primary),
                       ),
-                    ),
+                    ).withRemoteFocus(),
                     const SizedBox(height: 4),
                     Text('共${info.mediaCount}条视频', style: style),
                     const SizedBox(height: 4),

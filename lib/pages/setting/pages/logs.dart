@@ -5,12 +5,14 @@ import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/selection_text.dart';
+import 'package:PiliPlus/pages/setting/pages/tv_settings_controls.dart';
 import 'package:PiliPlus/services/logger.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:catcher_2/catcher_2.dart';
 import 'package:catcher_2/utils/log_printer.dart';
@@ -111,6 +113,7 @@ class _LogsPageState extends State<LogsPage> {
         title: const Text('日志'),
         actions: [
           PopupMenuButton(
+            requestFocus: isTelevision ? true : null,
             itemBuilder: (_) => [
               if (kDebugMode)
                 PopupMenuItem(
@@ -443,6 +446,17 @@ class _ReportCard extends StatelessWidget {
 }
 
 Widget _card(List<Widget> contents) {
+  if (isTelevision && contents.length > 1) {
+    contents = [
+      contents.first,
+      TvSettingsReader(
+        child: Column(
+          crossAxisAlignment: .stretch,
+          children: contents.sublist(1),
+        ),
+      ),
+    ];
+  }
   return Card(
     child: Padding(
       padding: const .all(12),

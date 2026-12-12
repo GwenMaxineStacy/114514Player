@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:material_ui/material_ui.dart';
 
 class AppBarAni extends StatelessWidget {
@@ -25,10 +26,7 @@ class AppBarAni extends StatelessWidget {
   static const _topDecoration = LinearGradient(
     begin: Alignment.bottomCenter,
     end: Alignment.topCenter,
-    colors: <Color>[
-      Colors.transparent,
-      Color(0xBF000000),
-    ],
+    colors: <Color>[Colors.transparent, Color(0xBF000000)],
     tileMode: TileMode.mirror,
   );
 
@@ -40,28 +38,31 @@ class AppBarAni extends StatelessWidget {
   static const _bottomDecoration = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: <Color>[
-      Colors.transparent,
-      Color(0xBF000000),
-    ],
+    colors: <Color>[Colors.transparent, Color(0xBF000000)],
     tileMode: TileMode.mirror,
   );
 
   @override
   Widget build(BuildContext context) {
-    return SlideTransition(
-      position: controller.drive(isTop ? _topPos : _bottomPos),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: isTop ? _topDecoration : _bottomDecoration,
+    final bar = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: isTop ? _topDecoration : _bottomDecoration,
+      ),
+      child: removeSafeArea
+          ? child
+          : ViewSafeArea(left: isFullScreen, right: isFullScreen, child: child),
+    );
+    final slide = controller.drive(isTop ? _topPos : _bottomPos);
+    if (!isTelevision) return SlideTransition(position: slide, child: bar);
+    return Focus(
+      canRequestFocus: false,
+      child: Builder(
+        builder: (context) => SlideTransition(
+          position: Focus.of(context).hasFocus
+              ? const AlwaysStoppedAnimation(Offset.zero)
+              : slide,
+          child: bar,
         ),
-        child: removeSafeArea
-            ? child
-            : ViewSafeArea(
-                left: isFullScreen,
-                right: isFullScreen,
-                child: child,
-              ),
       ),
     );
   }

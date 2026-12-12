@@ -21,6 +21,7 @@ import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/path_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -446,6 +447,12 @@ class DetailItem extends StatelessWidget {
                   ],
                 ),
               ),
+              if (isTelevision && canDel && !enableMultiSelect)
+                IconButton(
+                  tooltip: '更多操作',
+                  onPressed: onLongPress,
+                  icon: const Icon(Icons.more_vert),
+                ),
             ],
           ),
         ),

@@ -1,6 +1,7 @@
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/models/common/enum_with_label.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:material_ui/material_ui.dart' hide ListTile;
 
 typedef PopupMenuItemSelected<T> = void Function(
@@ -66,7 +67,7 @@ class _PopupListTileState<T> extends State<PopupListTile<T>> {
       position: RelativeRect.fromLTRB(dx, thisOffset.dy + 5, dx, 0),
       items: widget.itemBuilder(context),
       initialValue: value,
-      requestFocus: false,
+      requestFocus: isTelevision,
     ).then<void>((newValue) {
       if (!mounted) return;
       if (newValue == null || newValue == value) return;

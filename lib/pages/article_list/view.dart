@@ -9,6 +9,7 @@ import 'package:PiliPlus/models_new/article/article_list/article.dart';
 import 'package:PiliPlus/models_new/article/article_list/list.dart';
 import 'package:PiliPlus/pages/article_list/controller.dart';
 import 'package:PiliPlus/pages/article_list/widgets/item.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
@@ -161,7 +162,7 @@ class _ArticleListPageState extends State<ArticleListPage> with GridMixin {
                           Flexible(child: Text(_controller.author!.name!)),
                         ],
                       ),
-                    ),
+                    ).withRemoteFocus(),
                   ],
                   const SizedBox(height: 10),
                   Text.rich(

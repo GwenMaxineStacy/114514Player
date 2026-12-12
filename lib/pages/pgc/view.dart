@@ -20,6 +20,7 @@ import 'package:PiliPlus/pages/pgc/widgets/pgc_card_v_timeline.dart';
 import 'package:PiliPlus/pages/pgc_index/controller.dart';
 import 'package:PiliPlus/pages/pgc_index/view.dart';
 import 'package:PiliPlus/pages/pgc_index/widgets/pgc_card_v_pgc_index.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -203,7 +204,7 @@ class _PgcPageState extends State<PgcPage> with AutomaticKeepAliveClientMixin {
           textAlign: TextAlign.center,
         ),
       ),
-    ),
+    ).withRemoteFocus(),
   };
 
   List<Widget> _buildRcmd(ThemeData theme) => [

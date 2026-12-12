@@ -8,6 +8,7 @@ import 'package:PiliPlus/grpc/bilibili/app/interfaces/v1.pb.dart' show Arc;
 import 'package:PiliPlus/http/user.dart';
 import 'package:PiliPlus/models/common/badge_type.dart';
 import 'package:PiliPlus/models/common/stat_type.dart';
+import 'package:PiliPlus/pages/member/widget/member_menu.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/em.dart';
@@ -111,7 +112,7 @@ class SearchArchiveGrpc extends StatelessWidget {
                 ],
               ),
             ),
-          ),
+          ).withMemberMenu(),
           Positioned(
             bottom: 0,
             right: 12,

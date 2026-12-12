@@ -8,11 +8,13 @@ import 'package:PiliPlus/common/widgets/stat/stat.dart';
 import 'package:PiliPlus/common/widgets/video_card/video_card_h.dart'
     show pushVideoH;
 import 'package:PiliPlus/models/search/result.dart';
+import 'package:PiliPlus/pages/search_panel/tv_cover_menu.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:get/get_core/src/get_main.dart';
 import 'package:get/get_navigation/src/extension_navigation.dart';
@@ -149,87 +151,95 @@ Widget _buildVideoItem(
     aid: video.aid,
     bvid: video.bvid,
   );
+  final child = Column(
+    crossAxisAlignment: .start,
+    children: [
+      Stack(
+        clipBehavior: .none,
+        children: [
+          NetworkImgLayer(
+            src: video.cover,
+            width: _kItemWidth,
+            height: _kItemHeight,
+            borderRadius: _kBorderRadius,
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Container(
+              alignment: .bottomLeft,
+              padding: const .fromLTRB(8, 6, 8, 4),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: .bottomCenter,
+                  end: .topCenter,
+                  colors: [Colors.black54, Colors.transparent],
+                ),
+                borderRadius: .vertical(bottom: _kRadius),
+              ),
+              child: Row(
+                crossAxisAlignment: .end,
+                mainAxisAlignment: .spaceBetween,
+                children: [
+                  StatWidget(
+                    type: .play,
+                    value: video.stat.view,
+                    color: Colors.white,
+                  ),
+                  Text(
+                    DurationUtils.formatDuration(video.duration),
+                    style: const TextStyle(fontSize: 12, color: Colors.white),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 6),
+      Expanded(
+        child: Text(
+          video.title,
+          maxLines: 2,
+          overflow: .ellipsis,
+          style: const TextStyle(height: 1.4, fontSize: 12.5),
+        ),
+      ),
+      Text(
+        DateFormatUtils.dateFormat(video.pubdate),
+        style: TextStyle(color: colorScheme.outline, fontSize: 12),
+      ),
+    ],
+  );
   return Padding(
     padding: padding,
     child: MouseRegion(
       cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        behavior: .opaque,
-        onTap: () => pushVideoH(video),
-        onLongPress: PlatformUtils.isMobile
-            ? () {
-                Platform.isIOS
-                    ? HapticFeedback.heavyImpact()
-                    : HapticFeedback.vibrate();
-                onLongPress();
-              }
-            : null,
-        onSecondaryTap: PlatformUtils.isDesktop ? onLongPress : null,
-        child: Column(
-          crossAxisAlignment: .start,
-          children: [
-            Stack(
-              clipBehavior: .none,
-              children: [
-                NetworkImgLayer(
-                  src: video.cover,
-                  width: _kItemWidth,
-                  height: _kItemHeight,
-                  borderRadius: _kBorderRadius,
-                ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: Container(
-                    alignment: .bottomLeft,
-                    padding: const .fromLTRB(8, 6, 8, 4),
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: .bottomCenter,
-                        end: .topCenter,
-                        colors: [Colors.black54, Colors.transparent],
-                      ),
-                      borderRadius: .vertical(bottom: _kRadius),
-                    ),
-                    child: Row(
-                      crossAxisAlignment: .end,
-                      mainAxisAlignment: .spaceBetween,
-                      children: [
-                        StatWidget(
-                          type: .play,
-                          value: video.stat.view,
-                          color: Colors.white,
-                        ),
-                        Text(
-                          DurationUtils.formatDuration(video.duration),
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+      child: isTelevision
+          ? InkWell(
+              onTap: () => pushVideoH(video),
+              child: child,
+            ).withTvCoverMenu(
+              video.cover,
+              onLongPress,
+              canWatchLater:
+                  video.aid != null || video.bvid?.isNotEmpty == true,
+            )
+          : GestureDetector(
+              behavior: .opaque,
+              onTap: () => pushVideoH(video),
+              onLongPress: PlatformUtils.isMobile
+                  ? () {
+                      Platform.isIOS
+                          ? HapticFeedback.heavyImpact()
+                          : HapticFeedback.vibrate();
+                      onLongPress();
+                    }
+                  : null,
+              onSecondaryTap: PlatformUtils.isDesktop ? onLongPress : null,
+              child: child,
             ),
-            const SizedBox(height: 6),
-            Expanded(
-              child: Text(
-                video.title,
-                maxLines: 2,
-                overflow: .ellipsis,
-                style: const TextStyle(height: 1.4, fontSize: 12.5),
-              ),
-            ),
-            Text(
-              DateFormatUtils.dateFormat(video.pubdate),
-              style: TextStyle(color: colorScheme.outline, fontSize: 12),
-            ),
-          ],
-        ),
-      ),
     ),
   );
 }

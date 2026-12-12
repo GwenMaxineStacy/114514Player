@@ -24,6 +24,7 @@ import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/image_grid/image_grid_builder.dart';
 import 'package:PiliPlus/common/widgets/image_viewer/gallery_viewer.dart';
 import 'package:PiliPlus/common/widgets/scaffold/mini_scaffold.dart';
+import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/models/common/image_preview_type.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/global_data.dart';
@@ -257,7 +258,7 @@ class ImageGridView extends StatelessWidget {
               onTap: onTap,
               child: child,
             );
-            return LayoutId(id: index, child: child);
+            return LayoutId(id: index, child: withTvActivation(child, onTap));
           });
         },
       ),

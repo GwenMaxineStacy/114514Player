@@ -3,7 +3,9 @@ import 'dart:io' show Platform;
 
 import 'package:PiliPlus/http/browser_ua.dart';
 import 'package:PiliPlus/main.dart';
+import 'package:PiliPlus/pages/webview/tv_webview_controls.dart';
 import 'package:PiliPlus/plugin/linux_webview.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -88,7 +90,7 @@ class _GeetestWebviewDialogState extends State<GeetestWebviewDialog> {
       );
     }
 
-    return Stack(
+    final content = Stack(
       children: [
         InAppWebView(
           webViewEnvironment: webViewEnvironment,
@@ -160,6 +162,13 @@ class _GeetestWebviewDialogState extends State<GeetestWebviewDialog> {
             tooltip: '关闭',
           ),
         ),
+      ],
+    );
+    if (!isTelevision) return content;
+    return Column(
+      children: [
+        Expanded(child: content),
+        const TvWebviewControls(),
       ],
     );
   }

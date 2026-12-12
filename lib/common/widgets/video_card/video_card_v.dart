@@ -3,6 +3,7 @@ import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/image/image_save.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/stat/stat.dart';
+import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/common/widgets/video_popup_menu.dart';
 import 'package:PiliPlus/http/search.dart';
 import 'package:PiliPlus/models/home/rcmd/result.dart';
@@ -81,6 +82,11 @@ class VideoCardV extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (videoItem.goto != 'av') return _buildCard(context, null);
+    return VideoCardMenuScope(builder: _buildCard);
+  }
+
+  Widget _buildCard(BuildContext context, VideoMenuKey? menuKey) {
     void onLongPress() => imageSaveDialog(
       title: videoItem.title,
       cover: videoItem.cover,
@@ -91,6 +97,7 @@ class VideoCardV extends StatelessWidget {
       children: [
         Card(
           child: InkWell(
+            focusColor: tvFocusColor(context),
             onTap: onPushDetail,
             onLongPress: onLongPress,
             onSecondaryTap: PlatformUtils.isMobile ? null : onLongPress,
@@ -140,6 +147,7 @@ class VideoCardV extends StatelessWidget {
             width: 29,
             height: 29,
             child: VideoPopupMenu(
+              menuKey: menuKey,
               iconSize: 17,
               videoItem: videoItem,
               onRemove: onRemove,

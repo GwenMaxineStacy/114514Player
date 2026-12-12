@@ -7,6 +7,7 @@ import 'package:PiliPlus/models_new/dynamic/dyn_topic_top/topic_item.dart';
 import 'package:PiliPlus/pages/dynamics_select_topic/controller.dart';
 import 'package:PiliPlus/pages/dynamics_select_topic/widgets/item.dart';
 import 'package:PiliPlus/pages/search/controller.dart' show DebounceStreamState;
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -150,7 +151,7 @@ class _SelectTopicPanelState
                                     (_) => widget.scrollController?.jumpToTop(),
                                   ),
                             ),
-                        ),
+                        ).withRemoteFocus(),
                       )
                     : const SizedBox.shrink(),
               ),

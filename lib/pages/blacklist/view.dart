@@ -15,7 +15,9 @@ import 'package:PiliPlus/models/common/image_type.dart';
 import 'package:PiliPlus/models_new/blacklist/list.dart';
 import 'package:PiliPlus/pages/blacklist/controller.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
+import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -207,23 +209,27 @@ class _BlackListPageState extends State<BlackListPage>
                   childCount: _blackListController.blackMids.length,
                   (context, index) {
                     final mid = _blackListController.blackMids.elementAt(index);
-                    return SearchText(
+                    void confirmRemoval() => showConfirmDialog(
+                      context: context,
+                      title: Text('确定移除用户 $mid？'),
+                      onConfirm: () {
+                        _blackListController.blackMids.remove(mid);
+                        setState(() {});
+                      },
+                    );
+
+                    final chip = SearchText(
                       text: mid.toString(),
                       onTap: (mid) => Get.toNamed('/member?mid=$mid'),
-                      onLongPress: (_) => showConfirmDialog(
-                        context: context,
-                        title: const Text('确定移除该用户？'),
-                        onConfirm: () {
-                          _blackListController.blackMids.remove(mid);
-                          setState(() {});
-                        },
-                      ),
+                      onLongPress: (_) => confirmRemoval(),
                       height: 1,
                       maxLines: 1,
                       fontSize: 14,
                       overflow: .ellipsis,
                       padding: const .fromLTRB(11, 8, 11, 0),
                     );
+                    if (!isTelevision) return chip;
+                    return TvContextMenu(openMenu: confirmRemoval, child: chip);
                   },
                 ),
               ),

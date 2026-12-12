@@ -12,6 +12,7 @@ import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:material_ui/material_ui.dart';
 
 const kFullScreenSCWidth = 255.0;
@@ -150,6 +151,24 @@ class _FullScreenScState extends State<FullScreenSc> {
                     child: Column(
                       mainAxisSize: .min,
                       children: [
+                        if (isTelevision && _enable)
+                          Row(
+                            children: [
+                              Expanded(child: Text('宽度: ${_width.round()}')),
+                              IconButton(
+                                tooltip: '减小宽度',
+                                onPressed: _width > 25
+                                    ? () => _stepWidth(-10)
+                                    : null,
+                                icon: const Icon(Icons.remove),
+                              ),
+                              IconButton(
+                                tooltip: '增大宽度',
+                                onPressed: () => _stepWidth(10),
+                                icon: const Icon(Icons.add),
+                              ),
+                            ],
+                          ),
                         Row(
                           children: [
                             Expanded(
@@ -210,10 +229,13 @@ class _FullScreenScState extends State<FullScreenSc> {
         children: [
           SizedBox(
             width: _width,
-            child: IgnorePointer(
-              child: SuperChatCard(
-                item: _randomSC,
-                persistentSC: true,
+            child: ExcludeFocus(
+              excluding: isTelevision,
+              child: IgnorePointer(
+                child: SuperChatCard(
+                  item: _randomSC,
+                  persistentSC: true,
+                ),
               ),
             ),
           ),
@@ -247,6 +269,11 @@ class _FullScreenScState extends State<FullScreenSc> {
         ],
       ),
     );
+  }
+
+  void _stepWidth(double delta) {
+    setState(() => _width = math.max(25.0, _width + delta));
+    GStorage.setting.put(SettingBoxKey.fullScreenSCWidth, _width);
   }
 
   void _onHorizontalDragUpdate(DragUpdateDetails details) {

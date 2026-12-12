@@ -34,6 +34,7 @@ import 'package:PiliPlus/pages/member_pgc/view.dart';
 import 'package:PiliPlus/pages/member_shop/view.dart';
 import 'package:PiliPlus/pages/member_video_web/archive/view.dart';
 import 'package:PiliPlus/pages/member_video_web/season_series/view.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/android/android_helper.dart';
 import 'package:PiliPlus/utils/cache_manager.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
@@ -41,6 +42,7 @@ import 'package:PiliPlus/utils/extension/string_ext.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:extended_nested_scroll_view/extended_nested_scroll_view.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -135,7 +137,7 @@ class _MemberPageState extends State<MemberPage> {
                     onTap: _userController.onReload,
                     behavior: HitTestBehavior.opaque,
                     child: Text(_userController.username ?? ''),
-                  ),
+                  ).withRemoteFocus(),
                 ),
               ];
             },
@@ -273,7 +275,16 @@ class _MemberPageState extends State<MemberPage> {
                         ],
                       );
                     }
+                    final prizeUrl = e.lotteryPrizeInfo?.jumpUrl;
+                    final VoidCallback? openPrize =
+                        prizeUrl == null || prizeUrl.isEmpty
+                        ? null
+                        : () => Get.toNamed(
+                            '/webview',
+                            parameters: {'url': prizeUrl},
+                          );
                     return ListTile(
+                      onTap: isTelevision ? openPrize : null,
                       dense: true,
                       title: Text(
                         e.name!,
@@ -306,16 +317,10 @@ class _MemberPageState extends State<MemberPage> {
                                     fontSize: 12,
                                     color: scheme.primary,
                                   ),
-                                  recognizer:
-                                      lottery.jumpUrl?.isNotEmpty == true
-                                      ? (NoDeadlineTapGestureRecognizer()
-                                          ..onTap = () => Get.toNamed(
-                                            '/webview',
-                                            parameters: {
-                                              'url': lottery.jumpUrl!,
-                                            },
-                                          ))
-                                      : null,
+                                  recognizer: openPrize == null || isTelevision
+                                      ? null
+                                      : (NoDeadlineTapGestureRecognizer()
+                                          ..onTap = openPrize),
                                 ),
                               ],
                             ],

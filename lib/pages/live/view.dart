@@ -17,6 +17,7 @@ import 'package:PiliPlus/pages/live/widgets/sliver_pinned_header.dart';
 import 'package:PiliPlus/pages/live_area/view.dart';
 import 'package:PiliPlus/pages/live_follow/view.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
@@ -350,7 +351,7 @@ class _LivePageState extends State<LivePage>
                         color: colorScheme.onSurfaceVariant,
                       ),
                     ),
-                  ),
+                  ).withRemoteFocus(),
                 );
               }
               final item = followList[index];
@@ -398,7 +399,7 @@ class _LivePageState extends State<LivePage>
                         ),
                       ],
                     ),
-                  ),
+                  ).withRemoteFocus(),
                 ),
               );
             },

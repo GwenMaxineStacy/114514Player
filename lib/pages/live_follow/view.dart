@@ -9,6 +9,7 @@ import 'package:PiliPlus/models_new/live/live_follow/item.dart';
 import 'package:PiliPlus/pages/live_follow/controller.dart';
 import 'package:PiliPlus/pages/live_follow/widgets/live_item_follow.dart';
 import 'package:PiliPlus/utils/grid.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -33,8 +34,18 @@ class _LiveFollowPageState extends State<LiveFollowPage> {
             return Text(count != null ? '$count人正在直播' : '关注直播');
           },
         ),
+        actions: [
+          if (isTelevision)
+            IconButton(
+              autofocus: true,
+              tooltip: '刷新关注直播',
+              icon: const Icon(Icons.refresh),
+              onPressed: _controller.showRefresh,
+            ),
+        ],
       ),
       body: refreshIndicator(
+        key: _controller.refreshKey,
         onRefresh: _controller.onRefresh,
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),

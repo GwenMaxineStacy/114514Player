@@ -12,6 +12,7 @@ import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:get/get_core/src/get_main.dart';
 import 'package:get/get_navigation/src/extension_navigation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -205,6 +206,12 @@ class PageInfoItem<T extends MultiSelectData> extends StatelessWidget {
                   ],
                 ),
               ),
+              if (isTelevision && !enableMultiSelect)
+                IconButton(
+                  tooltip: '更多操作',
+                  onPressed: onLongPress,
+                  icon: const Icon(Icons.more_vert),
+                ),
             ],
           ),
         ),

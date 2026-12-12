@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ComBtn extends StatelessWidget {
@@ -33,9 +34,7 @@ class ComBtn extends StatelessWidget {
         child: icon,
       ),
     );
-    if (tooltip != null) {
-      return Tooltip(message: tooltip, child: child);
-    }
-    return child;
+    final button = withTvActivation(child, onTap);
+    return tooltip == null ? button : Tooltip(message: tooltip, child: button);
   }
 }

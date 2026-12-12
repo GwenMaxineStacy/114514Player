@@ -11,6 +11,7 @@ import 'package:PiliPlus/models/common/image_preview_type.dart';
 import 'package:PiliPlus/models/dynamics/vote_model.dart';
 import 'package:PiliPlus/models_new/followee_votes/vote.dart';
 import 'package:PiliPlus/pages/dynamics/widgets/vote_decoration.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/grid.dart';
@@ -225,7 +226,7 @@ class _VotePanelState extends State<VotePanel> {
                     ),
                   ],
                 ),
-              );
+              ).withRemoteFocus();
             }
             return const SizedBox.shrink();
           }),

@@ -17,6 +17,7 @@ import 'package:PiliPlus/common/widgets/scroll_physics.dart'
 import 'package:PiliPlus/common/widgets/simple_app_bar.dart';
 import 'package:PiliPlus/common/widgets/sliver/video_header.dart';
 import 'package:PiliPlus/common/widgets/svg/play_icon.dart';
+import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/models/common/episode_panel_type.dart';
 import 'package:PiliPlus/models/common/pgc_episode_type.dart';
 import 'package:PiliPlus/models_new/pgc/pgc_info_model/result.dart';
@@ -53,6 +54,7 @@ import 'package:PiliPlus/plugin/pl_player/models/play_repeat.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_status.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
 import 'package:PiliPlus/plugin/pl_player/view/view.dart';
+import 'package:PiliPlus/plugin/pl_player/widgets/tv_player_focus.dart';
 import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/services/shutdown_timer_service.dart'
     show shutdownTimerService;
@@ -69,6 +71,7 @@ import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/theme_utils.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:extended_nested_scroll_view/extended_nested_scroll_view.dart';
 import 'package:flutter/foundation.dart' show kDebugMode, clampDouble;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -142,6 +145,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   final videoReplyPanelKey = GlobalKey();
   final videoRelatedKey = GlobalKey();
   final videoIntroKey = GlobalKey();
+  final _previewMenuKey = GlobalKey<PopupMenuButtonState<dynamic>>();
 
   @override
   void initState() {
@@ -694,10 +698,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                           style: const ButtonStyle(
                             padding: WidgetStatePropertyAll(EdgeInsets.zero),
                           ),
-                          onPressed: () =>
-                              (videoDetailController.headerCtrKey.currentState
-                                      as HeaderControlState?)
-                                  ?.showSettingSheet(),
+                          onPressed: _openPlaybackMenu,
                           icon: Icon(
                             Icons.more_vert_outlined,
                             size: 19,
@@ -1133,6 +1134,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                 const Spacer(),
                 _moreBtn(
                   Colors.white,
+                  key: _previewMenuKey,
                   shadows: const [
                     Shadow(
                       blurRadius: 1.5,
@@ -1154,65 +1156,76 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     return const SizedBox.shrink();
   });
 
-  Widget _moreBtn(Color color, {List<Shadow>? shadows}) => PopupMenuButton(
-    icon: Icon(
-      size: 22,
-      Icons.more_vert,
-      color: color,
-      shadows: shadows,
-    ),
-    itemBuilder: (BuildContext context) => <PopupMenuEntry>[
-      PopupMenuItem(
-        onTap: introController.viewLater,
-        child: const Text('稍后再看'),
-      ),
-      if (videoDetailController.epId == null)
-        PopupMenuItem(
-          onTap: () => videoDetailController.showNoteList(context),
-          child: const Text('查看笔记'),
+  void _openPlaybackMenu() {
+    if (videoDetailController.headerCtrKey.currentState
+        case final HeaderControlState header) {
+      header.showSettingSheet();
+    } else {
+      _previewMenuKey.currentState?.showButtonMenu();
+    }
+  }
+
+  Widget _moreBtn(Color color, {Key? key, List<Shadow>? shadows}) =>
+      PopupMenuButton(
+        key: key,
+        icon: Icon(
+          size: 22,
+          Icons.more_vert,
+          color: color,
+          shadows: shadows,
         ),
-      if (!videoDetailController.isFileSource)
-        PopupMenuItem(
-          onTap: () => videoDetailController.onDownload(this.context),
-          child: const Text('缓存视频'),
-        ),
-      if (videoDetailController.cover.value.isNotEmpty)
-        PopupMenuItem(
-          onTap: () =>
-              ImageUtils.downloadImg([videoDetailController.cover.value]),
-          child: const Text('保存封面'),
-        ),
-      if (!videoDetailController.isFileSource && videoDetailController.isUgc)
-        PopupMenuItem(
-          onTap: videoDetailController.toAudioPage,
-          child: const Text('听音频'),
-        ),
-      PopupMenuItem(
-        onTap: () {
-          if (!Accounts.main.isLogin) {
-            SmartDialog.showToast('账号未登录');
-          } else {
-            PageUtils.reportVideo(videoDetailController.aid);
-          }
-        },
-        child: const Text('举报'),
-      ),
-    ],
-  );
+        itemBuilder: (BuildContext context) => <PopupMenuEntry>[
+          PopupMenuItem(
+            onTap: introController.viewLater,
+            child: tvMenuAutofocus(const Text('稍后再看')),
+          ),
+          if (videoDetailController.epId == null)
+            PopupMenuItem(
+              onTap: () => videoDetailController.showNoteList(context),
+              child: const Text('查看笔记'),
+            ),
+          if (!videoDetailController.isFileSource)
+            PopupMenuItem(
+              onTap: () => videoDetailController.onDownload(this.context),
+              child: const Text('缓存视频'),
+            ),
+          if (videoDetailController.cover.value.isNotEmpty)
+            PopupMenuItem(
+              onTap: () =>
+                  ImageUtils.downloadImg([videoDetailController.cover.value]),
+              child: const Text('保存封面'),
+            ),
+          if (!videoDetailController.isFileSource &&
+              videoDetailController.isUgc)
+            PopupMenuItem(
+              onTap: videoDetailController.toAudioPage,
+              child: const Text('听音频'),
+            ),
+          PopupMenuItem(
+            onTap: () {
+              if (!Accounts.main.isLogin) {
+                SmartDialog.showToast('账号未登录');
+              } else {
+                PageUtils.reportVideo(videoDetailController.aid);
+              }
+            },
+            child: const Text('举报'),
+          ),
+        ],
+      );
+
+  bool get _canPopPlayer =>
+      !isFullScreen &&
+      !videoDetailController.plPlayerController.isDesktopPip &&
+      (videoDetailController.horizontalScreen || isPortrait);
 
   Widget plPlayer({
     required double width,
     required double height,
     bool isPipMode = false,
-  }) => popScope(
-    key: videoDetailController.videoPlayerKey,
-    canPop:
-        !isFullScreen &&
-        !videoDetailController.plPlayerController.isDesktopPip &&
-        (videoDetailController.horizontalScreen || isPortrait),
-    onPopInvokedWithResult:
-        videoDetailController.plPlayerController.onPopInvokedWithResult,
-    child: Obx(
+  }) {
+    final player = Obx(
+      key: videoDetailController.videoPlayerKey,
       () =>
           !videoDetailController.videoState.value ||
               !videoDetailController.autoPlay ||
@@ -1247,8 +1260,15 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
               showEpisodes: showEpisodes,
               showViewPoints: showViewPoints,
             ),
-    ),
-  );
+    );
+    if (isTelevision && !isPipMode) return player;
+    return popScope(
+      canPop: _canPopPlayer,
+      onPopInvokedWithResult:
+          videoDetailController.plPlayerController.onPopInvokedWithResult,
+      child: player,
+    );
+  }
 
   late ThemeData theme;
   ColorScheme get colorScheme => theme.colorScheme;
@@ -1272,7 +1292,9 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     } else {
       child = childWhenDisabledAlmostSquare;
     }
-    if (videoDetailController.plPlayerController.keyboardControl) {
+    if (isTelevision) {
+      child = TvContextMenu(openMenu: _openPlaybackMenu, child: child);
+    } else if (videoDetailController.plPlayerController.keyboardControl) {
       child = PlayerFocus(
         plPlayerController: videoDetailController.plPlayerController,
         introController: introController,
@@ -1451,7 +1473,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
   Widget videoPlayer({required double width, required double height}) {
     final isFullScreen = this.isFullScreen;
-    return Stack(
+    final child = Stack(
       clipBehavior: Clip.none,
       children: [
         const Positioned.fill(
@@ -1604,6 +1626,15 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
           },
         ),
       ],
+    );
+    if (!isTelevision) return child;
+    return Obx(
+      () => TvPlayerFocus(
+        controller: videoDetailController.plPlayerController,
+        canPop: _canPopPlayer,
+        startPlayback: videoDetailController.autoPlay ? null : handlePlay,
+        child: child,
+      ),
     );
   }
 

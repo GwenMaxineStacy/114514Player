@@ -20,10 +20,12 @@ import 'package:PiliPlus/pages/audio/controller.dart';
 import 'package:PiliPlus/pages/audio/volume_button.dart';
 import 'package:PiliPlus/pages/setting/models/play_settings.dart'
     show showPlayerVolumeDialog;
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/widgets/action_item.dart';
 import 'package:PiliPlus/pages/video/widgets/header_control.dart'
     show HeaderControlState;
 import 'package:PiliPlus/plugin/pl_player/models/play_repeat.dart';
+import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/services/shutdown_timer_service.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
@@ -35,6 +37,7 @@ import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -98,7 +101,7 @@ class _AudioPageState extends State<AudioPage> {
 
   @override
   Widget build(BuildContext context) {
-    return SimpleScaffold(
+    final page = SimpleScaffold(
       appBar: AppBar(
         actions: [
           if (_controller.isUgc && _controller.enableSponsorBlock)
@@ -123,7 +126,14 @@ class _AudioPageState extends State<AudioPage> {
                   (context as Element).markNeedsBuild();
                 },
                 itemBuilder: (context) => ListOrder.values
-                    .map((e) => PopupMenuItem(value: e, child: Text(e.title)))
+                    .map(
+                      (e) => PopupMenuItem(
+                        value: e,
+                        child: e == _controller.order
+                            ? tvMenuAutofocus(Text(e.title))
+                            : Text(e.title),
+                      ),
+                    )
                     .toList(),
               );
             },
@@ -193,6 +203,11 @@ class _AudioPageState extends State<AudioPage> {
                 ],
               ),
       ),
+    );
+    if (!isTelevision) return page;
+    return TvContextMenu(
+      openMenu: _controller.isUgc ? _showMore : _showPlaySettings,
+      child: page,
     );
   }
 
@@ -579,7 +594,7 @@ class _AudioPageState extends State<AudioPage> {
           ),
         ],
       ),
-    );
+    ).withRemoteFocus();
   }
 
   void _showMore() {
@@ -637,7 +652,7 @@ class _AudioPageState extends State<AudioPage> {
                     HeaderControlState.showPlayerInfo(context, player: player);
                   },
                 ),
-                if (PlatformUtils.isMobile)
+                if (PlatformUtils.isMobile && !isTelevision)
                   ListTile(
                     dense: true,
                     leading: const Icon(Icons.volume_up, size: 20),
@@ -814,7 +829,7 @@ class _AudioPageState extends State<AudioPage> {
         ],
       );
     }
-    if (kDebugMode || PlatformUtils.isDesktop) {
+    if (!isTelevision && (kDebugMode || PlatformUtils.isDesktop)) {
       child = Row(
         spacing: 10,
         children: [
@@ -879,6 +894,7 @@ class _AudioPageState extends State<AudioPage> {
           ),
         ),
         IconButton(
+          autofocus: isTelevision,
           onPressed: _controller.playOrPause,
           icon: AnimatedIcon(
             size: 40,
@@ -933,7 +949,7 @@ class _AudioPageState extends State<AudioPage> {
                             cacheWidth: false,
                           ),
                         ),
-                      ),
+                      ).withRemoteFocus(),
                     ),
                     const SizedBox(height: 12),
                     SelectionText(
@@ -964,7 +980,7 @@ class _AudioPageState extends State<AudioPage> {
                             ),
                           ],
                         ),
-                      ),
+                      ).withRemoteFocus(),
                       const SizedBox(height: 10),
                     ],
                     Row(

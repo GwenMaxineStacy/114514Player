@@ -5,11 +5,11 @@ import 'package:PiliPlus/http/live.dart';
 import 'package:PiliPlus/models_new/live/live_feed_index/card_data_list_item.dart';
 import 'package:PiliPlus/models_new/live/live_feed_index/feedback.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
-import 'package:PiliPlus/utils/extension/iterable_ext.dart';
+import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
-import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
 // 视频卡片 - 垂直布局
@@ -26,17 +26,88 @@ class LiveCardVApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    void onLongPress() => imageSaveDialog(
-      title: item.title,
-      cover: showFirstFrame ? item.systemCover : item.cover,
+    final cover = showFirstFrame ? item.systemCover : item.cover;
+    final hasCover = cover?.isNotEmpty == true;
+    void showCover() => imageSaveDialog(title: item.title, cover: cover);
+    final roomId = item.roomid;
+    final feedback = item.feedback?.where(
+      (group) => group.reasons?.any(_validReason) == true,
     );
-    return Stack(
+    final hasFeedback =
+        roomId != null && feedback != null && feedback.isNotEmpty;
+    void showFeedback() {
+      if (!hasFeedback) return;
+      showDialog(
+        context: context,
+        builder: (dialogContext) => SimpleDialog(
+          contentPadding: const .fromLTRB(24, 16, 24, 19),
+          children: [
+            if (isTelevision && hasCover)
+              TextButton.icon(
+                autofocus: true,
+                icon: const Icon(Icons.image_outlined),
+                label: Text(showFirstFrame ? '查看直播画面' : '查看封面'),
+                onPressed: () {
+                  Navigator.of(dialogContext).pop();
+                  showCover();
+                },
+              ),
+            for (final group in feedback) ...[
+              const SizedBox(height: 5),
+              Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: group.title,
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    if (group.subtitle != null)
+                      TextSpan(
+                        text: '\n${group.subtitle}',
+                        style: TextStyle(color: theme.colorScheme.outline),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 5),
+              Wrap(
+                spacing: 8.0,
+                runSpacing: 8.0,
+                children: [
+                  for (final reason in group.reasons!.where(_validReason))
+                    SearchText(
+                      text: reason.name!,
+                      onTap: (_) {
+                        Navigator.of(dialogContext).pop();
+                        _submitFeedback(roomId, reason);
+                      },
+                    ),
+                ],
+              ),
+            ],
+            const Divider(),
+            Center(
+              child: FilledButton.tonal(
+                autofocus: isTelevision && !hasCover,
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                style: FilledButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                ),
+                child: const Text('取消'),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final card = Stack(
       children: [
         Card(
           child: InkWell(
             onTap: () => PageUtils.toLiveRoom(item.roomid),
-            onLongPress: onLongPress,
-            onSecondaryTap: PlatformUtils.isMobile ? null : onLongPress,
+            onLongPress: showCover,
+            onSecondaryTap: PlatformUtils.isMobile ? null : showCover,
             borderRadius: const .all(.circular(12)),
             child: Column(
               crossAxisAlignment: .start,
@@ -48,7 +119,7 @@ class LiveCardVApp extends StatelessWidget {
                       clipBehavior: Clip.none,
                       children: [
                         NetworkImgLayer(
-                          src: showFirstFrame ? item.systemCover : item.cover,
+                          src: cover,
                           width: boxConstraints.maxWidth,
                           height: boxConstraints.maxHeight,
                           borderRadius: const .vertical(top: .circular(12)),
@@ -68,90 +139,48 @@ class LiveCardVApp extends StatelessWidget {
             ),
           ),
         ),
-        if (!item.feedback.isNullOrEmpty)
+        if (hasFeedback)
           Positioned(
             right: -5,
             bottom: -2,
             width: 29,
             height: 29,
-            child: IconButton(
-              padding: .zero,
-              onPressed: () {
-                Widget actionButton(Reason r) => SearchText(
-                  text: r.name!,
-                  onTap: (_) async {
-                    Get.back();
-                    SmartDialog.showLoading(msg: '正在提交');
-                    final res = await LiveHttp.liveFeedback(
-                      item.roomid!,
-                      r.id!,
-                      r.idType!,
-                    );
-                    SmartDialog.dismiss();
-                    if (res.isSuccess) {
-                      SmartDialog.showToast('提交成功');
-                    } else {
-                      res.toast();
-                    }
-                  },
-                );
-
-                final feedback = item.feedback!;
-                showDialog(
-                  context: context,
-                  builder: (context) {
-                    return SimpleDialog(
-                      contentPadding: const .fromLTRB(24, 16, 24, 19),
-                      children: [
-                        for (var i in feedback) ...[
-                          const SizedBox(height: 5),
-                          Text.rich(
-                            TextSpan(
-                              children: [
-                                TextSpan(
-                                  text: i.title,
-                                  style: theme.textTheme.titleMedium,
-                                ),
-                                TextSpan(
-                                  text: '\n${i.subtitle}',
-                                  style: TextStyle(
-                                    color: theme.colorScheme.outline,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 5),
-                          Wrap(
-                            spacing: 8.0,
-                            runSpacing: 8.0,
-                            children: i.reasons!.map(actionButton).toList(),
-                          ),
-                        ],
-                        const Divider(),
-                        Center(
-                          child: FilledButton.tonal(
-                            onPressed: Get.back,
-                            style: FilledButton.styleFrom(
-                              visualDensity: VisualDensity.compact,
-                            ),
-                            child: const Text('取消'),
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                );
-              },
-              icon: Icon(
-                Icons.more_vert_outlined,
-                size: 17,
-                color: theme.colorScheme.outline,
+            child: ExcludeFocus(
+              excluding: isTelevision,
+              child: IconButton(
+                padding: .zero,
+                onPressed: showFeedback,
+                icon: Icon(
+                  Icons.more_vert_outlined,
+                  size: 17,
+                  color: theme.colorScheme.outline,
+                ),
               ),
             ),
           ),
       ],
     );
+    if (!isTelevision || (!hasFeedback && !hasCover)) return card;
+    return TvContextMenu(
+      openMenu: hasFeedback ? showFeedback : showCover,
+      child: card,
+    );
+  }
+
+  static bool _validReason(Reason reason) =>
+      reason.id != null &&
+      reason.idType?.isNotEmpty == true &&
+      reason.name?.isNotEmpty == true;
+
+  static Future<void> _submitFeedback(int roomId, Reason reason) async {
+    SmartDialog.showLoading(msg: '正在提交');
+    final res = await LiveHttp.liveFeedback(roomId, reason.id!, reason.idType!);
+    SmartDialog.dismiss();
+    if (res.isSuccess) {
+      SmartDialog.showToast('提交成功');
+    } else {
+      res.toast();
+    }
   }
 
   Widget liveContent(ThemeData theme) {

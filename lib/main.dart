@@ -32,6 +32,8 @@ import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/theme_utils.dart';
+import 'package:PiliPlus/utils/tv.dart';
+import 'package:PiliPlus/utils/tv_focus_outline.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:catcher_2/catcher_2.dart';
 import 'package:collection/collection.dart';
@@ -104,6 +106,7 @@ void main() async {
   }
   ScaledWidgetsFlutterBinding.instance.scaleFactor = Pref.uiScale;
   await Future.wait([
+    initializeTvInput(),
     _initDownPath(),
     _initTmpPath(),
     CacheManager.ensureInitialized(),
@@ -140,6 +143,10 @@ void main() async {
   SmartDialog.config.toast = SmartConfigToast(displayType: .onlyRefresh);
 
   FocusManager.instance.addEarlyKeyEventHandler(_onKeyEvent);
+  if (isTelevision) {
+    FocusManager.instance.highlightStrategy =
+        FocusHighlightStrategy.alwaysTraditional;
+  }
 
   if (PlatformUtils.isMobile) {
     SystemChrome.setEnabledSystemUIMode(.edgeToEdge);
@@ -293,7 +300,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (light, dark) = getAllTheme();
-    return GetMaterialApp(
+    final app = GetMaterialApp(
       title: Constants.appName,
       theme: light,
       darkTheme: dark,
@@ -321,11 +328,17 @@ class MyApp extends StatelessWidget {
           ? const CustomScrollBehavior()
           : null,
     );
+    return isTelevision ? TvFocusOutline(child: app) : app;
   }
 
   static Widget _builder(BuildContext context, Widget? child) {
     final uiScale = Pref.uiScale;
-    final mediaQuery = MediaQuery.of(context);
+    final inheritedMediaQuery = MediaQuery.of(context);
+    final mediaQuery = isTelevision
+        ? inheritedMediaQuery.copyWith(
+            navigationMode: NavigationMode.directional,
+          )
+        : inheritedMediaQuery;
     final textScaler = TextScaler.linear(Pref.defaultTextScale);
     if (uiScale != 1.0) {
       child = MediaQuery(

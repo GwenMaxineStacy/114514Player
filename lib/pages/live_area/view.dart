@@ -11,7 +11,9 @@ import 'package:PiliPlus/models_new/live/live_area_list/area_list.dart';
 import 'package:PiliPlus/pages/live_area/controller.dart';
 import 'package:PiliPlus/pages/live_area_detail/view.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:flutter_sortable_wrap/sortable_wrap.dart';
 import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
@@ -187,28 +189,64 @@ class _LiveAreaPageState extends State<LiveAreaPage> {
             ),
             const SizedBox(height: 8),
             if (response != null && response.isNotEmpty) ...[
-              SortableWrap(
-                onSortStart: (index) => _controller.isEditing.value = true,
-                onSorted: (int oldIndex, int newIndex) {
-                  response.insert(newIndex, response.removeAt(oldIndex));
-                },
-                spacing: 12,
-                runSpacing: 8,
-                children: response
-                    .map(
-                      (item) => _favTagItem(
-                        theme: theme,
-                        item: item,
-                        onPressed: () {
-                          response.remove(item);
-                          _controller
-                            ..favInfo[item.id] = false
-                            ..favState.refresh();
+              if (isTelevision && _controller.isEditing.value)
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 8,
+                  children: [
+                    for (final (index, item) in response.indexed)
+                      PopupMenuButton<int>(
+                        key: ValueKey(item.id),
+                        tooltip: '编辑${item.name}',
+                        onSelected: (delta) {
+                          if (delta == 0) {
+                            response.removeAt(index);
+                            _controller.favInfo[item.id] = false;
+                          } else {
+                            response.insert(
+                              index + delta,
+                              response.removeAt(index),
+                            );
+                          }
+                          _controller.favState.refresh();
                         },
+                        itemBuilder: (_) => [
+                          if (index > 0)
+                            const PopupMenuItem(value: -1, child: Text('前移')),
+                          if (index + 1 < response.length)
+                            const PopupMenuItem(value: 1, child: Text('后移')),
+                          const PopupMenuItem(value: 0, child: Text('移除')),
+                        ],
+                        child: Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Text(item.name!),
+                        ),
                       ),
-                    )
-                    .toList(),
-              ),
+                  ],
+                )
+              else
+                SortableWrap(
+                  onSortStart: (index) => _controller.isEditing.value = true,
+                  onSorted: (int oldIndex, int newIndex) {
+                    response.insert(newIndex, response.removeAt(oldIndex));
+                  },
+                  spacing: 12,
+                  runSpacing: 8,
+                  children: response
+                      .map(
+                        (item) => _favTagItem(
+                          theme: theme,
+                          item: item,
+                          onPressed: () {
+                            response.remove(item);
+                            _controller
+                              ..favInfo[item.id] = false
+                              ..favState.refresh();
+                          },
+                        ),
+                      )
+                      .toList(),
+                ),
               const SizedBox(height: 4),
             ],
           ],
@@ -299,7 +337,7 @@ class _LiveAreaPageState extends State<LiveAreaPage> {
             ),
         ],
       ),
-    );
+    ).withRemoteFocus();
   }
 
   Widget _favTagItem({

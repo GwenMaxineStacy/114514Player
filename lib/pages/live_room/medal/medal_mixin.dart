@@ -5,6 +5,7 @@ import 'package:PiliPlus/pages/fans_medal/medal_setting_mixin.dart';
 import 'package:PiliPlus/pages/fans_medal/view.dart';
 import 'package:PiliPlus/pages/live_room/controller.dart';
 import 'package:PiliPlus/pages/member/widget/medal_widget.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/theme_utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
@@ -33,7 +34,7 @@ mixin LiveMedalMixin<T extends StatefulWidget>
             padding: MedalWidget.mediumPadding,
           ),
         ),
-      );
+      ).withRemoteFocus();
     } else if (liveController.hasMedal) {
       return GestureDetector(
         behavior: .translucent,
@@ -51,7 +52,7 @@ mixin LiveMedalMixin<T extends StatefulWidget>
             strutStyle: StrutStyle(fontSize: 12, height: 1, leading: 0),
           ),
         ),
-      );
+      ).withRemoteFocus();
     }
     return const SizedBox.shrink();
   }
@@ -178,7 +179,7 @@ mixin LiveMedalMixin<T extends StatefulWidget>
                     style: TextStyle(color: colorScheme.primary),
                   ),
                 ),
-              ),
+              ).withRemoteFocus(),
               GestureDetector(
                 behavior: .translucent,
                 onTap: () => {
@@ -201,7 +202,7 @@ mixin LiveMedalMixin<T extends StatefulWidget>
                     style: TextStyle(color: colorScheme.primary),
                   ),
                 ),
-              ),
+              ).withRemoteFocus(),
             ],
           ),
         ),

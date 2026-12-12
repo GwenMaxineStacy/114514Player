@@ -4,6 +4,9 @@ import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/pages/log_table/controller.dart';
 import 'package:PiliPlus/utils/extension/widget_ext.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
+import 'package:flutter/services.dart'
+    show KeyDownEvent, KeyEvent, KeyRepeatEvent;
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -22,19 +25,45 @@ class _LogPageState<T> extends State<LogPage<T>> {
     final padding = MediaQuery.viewPaddingOf(context);
     return SimpleScaffold(
       appBar: AppBar(title: Text(_controller.title)),
-      body: CustomScrollView(
-        slivers: [
-          SliverPadding(
-            padding: EdgeInsets.only(
-              left: 10 + padding.left,
-              right: 10 + padding.right,
-              bottom: 100 + padding.bottom,
+      body: Obx(() {
+        final state = _controller.loadingState.value;
+        final list = CustomScrollView(
+          controller: isTelevision ? _controller.scrollController : null,
+          slivers: [
+            SliverPadding(
+              padding: EdgeInsets.only(
+                left: 10 + padding.left,
+                right: 10 + padding.right,
+                bottom: 100 + padding.bottom,
+              ),
+              sliver: _buildBody(state),
             ),
-            sliver: Obx(() => _buildBody(_controller.loadingState.value)),
-          ),
-        ],
-      ).constraintWidth(constraints: const BoxConstraints(maxWidth: 680)),
+          ],
+        );
+        if (!isTelevision || state.dataOrNull?.isNotEmpty != true) return list;
+        return Focus(
+          autofocus: true,
+          descendantsAreTraversable: false,
+          onKeyEvent: _onScrollKey,
+          child: list,
+        );
+      }).constraintWidth(constraints: const BoxConstraints(maxWidth: 680)),
     );
+  }
+
+  KeyEventResult _onScrollKey(FocusNode node, KeyEvent event) {
+    final key = event.logicalKey;
+    if (key != .arrowDown && key != .arrowUp) return .ignored;
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) return .handled;
+    final position = _controller.scrollController.position;
+    if (key == .arrowUp && position.extentBefore == 0) return .ignored;
+    if (key == .arrowDown && position.extentAfter == 0) return .handled;
+    final step = position.viewportDimension / 8;
+    final target = position.pixels + (key == .arrowDown ? step : -step);
+    position.jumpTo(
+      target.clamp(position.minScrollExtent, position.maxScrollExtent),
+    );
+    return .handled;
   }
 
   Widget _buildBody(LoadingState<List<T>?> loadingState) {

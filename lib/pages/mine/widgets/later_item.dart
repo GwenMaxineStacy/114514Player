@@ -2,6 +2,7 @@ import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/models_new/later/list.dart';
 import 'package:PiliPlus/pages/later/widgets/video_card_h_later.dart'
     show onPushLater;
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:material_ui/material_ui.dart';
 
 class MineLaterItem extends StatelessWidget {
@@ -43,6 +44,6 @@ class MineLaterItem extends StatelessWidget {
           ),
         ],
       ),
-    );
+    ).withRemoteFocus();
   }
 }

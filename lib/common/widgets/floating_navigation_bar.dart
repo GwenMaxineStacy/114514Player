@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -281,15 +282,17 @@ class _NavigationDestinationBuilderState
   Widget build(BuildContext context) {
     final info = _NavigationDestinationInfo.of(context);
 
-    final child = GestureDetector(
+    final onTap = widget.enabled ? info.onTap : null;
+    Widget child = GestureDetector(
       behavior: .opaque,
-      onTap: widget.enabled ? info.onTap : null,
+      onTap: onTap,
       child: _NavigationBarDestinationLayout(
         icon: widget.buildIcon(context),
         iconKey: iconKey,
         label: widget.buildLabel(context),
       ),
     );
+    child = withTvActivation(child, onTap);
     if (info.labelBehavior == .alwaysShow) {
       return child;
     }

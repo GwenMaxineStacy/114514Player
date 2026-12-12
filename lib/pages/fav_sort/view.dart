@@ -5,7 +5,9 @@ import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models_new/fav/fav_detail/media.dart';
 import 'package:PiliPlus/pages/fav_detail/controller.dart';
 import 'package:PiliPlus/pages/fav_detail/widget/fav_video_card.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -98,6 +100,7 @@ class _FavSortPageState extends State<FavSortPage> with ReorderMixin {
   Widget get _buildBody {
     final child = ReorderableListView.builder(
       onReorderItem: onReorderItem,
+      buildDefaultDragHandles: !isTelevision,
       proxyDecorator: proxyDecorator,
       physics: const AlwaysScrollableScrollPhysics(),
       padding:
@@ -106,10 +109,22 @@ class _FavSortPageState extends State<FavSortPage> with ReorderMixin {
       itemCount: sortList.length,
       itemBuilder: (context, index) {
         final item = sortList[index];
-        return SizedBox(
+        final card = SizedBox(
           key: ValueKey(item.id),
           height: 110,
           child: FavVideoCardH(item: item),
+        );
+        if (!isTelevision) return card;
+        return Row(
+          key: card.key,
+          children: [
+            Expanded(child: card),
+            remoteReorderButtons(
+              index: index,
+              count: sortList.length,
+              onMove: onReorderItem,
+            ),
+          ],
         );
       },
     );

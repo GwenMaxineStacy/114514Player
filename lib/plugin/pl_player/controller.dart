@@ -49,6 +49,7 @@ import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:archive/archive.dart' show getCrc32;
 import 'package:canvas_danmaku/canvas_danmaku.dart';
@@ -113,7 +114,11 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   late final RxDouble _longPressSpeed = Pref.longPressSpeedDefault.obs;
 
   final RxDouble volume = RxDouble(
-    PlatformUtils.isDesktop ? Pref.desktopVolume : 1.0,
+    isTelevision
+        ? Pref.playerVolume / 100
+        : PlatformUtils.isDesktop
+        ? Pref.desktopVolume
+        : 1.0,
   );
   final setSystemBrightness = Pref.setSystemBrightness;
 
@@ -443,7 +448,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   late final darkVideoPage = Pref.darkVideoPage;
   late final enableSlideVolumeBrightness = Pref.enableSlideVolumeBrightness;
   late final enableSlideFS = Pref.enableSlideFS;
-  late final enableScrollVolume = Pref.enableScrollVolume;
+  late final enableScrollVolume = !isTelevision && Pref.enableScrollVolume;
   late final enableDragSubtitle = Pref.enableDragSubtitle;
   late final fastForBackwardInSeconds = Pref.fastForBackwardDuration;
   late final fastForBackwardDuration = Duration(
@@ -929,7 +934,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     };
 
     String video = dataSource.videoSource;
-    if (dataSource.audioSource case final audio? when (audio.isNotEmpty)) {
+    final audio = dataSource.audioSource ?? '';
+    if (audio.isNotEmpty) {
       if (onlyPlayAudio.value) {
         video = audio;
       } else {
@@ -943,6 +949,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
             // '!delay_open,media_type=audio;'
             '%${isFileSource ? utf8.encode(audio).length : audio.length}%$audio');
       }
+    }
+    if (isTelevision || audio.isNotEmpty) {
       audioFilterExtras(volume, map: extras);
     }
 
@@ -964,6 +972,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     if (_videoPlayerController case final ctr? when (ctr.current.isNotEmpty)) {
       var media = ctr.current.last;
       if (!isLive) media = media.copyWith(start: ctr.state.position);
+      if (isTelevision) applyTvAudioSettings();
       return ctr.open(media, play: true);
     }
     return null;
@@ -1273,7 +1282,16 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   bool volumeInterceptEventStream = false;
 
   final double maxVolume = PlatformUtils.isDesktop ? Pref.maxVolume : 1.0;
+
+  @override
+  void applyTvAudioSettings() {
+    if (!isTelevision) return;
+    volume.value = Pref.playerVolume / 100;
+    super.applyTvAudioSettings();
+  }
+
   Future<void> setVolume(double volume, {bool showIndicator = true}) async {
+    if (isTelevision) return;
     if (this.volume.value != volume) {
       this.volume.value = volume;
       try {

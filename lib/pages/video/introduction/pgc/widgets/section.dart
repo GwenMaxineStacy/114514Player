@@ -7,6 +7,7 @@ import 'package:PiliPlus/models_new/pgc/pgc_info_model/episode.dart';
 import 'package:PiliPlus/models_new/pgc/pgc_info_model/section.dart';
 import 'package:PiliPlus/models_new/video/video_detail/episode.dart'
     hide EpisodeItem;
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/pages/video/introduction/pgc/controller.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
@@ -179,7 +180,7 @@ class _SectionPanelState extends State<SectionPanel> {
             strutStyle: const .new(leading: 0, height: 1, fontSize: 14),
           ),
         ),
-      ),
+      ).withRemoteFocus(),
     );
   }
 
@@ -287,6 +288,6 @@ class _SectionPanelState extends State<SectionPanel> {
           ),
         ],
       ),
-    );
+    ).withRemoteFocus();
   }
 }

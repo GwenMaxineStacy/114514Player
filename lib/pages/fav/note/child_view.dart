@@ -7,6 +7,7 @@ import 'package:PiliPlus/models_new/fav/fav_note/list.dart';
 import 'package:PiliPlus/pages/fav/note/controller.dart';
 import 'package:PiliPlus/pages/fav/note/widget/item.dart';
 import 'package:PiliPlus/pages/fav/pgc/pgc_layout.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -107,7 +108,7 @@ class _FavNoteChildPageState extends State<FavNoteChildPage>
                     ),
                     child: Text('全选'),
                   ),
-                ),
+                ).withRemoteFocus(),
                 const Spacer(),
                 FilledButton.tonal(
                   style: TextButton.styleFrom(

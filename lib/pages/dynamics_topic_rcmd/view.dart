@@ -7,6 +7,7 @@ import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models_new/dynamic/dyn_topic_top/topic_item.dart';
 import 'package:PiliPlus/pages/dynamics_select_topic/widgets/item.dart';
 import 'package:PiliPlus/pages/dynamics_topic_rcmd/controller.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -23,8 +24,20 @@ class _DynTopicRcmdPageState extends State<DynTopicRcmdPage> {
   @override
   Widget build(BuildContext context) {
     return SimpleScaffold(
-      appBar: AppBar(title: const Text('话题')),
+      appBar: AppBar(
+        title: Text(isTelevision ? '推荐话题' : '话题'),
+        actions: [
+          if (isTelevision)
+            IconButton(
+              autofocus: true,
+              tooltip: '刷新推荐话题',
+              icon: const Icon(Icons.refresh),
+              onPressed: _controller.showRefresh,
+            ),
+        ],
+      ),
       body: refreshIndicator(
+        key: _controller.refreshKey,
         onRefresh: _controller.onRefresh,
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),

@@ -12,6 +12,7 @@ import 'package:PiliPlus/grpc/bilibili/app/dynamic/v2.pb.dart'
         ModuleOpusSummary,
         TextNode;
 import 'package:PiliPlus/pages/dynamics/widgets/vote.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
@@ -123,7 +124,7 @@ class DynRepostItem extends StatelessWidget {
                               ),
                             ],
                           ),
-                        ),
+                        ).withRemoteFocus(),
                         Text(
                           moduleAuthor.ptimeLabelText,
                           style: TextStyle(

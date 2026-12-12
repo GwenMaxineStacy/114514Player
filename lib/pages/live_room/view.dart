@@ -32,6 +32,7 @@ import 'package:PiliPlus/pages/live_room/superchat/superchat_panel.dart';
 import 'package:PiliPlus/pages/live_room/widgets/bottom_control.dart';
 import 'package:PiliPlus/pages/live_room/widgets/chat_panel.dart';
 import 'package:PiliPlus/pages/live_room/widgets/header_control.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/pages/video/widgets/player_focus.dart';
 import 'package:PiliPlus/pages/webview/view.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
@@ -39,6 +40,8 @@ import 'package:PiliPlus/plugin/pl_player/models/play_status.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/danmaku_options.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
 import 'package:PiliPlus/plugin/pl_player/view/view.dart';
+import 'package:PiliPlus/common/widgets/tv_focus.dart';
+import 'package:PiliPlus/plugin/pl_player/widgets/tv_player_focus.dart';
 import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
@@ -52,6 +55,7 @@ import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/share_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/theme_utils.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:canvas_danmaku/danmaku_screen.dart';
@@ -95,6 +99,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
   late final GlobalKey chatKey = GlobalKey();
   late final GlobalKey scKey = GlobalKey();
   late final GlobalKey playerKey = GlobalKey();
+  final _playbackMenuKey = GlobalKey<PopupMenuButtonState<dynamic>>();
 
   @override
   void initState() {
@@ -262,7 +267,12 @@ class _LiveRoomPageState extends State<LiveRoomPage>
     } else {
       child = childWhenDisabled;
     }
-    if (plPlayerController.keyboardControl) {
+    if (isTelevision) {
+      child = TvContextMenu(
+        openMenu: () => _playbackMenuKey.currentState?.showButtonMenu(),
+        child: child,
+      );
+    } else if (plPlayerController.keyboardControl) {
       child = PlayerFocus(
         plPlayerController: plPlayerController,
         onSendDanmaku: liveController.onSendDanmaku,
@@ -301,6 +311,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
             plPlayerController: plPlayerController,
             headerControl: LiveHeaderControl(
               key: liveController.headerKey,
+              menuKey: _playbackMenuKey,
               title: roomInfoH5?.roomInfo?.title,
               upName: roomInfoH5?.anchorInfo?.baseInfo?.uname,
               plPlayerController: plPlayerController,
@@ -417,8 +428,16 @@ class _LiveRoomPageState extends State<LiveRoomPage>
         ],
       );
     }
+    final canPop = !isFullScreen && !plPlayerController.isDesktopPip;
+    if (isTelevision && !isPipMode) {
+      return TvPlayerFocus(
+        controller: plPlayerController,
+        canPop: canPop,
+        child: player,
+      );
+    }
     return popScope(
-      canPop: !isFullScreen && !plPlayerController.isDesktopPip,
+      canPop: canPop,
       onPopInvokedWithResult: plPlayerController.onPopInvokedWithResult,
       child: player,
     );
@@ -564,7 +583,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
       }
       return const SizedBox.shrink();
     }),
-  );
+  ).withRemoteFocus();
 
   void _showRank() {
     if (liveController.ruid case final ruid?) {
@@ -652,7 +671,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
                       ),
                     ],
                   ),
-                );
+                ).withRemoteFocus();
               },
             ),
       actions: [
@@ -911,15 +930,21 @@ class _LiveRoomPageState extends State<LiveRoomPage>
                             overlayColor: _overlayColor(colorScheme),
                             customBorder: const CircleBorder(),
                             onTap: isLogin
-                                ? null
+                                ? isTelevision
+                                      ? () {
+                                          liveController
+                                            ..onLikeTapDown(null)
+                                            ..onLikeTapUp();
+                                        }
+                                      : null
                                 : liveController.toastNotLogin,
-                            onTapDown: isLogin
+                            onTapDown: isLogin && !isTelevision
                                 ? liveController.onLikeTapDown
                                 : null,
-                            onTapUp: isLogin
+                            onTapUp: isLogin && !isTelevision
                                 ? liveController.onLikeTapUp
                                 : null,
-                            onTapCancel: isLogin
+                            onTapCancel: isLogin && !isTelevision
                                 ? liveController.onLikeTapUp
                                 : null,
                             child: const SizedBox.square(
@@ -983,7 +1008,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
             ),
           ),
         ),
-      ),
+      ).withRemoteFocus(),
     );
     if (liveController.showSuperChat) {
       return Stack(

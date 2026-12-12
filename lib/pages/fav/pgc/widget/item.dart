@@ -6,6 +6,7 @@ import 'package:PiliPlus/common/widgets/select_mask.dart';
 import 'package:PiliPlus/models/common/badge_type.dart';
 import 'package:PiliPlus/models_new/fav/fav_pgc/list.dart';
 import 'package:PiliPlus/pages/common/multi_select/base.dart';
+import 'package:PiliPlus/pages/fav/tv_item_menu.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:material_ui/material_ui.dart';
@@ -145,6 +146,11 @@ class FavPgcItem extends StatelessWidget {
           ),
         ],
       ),
+    ).withItemMenu(
+      () => showItemActions(context, {
+        if (!ctr.enableMultiSelect.value) '多选': onLongPress,
+        '修改追看状态': onUpdateStatus,
+      }),
     );
   }
 }

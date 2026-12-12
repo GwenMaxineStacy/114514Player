@@ -64,6 +64,7 @@ import 'package:PiliPlus/utils/path_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:canvas_danmaku/canvas_danmaku.dart';
 import 'package:collection/collection.dart';
@@ -268,17 +269,19 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
 
     if (PlatformUtils.isMobile) {
       Future.microtask(() {
-        try {
-          FlutterVolumeController.updateShowSystemUI(true);
-          _getCurrVolume();
-          FlutterVolumeController.addListener(
-            _onVolumeChanged,
-            // The plugin defaults to ambient and overwrites AVAudioSession.
-            // Keep media playback audible regardless of listener/mpv init order.
-            category: AudioSessionCategory.playback,
-            emitOnStart: false,
-          );
-        } catch (_) {}
+        if (!isTelevision) {
+          try {
+            FlutterVolumeController.updateShowSystemUI(true);
+            _getCurrVolume();
+            FlutterVolumeController.addListener(
+              _onVolumeChanged,
+              // The plugin defaults to ambient and overwrites AVAudioSession.
+              // Keep media playback audible regardless of listener/mpv init order.
+              category: AudioSessionCategory.playback,
+              emitOnStart: false,
+            );
+          } catch (_) {}
+        }
 
         try {
           if (Platform.isIOS || plPlayerController.setSystemBrightness) {
@@ -389,7 +392,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
     _animationController.dispose();
     _transformationController.dispose();
     _removeDmAction();
-    if (PlatformUtils.isMobile) {
+    if (PlatformUtils.isMobile && !isTelevision) {
       FlutterVolumeController.removeListener();
     }
     super.dispose();
@@ -492,9 +495,8 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
       BottomControlType.superResolution => Obx(
         () {
           final type = plPlayerController.superResolutionType.value;
-          return PopupMenuButton<SuperResolutionType>(
+          return PlayerPopupMenuButton<SuperResolutionType>(
             tooltip: '超分辨率',
-            requestFocus: false,
             initialValue: type,
             color: Colors.black.withValues(alpha: 0.8),
             itemBuilder: (context) {
@@ -591,9 +593,8 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
       BottomControlType.fit => Obx(
         () {
           final fit = plPlayerController.videoFit.value;
-          return PopupMenuButton<VideoFitType>(
+          return PlayerPopupMenuButton<VideoFitType>(
             tooltip: '画面比例',
-            requestFocus: false,
             initialValue: fit,
             color: Colors.black.withValues(alpha: 0.8),
             itemBuilder: (context) {
@@ -630,9 +631,8 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         () {
           final list = videoDetailController.languages.value;
           if (list != null && list.isNotEmpty) {
-            return PopupMenuButton<String>(
+            return PlayerPopupMenuButton<String>(
               tooltip: '翻译',
-              requestFocus: false,
               initialValue: videoDetailController.currLang.value,
               onSelected: videoDetailController.setLanguage,
               color: Colors.black.withValues(alpha: 0.8),
@@ -676,9 +676,8 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         () {
           if (videoDetailController.subtitles.isNotEmpty) {
             final val = videoDetailController.vttSubtitlesIndex.value;
-            return PopupMenuButton<int>(
+            return PlayerPopupMenuButton<int>(
               tooltip: '字幕',
-              requestFocus: false,
               initialValue: val,
               color: Colors.black.withValues(alpha: 0.8),
               itemBuilder: (context) {
@@ -733,9 +732,8 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
 
       /// 播放速度
       BottomControlType.speed => Obx(
-        () => PopupMenuButton<double>(
+        () => PlayerPopupMenuButton<double>(
           tooltip: '倍速',
-          requestFocus: false,
           initialValue: plPlayerController.playbackSpeed,
           color: Colors.black.withValues(alpha: 0.8),
           itemBuilder: (context) {
@@ -779,9 +777,8 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
           }
           final videoFormat = videoInfo.supportFormats!;
           final availableQa = videoInfo.dash!.video!.availableVideoQualities;
-          return PopupMenuButton<int>(
+          return PlayerPopupMenuButton<int>(
             tooltip: '画质',
-            requestFocus: false,
             initialValue: currentVideoQa.code,
             color: Colors.black.withValues(alpha: 0.8),
             itemBuilder: (context) {
@@ -974,15 +971,16 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         _onHorizontalDragStart();
         _gestureType = .horizontal;
       } else if (dy > 3 * dx) {
-        if (!plPlayerController.enableSlideVolumeBrightness &&
-            !plPlayerController.enableSlideFS) {
+        final slideVolumeBrightness =
+            !isTelevision && plPlayerController.enableSlideVolumeBrightness;
+        if (!slideVolumeBrightness && !plPlayerController.enableSlideFS) {
           return;
         }
 
         final double tapPosition = details.localFocalPoint.dx;
         final double sectionWidth = maxWidth / 3;
         if (tapPosition < sectionWidth) {
-          if (!plPlayerController.enableSlideVolumeBrightness) {
+          if (!slideVolumeBrightness) {
             return;
           }
           // 左边区域
@@ -998,7 +996,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
           // 全屏
           _gestureType = .center;
         } else {
-          if (!plPlayerController.enableSlideVolumeBrightness) {
+          if (!slideVolumeBrightness) {
             return;
           }
           // 右边区域
@@ -1267,7 +1265,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
       if (dx > 3 * dy) {
         _onHorizontalDragStart();
         _gestureType = .horizontal;
-      } else if (dy > 3 * dx) {
+      } else if (!isTelevision && dy > 3 * dx) {
         _gestureType = .right;
       }
       return;
@@ -1469,55 +1467,58 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
           ),
 
         /// 音量🔊 控制条展示
-        IgnorePointer(
-          ignoring: true,
-          child: Align(
-            alignment: Alignment.center,
-            child: Obx(
-              () {
-                final volume = plPlayerController.volume.value;
-                return AnimatedOpacity(
-                  curve: Curves.easeInOut,
-                  opacity: plPlayerController.volumeIndicator.value ? 1.0 : 0.0,
-                  duration: const Duration(milliseconds: 150),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 5,
-                    ),
-                    decoration: const BoxDecoration(
-                      color: Color(0x88000000),
-                      borderRadius: BorderRadius.all(Radius.circular(64)),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: <Widget>[
-                        Icon(
-                          volume == 0.0
-                              ? Icons.volume_off
-                              : volume < 0.5
-                              ? Icons.volume_down
-                              : Icons.volume_up,
-                          color: Colors.white,
-                          size: 20.0,
-                        ),
-                        const SizedBox(width: 2.0),
-                        Text(
-                          '${(volume * 100.0).round()}%',
-                          style: const TextStyle(
-                            fontSize: 13.0,
+        if (!isTelevision)
+          IgnorePointer(
+            ignoring: true,
+            child: Align(
+              alignment: Alignment.center,
+              child: Obx(
+                () {
+                  final volume = plPlayerController.volume.value;
+                  return AnimatedOpacity(
+                    curve: Curves.easeInOut,
+                    opacity: plPlayerController.volumeIndicator.value
+                        ? 1.0
+                        : 0.0,
+                    duration: const Duration(milliseconds: 150),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 5,
+                      ),
+                      decoration: const BoxDecoration(
+                        color: Color(0x88000000),
+                        borderRadius: BorderRadius.all(Radius.circular(64)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: <Widget>[
+                          Icon(
+                            volume == 0.0
+                                ? Icons.volume_off
+                                : volume < 0.5
+                                ? Icons.volume_down
+                                : Icons.volume_up,
                             color: Colors.white,
+                            size: 20.0,
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 2.0),
+                          Text(
+                            '${(volume * 100.0).round()}%',
+                            style: const TextStyle(
+                              fontSize: 13.0,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
           ),
-        ),
 
         /// 亮度🌞 控制条展示
         IgnorePointer(
@@ -1997,7 +1998,10 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
       child: Obx(
         () => MouseInteractiveViewer(
           scaleEnabled: !plPlayerController.controlsLock.value,
-          pointerSignalFallback: plPlayerController.enableScrollVolume
+          showViewportControls:
+              !isTelevision || plPlayerController.showControls.value,
+          pointerSignalFallback:
+              !isTelevision && plPlayerController.enableScrollVolume
               ? _onPointerSignal
               : null,
           onPointerPanZoomUpdate: _onPointerPanZoomUpdate,

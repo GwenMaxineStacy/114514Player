@@ -6,6 +6,7 @@ import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
     show tabBarScrollPhysics;
 import 'package:PiliPlus/pages/common/publish/publish_route.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/extension/size_ext.dart';
 import 'package:PiliPlus/utils/extension/widget_ext.dart';
@@ -270,7 +271,7 @@ class _PayCoinsPageState extends State<PayCoinsPage>
           ),
         ),
       ),
-    );
+    ).withRemoteFocus();
   }
 
   Widget _buildBody(bool isV) => Stack(
@@ -359,7 +360,7 @@ class _PayCoinsPageState extends State<PayCoinsPage>
                                 cacheWidth: 16.cacheSize(context),
                               ),
                             ),
-                          );
+                          ).withRemoteFocus();
                         },
                       ),
                     ),
@@ -382,7 +383,7 @@ class _PayCoinsPageState extends State<PayCoinsPage>
                               cacheWidth: 16.cacheSize(context),
                             ),
                           ),
-                        );
+                        ).withRemoteFocus();
                       }),
                     ),
                   ],
@@ -449,7 +450,7 @@ class _PayCoinsPageState extends State<PayCoinsPage>
                         ),
                       ],
                     ),
-                  ),
+                  ).withRemoteFocus(),
                   Center(
                     child: GestureDetector(
                       onTap: Get.back,
@@ -464,7 +465,7 @@ class _PayCoinsPageState extends State<PayCoinsPage>
                           cacheWidth: 30.cacheSize(context),
                         ),
                       ),
-                    ),
+                    ).withRemoteFocus(),
                   ),
                 ],
               ),

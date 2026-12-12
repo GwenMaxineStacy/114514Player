@@ -15,6 +15,7 @@ import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/theme_utils.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/services.dart';
@@ -54,8 +55,12 @@ class LoginPageController extends GetxController
   @override
   void onInit() {
     super.onInit();
-    tabController = TabController(length: 4, vsync: this)
-      ..addListener(_handleTabChange);
+    tabController = TabController(
+      length: 4,
+      vsync: this,
+      initialIndex: isTelevision ? 2 : 0,
+    )..addListener(_handleTabChange);
+    if (isTelevision) _handleTabChange();
   }
 
   @override
@@ -73,8 +78,12 @@ class LoginPageController extends GetxController
     super.onClose();
   }
 
+  int _qrRequest = 0;
+
   Future<void> refreshQRCode() async {
+    final request = ++_qrRequest;
     final res = await LoginHttp.getHDcode();
+    if (isClosed || request != _qrRequest) return;
     if (res case Success(:final response)) {
       qrCodeTimer?.cancel();
       codeInfo.value = res;
@@ -92,6 +101,7 @@ class LoginPageController extends GetxController
         _isReq = true;
         LoginHttp.codePoll(response.authCode).then((value) async {
           _isReq = false;
+          if (isClosed || qrCodeTimer != t) return;
           if (value['status']) {
             t.cancel();
             statusQRCode.value = '扫码成功';
@@ -108,6 +118,8 @@ class LoginPageController extends GetxController
           }
         });
       });
+    } else if (isTelevision && codeInfo.value is! Success) {
+      codeInfo.value = res;
     }
   }
 
@@ -765,7 +777,7 @@ class LoginPageController extends GetxController
               duration: const Duration(milliseconds: 200),
               child: quickSelect
                   ? Builder(
-                      builder: (context) => RadioGroup<Account>(
+                      builder: (context) => AppRadioGroup<Account>(
                         groupValue: selectAccount[0],
                         onChanged: (v) {
                           selectAccount.fillRange(0, selectAccount.length, v);
@@ -797,7 +809,7 @@ class LoginPageController extends GetxController
                       children: AccountType.values
                           .map(
                             (e) => Builder(
-                              builder: (context) => RadioGroup<Account>(
+                              builder: (context) => AppRadioGroup<Account>(
                                 groupValue: selectAccount[e.index],
                                 onChanged: (v) {
                                   selectAccount[e.index] = v!;

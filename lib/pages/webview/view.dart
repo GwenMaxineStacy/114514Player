@@ -7,6 +7,7 @@ import 'package:PiliPlus/common/widgets/selection_text.dart';
 import 'package:PiliPlus/http/browser_ua.dart';
 import 'package:PiliPlus/main.dart' show webViewEnvironment;
 import 'package:PiliPlus/models/common/webview_menu_type.dart';
+import 'package:PiliPlus/pages/webview/tv_webview_controls.dart';
 import 'package:PiliPlus/plugin/linux_webview.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
@@ -14,6 +15,7 @@ import 'package:PiliPlus/utils/extension/string_ext.dart';
 import 'package:PiliPlus/utils/linux_cookie_manager.dart';
 import 'package:PiliPlus/utils/login_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/rendering.dart';
@@ -72,8 +74,9 @@ class _WebviewPageState extends State<WebviewPage> with RouteAware {
       _off = map['off'] ?? false;
     }
 
-    if (Platform.isAndroid) {
-      routeObserver.subscribe(this, Get.routing.route as GetPageRoute);
+    final route = Get.routing.route;
+    if (Platform.isAndroid && route is GetPageRoute) {
+      routeObserver.subscribe(this, route);
     }
   }
 
@@ -335,6 +338,10 @@ document.addEventListener('click', function(e) {
     );
   }
 
+  Widget _webviewBody({required Widget child}) => SafeArea(
+    child: isTelevision ? ExcludeFocusTraversal(child: child) : child,
+  );
+
   @override
   Widget build(BuildContext context) {
     if (Platform.isLinux) {
@@ -361,9 +368,15 @@ document.addEventListener('click', function(e) {
               ),
               actions: _isPop ? null : _actions,
             ),
+      bottomNavigationBar: isTelevision && !_isPop
+          ? TvWebviewControls(
+              controller: () => _webViewController,
+              hasAppBar: widget.url == null,
+            )
+          : null,
       body: _isPop
           ? null
-          : SafeArea(
+          : _webviewBody(
               child: InAppWebView(
                 webViewEnvironment: webViewEnvironment,
                 initialSettings: InAppWebViewSettings(

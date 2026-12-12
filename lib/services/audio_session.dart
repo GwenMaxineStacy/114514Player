@@ -1,5 +1,6 @@
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/services/service_locator.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:audio_session/audio_session.dart';
 
 class AudioSessionHandler {
@@ -16,7 +17,17 @@ class AudioSessionHandler {
 
   Future<void> initSession() async {
     _session = await AudioSession.instance;
-    _session.configure(const AudioSessionConfiguration.music());
+    const music = AudioSessionConfiguration.music();
+    await _session.configure(
+      isTelevision
+          ? music.copyWith(
+              androidAudioAttributes: const AndroidAudioAttributes(
+                contentType: AndroidAudioContentType.movie,
+                usage: AndroidAudioUsage.media,
+              ),
+            )
+          : music,
+    );
 
     _session.interruptionEventStream.listen(_onInterrupted);
 

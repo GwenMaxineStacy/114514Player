@@ -51,6 +51,7 @@ import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/storage_utils.dart';
 import 'package:PiliPlus/utils/subtitle_utils.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:PiliPlus/utils/video_utils.dart';
 import 'package:battery_plus/battery_plus.dart';
@@ -374,6 +375,7 @@ class HeaderControlState extends State<HeaderControl>
               padding: const EdgeInsets.symmetric(vertical: 14),
               children: [
                 ListTile(
+                  autofocus: isTelevision,
                   dense: true,
                   onTap: () {
                     Get.back();
@@ -486,7 +488,7 @@ class HeaderControlState extends State<HeaderControl>
                   descPosType: .subtitle,
                   descStyle: subTitleStyle,
                 ),
-                if (PlatformUtils.isMobile)
+                if (PlatformUtils.isMobile && !isTelevision)
                   if (plPlayerController.videoPlayerController
                       case final player?)
                     Builder(
@@ -775,7 +777,7 @@ class HeaderControlState extends State<HeaderControl>
     required NativePlayer player,
   }) {
     final hwdec = player.getProperty('hwdec-current');
-    final volume = player.getProperty('volume');
+    final volume = isTelevision ? null : player.getProperty('volume');
     showDialog(
       context: context,
       builder: (context) {
@@ -839,12 +841,13 @@ class HeaderControlState extends State<HeaderControl>
                       subtitle: Text(state.rate.toString()),
                       onTap: () => Utils.copyText('rate\n${state.rate}'),
                     ),
-                    ListTile(
-                      dense: true,
-                      title: const Text("Volume"),
-                      subtitle: Text(volume),
-                      onTap: () => Utils.copyText('Volume\n$volume'),
-                    ),
+                    if (volume != null)
+                      ListTile(
+                        dense: true,
+                        title: const Text("Volume"),
+                        subtitle: Text(volume),
+                        onTap: () => Utils.copyText('Volume\n$volume'),
+                      ),
                     ListTile(
                       dense: true,
                       title: const Text('hwdec'),
@@ -2017,6 +2020,8 @@ class HeaderControlState extends State<HeaderControl>
                     semanticsLabel: '分享',
                   ),
                 ),
+                if (isTelevision)
+                  const SizedBox(width: kMinInteractiveDimension + 16),
               ],
             ),
         ],

@@ -5,6 +5,7 @@ import 'package:PiliPlus/common/widgets/stat/stat.dart';
 import 'package:PiliPlus/models/common/stat_type.dart';
 import 'package:PiliPlus/models_new/fav/fav_article/item.dart';
 import 'package:PiliPlus/pages/article/view.dart';
+import 'package:PiliPlus/pages/fav/tv_item_menu.dart';
 import 'package:material_ui/material_ui.dart';
 
 class FavArticleItem extends StatelessWidget {
@@ -117,6 +118,6 @@ class FavArticleItem extends StatelessWidget {
           ),
         ],
       ),
-    );
+    ).withItemMenu(onDelete);
   }
 }

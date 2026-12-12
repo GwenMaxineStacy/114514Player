@@ -86,7 +86,7 @@ Future<void> autoWrapReportDialog(
                         padding: .only(left: 22, right: 22, bottom: 5),
                         child: Text('请选择举报的理由：'),
                       ),
-                      RadioGroup(
+                      AppRadioGroup(
                         onChanged: (value) {
                           updateReasonType(value);
                           (context as Element).markNeedsBuild();

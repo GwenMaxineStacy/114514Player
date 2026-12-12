@@ -12,13 +12,15 @@ import 'package:PiliPlus/models/common/stat_type.dart';
 import 'package:PiliPlus/models_new/media_list/media_list.dart';
 import 'package:PiliPlus/models_new/video/video_detail/episode.dart';
 import 'package:PiliPlus/pages/common/slide/common_slide_page.dart';
+import 'package:PiliPlus/pages/episode_panel/tv_panel_focus.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/scroll_offset_helper.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide RefreshIndicatorState;
 
 class MediaListPanel extends CommonSlidePage {
   const MediaListPanel({
@@ -52,6 +54,8 @@ class MediaListPanel extends CommonSlidePage {
 
 class _MediaListPanelState extends State<MediaListPanel>
     with SingleTickerProviderStateMixin, CommonSlideMixin, ScrollOffsetMixin {
+  final _refreshKey = GlobalKey<RefreshIndicatorState>();
+
   @override
   final scrollController = ScrollController();
   @override
@@ -102,6 +106,13 @@ class _MediaListPanelState extends State<MediaListPanel>
                     style: const TextStyle(fontSize: 16),
                   ),
                 ),
+                if (isTelevision && widget.loadPrevious != null)
+                  iconButton(
+                    iconSize: 20,
+                    tooltip: '加载上一页',
+                    icon: const Icon(Icons.expand_less),
+                    onPressed: () => _refreshKey.currentState?.show(),
+                  ),
                 iconButton(
                   iconSize: 20,
                   tooltip: widget.desc ? '顺序播放' : '倒序播放',
@@ -113,11 +124,16 @@ class _MediaListPanelState extends State<MediaListPanel>
                     widget.onReverse();
                   },
                 ),
-                iconButton(
-                  iconSize: 20,
-                  tooltip: '关闭',
-                  icon: const Icon(Icons.close),
-                  onPressed: Get.back,
+                SizedBox.square(
+                  dimension: 36,
+                  child: IconButton(
+                    autofocus: isTelevision,
+                    iconSize: 20,
+                    padding: EdgeInsets.zero,
+                    tooltip: '关闭',
+                    icon: const Icon(Icons.close),
+                    onPressed: Get.back,
+                  ),
                 ),
                 const SizedBox(width: 14),
               ],
@@ -126,13 +142,14 @@ class _MediaListPanelState extends State<MediaListPanel>
           Expanded(child: enableSlide ? slideList() : buildList()),
         ],
       ),
-    );
+    ).withPanelFocus(context);
   }
 
   @override
   Widget buildList() {
     return widget.loadPrevious != null
         ? refreshIndicator(
+            key: _refreshKey,
             onRefresh: widget.loadPrevious!,
             child: _buildList(),
           )
@@ -183,6 +200,13 @@ class _MediaListPanelState extends State<MediaListPanel>
       aid: item.aid,
       bvid: item.bvid,
     );
+
+    void confirmRemoval() => showConfirmDialog(
+      context: context,
+      title: const Text('确定移除该视频？'),
+      onConfirm: () => widget.onDelete!(item, index),
+    );
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 2),
       child: SizedBox(
@@ -306,11 +330,7 @@ class _MediaListPanelState extends State<MediaListPanel>
                     bottom: -6,
                     child: InkWell(
                       customBorder: const CircleBorder(),
-                      onTap: () => showConfirmDialog(
-                        context: context,
-                        title: const Text('确定移除该视频？'),
-                        onConfirm: () => widget.onDelete!(item, index),
-                      ),
+                      onTap: confirmRemoval,
                       onLongPress: () => widget.onDelete!(item, index),
                       child: Padding(
                         padding: const EdgeInsets.all(9),
@@ -320,13 +340,13 @@ class _MediaListPanelState extends State<MediaListPanel>
                           color: theme.colorScheme.outline,
                         ),
                       ),
-                    ),
+                    ).withPanelMenu(confirmRemoval),
                   ),
               ],
             ),
           ),
         ),
       ),
-    );
+    ).withPanelMenu(onLongPress);
   }
 }

@@ -4,7 +4,9 @@ import 'package:PiliPlus/http/follow.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/member/tags.dart';
 import 'package:PiliPlus/pages/follow/controller.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -79,6 +81,7 @@ class _FollowTagSortPageState extends State<FollowTagSortPage>
   Widget get _buildBody {
     return ReorderableListView.builder(
       onReorderItem: onReorderItem,
+      buildDefaultDragHandles: !isTelevision,
       proxyDecorator: proxyDecorator,
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.only(
@@ -89,7 +92,7 @@ class _FollowTagSortPageState extends State<FollowTagSortPage>
       ),
       itemCount: _customTags.length,
       itemBuilder: (context, index) {
-        return _buildItem(_customTags[index]);
+        return _buildItem(_customTags[index], index: index);
       },
     );
   }
@@ -97,6 +100,7 @@ class _FollowTagSortPageState extends State<FollowTagSortPage>
   Widget _buildItem(
     MemberTagItemModel item, {
     bool enabled = true,
+    int? index,
   }) {
     return ListTile(
       textColor: enabled ? null : scheme.outline,
@@ -108,6 +112,13 @@ class _FollowTagSortPageState extends State<FollowTagSortPage>
               Icons.lock_outline,
               color: scheme.outline,
             ),
+      trailing: isTelevision && index != null
+          ? remoteReorderButtons(
+              index: index,
+              count: _customTags.length,
+              onMove: onReorderItem,
+            )
+          : null,
       minLeadingWidth: 0,
       title: Text('${item.name} (${item.count})'),
       subtitle: item.tip?.isNotEmpty == true ? Text(item.tip!) : null,

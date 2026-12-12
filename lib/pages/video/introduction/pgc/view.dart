@@ -14,6 +14,7 @@ import 'package:PiliPlus/models_new/pgc/pgc_info_model/result.dart';
 import 'package:PiliPlus/models_new/pgc/pgc_info_model/stat.dart';
 import 'package:PiliPlus/models_new/video/video_detail/episode.dart';
 import 'package:PiliPlus/models_new/video/video_tag/data.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/pages/video/controller.dart';
 import 'package:PiliPlus/pages/video/introduction/pgc/controller.dart';
 import 'package:PiliPlus/pages/video/introduction/pgc/widgets/episode.dart';
@@ -177,7 +178,7 @@ class _PgcIntroPageState extends State<PgcIntroPage> {
               src: item.cover!,
             ),
           ),
-        ),
+        ).withRemoteFocus(),
         if (item.rating != null)
           PBadge(
             text: '评分 ${item.rating!.score!}',
@@ -327,7 +328,7 @@ class _PgcIntroPageState extends State<PgcIntroPage> {
             ],
           ),
         ),
-      );
+      ).withRemoteFocus();
     }
 
     // pugv
@@ -362,7 +363,7 @@ class _PgcIntroPageState extends State<PgcIntroPage> {
               ),
             ],
           ),
-        );
+        ).withRemoteFocus();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

@@ -18,6 +18,7 @@ import 'package:PiliPlus/pages/mine/widgets/fav_item.dart';
 import 'package:PiliPlus/pages/mine/widgets/history_item.dart';
 import 'package:PiliPlus/pages/mine/widgets/later_item.dart';
 import 'package:PiliPlus/pages/mine/widgets/sub_item.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
@@ -377,7 +378,7 @@ class _MediaPageState extends CommonPageState<MinePage>
                 const SizedBox(width: 20),
               ],
             ),
-          ),
+          ).withRemoteFocus(),
           const SizedBox(height: 10),
           Row(
             mainAxisAlignment: .spaceEvenly,

@@ -2,6 +2,7 @@ import 'dart:async' show Timer;
 
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/selection_text.dart';
+import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/models_new/live/live_superchat/item.dart';
 import 'package:PiliPlus/pages/member/widget/medal_widget.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
@@ -13,6 +14,7 @@ import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/screenshot.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
@@ -268,6 +270,15 @@ Widget _build({
       onSecondaryTapUp: PlatformUtils.isDesktop ? showMenu_ : null,
       child: top,
     );
+    if (isTelevision) {
+      final header = top;
+      top = Builder(
+        builder: (context) => withTvActivation(header, () {
+          final box = context.findRenderObject() as RenderBox;
+          showMenu(box.localToGlobal(box.size.center(Offset.zero)), item);
+        }),
+      );
+    }
     msg = TextSelectionTheme(
       data: TextSelectionThemeData(
         selectionColor: Color.lerp(bottomColor, Colors.black, .26),

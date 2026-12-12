@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/extension/box_ext.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
@@ -252,7 +253,7 @@ class _FontSettingPageState extends State<FontSettingPage> {
                           ),
                         ],
                       ),
-                    ),
+                    ).withRemoteFocus(),
                   ),
                   Expanded(
                     child: Material(

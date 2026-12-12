@@ -8,6 +8,7 @@ import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models_new/member_guard/guard_top_list.dart';
 import 'package:PiliPlus/pages/member_guard/controller.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/extension/widget_ext.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
@@ -133,7 +134,7 @@ class _MemberGuardState extends State<MemberGuard> {
           ],
         ),
       ),
-    );
+    ).withRemoteFocus();
     if (PlatformUtils.isDesktop) {
       return MouseRegion(
         cursor: SystemMouseCursors.click,

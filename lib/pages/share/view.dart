@@ -4,6 +4,7 @@ import 'package:PiliPlus/common/widgets/self_sized_horizontal_list.dart';
 import 'package:PiliPlus/common/widgets/view_insets_safe_area.dart';
 import 'package:PiliPlus/models/common/image_type.dart';
 import 'package:PiliPlus/pages/contact/view.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
 import 'package:PiliPlus/utils/request_utils.dart';
 import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
@@ -167,7 +168,7 @@ class _SharePanelState extends State<SharePanel> {
                                 ],
                               ),
                             ),
-                          );
+                          ).withRemoteFocus();
                         },
                       );
                     },
@@ -215,7 +216,7 @@ class _SharePanelState extends State<SharePanel> {
                       ],
                     ),
                   ),
-                ),
+                ).withRemoteFocus(),
               ],
             ),
             const SizedBox(height: 12),

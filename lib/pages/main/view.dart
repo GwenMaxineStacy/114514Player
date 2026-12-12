@@ -17,6 +17,7 @@ import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/mobile_observer.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -410,6 +411,7 @@ class _MainAppState extends PopScopeState<MainApp>
         const SizedBox(height: 8),
         msgBadge(_mainController),
         IconButton(
+          autofocus: isTelevision,
           tooltip: '搜索',
           icon: const Icon(
             Icons.search_outlined,
@@ -417,6 +419,12 @@ class _MainAppState extends PopScopeState<MainApp>
           ),
           onPressed: () => Get.toNamed('/search'),
         ),
+        if (isTelevision)
+          IconButton(
+            tooltip: '设置',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => Get.toNamed('/setting'),
+          ),
       ],
     );
   }

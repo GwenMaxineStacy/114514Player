@@ -9,6 +9,7 @@ import 'package:PiliPlus/models/common/image_type.dart';
 import 'package:PiliPlus/models_new/video/video_note_list/list.dart';
 import 'package:PiliPlus/pages/article/view.dart';
 import 'package:PiliPlus/pages/common/slide/common_slide_page.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/pages/video/note/controller.dart';
 import 'package:PiliPlus/pages/webview/view.dart';
 import 'package:PiliPlus/utils/accounts.dart';
@@ -224,7 +225,7 @@ class _NoteListPageState extends State<NoteListPage>
                   src: item.author!.face,
                   type: ImageType.avatar,
                 ),
-              ),
+              ).withRemoteFocus(),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

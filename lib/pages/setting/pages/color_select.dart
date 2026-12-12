@@ -12,15 +12,18 @@ import 'package:PiliPlus/models/common/nav_bar_config.dart';
 import 'package:PiliPlus/models/common/theme/theme_color_type.dart';
 import 'package:PiliPlus/models/common/theme/theme_type.dart';
 import 'package:PiliPlus/pages/mine/controller.dart';
+import 'package:PiliPlus/pages/setting/pages/tv_settings_controls.dart';
 import 'package:PiliPlus/pages/setting/slide_color_picker.dart';
 import 'package:PiliPlus/pages/setting/widgets/popup_item.dart';
 import 'package:PiliPlus/pages/setting/widgets/select_dialog.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/theme_utils.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:collection/collection.dart';
 import 'package:flex_seed_scheme/flex_seed_scheme.dart';
 import 'package:flutter/foundation.dart' show kReleaseMode;
@@ -157,7 +160,9 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
           ),
           Padding(
             padding: padding,
-            child: const _Preview(),
+            child: isTelevision
+                ? const TvSettingsReader(child: _Preview())
+                : const _Preview(),
           ),
         ],
       ),
@@ -166,6 +171,7 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
 
   Widget _buildColorPanel() {
     final currentColor = ctr.currentColor.value;
+    if (isTelevision && ctr.dynamicColor.value) return const SizedBox.shrink();
     return AnimatedHeightWidgetExt(
       expand: !ctr.dynamicColor.value,
       duration: const Duration(milliseconds: 200),
@@ -200,7 +206,7 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
                                 .whenComplete(Get.updateMyAppTheme);
                           }
                         },
-                      ),
+                      ).withTvEditing(),
                     ),
                   );
                 },
@@ -225,7 +231,7 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
                     ),
                   ],
                 ),
-              );
+              ).withRemoteFocus();
             },
           ),
           ...colorThemeTypes.mapIndexed(
@@ -259,7 +265,7 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
                     ),
                   ],
                 ),
-              );
+              ).withRemoteFocus();
             },
           ),
         ],

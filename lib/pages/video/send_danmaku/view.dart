@@ -10,6 +10,7 @@ import 'package:PiliPlus/models/common/publish_panel_type.dart';
 import 'package:PiliPlus/pages/common/publish/common_text_pub_page.dart';
 import 'package:PiliPlus/pages/danmaku/danmaku_model.dart';
 import 'package:PiliPlus/pages/setting/slide_color_picker.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:canvas_danmaku/models/danmaku_content_item.dart';
@@ -71,6 +72,7 @@ class _SendDanmakuPanelState extends CommonTextPubPageState<SendDanmakuPanel> {
   @override
   void initState() {
     super.initState();
+    enableTvEditorTraversal(multiline: false);
     _mode = (widget.dmConfig?.mode ?? 1).obs;
     _fontSize = (widget.dmConfig?.fontSize ?? 25).obs;
     _color = (widget.dmConfig?.color ?? Colors.white).obs;
@@ -123,7 +125,7 @@ class _SendDanmakuPanelState extends CommonTextPubPageState<SendDanmakuPanel> {
                     color: theme.colorScheme.onSecondaryContainer,
                   ),
                 ),
-              );
+              ).withRemoteFocus();
             } else if (index == length - 2 && isCustomColor) {
               return _buildColorItem(_color.value);
             }
@@ -139,18 +141,18 @@ class _SendDanmakuPanelState extends CommonTextPubPageState<SendDanmakuPanel> {
     return ViewSafeArea(
       child: Align(
         alignment: Alignment.bottomCenter,
-        child: Container(
+        child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 450),
-          decoration: BoxDecoration(
+          child: Material(
             borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
             color: theme.colorScheme.surface,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _buildInputView(),
-              buildPanelContainer(Colors.transparent),
-            ],
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _buildInputView(),
+                buildPanelContainer(Colors.transparent),
+              ],
+            ),
           ),
         ),
       ),
@@ -273,7 +275,7 @@ class _SendDanmakuPanelState extends CommonTextPubPageState<SendDanmakuPanel> {
               : null,
         ),
       ),
-    );
+    ).withRemoteFocus();
   }
 
   Widget _buildPositionItem(int mode, String title) {
@@ -299,7 +301,7 @@ class _SendDanmakuPanelState extends CommonTextPubPageState<SendDanmakuPanel> {
               ),
             ),
           ),
-        ),
+        ).withRemoteFocus(),
       ),
     );
   }
@@ -327,7 +329,7 @@ class _SendDanmakuPanelState extends CommonTextPubPageState<SendDanmakuPanel> {
               ),
             ),
           ),
-        ),
+        ).withRemoteFocus(),
       ),
     );
   }

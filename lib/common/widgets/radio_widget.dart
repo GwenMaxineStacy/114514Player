@@ -1,5 +1,41 @@
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/utils/tv.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+
+class AppRadioGroup<T> extends RadioGroup<T> {
+  AppRadioGroup({
+    super.key,
+    required super.groupValue,
+    required super.onChanged,
+    required Widget child,
+  }) : super(
+         child: isTelevision
+             ? FocusTraversalGroup(
+                 child: Focus(
+                   canRequestFocus: false,
+                   onKeyEvent: _navigate,
+                   child: child,
+                 ),
+               )
+             : child,
+       );
+
+  static KeyEventResult _navigate(FocusNode node, KeyEvent event) {
+    final direction = switch (event.logicalKey) {
+      LogicalKeyboardKey.arrowUp => TraversalDirection.up,
+      LogicalKeyboardKey.arrowDown => TraversalDirection.down,
+      LogicalKeyboardKey.arrowLeft => TraversalDirection.left,
+      LogicalKeyboardKey.arrowRight => TraversalDirection.right,
+      _ => null,
+    };
+    if (direction == null) return .ignored;
+    if (event is KeyDownEvent || event is KeyRepeatEvent) {
+      primaryFocus?.focusInDirection(direction);
+    }
+    return .handled;
+  }
+}
 
 class RadioWidget<T> extends StatefulWidget {
   final T value;

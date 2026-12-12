@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
@@ -11,6 +13,7 @@ import 'package:PiliPlus/pages/setting/widgets/multi_select_dialog.dart';
 import 'package:PiliPlus/pages/webdav/view.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
@@ -37,7 +40,7 @@ class SettingPage extends StatefulWidget {
 }
 
 class _SettingPageState extends State<SettingPage> {
-  late SettingType _type = .privacySetting;
+  late SettingType _type = isTelevision ? .playSetting : .privacySetting;
   final RxBool _noAccount = Accounts.account.isEmpty.obs;
   late bool _isPortrait;
   late ThemeData theme;
@@ -60,7 +63,7 @@ class _SettingPageState extends State<SettingPage> {
     ),
     _SettingsModel(
       type: .playSetting,
-      subtitle: '双击/长按、全屏、后台播放、弹幕、字幕、底部进度条等',
+      subtitle: '整体音量、响度均衡、全屏、后台播放、弹幕、字幕等',
       icon: Icon(Icons.touch_app_outlined),
     ),
     _SettingsModel(
@@ -180,6 +183,23 @@ class _SettingPageState extends State<SettingPage> {
       padding: EdgeInsets.only(bottom: padding.bottom + 100),
       children: [
         _buildSearchItem(theme),
+        if (Platform.isAndroid && !isSystemTelevision)
+          SwitchListTile(
+            value: televisionOverride,
+            title: Text('电视遥控模式', style: titleStyle),
+            subtitle: Text('适用于未自动识别的安卓盒子，重启应用后生效', style: subTitleStyle),
+            onChanged: (value) async {
+              await setTelevisionOverride(value);
+              if (mounted) setState(() {});
+            },
+          ),
+        if (isTelevision)
+          ListTile(
+            onTap: enableTvPointer,
+            leading: const Icon(Icons.mouse_outlined),
+            title: Text('遥控器指针', style: titleStyle),
+            subtitle: Text('也可长按返回键打开，支持点击、长按和拖动', style: subTitleStyle),
+          ),
         ..._items
             .take(_items.length - 1)
             .map(
@@ -308,6 +328,7 @@ class _SettingPageState extends State<SettingPage> {
       color: theme.colorScheme.onInverseSurface,
       borderRadius: const BorderRadius.all(Radius.circular(50)),
       child: InkWell(
+        autofocus: isTelevision,
         onTap: () => Get.toNamed('/settingsSearch'),
         borderRadius: const BorderRadius.all(Radius.circular(50)),
         child: const Padding(

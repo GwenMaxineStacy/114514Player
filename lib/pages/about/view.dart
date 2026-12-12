@@ -10,6 +10,7 @@ import 'package:PiliPlus/common/widgets/dialog/export_import.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/services/logger.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
@@ -112,7 +113,7 @@ class _AboutPageState extends State<AboutPage> {
               cacheWidth: 150.cacheSize(context),
               Assets.logo,
             ),
-          ),
+          ).withRemoteFocus(),
           ListTile(
             title: Text(
               Constants.appName,

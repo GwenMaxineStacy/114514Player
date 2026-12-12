@@ -20,6 +20,7 @@ import 'package:PiliPlus/pages/common/publish/common_rich_text_pub_page.dart';
 import 'package:PiliPlus/pages/dynamics_mention/controller.dart';
 import 'package:PiliPlus/pages/emote/controller.dart';
 import 'package:PiliPlus/pages/emote/view.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/pages/video/controller.dart';
 import 'package:PiliPlus/pages/video/reply_search_item/view.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
@@ -70,6 +71,12 @@ class _ReplyPageState extends CommonRichTextPubPageState<ReplyPage> {
   final RxBool _latexOn = false.obs;
 
   @override
+  void initState() {
+    super.initState();
+    enableTvEditorTraversal(multiline: true);
+  }
+
+  @override
   void dispose() {
     Get
       ..delete<EmotePanelController>()
@@ -90,20 +97,20 @@ class _ReplyPageState extends CommonRichTextPubPageState<ReplyPage> {
     Widget child = ViewSafeArea(
       child: Align(
         alignment: Alignment.bottomCenter,
-        child: Container(
+        child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
-          decoration: BoxDecoration(
+          child: Material(
             borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
             color: theme.colorScheme.surface,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ...buildInputView(),
-              buildImagePreview(),
-              Flexible(child: buildPanelContainer(Colors.transparent)),
-            ],
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ...buildInputView(),
+                buildImagePreview(),
+                Flexible(child: buildPanelContainer(Colors.transparent)),
+              ],
+            ),
           ),
         ),
       ),
@@ -259,7 +266,7 @@ class _ReplyPageState extends CommonRichTextPubPageState<ReplyPage> {
             ),
           ],
         ),
-      );
+      ).withRemoteFocus();
     }
 
     final isRoot = widget.root == 0;
@@ -283,7 +290,7 @@ class _ReplyPageState extends CommonRichTextPubPageState<ReplyPage> {
               final ({String title, String url})? res = await Get.to(
                 ReplySearchPage(type: widget.replyType, oid: widget.oid),
               );
-              if (res != null) {
+              if (mounted && res != null) {
                 onInsertText(
                   '${res.title} ',
                   RichTextType.common,

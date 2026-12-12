@@ -14,6 +14,7 @@ import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/models/dynamics/result.dart';
 import 'package:PiliPlus/pages/dynamics/controller.dart';
 import 'package:PiliPlus/pages/save_panel/view.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/color_utils.dart';
@@ -136,7 +137,7 @@ class AuthorPanel extends StatelessWidget {
           extraWidth: 50,
           children: children,
         ),
-      );
+      ).withRemoteFocus();
     } else {
       header = Row(spacing: 10, children: children);
     }

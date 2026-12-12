@@ -5,6 +5,7 @@ import 'package:PiliPlus/models_new/article/article_view/ops.dart';
 import 'package:PiliPlus/pages/article/view.dart';
 import 'package:PiliPlus/common/widgets/sliver/sliver_reverse.dart';
 import 'package:PiliPlus/pages/dynamics/widgets/vote.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
@@ -79,7 +80,7 @@ class ArticleOpus extends StatelessWidget {
                         placeholder: (_, _) => const SizedBox.shrink(),
                       ),
                     ),
-                  );
+                  ).withRemoteFocus();
                 }
               }
           }

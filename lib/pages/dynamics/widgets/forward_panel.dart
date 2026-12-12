@@ -2,6 +2,7 @@ import 'package:PiliPlus/common/widgets/image/image_save.dart';
 import 'package:PiliPlus/models/dynamics/result.dart';
 import 'package:PiliPlus/pages/dynamics/widgets/dyn_content.dart';
 import 'package:PiliPlus/pages/dynamics/widgets/module_panel.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
@@ -118,7 +119,7 @@ Widget _forwardAuthor({
           '${isNormalAuth ? '@' : ''}${moduleAuthor.name}',
           style: TextStyle(color: theme.colorScheme.primary),
         ),
-      ),
+      ).withRemoteFocus(),
       const SizedBox(width: 6),
       Text(
         isSave

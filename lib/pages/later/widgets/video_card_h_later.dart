@@ -6,6 +6,7 @@ import 'package:PiliPlus/common/widgets/stat/stat.dart';
 import 'package:PiliPlus/http/search.dart';
 import 'package:PiliPlus/models/common/stat_type.dart';
 import 'package:PiliPlus/models_new/later/list.dart';
+import 'package:PiliPlus/pages/fav/tv_item_menu.dart';
 import 'package:PiliPlus/pages/later/controller.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
@@ -87,8 +88,18 @@ class VideoCardHLater extends StatelessWidget {
           ),
         ),
       ),
+    ).withItemMenu(
+      onLongPress == null
+          ? null
+          : () => showItemActions(context, {
+              '多选': onLongPress,
+              '移除': () => _confirmRemoval(context),
+            }),
     );
   }
+
+  void _confirmRemoval(BuildContext context) =>
+      ctr.toViewDel(context, index, videoItem.aid!);
 
   Widget content(BuildContext context, ThemeData theme) {
     final isPgc = videoItem.isPgc == true && videoItem.bangumi != null;
@@ -169,7 +180,7 @@ class VideoCardHLater extends StatelessWidget {
             bottom: -8,
             child: iconButton(
               tooltip: '移除',
-              onPressed: () => ctr.toViewDel(context, index, videoItem.aid!),
+              onPressed: () => _confirmRemoval(context),
               icon: const Icon(Icons.clear),
               iconColor: theme.colorScheme.outline,
             ),

@@ -20,6 +20,7 @@ import 'package:PiliPlus/models_new/video/video_detail/episode.dart';
 import 'package:PiliPlus/pages/fan/view.dart';
 import 'package:PiliPlus/pages/follow/view.dart';
 import 'package:PiliPlus/pages/member_video/widgets/video_card_h_member_video.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/pages/video/controller.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/controller.dart';
 import 'package:PiliPlus/pages/video/member/controller.dart';
@@ -301,7 +302,7 @@ class _HorizontalMemberPageState extends State<HorizontalMemberPage> {
                     : null,
               ),
             ),
-          ),
+          ).withRemoteFocus(),
           const SizedBox(width: 8),
           BiliUtils.levelPicture(
             memberInfoModel.level!,
@@ -440,7 +441,7 @@ class _HorizontalMemberPageState extends State<HorizontalMemberPage> {
           color: colorScheme.outline,
         ),
       ),
-    );
+    ).withRemoteFocus();
   }
 
   Widget _buildAvatar(String face) => GestureDetector(
@@ -453,5 +454,5 @@ class _HorizontalMemberPageState extends State<HorizontalMemberPage> {
       width: 70,
       height: 70,
     ),
-  );
+  ).withRemoteFocus();
 }

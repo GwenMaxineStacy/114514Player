@@ -374,90 +374,52 @@ abstract class CommonRichTextPubPageState<T extends CommonRichTextPubPage>
     enablePublish.value = true;
 
     final oldValue = editController.value;
-    final selection = oldValue.selection;
+    final selection = oldValue.selection.isValid
+        ? oldValue.selection
+        : TextSelection.collapsed(offset: oldValue.text.length);
 
-    if (selection.isValid) {
-      TextEditingDelta delta;
+    TextEditingDelta delta;
 
-      if (selection.isCollapsed) {
-        if (type == .at && fromClick == false) {
-          delta = RichTextEditingDeltaReplacement(
-            oldText: oldValue.text,
-            replacementText: text,
-            replacedRange: TextRange(
-              start: selection.start - 1,
-              end: selection.end,
-            ),
-            selection: TextSelection.collapsed(
-              offset: selection.start - 1 + text.length,
-            ),
-            composing: TextRange.empty,
-            rawText: rawText,
-            type: type,
-            emote: emote,
-            id: id,
-          );
-        } else {
-          delta = RichTextEditingDeltaInsertion(
-            oldText: oldValue.text,
-            textInserted: text,
-            insertionOffset: selection.start,
-            selection: TextSelection.collapsed(
-              offset: selection.start + text.length,
-            ),
-            composing: TextRange.empty,
-            rawText: rawText,
-            type: type,
-            emote: emote,
-            id: id,
-          );
-        }
-      } else {
-        delta = RichTextEditingDeltaReplacement(
-          oldText: oldValue.text,
-          replacementText: text,
-          replacedRange: selection,
-          selection: TextSelection.collapsed(
-            offset: selection.start + text.length,
-          ),
-          composing: TextRange.empty,
-          rawText: rawText,
-          type: type,
-          emote: emote,
-          id: id,
-        );
-      }
-
-      final newValue = delta.apply(oldValue);
-
-      if (oldValue == newValue) {
-        return;
-      }
-
-      editController
-        ..syncRichText(delta)
-        ..value = newValue;
+    final replaceMention =
+        type == .at &&
+        fromClick == false &&
+        selection.isCollapsed &&
+        selection.start > 0 &&
+        oldValue.text[selection.start - 1] == '@';
+    if (selection.isCollapsed && !replaceMention) {
+      delta = RichTextEditingDeltaInsertion(
+        oldText: oldValue.text,
+        textInserted: text,
+        insertionOffset: selection.start,
+        selection: TextSelection.collapsed(
+          offset: selection.start + text.length,
+        ),
+        composing: TextRange.empty,
+        rawText: rawText,
+        type: type,
+        emote: emote,
+        id: id,
+      );
     } else {
-      editController.items
-        ..clear()
-        ..add(
-          RichTextItem(
-            type: type,
-            text: text,
-            rawText: rawText,
-            range: TextRange(
-              start: 0,
-              end: text.length,
-            ),
-            emote: emote,
-            id: id,
-          ),
-        );
-      editController.value = TextEditingValue(
-        text: text,
-        selection: TextSelection.collapsed(offset: text.length),
+      final start = replaceMention ? selection.start - 1 : selection.start;
+      delta = RichTextEditingDeltaReplacement(
+        oldText: oldValue.text,
+        replacementText: text,
+        replacedRange: TextRange(start: start, end: selection.end),
+        selection: TextSelection.collapsed(offset: start + text.length),
+        composing: TextRange.empty,
+        rawText: rawText,
+        type: type,
+        emote: emote,
+        id: id,
       );
     }
+
+    final newValue = delta.apply(oldValue);
+    if (oldValue == newValue) return;
+    editController
+      ..syncRichText(delta)
+      ..value = newValue;
 
     key.currentState?.scheduleShowCaretOnScreen(withAnimation: true);
   }

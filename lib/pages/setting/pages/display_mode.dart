@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:PiliPlus/common/widgets/radio_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
@@ -77,7 +78,7 @@ class _SetDisplayModeState extends State<SetDisplayMode> {
             ),
           ),
           Expanded(
-            child: RadioGroup(
+            child: AppRadioGroup(
               onChanged: (newMode) {
                 FlutterDisplayMode.setPreferredMode(newMode!).whenComplete(
                   () => Timer(const Duration(milliseconds: 100), fetchAll),

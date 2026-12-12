@@ -1,6 +1,8 @@
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
+import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/common/widgets/view_insets_safe_area.dart';
 import 'package:PiliPlus/http/pgc.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
@@ -47,9 +49,12 @@ class _PgcReviewPostPanelState extends State<PgcReviewPostPanel> {
   }
 
   void _onScore(double dx) {
-    int index = (dx ~/ 50).clamp(0, 4);
+    _selectScore((dx ~/ 50).clamp(0, 4) + 1);
+  }
+
+  void _selectScore(int score) {
     _enablePost.value = true;
-    _score.value = index + 1;
+    _score.value = score;
   }
 
   @override
@@ -94,7 +99,7 @@ class _PgcReviewPostPanelState extends State<PgcReviewPostPanel> {
                 children: List.generate(
                   5,
                   (index) {
-                    return Obx(
+                    final star = Obx(
                       () => index <= _score.value - 1
                           ? const Icon(
                               CustomIcons.star_favorite_solid,
@@ -106,6 +111,10 @@ class _PgcReviewPostPanelState extends State<PgcReviewPostPanel> {
                               size: 50,
                               color: Colors.grey,
                             ),
+                    );
+                    return withTvActivation(
+                      star,
+                      () => _selectScore(index + 1),
                     );
                   },
                 ),
@@ -178,7 +187,7 @@ class _PgcReviewPostPanelState extends State<PgcReviewPostPanel> {
                   );
                 },
               ),
-            ),
+            ).withRemoteFocus(),
           ),
         ViewInsetsSafeArea(
           child: Container(

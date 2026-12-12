@@ -16,6 +16,7 @@ import 'package:PiliPlus/models_new/pgc/pgc_review/list.dart';
 import 'package:PiliPlus/pages/article/view.dart';
 import 'package:PiliPlus/pages/pgc_review/child/controller.dart';
 import 'package:PiliPlus/pages/pgc_review/post/view.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
@@ -276,7 +277,7 @@ class _PgcReviewChildPageState extends State<PgcReviewChildPage>
                     ),
                   ],
                 ),
-              ),
+              ).withRemoteFocus(),
               const SizedBox(height: 5),
               if (item.title != null)
                 Text(

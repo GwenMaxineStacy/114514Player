@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/select_mask.dart';
 import 'package:PiliPlus/http/search.dart';
@@ -7,10 +8,12 @@ import 'package:PiliPlus/models_new/history/list.dart';
 import 'package:PiliPlus/models_new/video/video_detail/dimension.dart';
 import 'package:PiliPlus/pages/article/view.dart';
 import 'package:PiliPlus/pages/common/multi_select/base.dart';
+import 'package:PiliPlus/pages/fav/tv_item_menu.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
@@ -40,6 +43,40 @@ class HistoryItem extends StatelessWidget {
         : () => ctr
             ..enableMultiSelect.value = true
             ..onSelect(item);
+
+    void deleteRecord() => onDelete(item.kid!, business!);
+
+    List<({String label, IconData icon, VoidCallback onTap})> actions() => [
+      if (isTelevision && onLongPress != null)
+        (label: '多选', icon: Icons.checklist, onTap: onLongPress),
+      if (item.authorMid != null && item.authorName?.isNotEmpty == true)
+        (
+          label: '访问：${item.authorName}',
+          icon: MdiIcons.accountCircleOutline,
+          onTap: () => Get.toNamed('/member?mid=${item.authorMid}'),
+        ),
+      if (business != 'pgc' &&
+          item.badge != '番剧' &&
+          item.tagName?.contains('动画') != true &&
+          business != 'live' &&
+          business?.contains('article') != true)
+        (
+          label: '稍后再看',
+          icon: Icons.watch_later_outlined,
+          onTap: () => UserHttp.toViewLater(bvid: item.history.bvid),
+        ),
+      (
+        label: '删除记录',
+        icon: Icons.close_outlined,
+        onTap: isTelevision
+            ? () => showConfirmDialog(
+                context: context,
+                title: const Text('确定删除这条历史记录？'),
+                onConfirm: deleteRecord,
+              )
+            : deleteRecord,
+      ),
+    ];
 
     return Material(
       type: MaterialType.transparency,
@@ -110,59 +147,31 @@ class HistoryItem extends StatelessWidget {
                 ),
                 position: PopupMenuPosition.under,
                 itemBuilder: (_) => [
-                  if (item.authorMid != null &&
-                      item.authorName?.isNotEmpty == true)
+                  for (final action in actions())
                     PopupMenuItem(
-                      onTap: () => Get.toNamed('/member?mid=${item.authorMid}'),
+                      onTap: action.onTap,
                       height: 38,
                       child: Row(
                         children: [
-                          const Icon(
-                            MdiIcons.accountCircleOutline,
-                            size: 16,
-                          ),
+                          Icon(action.icon, size: 16),
                           const SizedBox(width: 6),
                           Text(
-                            '访问：${item.authorName}',
+                            action.label,
                             style: const TextStyle(fontSize: 13),
                           ),
                         ],
                       ),
                     ),
-                  if (business != 'pgc' &&
-                      item.badge != '番剧' &&
-                      item.tagName?.contains('动画') != true &&
-                      business != 'live' &&
-                      business?.contains('article') != true)
-                    PopupMenuItem(
-                      onTap: () =>
-                          UserHttp.toViewLater(bvid: item.history.bvid),
-                      height: 38,
-                      child: const Row(
-                        children: [
-                          Icon(Icons.watch_later_outlined, size: 16),
-                          SizedBox(width: 6),
-                          Text('稍后再看', style: TextStyle(fontSize: 13)),
-                        ],
-                      ),
-                    ),
-                  PopupMenuItem(
-                    onTap: () => onDelete(item.kid!, business!),
-                    height: 38,
-                    child: const Row(
-                      children: [
-                        Icon(Icons.close_outlined, size: 16),
-                        SizedBox(width: 6),
-                        Text('删除记录', style: TextStyle(fontSize: 13)),
-                      ],
-                    ),
-                  ),
                 ],
               ),
             ),
           ],
         ),
       ),
+    ).withItemMenu(
+      () => showItemActions(context, {
+        for (final action in actions()) action.label: action.onTap,
+      }),
     );
   }
 

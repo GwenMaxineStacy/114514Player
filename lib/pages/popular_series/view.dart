@@ -13,6 +13,7 @@ import 'package:PiliPlus/models/common/video/source_type.dart';
 import 'package:PiliPlus/models/model_hot_video_item.dart';
 import 'package:PiliPlus/models_new/popular/popular_series_one/config.dart';
 import 'package:PiliPlus/pages/popular_series/controller.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:get/get.dart';
@@ -190,7 +191,7 @@ class _PopularSeriesPageState extends State<PopularSeriesPage> with GridMixin {
           ],
         ),
       ),
-    );
+    ).withRemoteFocus();
     if (_controller.reminder case final reminder?) {
       child = Row(
         spacing: 16,

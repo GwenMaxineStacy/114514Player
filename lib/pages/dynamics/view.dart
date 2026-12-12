@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/dynamic/dynamics_type.dart';
@@ -10,6 +11,7 @@ import 'package:PiliPlus/pages/dynamics_create/view.dart';
 import 'package:PiliPlus/pages/dynamics_tab/view.dart';
 import 'package:PiliPlus/pages/main/controller.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart' hide DraggableScrollableSheet;
 
@@ -198,6 +200,12 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
                 },
               ),
             ),
+            if (isTelevision)
+              TextButton.icon(
+                onPressed: () => Get.toNamed('/dynTopicRcmd'),
+                icon: const Icon(CustomIcons.topic_tag, size: 18),
+                label: const Text('推荐话题'),
+              ),
             actions,
           ],
         ),

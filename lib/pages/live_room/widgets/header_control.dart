@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/draggable_sheet/dyn.dart';
 import 'package:PiliPlus/common/widgets/marquee.dart';
+import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/pages/live_room/controller.dart';
 import 'package:PiliPlus/pages/setting/models/play_settings.dart'
     show showPlayerVolumeDialog;
@@ -18,6 +19,7 @@ import 'package:PiliPlus/utils/ios/pip_helper.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:collection/collection.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:get/get.dart';
@@ -27,6 +29,7 @@ import 'package:material_ui/material_ui.dart';
 class LiveHeaderControl extends StatefulWidget {
   const LiveHeaderControl({
     super.key,
+    this.menuKey,
     required this.title,
     required this.upName,
     required this.plPlayerController,
@@ -38,6 +41,7 @@ class LiveHeaderControl extends StatefulWidget {
   });
 
   final String? title;
+  final Key? menuKey;
   final String? upName;
   final PlPlayerController plPlayerController;
   final VoidCallback onSendDanmaku;
@@ -240,6 +244,7 @@ class _LiveHeaderControlState extends State<LiveHeaderControl>
             SizedBox.square(
               dimension: 30,
               child: PopupMenuButton(
+                key: widget.menuKey,
                 iconSize: 18,
                 padding: .zero,
                 iconColor: Colors.white,
@@ -247,12 +252,14 @@ class _LiveHeaderControlState extends State<LiveHeaderControl>
                   PopupMenuItem(
                     height: 35,
                     onTap: _showLiveStreamDialog,
-                    child: const Row(
-                      spacing: 8,
-                      children: [
-                        Icon(Icons.alt_route, size: 17),
-                        Text('切换路线', style: TextStyle(fontSize: 14)),
-                      ],
+                    child: tvMenuAutofocus(
+                      const Row(
+                        spacing: 8,
+                        children: [
+                          Icon(Icons.alt_route, size: 17),
+                          Text('切换路线', style: TextStyle(fontSize: 14)),
+                        ],
+                      ),
                     ),
                   ),
                   PopupMenuItem(
@@ -269,7 +276,7 @@ class _LiveHeaderControlState extends State<LiveHeaderControl>
                       player: player,
                     ),
                   ),
-                  if (PlatformUtils.isMobile)
+                  if (PlatformUtils.isMobile && !isTelevision)
                     PopupMenuItem(
                       height: 35,
                       child: Row(

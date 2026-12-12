@@ -2,7 +2,9 @@ import 'package:PiliPlus/common/widgets/pair.dart';
 import 'package:PiliPlus/common/widgets/reorder_mixin.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/models/common/enum_with_label.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -79,28 +81,46 @@ class _BarSetPageState extends State<BarSetPage> with ReorderMixin {
       ),
       body: ReorderableListView(
         onReorderItem: onReorderItem,
+        buildDefaultDragHandles: !isTelevision,
         proxyDecorator: proxyDecorator,
-        footer: Padding(
-          padding: padding,
-          child: const Align(
-            alignment: Alignment.centerRight,
-            child: Text('*长按拖动排序'),
-          ),
-        ),
-        children: list
-            .map(
-              (e) => CheckboxListTile(
-                key: ValueKey(e.hashCode),
-                value: e.second,
-                onChanged: (bool? value) {
-                  e.second = value!;
-                  setState(() {});
-                },
-                title: Text(e.first.label),
-                secondary: const Icon(Icons.drag_indicator_rounded),
+        footer: isTelevision
+            ? null
+            : Padding(
+                padding: padding,
+                child: const Align(
+                  alignment: Alignment.centerRight,
+                  child: Text('*长按拖动排序'),
+                ),
               ),
-            )
-            .toList(),
+        children: list.indexed.map(
+          (entry) {
+            final (index, e) = entry;
+            final tile = CheckboxListTile(
+              key: ValueKey(e.hashCode),
+              value: e.second,
+              onChanged: (bool? value) {
+                e.second = value!;
+                setState(() {});
+              },
+              title: Text(e.first.label),
+              secondary: isTelevision
+                  ? null
+                  : const Icon(Icons.drag_indicator_rounded),
+            );
+            if (!isTelevision) return tile;
+            return Row(
+              key: tile.key,
+              children: [
+                Expanded(child: tile),
+                remoteReorderButtons(
+                  index: index,
+                  count: list.length,
+                  onMove: onReorderItem,
+                ),
+              ],
+            );
+          },
+        ).toList(),
       ),
     );
   }

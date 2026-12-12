@@ -7,6 +7,7 @@ import 'package:PiliPlus/models_new/live/live_fans_medal/item.dart';
 import 'package:PiliPlus/pages/fans_medal/controller.dart';
 import 'package:PiliPlus/pages/fans_medal/medal_setting_mixin.dart';
 import 'package:PiliPlus/pages/member/widget/medal_widget.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/bili_colors.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
@@ -136,7 +137,7 @@ class _FansMedalPageState extends State<FansMedalPage> with MedalSettingMixin {
                   style: const TextStyle(fontSize: 13),
                 ),
               ),
-            ),
+            ).withRemoteFocus(),
           ),
           Expanded(
             flex: 3,
@@ -178,7 +179,7 @@ class _FansMedalPageState extends State<FansMedalPage> with MedalSettingMixin {
                           strutStyle: strutStyle,
                         ),
                       ),
-                    ),
+                    ).withRemoteFocus(),
                   )
                 : Row(
                     spacing: 8,
@@ -207,7 +208,7 @@ class _FansMedalPageState extends State<FansMedalPage> with MedalSettingMixin {
                             strutStyle: strutStyle,
                           ),
                         ),
-                      ),
+                      ).withRemoteFocus(),
                       GestureDetector(
                         onTap: () => _onDel(item, medalWidget),
                         behavior: .translucent,
@@ -231,7 +232,7 @@ class _FansMedalPageState extends State<FansMedalPage> with MedalSettingMixin {
                             strutStyle: strutStyle,
                           ),
                         ),
-                      ),
+                      ).withRemoteFocus(),
                     ],
                   ),
           ),
@@ -324,7 +325,7 @@ class _FansMedalPageState extends State<FansMedalPage> with MedalSettingMixin {
                     Text('已知晓', style: TextStyle(color: color)),
                   ],
                 ),
-              ),
+              ).withRemoteFocus(),
             ],
           ),
           actions: [

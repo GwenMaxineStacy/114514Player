@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 
 import 'package:PiliPlus/utils/desktop/window_controller.dart';
 import 'package:PiliPlus/utils/device_utils.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:flutter/services.dart'
     show SystemChrome, SystemUiOverlay, DeviceOrientation;
 
@@ -24,7 +25,7 @@ void exitDesktopFullScreen() {
 
 List<DeviceOrientation>? _lastOrientation;
 Future<void>? _setPreferredOrientations(List<DeviceOrientation> orientations) {
-  if (DeviceUtils.isChromeOS) return null;
+  if (isTelevision || DeviceUtils.isChromeOS) return null;
 
   if (_lastOrientation == orientations) {
     return null;

@@ -15,6 +15,7 @@ import 'package:PiliPlus/pages/common/publish/common_rich_text_pub_page.dart';
 import 'package:PiliPlus/pages/dynamics_mention/controller.dart';
 import 'package:PiliPlus/pages/emote/controller.dart';
 import 'package:PiliPlus/pages/emote/view.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/request_utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -238,7 +239,7 @@ class _RepostPanelState extends CommonRichTextPubPageState<RepostPanel>
         ),
       ),
     ),
-  );
+  ).withRemoteFocus();
 
   Widget _buildEditWidget() => RichTextField(
     key: key,
@@ -382,7 +383,7 @@ class _RepostPanelState extends CommonRichTextPubPageState<RepostPanel>
             ],
           ),
         ),
-      );
+      ).withRemoteFocus();
     });
   }
 

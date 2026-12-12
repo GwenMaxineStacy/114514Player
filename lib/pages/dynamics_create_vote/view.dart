@@ -5,10 +5,13 @@ import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/time_picker.dart';
 import 'package:PiliPlus/models/dynamics/vote_model.dart';
+import 'package:PiliPlus/pages/dynamics_create/tv_form_focus.dart';
 import 'package:PiliPlus/pages/dynamics_create_vote/controller.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/extension/file_ext.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:easy_debounce/easy_throttle.dart';
 import 'package:flutter/services.dart';
@@ -172,44 +175,7 @@ class _CreateVotePageState extends State<CreateVotePage> {
             },
           ),
           const SizedBox(height: 40),
-          Row(
-            spacing: 12,
-            children: [
-              SizedBox(
-                width: 100,
-                child: Text('单选/多选', style: _leadingStyle),
-              ),
-              Obx(() {
-                final choiceCnt = _controller.choiceCnt.value;
-                final choices = List.generate(
-                  _controller.options.length,
-                  (i) => i + 1,
-                );
-                return Listener(
-                  onPointerDown: (_) =>
-                      FocusManager.instance.primaryFocus?.unfocus(),
-                  child: PopupMenuButton<int>(
-                    initialValue: choiceCnt,
-                    requestFocus: false,
-                    onSelected: _controller.choiceCnt.call,
-                    itemBuilder: (context) {
-                      return choices
-                          .map(
-                            (e) => PopupMenuItem(
-                              value: e,
-                              child: Text(e == 1 ? '单选' : '最多选$e项'),
-                            ),
-                          )
-                          .toList();
-                    },
-                    child: Text(
-                      choiceCnt == 1 ? '单选         ' : '最多选$choiceCnt项',
-                    ),
-                  ),
-                );
-              }),
-            ],
-          ),
+          Obx(_buildChoiceMenu),
           const SizedBox(height: 4),
           divider,
           Row(
@@ -263,7 +229,7 @@ class _CreateVotePageState extends State<CreateVotePage> {
                     ),
                   ),
                 ),
-              ),
+              ).withRemoteFocus(),
             ],
           ),
           divider,
@@ -276,6 +242,41 @@ class _CreateVotePageState extends State<CreateVotePage> {
             );
           }),
         ],
+      ),
+    );
+  }
+
+  Widget _buildChoiceMenu() {
+    Widget row(Widget child) => Row(
+      spacing: 12,
+      children: [
+        SizedBox(width: 100, child: Text('单选/多选', style: _leadingStyle)),
+        child,
+      ],
+    );
+
+    final selected = _controller.choiceCnt.value;
+    final count = _controller.options.length;
+    final label = Text(selected == 1 ? '单选         ' : '最多选$selected项');
+    final menu = PopupMenuButton<int>(
+      initialValue: selected,
+      requestFocus: isTelevision,
+      onSelected: _controller.choiceCnt.call,
+      itemBuilder: (context) => [
+        for (int choice = 1; choice <= count; choice++)
+          formMenuItem(
+            value: choice,
+            selected: selected,
+            child: Text(choice == 1 ? '单选' : '最多选$choice项'),
+          ),
+      ],
+      child: isTelevision ? row(label) : label,
+    );
+    if (isTelevision) return menu;
+    return row(
+      Listener(
+        onPointerDown: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+        child: menu,
       ),
     );
   }
@@ -309,6 +310,9 @@ class _CreateVotePageState extends State<CreateVotePage> {
             key: key,
             initialValue: initialValue,
             onChanged: onChanged,
+            onEditingComplete: isTelevision
+                ? () => primaryFocus?.focusInDirection(.down)
+                : null,
             decoration: InputDecoration(
               isDense: true,
               border: InputBorder.none,
@@ -320,7 +324,7 @@ class _CreateVotePageState extends State<CreateVotePage> {
               ),
             ),
             inputFormatters: inputFormatters,
-          ),
+          ).withTvFieldTraversal(),
         ),
         if (showImg)
           GestureDetector(
@@ -333,7 +337,7 @@ class _CreateVotePageState extends State<CreateVotePage> {
                 Radius.circular(6),
               ),
             ),
-          ),
+          ).withRemoteFocus(),
         if (showDel)
           iconButton(
             size: 26,

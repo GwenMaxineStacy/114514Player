@@ -24,8 +24,10 @@ import 'package:PiliPlus/pages/follow/view.dart';
 import 'package:PiliPlus/pages/follow_type/followed/view.dart';
 import 'package:PiliPlus/pages/member/widget/header_layout_widget.dart';
 import 'package:PiliPlus/pages/member/widget/medal_widget.dart';
+import 'package:PiliPlus/pages/member/widget/member_menu.dart';
 import 'package:PiliPlus/pages/member_guard/view.dart';
 import 'package:PiliPlus/pages/member_upower_rank/view.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/bili_colors.dart';
@@ -38,9 +40,11 @@ import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/services.dart' show KeyDownEvent;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -119,7 +123,7 @@ class UserInfoCard extends StatelessWidget {
       '${type.title}: $count',
       alignment: const Alignment(0.0, -0.8),
     );
-    return GestureDetector(
+    final counter = GestureDetector(
       behavior: .opaque,
       onTap: onTap,
       onLongPress: PlatformUtils.isMobile ? onShowCount : null,
@@ -145,7 +149,8 @@ class UserInfoCard extends StatelessWidget {
           ],
         ),
       ),
-    );
+    ).withRemoteFocus();
+    return withMemberContextMenu(counter, onShowCount);
   }
 
   List<Widget> _buildLeft(
@@ -189,7 +194,7 @@ class UserInfoCard extends StatelessWidget {
             backgroundColor: backgroundColor ?? colorScheme.secondaryContainer,
             nameColor: nameColor ?? colorScheme.onSecondaryContainer,
           ),
-        );
+        ).withRemoteFocus();
       } catch (e, s) {
         if (kDebugMode) {
           Utils.reportError(e, s);
@@ -222,7 +227,7 @@ class UserInfoCard extends StatelessWidget {
                     : null,
               ),
             ),
-          ),
+          ).withRemoteFocus(),
           BiliUtils.levelPicture(
             card.levelInfo!.currentLevel!,
             isSeniorMember: card.levelInfo?.identity == 2,
@@ -344,7 +349,7 @@ class UserInfoCard extends StatelessWidget {
               style: style,
               strutStyle: strutStyle,
             ),
-          ),
+          ).withRemoteFocus(),
           ...?card.spaceTag?.map(
             (item) {
               final hasUri = item.uri?.isNotEmpty ?? false;
@@ -359,7 +364,7 @@ class UserInfoCard extends StatelessWidget {
                 return GestureDetector(
                   onTap: () => PiliScheme.routePushFromUrl(item.uri!),
                   child: child,
-                );
+                ).withRemoteFocus();
               }
               return child;
             },
@@ -390,7 +395,7 @@ class UserInfoCard extends StatelessWidget {
                     style: style,
                     strutStyle: strutStyle,
                   ),
-                );
+                ).withRemoteFocus();
               },
             ),
         ],
@@ -659,7 +664,7 @@ class UserInfoCard extends StatelessWidget {
     }
     final controller = headerControllerBuilder();
     final memCacheWidth = width.cacheSize(context);
-    return GestureDetector(
+    final banner = GestureDetector(
       behavior: .opaque,
       onTap: () => PageUtils.imageView(
         initialPage: controller.page?.round() ?? 0,
@@ -718,6 +723,21 @@ class UserInfoCard extends StatelessWidget {
           ),
         ],
       ),
+    ).withRemoteFocus();
+    if (!isTelevision) return banner;
+    return Focus(
+      canRequestFocus: false,
+      onKeyEvent: (_, event) {
+        final key = event.logicalKey;
+        if (key != .arrowLeft && key != .arrowRight) return .ignored;
+        if (!controller.hasClients) return .ignored;
+        final page = controller.page?.round() ?? 0;
+        final next = page + (key == .arrowRight ? 1 : -1);
+        if (next < 0 || next >= imgUrls.length) return .ignored;
+        if (event is KeyDownEvent) controller.jumpToPage(next);
+        return .handled;
+      },
+      child: banner,
     );
   }
 
@@ -760,7 +780,7 @@ class UserInfoCard extends StatelessWidget {
           fadeOutDuration: const Duration(milliseconds: 120),
         ),
       ),
-    );
+    ).withRemoteFocus();
   }
 
   Widget buildPrInfo(
@@ -817,7 +837,7 @@ class UserInfoCard extends StatelessWidget {
       return GestureDetector(
         onTap: () => PageUtils.handleWebview(prInfo.url!),
         child: child,
-      );
+      ).withRemoteFocus();
     }
     return child;
   }
@@ -906,7 +926,7 @@ class UserInfoCard extends StatelessWidget {
           ),
         ],
       ),
-    );
+    ).withRemoteFocus();
   }
 
   Widget? _buildChargeAndGuard(ColorScheme colorScheme, bool isPortrait) {
@@ -997,7 +1017,7 @@ class UserInfoCard extends StatelessWidget {
     return GestureDetector(
       onTap: () => FollowedPage.toFollowedPage(mid: card.mid, name: card.name),
       child: child,
-    );
+    ).withRemoteFocus();
   }
 }
 

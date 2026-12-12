@@ -11,6 +11,7 @@ import 'package:PiliPlus/pages/download/page/view.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:get/get_core/src/get_main.dart';
 import 'package:get/get_navigation/src/extension_navigation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -201,6 +202,12 @@ class SeasonInfoItem extends StatelessWidget {
                   ],
                 ),
               ),
+              if (isTelevision && !enableMultiSelect)
+                IconButton(
+                  tooltip: '更多操作',
+                  onPressed: onLongPress,
+                  icon: const Icon(Icons.more_vert),
+                ),
             ],
           ),
         ),

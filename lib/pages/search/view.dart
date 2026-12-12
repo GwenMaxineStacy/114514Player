@@ -15,6 +15,7 @@ import 'package:PiliPlus/utils/em.dart' show Em;
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/utils.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -63,7 +64,10 @@ class _SearchPageState extends State<SearchPage> {
           child: CustomScrollView(
             slivers: [
               if (_searchController.searchSuggestion) _buildSearchSuggest(),
-              if (isPortrait) ...[
+              if (isTelevision && trending != null && rcmd != null) ...[
+                SliverCrossAxisGroup(slivers: [trending, rcmd]),
+                _buildHistory,
+              ] else if (isPortrait || isTelevision) ...[
                 ?trending,
                 _buildHistory,
                 ?rcmd,
@@ -115,20 +119,66 @@ class _SearchPageState extends State<SearchPage> {
       ),
       const SizedBox(width: 10),
     ],
-    title: TextField(
-      autofocus: true,
-      focusNode: _searchController.searchFocusNode,
-      controller: _searchController.controller,
-      textInputAction: TextInputAction.search,
-      onChanged: _searchController.onChange,
-      decoration: InputDecoration(
-        visualDensity: .standard,
-        hintText: _searchController.hintText ?? '搜索',
-        border: InputBorder.none,
+    title: isTelevision ? _tvQueryButton() : _queryField(),
+  );
+
+  Widget _queryField({BuildContext? dialogContext}) => TextField(
+    autofocus: true,
+    focusNode: dialogContext == null ? _searchController.searchFocusNode : null,
+    controller: _searchController.controller,
+    textInputAction: TextInputAction.search,
+    onChanged: _searchController.onChange,
+    decoration: InputDecoration(
+      visualDensity: .standard,
+      hintText: _searchController.hintText ?? '搜索',
+      border: InputBorder.none,
+    ),
+    onSubmitted: (_) {
+      if (dialogContext != null) {
+        Navigator.of(dialogContext).pop(true);
+      } else {
+        _searchController.submit();
+      }
+    },
+  );
+
+  Widget _tvQueryButton() => TextButton(
+    autofocus: true,
+    focusNode: _searchController.searchFocusNode,
+    onPressed: _editTvQuery,
+    child: Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: ValueListenableBuilder<TextEditingValue>(
+        valueListenable: _searchController.controller,
+        builder: (_, value, _) => Text(
+          value.text.isEmpty ? _searchController.hintText ?? '搜索' : value.text,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
       ),
-      onSubmitted: (value) => _searchController.submit(),
     ),
   );
+
+  Future<void> _editTvQuery() async {
+    final submit = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('搜索'),
+        content: _queryField(dialogContext: dialogContext),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('完成输入'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('搜索'),
+          ),
+        ],
+      ),
+    );
+    if (mounted && submit == true) await _searchController.submit();
+  }
 
   Widget _buildSearchSuggest() {
     return Obx(() {
@@ -194,7 +244,9 @@ class _SearchPageState extends State<SearchPage> {
     return SliverPadding(
       padding: .fromLTRB(
         10,
-        !isTrending && (isPortrait || _searchController.enableTrending)
+        !isTelevision &&
+                !isTrending &&
+                (isPortrait || _searchController.enableTrending)
             ? 4
             : 25,
         4,

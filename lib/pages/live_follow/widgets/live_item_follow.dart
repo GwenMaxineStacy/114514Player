@@ -2,8 +2,10 @@ import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/image/image_save.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/models_new/live/live_follow/item.dart';
+import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:material_ui/material_ui.dart';
 
 // 视频卡片 - 垂直布局
@@ -21,7 +23,7 @@ class LiveCardVFollow extends StatelessWidget {
       title: liveItem.title,
       cover: liveItem.roomCover,
     );
-    return Card(
+    final card = Card(
       child: InkWell(
         onTap: () => PageUtils.toLiveRoom(liveItem.roomid),
         onLongPress: onLongPress,
@@ -40,7 +42,7 @@ class LiveCardVFollow extends StatelessWidget {
                     clipBehavior: Clip.none,
                     children: [
                       NetworkImgLayer(
-                        src: liveItem.roomCover!,
+                        src: liveItem.roomCover,
                         width: maxWidth,
                         height: maxHeight,
                         borderRadius: const .vertical(top: .circular(12)),
@@ -61,6 +63,8 @@ class LiveCardVFollow extends StatelessWidget {
         ),
       ),
     );
+    if (!isTelevision || liveItem.roomCover?.isNotEmpty != true) return card;
+    return TvContextMenu(openMenu: onLongPress, child: card);
   }
 
   Widget liveContent(BuildContext context) {

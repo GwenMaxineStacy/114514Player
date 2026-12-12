@@ -2,6 +2,7 @@ import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/extra_hittest_stack.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
+import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/models/common/avatar_badge_type.dart';
 import 'package:PiliPlus/models/common/image_type.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
@@ -82,6 +83,7 @@ class PendantAvatar extends StatelessWidget {
         onTap: onTap,
         child: avatar,
       );
+      avatar = withTvActivation(avatar, onTap);
     }
     Widget child = ExtraHitTestStack(
       clipBehavior: .none,
@@ -106,36 +108,40 @@ class PendantAvatar extends StatelessWidget {
 
   Widget _buildLive(ColorScheme colorScheme) {
     final fontSize = liveFontSize ?? 13.0;
+    void openRoom() => PageUtils.toLiveRoom(roomId);
     return Positioned(
       bottom: liveBottom ?? 0.0,
-      child: GestureDetector(
-        onTap: () => PageUtils.toLiveRoom(roomId),
-        child: Container(
-          padding: const .symmetric(horizontal: 5, vertical: 1),
-          decoration: BoxDecoration(
-            color: colorScheme.secondaryContainer,
-            borderRadius: Style.mdRadius,
-          ),
-          child: Row(
-            mainAxisSize: .min,
-            children: [
-              Icon(
-                size: fontSize + 3,
-                applyTextScaling: true,
-                Icons.equalizer_rounded,
-                color: colorScheme.onSecondaryContainer,
-              ),
-              Text(
-                '直播中',
-                style: TextStyle(
-                  height: 1,
-                  fontSize: fontSize,
+      child: withTvActivation(
+        GestureDetector(
+          onTap: openRoom,
+          child: Container(
+            padding: const .symmetric(horizontal: 5, vertical: 1),
+            decoration: BoxDecoration(
+              color: colorScheme.secondaryContainer,
+              borderRadius: Style.mdRadius,
+            ),
+            child: Row(
+              mainAxisSize: .min,
+              children: [
+                Icon(
+                  size: fontSize + 3,
+                  applyTextScaling: true,
+                  Icons.equalizer_rounded,
                   color: colorScheme.onSecondaryContainer,
                 ),
-              ),
-            ],
+                Text(
+                  '直播中',
+                  style: TextStyle(
+                    height: 1,
+                    fontSize: fontSize,
+                    color: colorScheme.onSecondaryContainer,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
+        openRoom,
       ),
     );
   }

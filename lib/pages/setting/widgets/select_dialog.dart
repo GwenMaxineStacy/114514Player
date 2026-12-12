@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:PiliPlus/common/widgets/radio_widget.dart';
 import 'package:PiliPlus/http/browser_ua.dart';
 import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/video.dart';
@@ -43,7 +44,7 @@ class SelectDialog<T> extends StatelessWidget {
       content: Material(
         type: .transparency,
         child: SingleChildScrollView(
-          child: RadioGroup<T>(
+          child: AppRadioGroup<T>(
             onChanged: (v) => Navigator.of(context).pop(v ?? value),
             groupValue: value,
             child: Column(

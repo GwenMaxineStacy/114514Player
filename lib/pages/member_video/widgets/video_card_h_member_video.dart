@@ -8,6 +8,7 @@ import 'package:PiliPlus/common/widgets/video_popup_menu.dart';
 import 'package:PiliPlus/models/common/badge_type.dart';
 import 'package:PiliPlus/models/common/stat_type.dart';
 import 'package:PiliPlus/models_new/space/space_archive/item.dart';
+import 'package:PiliPlus/pages/member/widget/member_menu.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/extension/dimension_ext.dart';
@@ -192,7 +193,7 @@ class VideoCardHMemberVideo extends StatelessWidget {
                 ],
               ),
             ),
-          ),
+          ).withMemberMenu(),
           Positioned(
             bottom: 0,
             right: 12,

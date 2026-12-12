@@ -5,6 +5,8 @@
 import 'dart:io' show Platform;
 import 'dart:math' as math;
 
+import 'package:PiliPlus/common/widgets/image_viewer/tv_viewport_controls.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:flutter/foundation.dart' show clampDouble;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/physics.dart';
@@ -35,6 +37,7 @@ class MouseInteractiveViewer extends StatefulWidget {
     required this.onScaleUpdate,
     this.panEnabled = true,
     this.scaleEnabled = true,
+    this.showViewportControls = true,
     this.scaleFactor = kDefaultMouseScrollToScaleFactor,
     required this.transformationController,
     this.alignment,
@@ -55,6 +58,7 @@ class MouseInteractiveViewer extends StatefulWidget {
   final bool constrained;
   final bool panEnabled;
   final bool scaleEnabled;
+  final bool showViewportControls;
   final bool trackpadScrollCausesScale;
   final double scaleFactor;
   final double maxScale;
@@ -689,7 +693,7 @@ class _MouseInteractiveViewerState extends State<MouseInteractiveViewer>
   Widget build(BuildContext context) {
     assert(widget.child.key == widget.childKey);
 
-    return Listener(
+    final content = Listener(
       key: _parentKey,
       behavior: HitTestBehavior.opaque,
       onPointerSignal: _receivedPointerSignal,
@@ -708,6 +712,63 @@ class _MouseInteractiveViewerState extends State<MouseInteractiveViewer>
         child: widget.child,
       ),
     );
+    if (!isTelevision) return content;
+    return TvViewportControls(
+      visible: widget.scaleEnabled && widget.showViewportControls,
+      child: content,
+      onZoom: (factor) {
+        if (!_prepareRemoteAdjustment()) return;
+        final center = _viewport.center;
+        final anchor = _transformer.toScene(center);
+        final matrix = _matrixScale(_transformer.value, factor);
+        final scale = matrix.getMaxScaleOnAxis();
+        _setRemotePosition(matrix, center - anchor * scale);
+      },
+      onPan: (direction) {
+        if (!_prepareRemoteAdjustment()) return;
+        final matrix = _transformer.value;
+        final size = _viewport.size;
+        final delta = Offset(
+          direction.dx * size.width,
+          direction.dy * size.height,
+        );
+        _setRemotePosition(
+          matrix.clone(),
+          _getMatrixTranslation(matrix) - delta / 5,
+        );
+      },
+      onReset: () {
+        if (!_prepareRemoteAdjustment()) return;
+        _transformer.value = Matrix4.identity();
+        widget.onScaleUpdate(1);
+      },
+    );
+  }
+
+  // The player permits infinite gesture margins in shrink mode. Keep a
+  // smaller video centered and keep the viewport covered when zoomed in.
+  void _setRemotePosition(Matrix4 matrix, Offset target) {
+    final scale = matrix.getMaxScaleOnAxis();
+    final size = _viewport.size;
+    double bound(double value, double extent) {
+      final margin = extent * (1 - scale);
+      return margin >= 0 ? margin / 2 : clampDouble(value, margin, 0);
+    }
+
+    matrix.setTranslationRaw(
+      bound(target.dx, size.width),
+      bound(target.dy, size.height),
+      0,
+    );
+    _transformer.value = matrix;
+  }
+
+  bool _prepareRemoteAdjustment() {
+    if (!mounted || !widget.scaleEnabled) return false;
+    _controller.stop();
+    _scaleController.stop();
+    _currentAxis = null;
+    return true;
   }
 }
 

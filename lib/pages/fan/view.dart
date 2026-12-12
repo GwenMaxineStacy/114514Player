@@ -4,8 +4,10 @@ import 'package:PiliPlus/pages/fan/controller.dart';
 import 'package:PiliPlus/pages/follow_type/view.dart';
 import 'package:PiliPlus/pages/follow_type/widgets/item.dart';
 import 'package:PiliPlus/pages/share/view.dart' show UserModel;
+import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/utils/parse_int.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -72,7 +74,7 @@ class _FansPageState extends FollowTypePageState<FansPage> {
       onConfirm: () => controller.onRemoveFan(index, item.mid),
     );
 
-    return FollowTypeItem(
+    final tile = FollowTypeItem(
       item: item,
       onTap: () {
         if (widget.onSelect != null) {
@@ -91,5 +93,7 @@ class _FansPageState extends FollowTypePageState<FansPage> {
       onLongPress: flag ? onRemove : null,
       onSecondaryTap: flag && !PlatformUtils.isMobile ? onRemove : null,
     );
+    if (!isTelevision || !flag) return tile;
+    return TvContextMenu(openMenu: onRemove, child: tile);
   }
 }

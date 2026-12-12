@@ -4,11 +4,13 @@ import 'package:PiliPlus/models/common/dynamic/up_panel_position.dart';
 import 'package:PiliPlus/models/dynamics/up.dart';
 import 'package:PiliPlus/pages/dynamics/controller.dart';
 import 'package:PiliPlus/pages/live_follow/view.dart';
+import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -44,51 +46,54 @@ class _UpPanelState extends State<UpPanel> {
       controller: controller.scrollController,
       slivers: [
         SliverToBoxAdapter(
-          child: InkWell(
-            onTap: () => setState(() {
-              controller.showLiveUp = !controller.showLiveUp;
-            }),
-            onLongPress: toFollowPage,
-            onSecondaryTap: PlatformUtils.isMobile ? null : toFollowPage,
-            child: Container(
-              alignment: .center,
-              height: isTop ? 76 : 60,
-              padding: isTop ? const .only(left: 12, right: 6) : null,
-              child: Text.rich(
-                textAlign: .center,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: theme.colorScheme.primary,
-                ),
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: 'Live(${upData.liveUsers?.count ?? 0})',
-                    ),
-                    if (!isTop) ...[
-                      const TextSpan(text: '\n'),
-                      WidgetSpan(
-                        alignment: .middle,
-                        child: Icon(
-                          controller.showLiveUp
-                              ? Icons.expand_less
-                              : Icons.expand_more,
-                          size: 12,
-                          color: theme.colorScheme.primary,
-                        ),
+          child: _withMenu(
+            toFollowPage,
+            InkWell(
+              onTap: () => setState(() {
+                controller.showLiveUp = !controller.showLiveUp;
+              }),
+              onLongPress: toFollowPage,
+              onSecondaryTap: PlatformUtils.isMobile ? null : toFollowPage,
+              child: Container(
+                alignment: .center,
+                height: isTop ? 76 : 60,
+                padding: isTop ? const .only(left: 12, right: 6) : null,
+                child: Text.rich(
+                  textAlign: .center,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: theme.colorScheme.primary,
+                  ),
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: 'Live(${upData.liveUsers?.count ?? 0})',
                       ),
-                    ] else
-                      WidgetSpan(
-                        alignment: .middle,
-                        child: Icon(
-                          controller.showLiveUp
-                              ? Icons.keyboard_arrow_right
-                              : Icons.keyboard_arrow_left,
-                          color: theme.colorScheme.primary,
-                          size: 14,
+                      if (!isTop) ...[
+                        const TextSpan(text: '\n'),
+                        WidgetSpan(
+                          alignment: .middle,
+                          child: Icon(
+                            controller.showLiveUp
+                                ? Icons.expand_less
+                                : Icons.expand_more,
+                            size: 12,
+                            color: theme.colorScheme.primary,
+                          ),
                         ),
-                      ),
-                  ],
+                      ] else
+                        WidgetSpan(
+                          alignment: .middle,
+                          child: Icon(
+                            controller.showLiveUp
+                                ? Icons.keyboard_arrow_right
+                                : Icons.keyboard_arrow_left,
+                            color: theme.colorScheme.primary,
+                            size: 14,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -126,6 +131,11 @@ class _UpPanelState extends State<UpPanel> {
         if (!isTop) const SliverToBoxAdapter(child: SizedBox(height: 200)),
       ],
     );
+  }
+
+  Widget _withMenu(VoidCallback? onMenu, Widget child) {
+    if (!isTelevision || onMenu == null) return child;
+    return TvContextMenu(openMenu: onMenu, child: child);
   }
 
   void _onSelect(UpItem item) {
@@ -202,7 +212,7 @@ class _UpPanelState extends State<UpPanel> {
       }
     }
 
-    return SizedBox(
+    final tile = SizedBox(
       height: 76,
       width: isTop ? 70 : null,
       child: InkWell(
@@ -246,5 +256,6 @@ class _UpPanelState extends State<UpPanel> {
         ),
       ),
     );
+    return _withMenu(isAll ? null : toMemberPage, tile);
   }
 }

@@ -8,6 +8,8 @@ import 'package:PiliPlus/pages/common/multi_select/base.dart';
 import 'package:PiliPlus/pages/common/search/common_search_controller.dart';
 import 'package:PiliPlus/pages/fav_detail/controller.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
+import 'package:PiliPlus/utils/tv.dart';
+import 'package:flutter/widgets.dart' show Focus, GlobalKey;
 import 'package:get/get.dart';
 
 class FavSearchController
@@ -36,6 +38,18 @@ class FavSearchController
   }
 
   final Rx<FavOrderType> order = FavOrderType.mtime.obs;
+  final sortIconKey = GlobalKey();
+
+  @override
+  Future<void> onRefresh() {
+    if (isTelevision && focusNode.hasPrimaryFocus) {
+      final context = sortIconKey.currentContext;
+      if (context != null) {
+        Focus.of(context, createDependency: false).requestFocus();
+      }
+    }
+    return super.onRefresh();
+  }
 
   @override
   Future<LoadingState<FavDetailData>> customGetData() =>

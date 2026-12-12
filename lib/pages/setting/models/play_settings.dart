@@ -10,6 +10,7 @@ import 'package:PiliPlus/pages/setting/models/model.dart';
 import 'package:PiliPlus/pages/setting/pages/fullscreen_sc.dart';
 import 'package:PiliPlus/pages/setting/widgets/select_dialog.dart';
 import 'package:PiliPlus/pages/setting/widgets/slider_dialog.dart';
+import 'package:PiliPlus/pages/setting/widgets/tv_volume_dialog.dart';
 import 'package:PiliPlus/plugin/pl_player/models/bottom_progress_behavior.dart';
 import 'package:PiliPlus/plugin/pl_player/models/fullscreen_mode.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_repeat.dart';
@@ -22,13 +23,40 @@ import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
 List<SettingsModel> get playSettings => [
+  if (isTelevision) ...[
+    NormalModel(
+      title: '整体音量',
+      leading: const Icon(Icons.volume_up),
+      getSubtitle: () => '${Pref.playerVolume.toStringAsFixed(0)}% · 所有视频共用',
+      onTap: (context, refresh) => _editTvSound<double>(
+        context,
+        refresh,
+        SettingBoxKey.playerVolume,
+        TvVolumeDialog(value: Pref.playerVolume, max: kMaxVolume),
+      ),
+    ),
+    NormalModel(
+      title: '响度均衡',
+      leading: const Icon(Icons.multitrack_audio),
+      getSubtitle: () =>
+          '${TvNormalizationDialog.label(Pref.audioNormalization)} · 减少音量忽大忽小',
+      onTap: (context, refresh) => _editTvSound<String>(
+        context,
+        refresh,
+        SettingBoxKey.audioNormalization,
+        TvNormalizationDialog(value: Pref.audioNormalization),
+      ),
+    ),
+  ],
   NormalModel(
     onTap: (context, setState) => Get.toNamed('/playSpeedSet'),
     leading: const Icon(Icons.speed_outlined),
@@ -42,7 +70,7 @@ List<SettingsModel> get playSettings => [
       title: '倾斜角度阈值',
       getSubtitle: () => '当前:「${Pref.angleDegrees}°」',
     ),
-  if (kDebugMode || Platform.isAndroid)
+  if (!isTelevision && (kDebugMode || Platform.isAndroid))
     NormalModel(
       title: '音量均衡',
       leading: const Icon(Icons.multitrack_audio),
@@ -100,18 +128,20 @@ List<SettingsModel> get playSettings => [
     setKey: SettingBoxKey.enableQuickDouble,
     defaultVal: true,
   ),
-  const SwitchModel(
-    title: '左右侧滑动调节亮度/音量',
-    leading: Icon(MdiIcons.tuneVerticalVariant),
-    setKey: SettingBoxKey.enableSlideVolumeBrightness,
-    defaultVal: true,
-  ),
-  const SwitchModel(
-    title: '滚轮调节音量',
-    leading: Icon(Icons.mouse_outlined),
-    setKey: SettingBoxKey.enableScrollVolume,
-    defaultVal: true,
-  ),
+  if (!isTelevision) ...[
+    const SwitchModel(
+      title: '左右侧滑动调节亮度/音量',
+      leading: Icon(MdiIcons.tuneVerticalVariant),
+      setKey: SettingBoxKey.enableSlideVolumeBrightness,
+      defaultVal: true,
+    ),
+    const SwitchModel(
+      title: '滚轮调节音量',
+      leading: Icon(Icons.mouse_outlined),
+      setKey: SettingBoxKey.enableScrollVolume,
+      defaultVal: true,
+    ),
+  ],
   if (Platform.isAndroid)
     const SwitchModel(
       title: '调节系统亮度',
@@ -219,14 +249,14 @@ List<SettingsModel> get playSettings => [
     setKey: SettingBoxKey.reverseFromFirst,
     defaultVal: true,
   ),
-  if (kDebugMode || PlatformUtils.isMobile)
+  if (!isTelevision && (kDebugMode || PlatformUtils.isMobile))
     NormalModel(
       title: '播放器音量',
       leading: const Icon(Icons.volume_up),
       getSubtitle: () => '当前:「${Pref.playerVolume.toStringAsFixed(0)}%」',
       onTap: showPlayerVolumeDialog,
     )
-  else
+  else if (!isTelevision)
     NormalModel(
       title: '最高音量',
       leading: const Icon(Icons.volume_up),
@@ -482,6 +512,28 @@ Future<void> _showAngleDegreesDialog(
   }
 }
 
+Future<void> _editTvSound<T>(
+  BuildContext context,
+  VoidCallback refresh,
+  String key,
+  Widget dialog,
+) async {
+  const back = SingleActivator(
+    LogicalKeyboardKey.goBack,
+    includeRepeats: false,
+  );
+  final result = await showDialog<T>(
+    context: context,
+    builder: (context) => CallbackShortcuts(
+      bindings: {back: Navigator.of(context).pop},
+      child: dialog,
+    ),
+  );
+  if (result == null) return;
+  await GStorage.setting.put(key, result);
+  if (context.mounted) refresh();
+}
+
 Future<void> showPlayerVolumeDialog(
   BuildContext context,
   VoidCallback setState, {
@@ -529,13 +581,14 @@ Future<void> showVolumeDialog(
   required double value,
   required ValueChanged<double> onChanged,
 }) async {
+  final min = value < kMinVolume ? 0.0 : kMinVolume;
   final res = await showDialog<double>(
     context: context,
     builder: (context) => SliderDialog(
       title: title,
-      min: kMinVolume,
+      min: min,
       max: kMaxVolume,
-      divisions: 40,
+      divisions: (kMaxVolume - min) ~/ 5,
       precise: 0,
       value: value,
       suffix: '%',

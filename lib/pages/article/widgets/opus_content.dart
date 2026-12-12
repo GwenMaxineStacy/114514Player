@@ -15,6 +15,7 @@ import 'package:PiliPlus/models/dynamics/article_content_model.dart'
 import 'package:PiliPlus/models/dynamics/result.dart';
 import 'package:PiliPlus/common/widgets/sliver/sliver_reverse.dart';
 import 'package:PiliPlus/pages/dynamics/widgets/vote.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
@@ -392,7 +393,7 @@ class OpusContent extends StatelessWidget {
                     tag: hashCode.toString(),
                   ),
                   child: child,
-                );
+                ).withRemoteFocus();
               } else {
                 return ImageGridView(
                   picArr: pics
@@ -837,7 +838,7 @@ class OpusContent extends StatelessWidget {
                         return GestureDetector(
                           onTap: () => PiliScheme.routePushFromUrl(e.jumpUrl!),
                           child: child,
-                        );
+                        ).withRemoteFocus();
                       }
                       return child;
                     }).toList(),

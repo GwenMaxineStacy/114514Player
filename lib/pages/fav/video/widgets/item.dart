@@ -2,6 +2,7 @@ import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/image/image_save.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/models_new/fav/fav_folder/list.dart';
+import 'package:PiliPlus/pages/fav/tv_item_menu.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -21,18 +22,16 @@ class FavVideoItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final openCover =
+        onLongPress ??
+        (onTap == null
+            ? null
+            : () => imageSaveDialog(title: item.title, cover: item.cover));
     return Material(
       type: MaterialType.transparency,
       child: InkWell(
         onTap: onTap,
-        onLongPress:
-            onLongPress ??
-            (onTap == null
-                ? null
-                : () => imageSaveDialog(
-                    title: item.title,
-                    cover: item.cover,
-                  )),
+        onLongPress: openCover,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
           child: Row(
@@ -59,6 +58,8 @@ class FavVideoItem extends StatelessWidget {
           ),
         ),
       ),
+    ).withItemMenu(
+      onTap != null && hasCoverActions(item.cover) ? openCover : null,
     );
   }
 

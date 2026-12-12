@@ -4,6 +4,7 @@ import 'package:PiliPlus/common/widgets/image/image_save.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/models/common/badge_type.dart';
 import 'package:PiliPlus/models_new/pgc/pgc_index_result/list.dart';
+import 'package:PiliPlus/pages/search_panel/tv_cover_menu.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:material_ui/material_ui.dart';
@@ -68,7 +69,7 @@ class PgcCardVPgcIndex extends StatelessWidget {
             content(context),
           ],
         ),
-      ),
+      ).withTvCoverMenu(item.cover, onLongPress),
     );
   }
 

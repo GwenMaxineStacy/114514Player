@@ -39,6 +39,7 @@ import 'package:PiliPlus/utils/max_screen_size.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:flutter/gestures.dart' show LongPressGestureRecognizer;
@@ -321,16 +322,16 @@ class _GalleryViewerState extends State<GalleryViewer>
 
   @override
   Widget build(BuildContext context) {
-    return Listener(
-      behavior: .opaque,
-      onPointerDown: _onPointerDown,
-      child: Stack(
-        fit: .expand,
-        alignment: .center,
-        clipBehavior: .none,
-        children: [
-          ColoredBoxTransition(color: _opacityAnimation),
-          LayoutBuilder(
+    return Stack(
+      fit: .expand,
+      alignment: .center,
+      clipBehavior: .none,
+      children: [
+        ColoredBoxTransition(color: _opacityAnimation),
+        Listener(
+          behavior: .opaque,
+          onPointerDown: _onPointerDown,
+          child: LayoutBuilder(
             builder: (context, constraints) {
               _containerSize = constraints.biggest;
               return MatrixTransition(
@@ -351,9 +352,37 @@ class _GalleryViewerState extends State<GalleryViewer>
               );
             },
           ),
-          _buildIndicator,
-        ],
-      ),
+        ),
+        _buildIndicator,
+        if (isTelevision && widget.sources.length > 1)
+          ...[-1, 1].map(
+            (step) => Align(
+              alignment: step < 0
+                  ? Alignment.centerLeft
+                  : Alignment.centerRight,
+              child: SafeArea(
+                child: Material(
+                  color: Colors.black54,
+                  shape: const CircleBorder(),
+                  child: Obx(
+                    () => IconButton(
+                      tooltip: step < 0 ? '上一张' : '下一张',
+                      color: Colors.white,
+                      onPressed:
+                          (_currIndex.value + step >= 0 &&
+                              _currIndex.value + step < widget.sources.length)
+                          ? () => _onChangePage!(step)
+                          : null,
+                      icon: Icon(
+                        step < 0 ? Icons.chevron_left : Icons.chevron_right,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 

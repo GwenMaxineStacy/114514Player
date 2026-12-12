@@ -7,6 +7,7 @@ import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/video_card/video_card_v.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/pages/rcmd/controller.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -114,7 +115,7 @@ class _RcmdPageState extends State<RcmdPage>
                             ),
                           ),
                         ),
-                      );
+                      ).withRemoteFocus();
                     }
                     final actualIndex = index > controller.lastRefreshAt!
                         ? index - 1

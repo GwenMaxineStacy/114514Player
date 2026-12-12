@@ -40,6 +40,7 @@ import 'package:PiliPlus/utils/login_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flex_seed_scheme/flex_seed_scheme.dart' show FlexSchemeVariant;
@@ -479,11 +480,15 @@ abstract final class Pref {
   static bool get showHotRcmd =>
       _setting.get(SettingBoxKey.showHotRcmd, defaultValue: false);
 
-  static String get audioNormalization =>
-      _setting.get(SettingBoxKey.audioNormalization, defaultValue: '0');
+  static String get audioNormalization => _setting.get(
+    SettingBoxKey.audioNormalization,
+    defaultValue: isTelevision ? '1' : '0',
+  );
 
-  static String get fallbackNormalization =>
-      _setting.get(SettingBoxKey.fallbackNormalization, defaultValue: '0');
+  static String get fallbackNormalization => _setting.get(
+    SettingBoxKey.fallbackNormalization,
+    defaultValue: isTelevision ? '1' : '0',
+  );
 
   static SuperResolutionType get superResolutionType {
     SuperResolutionType? superResolutionType;
@@ -1086,8 +1091,13 @@ abstract final class Pref {
   static int get angleDegrees =>
       _setting.get(SettingBoxKey.angleDegrees, defaultValue: 30);
 
-  static double get playerVolume => // mobile
-      _setting.get(SettingBoxKey.playerVolume, defaultValue: 100.0);
+  static double get playerVolume {
+    final num percent = _setting.get(
+      SettingBoxKey.playerVolume,
+      defaultValue: isTelevision ? 50.0 : 100.0,
+    );
+    return percent.toDouble();
+  }
 
   static double get maxVolume => // desktop
       _setting.get(SettingBoxKey.maxVolume, defaultValue: 2.0);

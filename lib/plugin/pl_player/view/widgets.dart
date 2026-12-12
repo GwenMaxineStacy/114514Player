@@ -1,5 +1,80 @@
 part of 'view.dart';
 
+class PlayerPopupMenuButton<T> extends PopupMenuButton<T> {
+  PlayerPopupMenuButton({
+    super.key,
+    required super.tooltip,
+    required super.initialValue,
+    required List<PopupMenuItem<T>> Function(BuildContext) itemBuilder,
+    required super.child,
+    super.color,
+    super.onSelected,
+  }) : super(
+         requestFocus: isTelevision,
+         itemBuilder: (context) {
+           final items = itemBuilder(context);
+           if (!isTelevision) return items;
+           final enabled = items.where((item) => item.enabled);
+           final selected =
+               enabled.firstWhereOrNull(
+                 (item) => item.represents(initialValue),
+               ) ??
+               enabled.firstOrNull;
+           return [
+             for (final item in items)
+               _TvPlayerMenuEntry(item, autofocus: item == selected),
+           ];
+         },
+       );
+}
+
+class _TvPlayerMenuEntry<T> extends PopupMenuEntry<T> {
+  const _TvPlayerMenuEntry(this.item, {required this.autofocus});
+
+  final PopupMenuItem<T> item;
+  final bool autofocus;
+
+  @override
+  double get height => item.height;
+
+  @override
+  bool represents(T? value) => item.represents(value);
+
+  @override
+  State<_TvPlayerMenuEntry<T>> createState() => _TvPlayerMenuEntryState<T>();
+}
+
+class _TvPlayerMenuEntryState<T> extends State<_TvPlayerMenuEntry<T>> {
+  @override
+  Widget build(BuildContext context) {
+    final item = widget.item;
+    return Focus(
+      autofocus: widget.autofocus,
+      canRequestFocus: item.enabled,
+      descendantsAreFocusable: false,
+      onKeyEvent: (node, event) {
+        final key = event.logicalKey;
+        if (key == .goBack || key == .browserBack || key == .escape) {
+          if (event is KeyDownEvent) Navigator.maybePop(context);
+          return .handled;
+        }
+        if (key != .select &&
+            key != .enter &&
+            key != .numpadEnter &&
+            key != .space) {
+          return .ignored;
+        }
+        if (event is KeyDownEvent) {
+          Navigator.pop(context, item.value);
+          item.onTap?.call();
+        }
+        return .handled;
+      },
+      child: item,
+    );
+  }
+}
+
 Widget buildDmChart(
   Color color,
   List<double> dmTrend,

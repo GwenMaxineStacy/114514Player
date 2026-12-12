@@ -13,7 +13,9 @@ import 'package:PiliPlus/pages/setting/models/recommend_settings.dart';
 import 'package:PiliPlus/pages/setting/models/reply_settings.dart';
 import 'package:PiliPlus/pages/setting/models/style_settings.dart';
 import 'package:PiliPlus/pages/setting/models/video_settings.dart';
+import 'package:PiliPlus/pages/setting/pages/tv_settings_controls.dart';
 import 'package:PiliPlus/utils/grid.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:PiliPlus/utils/waterfall.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:get/get.dart';
@@ -29,6 +31,8 @@ class SettingsSearchPage extends StatefulWidget {
 class _SettingsSearchPageState
     extends DebounceStreamState<SettingsSearchPage, String> {
   final _textEditingController = TextEditingController();
+  final _clearButton = FocusNode();
+  final _results = ScrollController();
   final RxList<SettingsModel> _list = <SettingsModel>[].obs;
   late final _settings = [
     ...extraSettings,
@@ -44,6 +48,8 @@ class _SettingsSearchPageState
 
   @override
   void onValueChanged(String value) {
+    if (value != _textEditingController.text) return;
+    if (isTelevision && _results.hasClients) _results.jumpTo(0);
     if (value.isEmpty) {
       _list.clear();
     } else {
@@ -60,6 +66,8 @@ class _SettingsSearchPageState
 
   @override
   void dispose() {
+    _results.dispose();
+    _clearButton.dispose();
     _textEditingController.dispose();
     super.dispose();
   }
@@ -70,6 +78,7 @@ class _SettingsSearchPageState
       appBar: AppBar(
         actions: [
           IconButton(
+            focusNode: _clearButton,
             onPressed: () {
               if (_textEditingController.text.isNotEmpty) {
                 _textEditingController.clear();
@@ -87,21 +96,38 @@ class _SettingsSearchPageState
           controller: _textEditingController,
           textAlignVertical: TextAlignVertical.center,
           onChanged: ctr!.add,
+          onEditingComplete: isTelevision
+              ? () {
+                  onValueChanged(_textEditingController.text);
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (!mounted || ModalRoute.of(context)?.isCurrent != true) {
+                      return;
+                    }
+                    if (primaryFocus?.focusInDirection(.down) != true) {
+                      _clearButton.requestFocus();
+                    }
+                  });
+                }
+              : null,
           decoration: const InputDecoration(
             isDense: true,
             hintText: '搜索',
             visualDensity: .standard,
             border: InputBorder.none,
           ),
-        ),
+        ).withTvEditing(clearButton: _clearButton),
       ),
       body: ViewInsetsSafeArea(
         child: CustomScrollView(
+          controller: isTelevision ? _results : null,
           slivers: [
             ViewSliverSafeArea(
               sliver: Obx(
                 () => _list.isEmpty
-                    ? const HttpError()
+                    ? ExcludeFocus(
+                        excluding: isTelevision,
+                        child: const HttpError(),
+                      )
                     : SliverMasonryGrid(
                         gridDelegate: gridDelegate,
                         delegate: SliverChildBuilderDelegate(

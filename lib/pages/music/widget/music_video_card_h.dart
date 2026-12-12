@@ -9,9 +9,11 @@ import 'package:PiliPlus/models/common/badge_type.dart';
 import 'package:PiliPlus/models/common/stat_type.dart';
 import 'package:PiliPlus/models_new/music/bgm_recommend_list.dart';
 import 'package:PiliPlus/models_new/video/video_detail/dimension.dart';
+import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:material_ui/material_ui.dart';
 
 class MusicVideoCardH extends StatelessWidget {
@@ -24,12 +26,13 @@ class MusicVideoCardH extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bvid = videoItem.bvid;
     void onLongPress() => imageSaveDialog(
       title: videoItem.title,
       cover: videoItem.cover,
-      bvid: videoItem.bvid,
+      bvid: bvid != null && bvid.isNotEmpty ? bvid : null,
     );
-    return Material(
+    final card = Material(
       type: MaterialType.transparency,
       child: InkWell(
         onTap: () async {
@@ -96,6 +99,11 @@ class MusicVideoCardH extends StatelessWidget {
         ),
       ),
     );
+    if (!isTelevision ||
+        (videoItem.cover?.isNotEmpty != true && bvid?.isNotEmpty != true)) {
+      return card;
+    }
+    return TvContextMenu(openMenu: onLongPress, child: card);
   }
 
   Widget content(BuildContext context) {

@@ -5,6 +5,8 @@ import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models_new/fav/fav_folder/list.dart';
 import 'package:PiliPlus/pages/fav/video/controller.dart';
 import 'package:PiliPlus/pages/fav/video/widgets/item.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -70,6 +72,7 @@ class _FavFolderSortPageState extends State<FavFolderSortPage>
   Widget get _buildBody {
     return ReorderableListView.builder(
       onReorderItem: onReorderItem,
+      buildDefaultDragHandles: !isTelevision,
       proxyDecorator: proxyDecorator,
       physics: const AlwaysScrollableScrollPhysics(),
       itemCount: sortList.length,
@@ -79,7 +82,7 @@ class _FavFolderSortPageState extends State<FavFolderSortPage>
       itemBuilder: (context, index) {
         final item = sortList[index];
         final key = item.id.toString();
-        return SizedBox(
+        final card = SizedBox(
           key: Key(key),
           height: 110,
           child: FavVideoItem(
@@ -89,6 +92,19 @@ class _FavFolderSortPageState extends State<FavFolderSortPage>
                 ? () => SmartDialog.showToast('默认收藏夹不支持排序')
                 : null,
           ),
+        );
+        if (!isTelevision) return card;
+        return Row(
+          key: card.key,
+          children: [
+            Expanded(child: card),
+            remoteReorderButtons(
+              index: index,
+              count: sortList.length,
+              onMove: onReorderItem,
+              firstMovable: 1,
+            ),
+          ],
         );
       },
     );

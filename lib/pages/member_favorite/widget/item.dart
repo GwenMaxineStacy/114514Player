@@ -3,6 +3,7 @@ import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/image/image_save.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/models_new/space/space_fav/list.dart';
+import 'package:PiliPlus/pages/member/widget/member_menu.dart';
 import 'package:PiliPlus/pages/subscription_detail/view.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
@@ -117,7 +118,7 @@ class MemberFavItem extends StatelessWidget {
             ],
           ),
         ),
-      ),
+      ).withMemberMenu(),
     );
   }
 }

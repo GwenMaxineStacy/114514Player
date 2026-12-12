@@ -4,7 +4,9 @@ import 'dart:math' show max;
 
 import 'package:PiliPlus/models/common/publish_panel_type.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:chat_bottom_container/chat_bottom_container.dart';
+import 'package:flutter/services.dart' show HardwareKeyboard, KeyDownEvent;
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -28,7 +30,8 @@ abstract class CommonPublishPage<T> extends StatefulWidget {
 abstract class CommonPublishPageState<T extends CommonPublishPage>
     extends State<T>
     with WidgetsBindingObserver {
-  late bool _paused = false;
+  bool _restoreFocus = false;
+  Timer? _focusTimer;
   late final FocusNode focusNode;
   late final ChatBottomPanelContainerController<PanelType> controller;
   TextEditingController get editController;
@@ -81,6 +84,7 @@ abstract class CommonPublishPageState<T extends CommonPublishPage>
 
   @override
   void dispose() {
+    _focusTimer?.cancel();
     if (!hasPub) {
       onSave();
     }
@@ -93,37 +97,66 @@ abstract class CommonPublishPageState<T extends CommonPublishPage>
   }
 
   void _safeRequestFocus() {
-    if (mounted) {
-      focusNode.requestFocus();
+    if (!mounted) return;
+    if (isTelevision &&
+        (focusNode.enclosingScope?.hasPrimaryFocus != true ||
+            ModalRoute.isCurrentOf(context) == false ||
+            controller.currentPanelType == .other)) {
+      return;
     }
+    focusNode.requestFocus();
+  }
+
+  void enableTvEditorTraversal({required bool multiline}) {
+    if (!isTelevision) return;
+    focusNode.onKeyEvent = (node, event) {
+      final value = editController.value;
+      final selection = value.selection;
+      if (event is! KeyDownEvent ||
+          HardwareKeyboard.instance.logicalKeysPressed.length != 1 ||
+          !value.composing.isCollapsed ||
+          !selection.isCollapsed) {
+        return .ignored;
+      }
+      final offset = selection.extentOffset;
+      final direction = switch (event.logicalKey) {
+        .arrowDown when multiline && offset == value.text.length =>
+          TraversalDirection.down,
+        .arrowLeft when !multiline && offset == 0 => TraversalDirection.left,
+        .arrowRight when !multiline && offset == value.text.length =>
+          TraversalDirection.right,
+        _ => null,
+      };
+      return direction != null && node.focusInDirection(direction)
+          ? .handled
+          : .ignored;
+    };
   }
 
   void _requestFocus({Duration duration = const Duration(microseconds: 200)}) {
-    Timer(duration, _safeRequestFocus);
+    _focusTimer?.cancel();
+    _focusTimer = Timer(duration, _safeRequestFocus);
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == .resumed) {
-      if (_paused) {
-        _paused = false;
-        final panelType = this.panelType.value;
-        if (panelType == .keyboard || panelType == .none) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (focusNode.hasFocus) {
-              focusNode.unfocus();
-              _requestFocus();
-            } else {
-              _requestFocus();
-            }
-          });
-        }
-      }
-    } else if (state == .paused) {
-      _paused = true;
+    if (state == .paused) {
+      _focusTimer?.cancel();
+      _restoreFocus = !isTelevision || focusNode.hasFocus;
       if (focusNode.hasFocus) {
         focusNode.unfocus();
       }
+    } else if (state == .resumed && _restoreFocus) {
+      _restoreFocus = false;
+      if (isTelevision) {
+        _requestFocus();
+        return;
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || controller.currentPanelType == .other) return;
+        if (focusNode.hasFocus) focusNode.unfocus();
+        _requestFocus();
+      });
     }
   }
 

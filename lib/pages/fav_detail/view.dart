@@ -15,10 +15,12 @@ import 'package:PiliPlus/pages/common/page_order/page_order_btn_mixin.dart';
 import 'package:PiliPlus/pages/dynamics_repost/view.dart';
 import 'package:PiliPlus/pages/fav_detail/controller.dart';
 import 'package:PiliPlus/pages/fav_detail/widget/fav_video_card.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/request_utils.dart';
 import 'package:PiliPlus/utils/share_utils.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
@@ -74,7 +76,7 @@ class _FavDetailPageState extends State<FavDetailPage>
               child: Obx(
                 () => controller.folderInfo.value.mediaCount > 0
                     ? AnimatedSlide(
-                        offset: controller.isPlayAll.value
+                        offset: isTelevision || controller.isPlayAll.value
                             ? Offset.zero
                             : const Offset(0.75, 0),
                         duration: const Duration(milliseconds: 120),
@@ -87,7 +89,7 @@ class _FavDetailPageState extends State<FavDetailPage>
                               ),
                           child: FloatingActionButton.extended(
                             onPressed: () {
-                              if (controller.isPlayAll.value) {
+                              if (isTelevision || controller.isPlayAll.value) {
                                 controller.toViewPlayAll();
                               } else {
                                 controller.setIsPlayAll(true);
@@ -442,7 +444,7 @@ class _FavDetailPageState extends State<FavDetailPage>
                                 color: theme.colorScheme.primary,
                               ),
                             ),
-                          ),
+                          ).withRemoteFocus(),
                           const SizedBox(height: 4),
                           if (folderInfo.intro?.isNotEmpty == true) ...[
                             Text(

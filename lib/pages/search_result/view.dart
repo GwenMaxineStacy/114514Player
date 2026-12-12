@@ -10,6 +10,7 @@ import 'package:PiliPlus/pages/search_panel/pgc/view.dart';
 import 'package:PiliPlus/pages/search_panel/user/view.dart';
 import 'package:PiliPlus/pages/search_panel/video/view.dart';
 import 'package:PiliPlus/pages/search_result/controller.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -64,6 +65,35 @@ class _SearchResultPageState extends State<SearchResultPage>
     super.dispose();
   }
 
+  void _editQuery() {
+    if (_isFromSearch) {
+      Get.back(result: true);
+    } else {
+      Get.offNamed(
+        '/search',
+        parameters: {'text': _searchResultController.keyword},
+      );
+    }
+  }
+
+  Widget _queryTitle(ThemeData theme) {
+    final title = SizedBox(
+      width: double.infinity,
+      child: Text(
+        _searchResultController.keyword,
+        style: theme.textTheme.titleMedium,
+        maxLines: 1,
+      ),
+    );
+    return isTelevision
+        ? InkWell(autofocus: true, onTap: _editQuery, child: title)
+        : GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _editQuery,
+            child: title,
+          );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -75,34 +105,16 @@ class _SearchResultPageState extends State<SearchResultPage>
             width: 1,
           ),
         ),
-        title: GestureDetector(
-          onTap: () {
-            if (_isFromSearch) {
-              Get.back(result: true);
-            } else {
-              Get.offNamed(
-                '/search',
-                parameters: {'text': _searchResultController.keyword},
-              );
-            }
-          },
-          behavior: HitTestBehavior.opaque,
-          child: SizedBox(
-            width: double.infinity,
-            child: Text(
-              _searchResultController.keyword,
-              style: theme.textTheme.titleMedium,
-              maxLines: 1,
-            ),
-          ),
-        ),
+        title: _queryTitle(theme),
       ),
       body: ViewSafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             TabBar(
-              overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+              overlayColor: isTelevision
+                  ? null
+                  : const WidgetStatePropertyAll(Colors.transparent),
               splashFactory: NoSplash.splashFactory,
               padding: const EdgeInsets.only(top: 4, left: 8, right: 8),
               controller: _tabController,

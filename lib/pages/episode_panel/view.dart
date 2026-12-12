@@ -23,6 +23,7 @@ import 'package:PiliPlus/models_new/video/video_detail/page.dart';
 import 'package:PiliPlus/models_new/video/video_detail/section.dart';
 import 'package:PiliPlus/pages/common/common_intro_controller.dart';
 import 'package:PiliPlus/pages/common/slide/common_slide_page.dart';
+import 'package:PiliPlus/pages/episode_panel/tv_panel_focus.dart';
 import 'package:PiliPlus/pages/video/introduction/pgc/controller.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/controller.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/widgets/page.dart';
@@ -33,6 +34,7 @@ import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/scroll_offset_helper.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:collection/collection.dart';
 import 'package:easy_debounce/easy_debounce.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
@@ -381,7 +383,10 @@ class _EpisodePanelState extends State<EpisodePanel>
       ],
     );
     if (!_isSidePanel) {
-      return ColoredBox(color: colorScheme.surface, child: child);
+      return ColoredBox(
+        color: colorScheme.surface,
+        child: child,
+      ).withPanelFocus(context);
     }
     return child;
   }
@@ -701,7 +706,7 @@ class _EpisodePanelState extends State<EpisodePanel>
           ),
         ),
       ),
-    );
+    ).withPanelMenu(onLongPress);
   }
 
   Future<void> _onFavSeason(bool isFav) async {
@@ -801,11 +806,16 @@ class _EpisodePanelState extends State<EpisodePanel>
         const Spacer(),
         _buildUiReverseBtn,
         if (!_isSidePanel)
-          iconButton(
-            iconSize: 22,
-            tooltip: '关闭',
-            icon: const Icon(Icons.close),
-            onPressed: Get.back,
+          SizedBox.square(
+            dimension: 36,
+            child: IconButton(
+              autofocus: isTelevision,
+              iconSize: 22,
+              padding: EdgeInsets.zero,
+              tooltip: '关闭',
+              icon: const Icon(Icons.close),
+              onPressed: Get.back,
+            ),
           ),
       ],
     ),

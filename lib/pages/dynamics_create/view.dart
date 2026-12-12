@@ -19,6 +19,7 @@ import 'package:PiliPlus/models/dynamics/vote_model.dart';
 import 'package:PiliPlus/models_new/dynamic/dyn_reserve_info/data.dart';
 import 'package:PiliPlus/models_new/dynamic/dyn_topic_top/topic_item.dart';
 import 'package:PiliPlus/pages/common/publish/common_rich_text_pub_page.dart';
+import 'package:PiliPlus/pages/dynamics_create/tv_form_focus.dart';
 import 'package:PiliPlus/pages/dynamics_create_reserve/view.dart';
 import 'package:PiliPlus/pages/dynamics_create_vote/view.dart';
 import 'package:PiliPlus/pages/dynamics_mention/controller.dart';
@@ -26,12 +27,15 @@ import 'package:PiliPlus/pages/dynamics_select_topic/controller.dart';
 import 'package:PiliPlus/pages/dynamics_select_topic/view.dart';
 import 'package:PiliPlus/pages/emote/controller.dart';
 import 'package:PiliPlus/pages/emote/view.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/request_utils.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
+import 'package:flutter/services.dart'
+    show KeyUpEvent, LengthLimitingTextInputFormatter;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart' hide showTimePicker;
@@ -223,6 +227,9 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: TextField(
                   controller: _titleEditCtr,
+                  onEditingComplete: isTelevision
+                      ? focusNode.requestFocus
+                      : null,
                   style: const TextStyle(fontWeight: FontWeight.bold),
                   decoration: InputDecoration(
                     hintText: '标题，选填20字',
@@ -239,7 +246,7 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
                     ),
                   ),
                   inputFormatters: [LengthLimitingTextInputFormatter(20)],
-                ),
+                ).withTvFieldTraversal(),
               ),
               const SizedBox(height: 5),
               Padding(
@@ -378,14 +385,15 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
         ? theme.colorScheme.error
         : theme.colorScheme.secondary;
     return PopupMenuButton<bool>(
-      requestFocus: false,
+      requestFocus: isTelevision,
       initialValue: _isPrivate.value,
       onSelected: _isPrivate.call,
       itemBuilder: (context) => List.generate(
         2,
-        (index) => PopupMenuItem<bool>(
-          enabled: _publishTime.value != null && index == 1 ? false : true,
-          value: index == 0 ? false : true,
+        (index) => formMenuItem<bool>(
+          enabled: index == 0 || _publishTime.value == null,
+          value: index == 1,
+          selected: _isPrivate.value,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -434,13 +442,14 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
         ? theme.colorScheme.error
         : theme.colorScheme.secondary;
     return PopupMenuButton<ReplyOptionType>(
-      requestFocus: false,
+      requestFocus: isTelevision,
       initialValue: _replyOption.value,
       onSelected: (item) => _replyOption.value = item,
       itemBuilder: (context) => ReplyOptionType.values
           .map(
-            (item) => PopupMenuItem<ReplyOptionType>(
+            (item) => formMenuItem<ReplyOptionType>(
               value: item,
+              selected: _replyOption.value,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -617,7 +626,7 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
             ),
           ],
         ),
-      );
+      ).withRemoteFocus();
     }
 
     final color = theme.colorScheme.onSurfaceVariant;
@@ -696,14 +705,47 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
     selected: false,
   );
 
-  Widget _buildEditWidget() => RichTextField(
+  Widget _buildEditWidget() {
+    final field = _buildBodyField();
+    if (!isTelevision) return field;
+    return Focus(
+      canRequestFocus: false,
+      onKeyEvent: (_, event) {
+        final button = event.logicalKey;
+        if (event is KeyUpEvent || button != .arrowUp && button != .arrowDown) {
+          return .ignored;
+        }
+        final value = editController.value;
+        if (!value.composing.isCollapsed || !value.selection.isValid) {
+          return .ignored;
+        }
+        final editable = key.currentState?.editableTextKey.currentState;
+        final line = editable?.renderEditable.getLineAtOffset(
+          value.selection.extent,
+        );
+        if (button == .arrowUp && line?.start == 0) {
+          return focusNode.focusInDirection(.up) ? .handled : .ignored;
+        }
+        if (button == .arrowDown && line?.end == value.text.length) {
+          return focusNode.focusInDirection(.down) ? .handled : .ignored;
+        }
+        return .ignored;
+      },
+      child: field,
+    );
+  }
+
+  Widget _buildBodyField() => RichTextField(
     key: key,
     controller: editController,
     minLines: 4,
     maxLines: null,
     focusNode: focusNode,
     onChanged: onChanged,
-    onSubmitted: onSubmitted,
+    onEditingComplete: isTelevision
+        ? () => focusNode.focusInDirection(.down)
+        : null,
+    onSubmitted: isTelevision ? null : onSubmitted,
     decoration: InputDecoration(
       hintText: '说点什么吧',
       visualDensity: .standard,
@@ -841,7 +883,7 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
                   ],
                 ),
               ),
-            ),
+            ).withRemoteFocus(),
             Positioned(
               right: 18,
               top: 2,

@@ -12,6 +12,7 @@ import 'package:PiliPlus/models_new/dynamic/dyn_mention/item.dart';
 import 'package:PiliPlus/pages/dynamics_mention/controller.dart';
 import 'package:PiliPlus/pages/dynamics_mention/widgets/item.dart';
 import 'package:PiliPlus/pages/search/controller.dart' show DebounceStreamState;
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
 import 'package:get/get.dart';
@@ -158,7 +159,7 @@ class _DynMentionPanelState
                                     (_) => widget.scrollController?.jumpToTop(),
                                   ),
                             ),
-                        ),
+                        ).withRemoteFocus(),
                       )
                     : const SizedBox.shrink(),
               ),

@@ -20,6 +20,8 @@ import 'dart:math' as math;
 import 'package:PiliPlus/common/widgets/gesture/horizontal_drag_gesture_recognizer.dart'
     show touchSlopH;
 import 'package:PiliPlus/common/widgets/gesture/image_horizontal_drag_gesture_recognizer.dart';
+import 'package:PiliPlus/common/widgets/image_viewer/tv_viewport_controls.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:flutter/foundation.dart' show clampDouble;
 import 'package:flutter/gestures.dart'
@@ -458,7 +460,7 @@ class _ViewerState extends State<Viewer> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    return Listener(
+    final content = Listener(
       behavior: .opaque,
       onPointerDown: _onPointerDown,
       onPointerPanZoomStart: _onPointerPanZoomStart,
@@ -470,6 +472,33 @@ class _ViewerState extends State<Viewer> with SingleTickerProviderStateMixin {
         ),
       ),
     );
+    if (!isTelevision || widget.childSize.isEmpty) return content;
+    return TvViewportControls(
+      top: 8,
+      child: content,
+      onZoom: (factor) => _adjustViewport(() {
+        final center = widget.containerSize.center(Offset.zero);
+        final anchor = _toScene(center);
+        _scale = clampDouble(_scale * factor, widget.minScale, widget.maxScale);
+        _position = _clampPosition(center - anchor * _scale, _scale);
+      }),
+      onPan: (direction) => _adjustViewport(() {
+        final size = widget.containerSize;
+        _position = _clampPosition(
+          _position -
+              Offset(direction.dx * size.width, direction.dy * size.height) / 5,
+          _scale,
+        );
+      }),
+      onReset: () => _adjustViewport(_initSize),
+    );
+  }
+
+  void _adjustViewport(VoidCallback change) {
+    if (!mounted) return;
+    _stopFling();
+    _animationController.stop();
+    setState(change);
   }
 
   void _onPointerDown(PointerDownEvent event) {

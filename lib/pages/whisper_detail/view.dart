@@ -16,6 +16,7 @@ import 'package:PiliPlus/http/msg.dart';
 import 'package:PiliPlus/models/common/image_type.dart';
 import 'package:PiliPlus/pages/common/publish/common_rich_text_pub_page.dart';
 import 'package:PiliPlus/pages/emote/view.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/pages/whisper_detail/controller.dart';
 import 'package:PiliPlus/pages/whisper_detail/widget/chat_item.dart';
 import 'package:PiliPlus/pages/whisper_link_setting/view.dart';
@@ -103,7 +104,7 @@ class _WhisperDetailPageState
               ],
             ],
           ),
-        ),
+        ).withRemoteFocus(),
         actions: [
           IconButton(
             tooltip: '设置',

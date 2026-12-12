@@ -1,6 +1,12 @@
+import 'dart:async' show Timer;
+
 import 'package:PiliPlus/common/widgets/custom_arc.dart';
+import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
+import 'package:PiliPlus/common/widgets/tv_focus.dart';
+import 'package:PiliPlus/pages/episode_panel/tv_panel_focus.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:material_ui/material_ui.dart';
 
 class ActionItem extends StatelessWidget {
@@ -84,6 +90,23 @@ class ActionItem extends StatelessWidget {
             : child,
       ),
     );
+    if (isTelevision) {
+      if (_isThumbsUp) {
+        child = _TvLikeButton(
+          start: onStartTriple!,
+          finish: onCancelTriple!,
+          animation: animation,
+          child: child,
+        );
+      } else {
+        if (onTap != null) {
+          child = withTvActivation(ExcludeFocus(child: child), onTap);
+        }
+        if (onLongPress case final openMenu?) {
+          child = child.withPanelMenu(openMenu);
+        }
+      }
+    }
     return expand ? Expanded(child: child) : child;
   }
 
@@ -108,5 +131,81 @@ class ActionItem extends StatelessWidget {
       );
     }
     return child;
+  }
+}
+
+class _TvLikeButton extends StatefulWidget {
+  const _TvLikeButton({
+    required this.start,
+    required this.finish,
+    required this.animation,
+    required this.child,
+  });
+
+  final VoidCallback start;
+  final void Function([bool]) finish;
+  final Animation<double>? animation;
+  final Widget child;
+
+  @override
+  State<_TvLikeButton> createState() => _TvLikeButtonState();
+}
+
+class _TvLikeButtonState extends State<_TvLikeButton> {
+  Timer? _release;
+
+  void _like() {
+    if (_release != null) return;
+    widget.start();
+    widget.finish(true);
+  }
+
+  Future<void> _confirmTriple() async {
+    if (_release != null) return;
+    final confirmed = await showConfirmDialog(
+      context: context,
+      title: const Text('一键三连'),
+      content: const Text('确认点赞、投币并收藏？'),
+    );
+    if (!mounted || !confirmed) return;
+    widget.animation?.addStatusListener(_onStatus);
+    _release = Timer(const Duration(seconds: 2), _finish);
+    widget.start();
+  }
+
+  void _onStatus(AnimationStatus status) {
+    if (status == .forward) _release?.cancel();
+    if (status == .dismissed) _finish();
+  }
+
+  @override
+  void didUpdateWidget(_TvLikeButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.animation != widget.animation && _release != null) {
+      _finish(oldWidget);
+    }
+  }
+
+  void _finish([_TvLikeButton? previous]) {
+    if (_release == null) return;
+    _release!.cancel();
+    _release = null;
+    final button = previous ?? widget;
+    button.animation?.removeStatusListener(_onStatus);
+    button.finish();
+  }
+
+  @override
+  void dispose() {
+    _finish();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return withTvActivation(
+      ExcludeFocus(child: widget.child),
+      _like,
+    ).withPanelMenu(_confirmTriple);
   }
 }

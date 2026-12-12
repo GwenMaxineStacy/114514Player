@@ -21,6 +21,7 @@ import 'package:PiliPlus/pages/member_home/widgets/video_card_v_member_home.dart
 import 'package:PiliPlus/pages/member_like_arc/view.dart';
 import 'package:PiliPlus/pages/member_opus/widgets/opus_grid.dart';
 import 'package:PiliPlus/pages/member_pgc/widgets/pgc_card_v_member_pgc.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:flutter/rendering.dart'
@@ -171,7 +172,7 @@ class _MemberHomeState extends State<MemberHome>
                   style: TextStyle(color: colorScheme.onSurfaceVariant),
                 ),
               ),
-            ),
+            ).withRemoteFocus(),
           ),
         ),
       );

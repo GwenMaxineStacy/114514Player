@@ -12,6 +12,7 @@ import 'package:PiliPlus/utils/extension/string_ext.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:stream_transform/stream_transform.dart';
@@ -185,14 +186,14 @@ class SSearchController extends GetxController
       }
     }
 
-    searchFocusNode.unfocus();
+    if (!isTelevision) searchFocusNode.unfocus();
     Get.toNamed(
       '/searchResult',
       parameters: {'tag': tag, 'keyword': text},
       arguments: {'initIndex': initIndex, 'fromSearch': true},
     )?.then((val) {
-      searchFocusNode.requestFocus();
-      if (val is bool && val) {
+      if (!isTelevision || val == true) searchFocusNode.requestFocus();
+      if (searchSuggestion && val == true) {
         onValueChanged(text);
       }
     });

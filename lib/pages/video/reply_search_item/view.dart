@@ -2,9 +2,12 @@ import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/models/common/reply/reply_search_type.dart';
+import 'package:PiliPlus/pages/episode_panel/tv_panel_focus.dart';
 import 'package:PiliPlus/pages/video/reply_search_item/child/view.dart';
 import 'package:PiliPlus/pages/video/reply_search_item/controller.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:PiliPlus/utils/utils.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -36,6 +39,24 @@ class _ReplySearchPageState extends State<ReplySearchPage> {
 
   @override
   Widget build(BuildContext context) {
+    final field = TextField(
+      autofocus: true,
+      focusNode: _controller.focusNode,
+      controller: _controller.editingController,
+      textInputAction: TextInputAction.search,
+      textAlignVertical: TextAlignVertical.center,
+      decoration: InputDecoration(
+        hintText: '搜索',
+        visualDensity: .standard,
+        border: InputBorder.none,
+        suffixIcon: IconButton(
+          tooltip: '清空',
+          icon: const Icon(Icons.clear, size: 22),
+          onPressed: _controller.onClear,
+        ),
+      ),
+      onSubmitted: (value) => _controller.submit(),
+    );
     return SimpleScaffold(
       appBar: AppBar(
         actions: [
@@ -46,24 +67,15 @@ class _ReplySearchPageState extends State<ReplySearchPage> {
           ),
           const SizedBox(width: 10),
         ],
-        title: TextField(
-          autofocus: true,
-          focusNode: _controller.focusNode,
-          controller: _controller.editingController,
-          textInputAction: TextInputAction.search,
-          textAlignVertical: TextAlignVertical.center,
-          decoration: InputDecoration(
-            hintText: '搜索',
-            visualDensity: .standard,
-            border: InputBorder.none,
-            suffixIcon: IconButton(
-              tooltip: '清空',
-              icon: const Icon(Icons.clear, size: 22),
-              onPressed: _controller.onClear,
-            ),
-          ),
-          onSubmitted: (value) => _controller.submit(),
-        ),
+        title: isTelevision
+            ? Shortcuts(
+                shortcuts: const {
+                  SingleActivator(LogicalKeyboardKey.arrowDown):
+                      DirectionalFocusIntent(.down, ignoreTextFields: false),
+                },
+                child: field,
+              )
+            : field,
       ),
       body: ViewSafeArea(
         child: Column(
@@ -83,7 +95,12 @@ class _ReplySearchPageState extends State<ReplySearchPage> {
                   }
                 }
               },
-            ),
+            ).withPanelMenu(() {
+              final active = _controller.tabController.index == 0
+                  ? _controller.videoCtr
+                  : _controller.articleCtr;
+              if (!active.isLoading) active.onRefresh();
+            }),
             Expanded(
               child: tabBarView(
                 controller: _controller.tabController,

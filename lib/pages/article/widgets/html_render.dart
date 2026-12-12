@@ -1,6 +1,7 @@
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/widgets/image_viewer/hero.dart';
 import 'package:PiliPlus/models/common/image_preview_type.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
@@ -70,7 +71,7 @@ Widget htmlRender({
                 placeholder: (context, url) => Image.asset(Assets.loading),
               ),
             ),
-          );
+          ).withRemoteFocus();
         } catch (err) {
           if (kDebugMode) debugPrint('错误的HTML: $element');
           return const SizedBox.shrink();

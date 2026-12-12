@@ -1,7 +1,10 @@
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/time_picker.dart';
+import 'package:PiliPlus/pages/dynamics_create/tv_form_focus.dart';
 import 'package:PiliPlus/pages/dynamics_create_reserve/controller.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter/services.dart'
     show TextInputFormatter, LengthLimitingTextInputFormatter;
@@ -65,19 +68,21 @@ class _CreateReservePageState extends State<CreateReservePage> {
                 child: Text('类型', style: _leadingStyle),
               ),
               Obx(
-                () => PopupMenuButton(
-                  requestFocus: false,
+                () => PopupMenuButton<int>(
+                  requestFocus: isTelevision,
                   initialValue: _controller.subType.value,
                   onSelected: _controller.subType.call,
                   itemBuilder: (context) {
-                    return const [
-                      PopupMenuItem(
+                    return [
+                      formMenuItem(
                         value: 0,
-                        child: Text('公开直播'),
+                        selected: _controller.subType.value,
+                        child: const Text('公开直播'),
                       ),
-                      PopupMenuItem(
+                      formMenuItem(
                         value: 1,
-                        child: Text('大航海直播'),
+                        selected: _controller.subType.value,
+                        child: const Text('大航海直播'),
                       ),
                     ];
                   },
@@ -141,7 +146,7 @@ class _CreateReservePageState extends State<CreateReservePage> {
                       ),
                     ),
                   ),
-                ),
+                ).withRemoteFocus(),
               ),
             ],
           ),
@@ -198,6 +203,9 @@ class _CreateReservePageState extends State<CreateReservePage> {
             key: key,
             initialValue: initialValue,
             onChanged: onChanged,
+            onEditingComplete: isTelevision
+                ? () => primaryFocus?.focusInDirection(.up)
+                : null,
             decoration: InputDecoration(
               isDense: true,
               border: InputBorder.none,
@@ -209,7 +217,7 @@ class _CreateReservePageState extends State<CreateReservePage> {
               ),
             ),
             inputFormatters: inputFormatters,
-          ),
+          ).withTvFieldTraversal(),
         ),
       ],
     );

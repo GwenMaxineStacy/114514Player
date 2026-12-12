@@ -9,6 +9,7 @@ import 'package:PiliPlus/models_new/fav/fav_pgc/list.dart';
 import 'package:PiliPlus/pages/fav/pgc/controller.dart';
 import 'package:PiliPlus/pages/fav/pgc/pgc_layout.dart';
 import 'package:PiliPlus/pages/fav/pgc/widget/item.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -114,7 +115,7 @@ class _FavPgcChildPageState extends State<FavPgcChildPage>
                     ),
                     child: Text('全选'),
                   ),
-                ),
+                ).withRemoteFocus(),
                 const Spacer(),
                 ...const [
                       (followStatus: 1, title: '想看'),
@@ -148,7 +149,7 @@ class _FavPgcChildPageState extends State<FavPgcChildPage>
                               ),
                             ),
                           ),
-                        ),
+                        ).withRemoteFocus(),
                       ),
                     ),
                 const SizedBox(width: 20),

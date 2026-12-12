@@ -19,7 +19,10 @@
 library;
 
 import 'dart:math' as math;
+import 'dart:ui' show PointerDeviceKind;
 
+import 'package:PiliPlus/common/widgets/tv_focus.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart' hide ListTile;
 
@@ -995,10 +998,28 @@ class ListTile extends StatelessWidget {
       );
     }
 
+    // A remote has no pointer position. Anchor tap-up menus to this tile.
+    final activateTapUp = isTelevision && onTap == null && onTapUp != null;
+    VoidCallback? activate = onTap;
+    if (activateTapUp) {
+      activate = () {
+        final box = context.findRenderObject() as RenderBox;
+        final center = box.size.center(Offset.zero);
+        onTapUp!(
+          TapUpDetails(
+            kind: PointerDeviceKind.unknown,
+            globalPosition: box.localToGlobal(center),
+            localPosition: center,
+          ),
+        );
+      };
+    } else if (isTelevision) {
+      activate ??= onLongPress;
+    }
     return InkWell(
       customBorder: shape ?? tileTheme.shape,
-      onTap: enabled ? onTap : null,
-      onTapUp: enabled ? onTapUp : null,
+      onTap: enabled ? activate : null,
+      onTapUp: enabled && !activateTapUp ? onTapUp : null,
       onLongPress: enabled ? onLongPress : null,
       onSecondaryTap: enabled ? onSecondaryTap : null,
       onSecondaryTapUp: enabled ? onSecondaryTapUp : null,
@@ -1006,7 +1027,7 @@ class ListTile extends StatelessWidget {
       mouseCursor: effectiveMouseCursor,
       canRequestFocus: enabled,
       focusNode: focusNode,
-      focusColor: focusColor,
+      focusColor: focusColor ?? tvFocusColor(context),
       hoverColor: hoverColor,
       splashColor: splashColor,
       autofocus: autofocus,

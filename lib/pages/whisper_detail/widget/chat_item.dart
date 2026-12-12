@@ -15,6 +15,7 @@ import 'package:PiliPlus/grpc/bilibili/im/type.pb.dart' show Msg, MsgType;
 import 'package:PiliPlus/http/search.dart';
 import 'package:PiliPlus/models/common/image_preview_type.dart';
 import 'package:PiliPlus/pages/article/view.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
@@ -156,7 +157,7 @@ class ChatItem extends StatelessWidget {
           onLongPress: onLongPress,
           onSecondaryTapUp: onSecondaryTapUp,
           child: child,
-        ),
+        ).withRemoteFocus(),
       ],
     );
   }
@@ -239,7 +240,7 @@ class ChatItem extends StatelessWidget {
             ),
           ],
         ),
-      );
+      ).withRemoteFocus();
     } else {
       return def(textColor);
     }
@@ -296,7 +297,7 @@ class ChatItem extends StatelessWidget {
           ],
         ],
       ),
-    );
+    ).withRemoteFocus();
   }
 
   Widget msgType_16(ThemeData theme, content, Color textColor) {
@@ -398,7 +399,7 @@ class ChatItem extends StatelessWidget {
                     ),
                   ],
                 ),
-              ),
+              ).withRemoteFocus(),
           ],
         ),
       ),
@@ -496,7 +497,7 @@ class ChatItem extends StatelessWidget {
                     ),
                 ],
               ),
-            );
+            ).withRemoteFocus();
           },
         ),
       ),
@@ -618,7 +619,7 @@ class ChatItem extends StatelessWidget {
           ],
         ],
       ),
-    );
+    ).withRemoteFocus();
   }
 
   Widget msgTypePic_2(Map content) {
@@ -641,7 +642,7 @@ class ChatItem extends StatelessWidget {
     return GestureDetector(
       onTap: () => PageUtils.imageView(imgList: [SourceModel(url: url)]),
       child: child,
-    );
+    ).withRemoteFocus();
   }
 
   Widget msgTypeTipMessage_18(ThemeData theme, content) {
@@ -741,7 +742,7 @@ class ChatItem extends StatelessWidget {
             child: Text(
               text != null && text.isNotEmpty ? text : '查看详情',
             ),
-          ),
+          ).withRemoteFocus(),
         ];
       }
       return null;
@@ -814,7 +815,7 @@ class ChatItem extends StatelessWidget {
           child = GestureDetector(
             onTap: () => PiliScheme.routePushFromUrl(url),
             child: child,
-          );
+          ).withRemoteFocus();
         }
         return Align(
           alignment: Alignment.topCenter,

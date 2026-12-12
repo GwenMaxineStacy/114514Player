@@ -11,6 +11,7 @@ import 'package:PiliPlus/pages/follow/child/child_controller.dart';
 import 'package:PiliPlus/pages/follow/child/child_view.dart';
 import 'package:PiliPlus/pages/follow/controller.dart';
 import 'package:PiliPlus/pages/follow_tag_sort/view.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/parse_int.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
@@ -189,7 +190,7 @@ class _FollowPageState extends State<FollowPage>
                           ],
                         ),
                       ),
-                    );
+                    ).withRemoteFocus();
                   }
                   return Tab(
                     text: '${item.name}${count != null ? '($count)' : ''}',

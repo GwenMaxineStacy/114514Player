@@ -11,6 +11,7 @@ import 'package:PiliPlus/utils/extension/widget_ext.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
@@ -64,43 +65,54 @@ class _LoginPageState extends State<LoginPage> {
           ),
         ),
         const SizedBox(height: 5),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            TextButton.icon(
-              onPressed: _loginPageCtr.refreshQRCode,
-              icon: const Icon(Icons.refresh),
-              label: const Text('刷新二维码'),
-            ),
-            TextButton.icon(
-              onPressed: () async {
-                SmartDialog.showLoading(msg: '正在生成截图');
-                final boundary =
-                    globalKey.currentContext!.findRenderObject()
-                        as RenderRepaintBoundary;
-                final image = await boundary.toImage(pixelRatio: 3);
-                final byteData = await image.toByteData(format: .png);
-                final pngBytes = byteData!.buffer.asUint8List();
-                image.dispose();
-                SmartDialog.dismiss();
-                final picName =
-                    "${Constants.appName}_loginQRCode_${_loginPageCtr.codeInfo.value.data.authCode.hashCode.toUnsigned(32).toRadixString(16)}";
-                ImageUtils.saveByteImg(bytes: pngBytes, fileName: picName);
-              },
-              icon: const Icon(Icons.save),
-              label: const Text('保存至相册'),
-            ),
-            if (kDebugMode || PlatformUtils.isMobile)
+        Obx(() {
+          final qr = _loginPageCtr.codeInfo.value.dataOrNull;
+          return Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
               TextButton.icon(
-                onPressed: () => PageUtils.launchURL(
-                  'bilibili://browser?url=${Uri.encodeComponent(_loginPageCtr.codeInfo.value.data.url)}',
-                  mode: LaunchMode.externalNonBrowserApplication,
-                ),
-                icon: const Icon(Icons.open_in_browser_outlined),
-                label: const Text('其他应用打开'),
+                autofocus: isTelevision,
+                onPressed: _loginPageCtr.refreshQRCode,
+                icon: const Icon(Icons.refresh),
+                label: const Text('刷新二维码'),
               ),
-          ],
-        ),
+              TextButton.icon(
+                onPressed: qr == null
+                    ? null
+                    : () async {
+                        SmartDialog.showLoading(msg: '正在生成截图');
+                        final boundary =
+                            globalKey.currentContext!.findRenderObject()
+                                as RenderRepaintBoundary;
+                        final image = await boundary.toImage(pixelRatio: 3);
+                        final byteData = await image.toByteData(format: .png);
+                        final pngBytes = byteData!.buffer.asUint8List();
+                        image.dispose();
+                        SmartDialog.dismiss();
+                        final picName =
+                            "${Constants.appName}_loginQRCode_${qr.authCode.hashCode.toUnsigned(32).toRadixString(16)}";
+                        ImageUtils.saveByteImg(
+                          bytes: pngBytes,
+                          fileName: picName,
+                        );
+                      },
+                icon: const Icon(Icons.save),
+                label: const Text('保存至相册'),
+              ),
+              if (kDebugMode || PlatformUtils.isMobile)
+                TextButton.icon(
+                  onPressed: qr == null
+                      ? null
+                      : () => PageUtils.launchURL(
+                          'bilibili://browser?url=${Uri.encodeComponent(qr.url)}',
+                          mode: LaunchMode.externalNonBrowserApplication,
+                        ),
+                  icon: const Icon(Icons.open_in_browser_outlined),
+                  label: const Text('其他应用打开'),
+                ),
+            ],
+          );
+        }),
         RepaintBoundary(
           key: globalKey,
           child: Obx(
@@ -139,29 +151,28 @@ class _LoginPageState extends State<LoginPage> {
             style: TextStyle(color: theme.colorScheme.secondaryFixedDim),
           ),
         ),
-        Obx(
-          () {
-            final url = _loginPageCtr.codeInfo.value.dataOrNull?.url ?? '';
-            return GestureDetector(
-              onTap: () => Utils.copyText(
-                url,
-                toastText: '已复制到剪贴板，可粘贴至已登录的app私信处发送，然后点击已发送的链接打开',
+        Obx(() {
+          final url = _loginPageCtr.codeInfo.value.dataOrNull?.url ?? '';
+          void copyUrl() => Utils.copyText(
+            url,
+            toastText: '已复制到剪贴板，可粘贴至已登录的app私信处发送，然后点击已发送的链接打开',
+          );
+          final label = Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+            child: Text(
+              url,
+              style: theme.textTheme.labelSmall!.copyWith(
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
               ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 20,
-                ),
-                child: Text(
-                  url,
-                  style: theme.textTheme.labelSmall!.copyWith(
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
-                  ),
-                ),
-              ),
-            );
-          },
-        ),
+            ),
+          );
+          return isTelevision
+              ? TextButton(
+                  onPressed: url.isEmpty ? null : copyUrl,
+                  child: label,
+                )
+              : GestureDetector(onTap: copyUrl, child: label);
+        }),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Text(
@@ -196,7 +207,7 @@ class _LoginPageState extends State<LoginPage> {
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
           child: TextField(
             minLines: 1,
-            maxLines: 10,
+            maxLines: isTelevision ? 1 : 10,
             controller: _loginPageCtr.cookieTextController,
             inputFormatters: [FilteringTextInputFormatter.deny(RegExp(r"\s"))],
             decoration: InputDecoration(
@@ -588,7 +599,8 @@ class _LoginPageState extends State<LoginPage> {
           Expanded(
             child: NotificationListener<ScrollStartNotification>(
               onNotification: (notification) {
-                if (notification.metrics.axis == Axis.horizontal) {
+                if (!isTelevision &&
+                    notification.metrics.axis == Axis.horizontal) {
                   FocusScope.of(context).unfocus();
                 }
                 return false;

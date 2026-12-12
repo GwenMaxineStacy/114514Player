@@ -23,6 +23,7 @@ import 'package:PiliPlus/common/widgets/sliver/sliver_reverse.dart';
 import 'package:PiliPlus/pages/article/widgets/sliver_to_box_adapter.dart';
 import 'package:PiliPlus/pages/common/dyn/common_dyn_page.dart';
 import 'package:PiliPlus/pages/dynamics_repost/view.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
@@ -678,7 +679,7 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
                     ],
                   ),
                 ),
-              );
+              ).withRemoteFocus();
             },
           ),
         ),
@@ -738,7 +739,7 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
             ],
           ),
         ),
-      ),
+      ).withRemoteFocus(),
     );
   }
 

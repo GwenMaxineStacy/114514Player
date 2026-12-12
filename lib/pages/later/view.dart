@@ -13,6 +13,7 @@ import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
 import 'package:PiliPlus/utils/request_utils.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
@@ -83,7 +84,7 @@ class _LaterPageState extends State<LaterPage>
               child: Obx(
                 () => currCtr().loadingState.value.isSuccess
                     ? AnimatedSlide(
-                        offset: _baseCtr.isPlayAll.value
+                        offset: isTelevision || _baseCtr.isPlayAll.value
                             ? Offset.zero
                             : const Offset(0.75, 0),
                         duration: const Duration(milliseconds: 120),
@@ -96,7 +97,7 @@ class _LaterPageState extends State<LaterPage>
                               ),
                           child: FloatingActionButton.extended(
                             onPressed: () {
-                              if (_baseCtr.isPlayAll.value) {
+                              if (isTelevision || _baseCtr.isPlayAll.value) {
                                 currCtr().toViewPlayAll();
                               } else {
                                 _baseCtr.setIsPlayAll(true);

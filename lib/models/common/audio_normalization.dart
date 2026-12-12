@@ -2,7 +2,10 @@ import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:PiliPlus/models/video/play/url.dart' show Volume;
+import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:media_kit/media_kit.dart' show Player;
 
 enum AudioNormalization {
@@ -37,15 +40,16 @@ enum AudioNormalization {
     if (volume != null && volume.isNotEmpty) {
       return param.replaceFirstMapped(
         loudnormRegExp,
-        (i) =>
-            'loudnorm=${volume.format(
-              Map.fromEntries(
-                i.group(1)!.split(':').map((item) {
-                  final parts = item.split('=');
-                  return MapEntry(parts[0].toLowerCase(), num.parse(parts[1]));
-                }),
-              ),
-            )}',
+        (match) {
+          final config = <String, num>{};
+          for (final item in match.group(1)!.split(':')) {
+            final parts = item.split('=');
+            final value = parts.length == 2 ? num.tryParse(parts[1]) : null;
+            if (value == null) return match.group(0)!;
+            config[parts.first.toLowerCase()] = value;
+          }
+          return 'loudnorm=${volume.format(config)}';
+        },
       );
     } else {
       return param.replaceFirst(
@@ -57,12 +61,56 @@ enum AudioNormalization {
 }
 
 mixin AudioNormalizationMixin {
-  late final _audioNormalization = Pref.audioNormalization;
-  late final enableAudioNormalization =
-      Platform.isAndroid && _audioNormalization != '0';
-  late final _param = AudioNormalization.getParamFromConfig(
-    _audioNormalization,
-  );
+  bool get enableAudioNormalization =>
+      (isTelevision || Platform.isAndroid) && Pref.audioNormalization != '0';
+
+  String _normalizationFilter(Volume? volume) {
+    if (!enableAudioNormalization) return '';
+    final param = AudioNormalization.getParamFromConfig(
+      Pref.audioNormalization,
+    );
+    return AudioNormalization.parse(volume, param);
+  }
+
+  Player? _tvPlayer;
+  Volume? _tvMeasurements;
+  String? _tvFilter;
+
+  void _bindTvAudio(Player player) {
+    if (identical(_tvPlayer, player)) return;
+    _tvPlayer = player;
+    _tvMeasurements = null;
+    _tvFilter = null;
+    final subscription = GStorage.setting.watch().listen((event) {
+      if (!identical(_tvPlayer, player)) return;
+      switch (event.key) {
+        case SettingBoxKey.playerVolume:
+        case SettingBoxKey.audioNormalization:
+        case SettingBoxKey.fallbackNormalization:
+          applyTvAudioSettings();
+      }
+    });
+    player.release.add(() {
+      if (identical(_tvPlayer, player)) _tvPlayer = null;
+      return subscription.cancel();
+    });
+  }
+
+  void applyTvAudioSettings() {
+    final player = _tvPlayer;
+    if (player == null || player.disposed) return;
+    final percent = Pref.playerVolume;
+    final normalization = _normalizationFilter(_tvMeasurements);
+    final filters = [
+      if (normalization.isNotEmpty) 'lavfi=[$normalization]',
+      ?_boostAf(percent / 100),
+    ].join(',');
+    if (filters != _tvFilter) {
+      player.setProperty('af', filters);
+      _tvFilter = filters;
+    }
+    player.setProperty('volume', percent.clamp(0, 100).toString());
+  }
 
   static const _kNormalizationKey = 'lavfi-complex';
 
@@ -70,8 +118,12 @@ mixin AudioNormalizationMixin {
     Volume? volume, {
     Map<String, String>? map,
   }) {
-    if (!enableAudioNormalization) return map;
-    var audioNormalization = AudioNormalization.parse(volume, _param);
+    if (isTelevision) {
+      _tvMeasurements = volume;
+      applyTvAudioSettings();
+      return map;
+    }
+    var audioNormalization = _normalizationFilter(volume);
     if (audioNormalization.isEmpty) return map;
     audioNormalization = '"[aid1] $audioNormalization [ao]"';
     if (map != null) {
@@ -103,6 +155,11 @@ mixin AudioNormalizationMixin {
   Future<void>? setVolumeCapped(Player? player, double volume) {
     assert(volume >= 0);
     if (player == null) return null;
+    if (isTelevision) {
+      _bindTvAudio(player);
+      applyTvAudioSettings();
+      return null;
+    }
     final boost = _boostAf(volume);
     if (boost == null) {
       if (_alimiter != null) {

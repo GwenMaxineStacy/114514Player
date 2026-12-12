@@ -19,6 +19,7 @@ import 'package:PiliPlus/models_new/music/bgm_detail.dart';
 import 'package:PiliPlus/pages/common/dyn/common_dyn_page.dart';
 import 'package:PiliPlus/pages/music/controller.dart';
 import 'package:PiliPlus/pages/music/video/view.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/android/android_helper.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
@@ -371,7 +372,7 @@ class _MusicDetailPageState extends CommonDynPageState<MusicDetailPage> {
               parameters: {'mid': artist.mid!.toString()},
             ),
       child: child,
-    );
+    ).withRemoteFocus();
     return child;
   }
 
@@ -440,7 +441,7 @@ class _MusicDetailPageState extends CommonDynPageState<MusicDetailPage> {
                         height: 80,
                       ),
                     ),
-                  ),
+                  ).withRemoteFocus(),
                   Expanded(
                     child: Column(
                       spacing: 2,
@@ -456,7 +457,7 @@ class _MusicDetailPageState extends CommonDynPageState<MusicDetailPage> {
                             spacing: 30,
                             style: textTheme.titleMedium,
                           ),
-                        ),
+                        ).withRemoteFocus(),
                         Wrap(
                           spacing: 8,
                           runSpacing: 2,
@@ -535,7 +536,7 @@ class _MusicDetailPageState extends CommonDynPageState<MusicDetailPage> {
                                     ),
                                   ),
                                 ),
-                              ),
+                              ).withRemoteFocus(),
                           ],
                         ),
                       ],
