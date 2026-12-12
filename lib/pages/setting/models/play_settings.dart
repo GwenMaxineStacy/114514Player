@@ -96,12 +96,12 @@ List<SettingsModel> get playSettings => [
         '当前:「${Pref.superResolutionType.label}」\n默认设置对番剧生效, 其他视频默认关闭\n超分辨率需要启用硬件解码, 若启用硬件解码后仍然不生效, 尝试切换硬件解码器为 auto-copy',
     onTap: _showSuperResolutionDialog,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '自动播放',
     subtitle: '进入详情页自动播放',
-    leading: Icon(Icons.motion_photos_auto_outlined),
+    leading: const Icon(Icons.motion_photos_auto_outlined),
     setKey: SettingBoxKey.autoPlayEnable,
-    defaultVal: false,
+    defaultVal: isTelevision,
   ),
   const SwitchModel(
     title: '全屏显示锁定按钮',

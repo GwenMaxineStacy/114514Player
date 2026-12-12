@@ -60,6 +60,15 @@ void main() {
     await directory.delete(recursive: true);
   });
 
+  test('autoplay defaults to TV and respects saved choices', () async {
+    expect(Pref.autoPlayEnable, isTrue);
+    isTelevision = false;
+    expect(Pref.autoPlayEnable, isFalse);
+    isTelevision = true;
+    await GStorage.setting.put(SettingBoxKey.autoPlayEnable, false);
+    expect(Pref.autoPlayEnable, isFalse);
+  });
+
   test('TV sound controls replace the old entries only in TV mode', () {
     final titles = playSettings.map((item) => item.title);
     expect(titles.take(2), ['整体音量', '响度均衡']);
