@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:PiliPlus/common/widgets/tv_tab_rail.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -138,7 +139,10 @@ class _TvMineColumnsState extends State<TvMineColumns> {
       return Row(
         crossAxisAlignment: .stretch,
         children: [
-          _column(0, widget.account, accountWidth),
+          TvRailColumn(
+            grid: true,
+            child: _column(0, widget.account, accountWidth),
+          ),
           if (widget.categories.isNotEmpty)
             Expanded(
               child: SingleChildScrollView(

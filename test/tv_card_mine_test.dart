@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/player_bar.dart';
+import 'package:PiliPlus/common/widgets/tv_tab_rail.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/mine_tab_type.dart';
 import 'package:PiliPlus/models/common/nav_bar_config.dart';
@@ -155,6 +156,49 @@ void main() {
       _focused(tester, '动态');
     },
   );
+
+  testWidgets('Mine returns to its selected tab and reenters at the top', (
+    tester,
+  ) async {
+    Widget button(String label) => TextButton(
+      onPressed: () {},
+      child: Text(label),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Row(
+            children: [
+              TvRailColumn(
+                tabs: true,
+                child: Column(
+                  children: [
+                    button('搜索'),
+                    const Spacer(),
+                    Semantics(selected: true, child: button('我的')),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: TvMineColumns(
+                  account: ListView(
+                    children: [button('我的账号'), button('动态')],
+                  ),
+                  categories: [button('我的收藏')],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    Focus.of(tester.element(find.text('动态'))).requestFocus();
+    await tester.pumpAndSettle();
+    await _press(tester, .arrowLeft);
+    _focused(tester, '我的');
+    await _press(tester, .arrowRight);
+    _focused(tester, '我的账号');
+  });
 
   testWidgets('Mine keeps empty and failed categories reachable', (
     tester,
