@@ -107,7 +107,9 @@ jobs:
             "$tools/apksigner" sign --ks "$key" --ks-key-alias pilitv \
               --ks-pass env:STORE_PASSWORD --out "$apk" "$src"
             "$tools/apksigner" verify --verbose --print-certs "$apk" | tee "$RUNNER_TEMP/cert"
-            grep -Fxq 'Signer #1 certificate SHA-256 digest: d42e5b908814a8f5e30a716653f0c9a663909e05aa877e83ed27a95399f3b327' "$RUNNER_TEMP/cert"
+            grep -Fxq 'Number of signers: 1' "$RUNNER_TEMP/cert"
+            fingerprint=$(awk '/Signer.* certificate SHA-256 digest:/ {print $NF}' "$RUNNER_TEMP/cert" | sort -u)
+            [[ "$fingerprint" == d42e5b908814a8f5e30a716653f0c9a663909e05aa877e83ed27a95399f3b327 ]]
           done
           cd signed
           sha256sum *.apk > SHA256SUMS
