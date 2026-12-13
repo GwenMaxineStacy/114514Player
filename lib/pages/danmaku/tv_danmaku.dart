@@ -47,10 +47,11 @@ class TvDanmakuBudget {
   static const targetFps = 60;
   static const _frameBudgetUs =
       (Duration.microsecondsPerSecond + targetFps - 1) ~/ targetFps;
-  static const _caps = [48, 40, 32, 26, 22, 18, 15, 12, 10, 8, 6];
+  static const _caps = [48, 36, 26, 18, 12, 9, 7, 6, 5, 4, 3];
 
   int _pressure = 0;
   int _healthyWindows = 0;
+  int _belowTargetWindows = 0;
   int? _startUs;
   int? _lastUs;
   int _frames = 0;
@@ -62,7 +63,7 @@ class TvDanmakuBudget {
   final _paintTime = Stopwatch();
   int _paintCalls = 0;
   int _windowsSinceLog = 0;
-  int? _lightSinceMs;
+  int? _emptySinceMs;
 
   int get cap => _caps[_pressure];
   int weight(int manual) => math.max(manual, math.min(10, manual + _pressure));
@@ -75,21 +76,24 @@ class TvDanmakuBudget {
   }
 
   void updateActivity(int active, int positionMs) {
-    if (active >= _caps.last || _pressure == 0) {
-      _lightSinceMs = null;
+    if (active > 0 || _pressure == 0) {
+      _emptySinceMs = null;
       return;
     }
-    final start = _lightSinceMs ??= positionMs;
-    if (positionMs < start || positionMs - start >= 3000) {
-      _pressure = 0;
-      _lightSinceMs = null;
-      resetSample();
+    // No moving comments means no frames to sample. Let the next eligible
+    // comments back in gradually instead of refilling all 48 slots at once.
+    final start = _emptySinceMs ??= positionMs;
+    if (positionMs < start) {
+      _emptySinceMs = positionMs;
+    } else if (positionMs - start >= 1500) {
+      _pressure--;
+      _emptySinceMs = positionMs;
     }
   }
 
   void resetSample() {
     _startUs = _lastUs = null;
-    _healthyWindows = 0;
+    _belowTargetWindows = _healthyWindows = 0;
     _resetWindow();
   }
 
@@ -129,24 +133,25 @@ class TvDanmakuBudget {
     final fps = _frames * Duration.microsecondsPerSecond / elapsed;
     final slowRate = _slowFrames / _frames;
     final before = _pressure;
-    final renderingSlow = _busyFrames / _frames >= 0.1;
-    // A slow frame with only a few comments is dominated by composition.
-    // Raising the filter here just makes sparse comments disappear.
-    if (active < _caps.last || (!renderingSlow && active == _caps.last)) {
-      // A single sparse sample often follows a tighter filter. Only release
-      // it after sustained light activity in updateActivity.
+    // Treat 59.94 Hz as 60. Missed vsyncs count even when both Flutter
+    // stages finish quickly, as can happen on a TV with video overlays.
+    final belowTarget = fps < targetFps - 0.5;
+    if (belowTarget || slowRate >= 0.1) {
       _healthyWindows = 0;
-    } else if (fps < 55 || slowRate >= 0.1) {
-      _healthyWindows = 0;
-      final limit = renderingSlow ? _caps.length - 1 : 2;
-      if (_pressure < limit) _pressure++;
-    } else if (fps >= 58 && slowRate <= 0.03) {
-      if (++_healthyWindows >= 3) {
+      _belowTargetWindows++;
+      if (active > 1 &&
+          (fps < 55 || slowRate >= 0.1 || _belowTargetWindows >= 2)) {
+        _pressure = math.min(_caps.length - 1, _pressure + 1);
+        _belowTargetWindows = 0;
+      }
+    } else {
+      _belowTargetWindows = 0;
+      if (slowRate > 0.03) {
+        _healthyWindows = 0;
+      } else if (++_healthyWindows >= 3) {
         _pressure = math.max(0, _pressure - 1);
         _healthyWindows = 0;
       }
-    } else {
-      _healthyWindows = 0;
     }
 
     String? log;

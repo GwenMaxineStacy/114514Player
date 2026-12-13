@@ -166,10 +166,8 @@ class _FavDetailPageState extends State<FavDetailPage>
           ),
           Obx(() => Text('已选 ${controller.checkedCount}')),
           ..._selectActions(theme),
-        ] else ...[
-          const BackButton(),
+        ] else
           ..._actions(theme),
-        ],
         if (folder.mediaCount > 0)
           TextButton.icon(
             onPressed: controller.toViewPlayAll,

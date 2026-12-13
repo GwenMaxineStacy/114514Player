@@ -9,10 +9,18 @@ class TvMineColumns extends StatefulWidget {
     super.key,
     required this.account,
     required this.categories,
-  });
+  }) : _guest = false;
+
+  TvMineColumns.guest({
+    super.key,
+    required this.account,
+    required Widget localActions,
+  }) : categories = [localActions],
+       _guest = true;
 
   final Widget account;
   final List<Widget> categories;
+  final bool _guest;
 
   @override
   State<TvMineColumns> createState() => _TvMineColumnsState();
@@ -72,7 +80,9 @@ class _TvMineColumnsState extends State<TvMineColumns> {
     final changingColumn = target != index;
     if (changingColumn) _previous[column] = current;
     final bounds = destination.rect;
-    final origin = current.rect.center.dy;
+    final origin = widget._guest && changingColumn
+        ? bounds.top
+        : current.rect.center.dy;
     final onHeading =
         index > 0 &&
         Scrollable.maybeOf(current.context!, axis: .vertical) == null;
@@ -131,7 +141,9 @@ class _TvMineColumnsState extends State<TvMineColumns> {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final width = constraints.maxWidth;
-      final accountWidth = math.min(width, (width * 0.23).clamp(168.0, 248.0));
+      final accountWidth = widget._guest
+          ? width * 0.54
+          : math.min(width, (width * 0.23).clamp(168.0, 248.0));
       final categoryWidth = math.max(
         136.0,
         (width - accountWidth) / math.max(1, widget.categories.length),

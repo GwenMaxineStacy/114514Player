@@ -195,7 +195,6 @@ class _MemberPageState extends State<MemberPage> {
     return TvPageColumns(
       width: 264,
       actions: [
-        const BackButton(),
         if (response == null)
           TextButton(
             onPressed: _userController.onReload,

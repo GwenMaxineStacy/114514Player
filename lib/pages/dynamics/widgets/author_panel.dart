@@ -254,7 +254,37 @@ class AuthorPanel extends StatelessWidget {
     return header;
   }
 
-  void morePanel(BuildContext context) {
+  void _showActions(BuildContext context, WidgetBuilder builder) {
+    if (isTelevision) {
+      showDialog<void>(
+        context: context,
+        builder: (dialogContext) => Dialog(
+          clipBehavior: Clip.antiAlias,
+          shape: const RoundedRectangleBorder(borderRadius: Style.mdRadius),
+          child: SizedBox(
+            width: 380,
+            child: SingleChildScrollView(child: builder(dialogContext)),
+          ),
+        ),
+      );
+      return;
+    }
+    showModalBottomSheet(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      constraints: BoxConstraints(
+        maxWidth: min(640, MediaQuery.shortestSideOf(context)),
+      ),
+      builder: builder,
+    );
+  }
+
+  void morePanel(
+    BuildContext context, {
+    VoidCallback? onUnfold,
+    bool showDetail = false,
+  }) {
     String? bvid;
     try {
       String? getBvid(String? type, DynamicMajorModel? major) => switch (type) {
@@ -272,14 +302,9 @@ class AuthorPanel extends StatelessWidget {
     } catch (_) {}
     final commentType = item.basic?.commentType;
 
-    showModalBottomSheet(
-      context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
-      constraints: BoxConstraints(
-        maxWidth: min(640, MediaQuery.shortestSideOf(context)),
-      ),
-      builder: (context1) {
+    _showActions(
+      context,
+      (context1) {
         final theme = Theme.of(context);
         final moduleAuthor = item.modules.moduleAuthor!;
         final panel = Padding(
@@ -289,26 +314,48 @@ class AuthorPanel extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              InkWell(
-                onTap: Get.back,
-                borderRadius: Style.bottomSheetRadius,
-                child: SizedBox(
-                  height: 35,
-                  child: Center(
-                    child: Container(
-                      width: 32,
-                      height: 3,
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.outline,
-                        borderRadius: const .all(.circular(1.5)),
+              if (isTelevision) ...[
+                if (onUnfold != null)
+                  ListTile(
+                    autofocus: true,
+                    leading: const Icon(Icons.unfold_more_rounded),
+                    title: const Text('展开折叠动态'),
+                    onTap: () {
+                      Navigator.pop(context1);
+                      onUnfold();
+                    },
+                  ),
+                if (showDetail)
+                  ListTile(
+                    autofocus: onUnfold == null,
+                    leading: const Icon(Icons.article_outlined),
+                    title: const Text('查看动态详情'),
+                    onTap: () {
+                      Navigator.pop(context1);
+                      PageUtils.pushDynDetail(item, isPush: true);
+                    },
+                  ),
+              ] else
+                InkWell(
+                  onTap: Get.back,
+                  borderRadius: Style.bottomSheetRadius,
+                  child: SizedBox(
+                    height: 35,
+                    child: Center(
+                      child: Container(
+                        width: 32,
+                        height: 3,
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.outline,
+                          borderRadius: const .all(.circular(1.5)),
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
               if (bvid != null)
                 ListTile(
-                  autofocus: isTelevision,
+                  autofocus: isTelevision && !showDetail && onUnfold == null,
                   onTap: () {
                     Get.back();
                     UserHttp.toViewLater(bvid: bvid);
@@ -321,7 +368,11 @@ class AuthorPanel extends StatelessWidget {
                   ),
                 ),
               ListTile(
-                autofocus: isTelevision && bvid == null,
+                autofocus:
+                    isTelevision &&
+                    bvid == null &&
+                    !showDetail &&
+                    onUnfold == null,
                 onTap: () {
                   Get.back();
                   SavePanel.toSavePanel(item: item);
@@ -330,6 +381,22 @@ class AuthorPanel extends StatelessWidget {
                 leading: const Icon(Icons.save_alt, size: 19),
                 title: Text('保存动态', style: theme.textTheme.titleSmall!),
               ),
+              if (isTelevision &&
+                  moduleAuthor.type == 'AUTHOR_TYPE_NORMAL' &&
+                  moduleAuthor.mid != null)
+                ListTile(
+                  minLeadingWidth: 0,
+                  leading: const Icon(Icons.account_circle_outlined, size: 19),
+                  title: Text(
+                    '访问 ${moduleAuthor.name} 的空间',
+                    maxLines: 1,
+                    overflow: .ellipsis,
+                  ),
+                  onTap: () {
+                    Navigator.pop(context1);
+                    Get.toNamed('/member?mid=${moduleAuthor.mid}');
+                  },
+                ),
               ListTile(
                 title: Text(
                   '分享动态',
@@ -661,21 +728,23 @@ class AuthorPanel extends StatelessWidget {
                   },
                   minLeadingWidth: 0,
                 ),
-              const Divider(thickness: 0.1, height: 1),
-              ListTile(
-                onTap: Get.back,
-                minLeadingWidth: 0,
-                dense: true,
-                title: Text(
-                  '取消',
-                  style: TextStyle(color: theme.colorScheme.outline),
-                  textAlign: TextAlign.center,
+              if (!isTelevision) ...[
+                const Divider(thickness: 0.1, height: 1),
+                ListTile(
+                  onTap: Get.back,
+                  minLeadingWidth: 0,
+                  dense: true,
+                  title: Text(
+                    '取消',
+                    style: TextStyle(color: theme.colorScheme.outline),
+                    textAlign: TextAlign.center,
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
         );
-        return isTelevision ? SingleChildScrollView(child: panel) : panel;
+        return panel;
       },
     );
   }

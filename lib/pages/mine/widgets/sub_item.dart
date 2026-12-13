@@ -23,27 +23,18 @@ class MineSubItem extends StatelessWidget {
     return GestureDetector(
       onTap: () => onPushSub(label, heroTag, item)?.whenComplete(onPop),
       behavior: .opaque,
-      child: Column(
-        crossAxisAlignment: .start,
-        children: [
-          Stack(
-            clipBehavior: .none,
-            children: [
-              Hero(
-                tag: heroTag,
-                child: MineCover(src: item.cover),
-              ),
-              PBadge(right: 6, top: 6, text: label),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            ' ${item.title}',
-            maxLines: 2,
-            overflow: .ellipsis,
-            style: const TextStyle(height: 1.42, letterSpacing: 0.3),
-          ),
-        ],
+      child: MineCard(
+        title: item.title,
+        cover: Stack(
+          clipBehavior: .none,
+          children: [
+            Hero(
+              tag: heroTag,
+              child: MineCover(src: item.cover),
+            ),
+            PBadge(right: 6, top: 6, text: label),
+          ],
+        ),
       ),
     ).withRemoteFocus();
   }

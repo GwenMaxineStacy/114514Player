@@ -51,6 +51,7 @@ class DynamicsController
   void onInit() {
     super.onInit();
     tabController = TabController(
+      animationDuration: isTelevision ? Duration.zero : null,
       vsync: this,
       length: DynamicsTabType.values.length,
       initialIndex: Pref.defaultDynamicTypeIndex,

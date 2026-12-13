@@ -1,5 +1,5 @@
 abstract final class Constants {
-  static const appName = 'PiliPlus';
+  static const appName = 'pilitv';
   static const repository = 'GwenMaxineStacy/pilitv';
   static const sourceCodeUrl = 'https://github.com/$repository';
 

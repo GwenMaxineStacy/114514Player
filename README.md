@@ -1,45 +1,16 @@
-<div align="center">
-    <img width="200" height="200" src="assets/images/logo/logo.png">
-</div>
+# pilitv
 
-
-
-<div align="center">
-    <h1>PiliPlus</h1>
-<div align="center">
+![pilitv](android/app/src/main/res/drawable-xhdpi/tv_banner.png)
 
 中文 | [English](README.en.md)
 
-![GitHub repo size](https://img.shields.io/github/repo-size/bggRGjQaUbCoE/PiliPlus) 
-![GitHub Repo stars](https://img.shields.io/github/stars/bggRGjQaUbCoE/PiliPlus) 
-![GitHub all releases](https://img.shields.io/github/downloads/bggRGjQaUbCoE/PiliPlus/total) 
-</div>
-    <p>使用Flutter开发的BiliBili第三方客户端</p>
-    
-<img src="assets/screenshots/510shots_so.png" width="32%" alt="home" />
-<img src="assets/screenshots/174shots_so.png" width="32%" alt="home" />
-<img src="assets/screenshots/850shots_so.png" width="32%" alt="home" />
-<br/>
-<img src="assets/screenshots/main_screen.png" width="96%" alt="home" />
-<br/>
-</div>
+基于 [PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus) 开发的 Android TV 和 Google TV 客户端。使用方向、确认、返回和菜单键即可浏览、搜索和播放视频。
 
-
-<br/>
-
-## 适配平台
-
-- [x] Android
-- [x] iOS
-- [x] Pad
-- [x] Windows
-- [x] Linux
-
-[![Packaging status](https://repology.org/badge/vertical-allrepos/piliplus.svg)](https://repology.org/project/piliplus/versions)
+`main` 是电视版主分支。[云构建](https://github.com/GwenMaxineStacy/pilitv/actions/workflows/pilitv.yml) 提供 ARM32 和 ARM64 安装包及 SHA-256 校验值。每周一北京时间 09:17 检查上游更新，更新提交保存在 `sync/upstream` 分支，审核后合入 `main`。
 
 ## Android 电视遥控器
 
-从电视桌面打开 PiliPlus，使用方向键移动焦点，按确认键打开选中项，短按返回键退出当前页面。构建 Android 电视专用 APK 时，在项目原有的 Flutter 构建命令中加入 `--dart-define=pili.tv=true`。专用包在安卓盒子上也会直接启用遥控模式，视频和音频统一使用 Media3，打包时排除 mpv 原生库。
+从电视桌面打开 pilitv，使用方向键移动焦点，按确认键打开选中项，短按返回键退出当前页面。构建 Android 电视专用 APK 时，在项目原有的 Flutter 构建命令中加入 `--dart-define=pili.tv=true`。专用包在安卓盒子上也会直接启用遥控模式，视频和音频统一使用 Media3，打包时排除 mpv 原生库。
 
 | 场景 | 操作 |
 | --- | --- |
@@ -56,6 +27,7 @@
 | HDR 与杜比视界 | 默认按当前显示设备、解码器和片源选择可用档位。关闭后优先请求 SDR 视频。 |
 | 播放线路 | 点播默认优先使用接口返回的普通 CDN。没有识别出普通 CDN 时回退到首个原始地址，允许使用 PCDN。 |
 | 排查卡顿 | 在播放菜单打开「播放信息」，实时查看片源帧率、解码器、输出帧数、丢帧、跳过帧和缓冲时长。上下键翻阅取流耗时和近期采样，按确认或返回关闭。 |
+| 弹幕流畅度 | 以弹幕层 60 帧为目标。持续掉帧时逐级减少同屏数量，点播同时提高智能云屏蔽等级。流畅后逐级恢复，最低等级由「弹幕设置」决定。直播按同屏数量调节。 |
 | 移动端功能 | 在设置中打开「显示隐藏功能」可查看画中画、后台播放和触屏手势等选项。 |
 | 网页、小按钮或手势控件 | 长按返回键打开指针选择器。在网页底部和应用设置中也能选择指针。 |
 | 点击或长按 | 在选择器中选“点击”，按确认键进入。方向键移动圆形指针，短按或按住确认键操作。 |
@@ -241,7 +213,7 @@
 
 ## 下载
 
-可以从 [Releases](https://github.com/bggRGjQaUbCoE/PiliPlus/releases) 下载，或克隆仓库拉取代码后在本地编译。
+可以从 [Releases](https://github.com/GwenMaxineStacy/pilitv/releases) 下载，或克隆仓库拉取代码后在本地编译。
 
 <br/>
 
@@ -272,10 +244,10 @@
 
 ## Star History
 
-<a href="https://star-history.dera.page/#bggRGjQaUbCoE/PiliPlus&Date">
+<a href="https://star-history.dera.page/#GwenMaxineStacy/pilitv&Date">
  <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://star-history.dera.page/svg?repos=bggRGjQaUbCoE/PiliPlus&type=Date&theme=dark" />
-   <source media="(prefers-color-scheme: light)" srcset="https://star-history.dera.page/svg?repos=bggRGjQaUbCoE/PiliPlus&type=Date" />
-   <img alt="Star History Chart" src="https://star-history.dera.page/svg?repos=bggRGjQaUbCoE/PiliPlus&type=Date" />
+   <source media="(prefers-color-scheme: dark)" srcset="https://star-history.dera.page/svg?repos=GwenMaxineStacy/pilitv&type=Date&theme=dark" />
+   <source media="(prefers-color-scheme: light)" srcset="https://star-history.dera.page/svg?repos=GwenMaxineStacy/pilitv&type=Date" />
+   <img alt="Star History Chart" src="https://star-history.dera.page/svg?repos=GwenMaxineStacy/pilitv&type=Date" />
  </picture>
 </a>

@@ -72,6 +72,7 @@ class HomeController extends GetxController
     }
 
     tabController = TabController(
+      animationDuration: isTelevision ? Duration.zero : null,
       initialIndex: max(0, this.tabs.indexOf(HomeTabType.rcmd)),
       length: this.tabs.length,
       vsync: this,

@@ -104,18 +104,10 @@ class _FollowPageState extends State<FollowPage>
   Widget _tvPage() {
     final bar = _buildAppBar;
     if (!_followController.isOwner) {
-      return TvPageColumns(
-        width: 162,
-        actions: [
-          IconButton(
-            autofocus: true,
-            tooltip: '返回',
-            onPressed: () => Navigator.maybePop(context),
-            icon: const BackButtonIcon(),
-          ),
-          ?bar.title,
-        ],
-        body: _childPage(),
+      return Material(
+        child: SafeArea(
+          child: TvReadOnlyHeader(title: bar.title!, body: _childPage()),
+        ),
       );
     }
     return Obx(() {
@@ -125,7 +117,6 @@ class _FollowPageState extends State<FollowPage>
       return TvPageColumns(
         width: 172,
         actions: [
-          const BackButton(),
           ?bar.title,
           ...?bar.actions,
           TextButton.icon(

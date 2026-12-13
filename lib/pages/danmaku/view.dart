@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:ui' show FramePhase, FrameTiming;
 
 import 'package:PiliPlus/grpc/bilibili/community/service/dm/v1.pb.dart';
 import 'package:PiliPlus/pages/danmaku/controller.dart';
@@ -12,7 +11,6 @@ import 'package:PiliPlus/plugin/pl_player/utils/danmaku_options.dart';
 import 'package:PiliPlus/utils/danmaku_utils.dart';
 import 'package:PiliPlus/utils/tv.dart';
 import 'package:canvas_danmaku/canvas_danmaku.dart';
-import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -90,7 +88,6 @@ class _PlDanmakuState extends State<PlDanmaku> {
           }
         },
       );
-      SchedulerBinding.instance.addTimingsCallback(_onTimings);
     }
   }
 
@@ -137,40 +134,6 @@ class _PlDanmakuState extends State<PlDanmaku> {
       count += track.length;
     }
     return count;
-  }
-
-  void _onTimings(List<FrameTiming> timings) {
-    final controller = _controller;
-    final budget = _tvBudget!;
-    if (controller == null ||
-        !_showing ||
-        !playerController.playerStatus.isPlaying ||
-        playerController.isBuffering.value ||
-        playerController.isSeeking.value ||
-        playerController.danmakuOpacity.value == 0 ||
-        !controller.running ||
-        (controller.specialDanmaku.isEmpty &&
-            controller.scrollDanmaku.every((track) => track.isEmpty))) {
-      budget.resetSample();
-      return;
-    }
-    final active = _activeCount(controller);
-    for (final timing in timings) {
-      final log = budget.recordFrame(
-        vsyncUs: timing.timestampInMicroseconds(FramePhase.vsyncStart),
-        buildUs: timing.buildDuration.inMicroseconds,
-        rasterUs: timing.rasterDuration.inMicroseconds,
-        manual: DanmakuOptions.danmakuWeight,
-        active: active,
-      );
-      if (log != null) {
-        playerController.logTvPlayback(
-          '$log active=$active '
-          'fixed=${controller.staticDanmaku.nonNulls.length} '
-          'special=${controller.specialDanmaku.length}',
-        );
-      }
-    }
   }
 
   @pragma('vm:notify-debugger-on-exception')
@@ -266,7 +229,6 @@ class _PlDanmakuState extends State<PlDanmaku> {
   void dispose() {
     if (_tvBudget != null) {
       _lifecycle?.dispose();
-      SchedulerBinding.instance.removeTimingsCallback(_onTimings);
       if (identical(playerController.danmakuController, _controller)) {
         playerController.danmakuController = null;
       }
@@ -312,6 +274,8 @@ class _PlDanmakuState extends State<PlDanmaku> {
             builder: (context, constraints) => TvDanmakuScreen(
               createdController: _onCreated,
               budget: budget,
+              manualWeight: () => DanmakuOptions.danmakuWeight,
+              onReport: playerController.logTvPlayback,
               option: option,
               size: constraints.biggest,
               visible: visible && opacity > 0,

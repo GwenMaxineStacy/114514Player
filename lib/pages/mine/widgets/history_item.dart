@@ -20,26 +20,16 @@ class MineHistoryItem extends StatelessWidget {
     return GestureDetector(
       onTap: () => onPushHistory(item).whenComplete(onPop),
       behavior: .opaque,
-      child: Column(
-        crossAxisAlignment: .start,
-        children: [
-          Stack(
-            clipBehavior: .none,
-            children: [
-              MineCover(src: item.cover),
-              if (hasDuration)
-                ...item.progressIndicator(ColorScheme.of(context)),
-              ?item.label,
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            ' ${item.title}',
-            maxLines: 2,
-            overflow: .ellipsis,
-            style: const TextStyle(height: 1.42, letterSpacing: 0.3),
-          ),
-        ],
+      child: MineCard(
+        title: item.title,
+        cover: Stack(
+          clipBehavior: .none,
+          children: [
+            MineCover(src: item.cover),
+            if (hasDuration) ...item.progressIndicator(ColorScheme.of(context)),
+            ?item.label,
+          ],
+        ),
       ),
     ).withRemoteFocus();
   }

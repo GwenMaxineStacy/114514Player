@@ -1,4 +1,3 @@
-import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
 import 'package:PiliPlus/common/widgets/tv_tab_rail.dart';
 import 'package:PiliPlus/http/loading_state.dart';
@@ -61,7 +60,11 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
       type: needBg ? .canvas : .transparency,
       color: needBg ? colorScheme.surface : null,
       child: SizedBox(
-        width: isTop ? null : 64,
+        width: isTop
+            ? null
+            : isTelevision
+            ? 82
+            : 64,
         height: isTop ? 76 : null,
         child: NotificationListener<ScrollEndNotification>(
           onNotification: (notification) {
@@ -144,15 +147,15 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
               labels: DynamicsTabType.values.map((tab) => tab.label).toList(),
               onReselect: _dynamicsController.animateToTop,
               actions: [
-                IconButton(
-                  tooltip: '推荐话题',
+                TextButton(
+                  style: tvRailButtonStyle(context, selected: false),
                   onPressed: () => Get.toNamed('/dynTopicRcmd'),
-                  icon: const Icon(CustomIcons.topic_tag),
+                  child: const Text('话题'),
                 ),
-                IconButton(
-                  tooltip: '发布动态',
+                TextButton(
+                  style: tvRailButtonStyle(context, selected: false),
                   onPressed: () => CreateDynPanel.onCreateDyn(context),
-                  icon: const Icon(Icons.add),
+                  child: const Text('发布'),
                 ),
               ],
             ),

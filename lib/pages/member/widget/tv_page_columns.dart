@@ -51,12 +51,19 @@ class _TvPageColumnsState extends State<TvPageColumns> {
   }
 
   void _enter(FocusScopeNode scope) {
-    final nodes = _targets(scope);
-    final previous = scope.focusedChild;
-    final target = nodes.contains(previous) ? previous : nodes.firstOrNull;
-    if (target != null) {
-      target.requestFocus();
+    if (scope == _rail) {
+      final selected = TvRailColumn.selectedTab(scope);
+      if (selected != null) {
+        FocusTraversalPolicy.defaultTraversalRequestFocusCallback(selected);
+        return;
+      }
+      final previous = scope.focusedChild;
+      if (previous != null && _targets(scope).contains(previous)) {
+        previous.requestFocus();
+        return;
+      }
     }
+    TvRailColumn.firstVisible(scope)?.requestFocus();
   }
 
   void _moveAcross(bool left) {
@@ -86,16 +93,6 @@ class _TvPageColumnsState extends State<TvPageColumns> {
 
   KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
     final key = event.logicalKey;
-    if (_rail.hasFocus && (key == .arrowUp || key == .arrowDown)) {
-      if (event is! KeyUpEvent) {
-        if (key == .arrowDown) {
-          primaryFocus?.nextFocus();
-        } else {
-          primaryFocus?.previousFocus();
-        }
-      }
-      return .handled;
-    }
     if (key != .arrowLeft && key != .arrowRight) return .ignored;
     if (event is KeyUpEvent) return .handled;
     if (_rail.hasFocus) {
@@ -115,15 +112,18 @@ class _TvPageColumnsState extends State<TvPageColumns> {
         child: Row(
           crossAxisAlignment: .stretch,
           children: [
-            SizedBox(
+            Container(
+              color: ColorScheme.of(context).surfaceContainerLow,
               width: widget.width,
               child: FocusScope(
                 node: _rail,
-                child: FocusTraversalGroup(
-                  policy: WidgetOrderTraversalPolicy(),
+                child: TvRailColumn(
                   child: SingleChildScrollView(
                     primary: false,
-                    padding: const EdgeInsets.all(8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 12,
+                    ),
                     child: Column(
                       crossAxisAlignment: .stretch,
                       children: widget.actions,
@@ -132,7 +132,10 @@ class _TvPageColumnsState extends State<TvPageColumns> {
                 ),
               ),
             ),
-            const VerticalDivider(width: 1),
+            VerticalDivider(
+              width: 1,
+              color: ColorScheme.of(context).outlineVariant,
+            ),
             Expanded(
               child: FocusScope(
                 node: _content,
@@ -167,23 +170,22 @@ class TvPageTabs extends StatelessWidget {
         for (final (index, label) in labels.indexed)
           Semantics(
             selected: controller.index == index,
-            child: TextButton(
-              style: controller.index == index
-                  ? TextButton.styleFrom(
-                      backgroundColor: ColorScheme.of(context)
-                          .secondaryContainer,
-                      foregroundColor: ColorScheme.of(context)
-                          .onSecondaryContainer,
-                    )
-                  : null,
-              onPressed: () {
-                if (controller.index == index) {
-                  onReselect(index);
-                } else {
-                  controller.index = index;
-                }
-              },
-              child: Text(label, textAlign: .center),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: TextButton(
+                style: tvRailButtonStyle(
+                  context,
+                  selected: controller.index == index,
+                ),
+                onPressed: () {
+                  if (controller.index == index) {
+                    onReselect(index);
+                  } else {
+                    controller.animateTo(index);
+                  }
+                },
+                child: Text(label, textAlign: .center),
+              ),
             ),
           ),
       ],

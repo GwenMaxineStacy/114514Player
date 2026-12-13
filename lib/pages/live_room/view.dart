@@ -20,6 +20,8 @@ import 'package:PiliPlus/models_new/live/live_room_info_h5/data.dart';
 import 'package:PiliPlus/models_new/live/live_superchat/item.dart';
 import 'package:PiliPlus/pages/common/publish/publish_route.dart';
 import 'package:PiliPlus/pages/danmaku/danmaku_model.dart';
+import 'package:PiliPlus/pages/danmaku/tv_danmaku.dart';
+import 'package:PiliPlus/pages/danmaku/tv_danmaku_screen.dart';
 import 'package:PiliPlus/pages/fans_medal/controller.dart';
 import 'package:PiliPlus/pages/fans_medal/medal_setting_mixin.dart';
 import 'package:PiliPlus/pages/live_emote/controller.dart';
@@ -1154,11 +1156,13 @@ class LiveDanmaku extends StatefulWidget {
 
 class _LiveDanmakuState extends State<LiveDanmaku> {
   PlPlayerController get plPlayerController => widget.plPlayerController;
+  final _tvBudget = isTelevision ? TvDanmakuBudget() : null;
 
   @override
   void didUpdateWidget(LiveDanmaku oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.notFullscreen != widget.notFullscreen &&
+    if (_tvBudget == null &&
+        oldWidget.notFullscreen != widget.notFullscreen &&
         !DanmakuOptions.sameFontScale) {
       plPlayerController.danmakuController?.updateOption(
         DanmakuOptions.get(notFullscreen: widget.notFullscreen),
@@ -1169,6 +1173,35 @@ class _LiveDanmakuState extends State<LiveDanmaku> {
   @override
   Widget build(BuildContext context) {
     final option = DanmakuOptions.get(notFullscreen: widget.notFullscreen);
+    if (_tvBudget case final budget?) {
+      final visible =
+          TickerMode.valuesOf(context).enabled &&
+          ModalRoute.isActiveOf(context) != false;
+      final covered = ModalRoute.isCurrentOf(context) == false;
+      return Obx(() {
+        final opacity = plPlayerController.enableShowLiveDanmaku.value
+            ? plPlayerController.danmakuOpacity.value
+            : 0.0;
+        final blocked = covered || plPlayerController.isBuffering.value;
+        return Opacity(
+          opacity: visible ? opacity : 0,
+          child: LayoutBuilder(
+            builder: (context, constraints) => TvDanmakuScreen(
+              createdController: (controller) {
+                widget.liveRoomController.danmakuController =
+                    plPlayerController.danmakuController = controller;
+              },
+              budget: budget,
+              onReport: plPlayerController.logTvPlayback,
+              option: option,
+              size: constraints.biggest,
+              visible: visible && opacity > 0,
+              blocked: blocked,
+            ),
+          ),
+        );
+      });
+    }
     return Obx(
       () => AnimatedOpacity(
         opacity: plPlayerController.enableShowLiveDanmaku.value

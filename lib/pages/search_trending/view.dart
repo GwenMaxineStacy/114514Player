@@ -47,7 +47,6 @@ class _SearchTrendingPageState extends State<SearchTrendingPage> {
             icon: const Icon(Icons.refresh),
             label: const Text('刷新热搜'),
           ),
-          const BackButton(),
         ],
         body: CustomScrollView(
           controller: _controller.scrollController,

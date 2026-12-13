@@ -47,12 +47,14 @@ class MineController extends GetxController with AccountMixin {
   static RxBool anonymity =
       (Accounts.account.isNotEmpty && !Accounts.heartbeat.isLogin).obs;
 
+  late final offline = (
+    icon: CustomIcons.folderDownloadOutline,
+    title: '离线缓存',
+    onTap: () => Get.toNamed('/download'),
+  );
+
   late final list = <({IconData icon, String title, VoidCallback onTap})>[
-    (
-      icon: CustomIcons.folderDownloadOutline,
-      title: '离线缓存',
-      onTap: () => Get.toNamed('/download'),
-    ),
+    offline,
     (
       icon: CustomIcons.history,
       title: '观看记录',

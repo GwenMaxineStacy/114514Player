@@ -67,7 +67,9 @@ class _UpPanelState extends State<UpPanel> {
                   TextSpan(
                     children: [
                       TextSpan(
-                        text: 'Live(${upData.liveUsers?.count ?? 0})',
+                        text: isTelevision
+                            ? '直播 ${upData.liveUsers?.count ?? 0}'
+                            : 'Live(${upData.liveUsers?.count ?? 0})',
                       ),
                       if (!isTop) ...[
                         const TextSpan(text: '\n'),
@@ -187,7 +189,7 @@ class _UpPanelState extends State<UpPanel> {
               top: isLive && !isTop ? -5 : 0,
               right: -6,
               child: Badge(
-                label: const Text(' Live '),
+                label: Text(isTelevision ? '直播' : ' Live '),
                 textColor: theme.colorScheme.onSecondaryContainer,
                 backgroundColor: theme.colorScheme.secondaryContainer
                     .withValues(alpha: 0.75),
@@ -213,8 +215,9 @@ class _UpPanelState extends State<UpPanel> {
       }
     }
 
+    final selected = !isLive && currentMid == item.mid;
     final tile = SizedBox(
-      height: 76,
+      height: isTelevision ? 86 : 76,
       width: isTop ? 70 : null,
       child: InkWell(
         onTap: () {
@@ -229,7 +232,7 @@ class _UpPanelState extends State<UpPanel> {
         onLongPress: !isAll ? toMemberPage : null,
         onSecondaryTap: !isAll && !PlatformUtils.isMobile ? toMemberPage : null,
         child: Opacity(
-          opacity: isCurrent ? 1 : 0.6,
+          opacity: isTelevision || isCurrent ? 1 : 0.6,
           child: Column(
             spacing: 4,
             mainAxisSize: .min,
@@ -239,16 +242,19 @@ class _UpPanelState extends State<UpPanel> {
               Padding(
                 padding: const .symmetric(horizontal: 4),
                 child: Text(
-                  isTop ? '${item.uname}\n' : item.uname!,
+                  isTop ? '${item.uname}\n' : item.uname ?? '',
                   maxLines: 2,
                   textAlign: .center,
                   overflow: .ellipsis,
                   style: TextStyle(
-                    color: currentMid == item.mid
+                    color: selected
                         ? theme.colorScheme.primary
+                        : isTelevision
+                        ? theme.colorScheme.onSurfaceVariant
                         : theme.colorScheme.outline,
+                    fontWeight: isTelevision && selected ? .w700 : null,
                     height: 1.1,
-                    fontSize: 12.5,
+                    fontSize: isTelevision ? 13.5 : 12.5,
                   ),
                 ),
               ),
@@ -260,7 +266,20 @@ class _UpPanelState extends State<UpPanel> {
     return _withMenu(
       isAll ? null : toMemberPage,
       isTelevision
-          ? Semantics(selected: !isLive && currentMid == item.mid, child: tile)
+          ? Semantics(
+              selected: selected,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+                child: Material(
+                  borderRadius: BorderRadius.circular(10),
+                  clipBehavior: Clip.antiAlias,
+                  color: selected
+                      ? theme.colorScheme.primary.withValues(alpha: 0.14)
+                      : Colors.transparent,
+                  child: tile,
+                ),
+              ),
+            )
           : tile,
     );
   }

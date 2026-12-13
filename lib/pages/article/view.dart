@@ -115,7 +115,6 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
         child: TvPageColumns(
           width: 146,
           actions: [
-            const BackButton(),
             ?bar.title,
             ...?bar.actions,
             Obx(() {

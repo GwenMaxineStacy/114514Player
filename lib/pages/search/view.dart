@@ -5,6 +5,7 @@ import 'package:PiliPlus/common/widgets/disabled_icon.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/sliver_wrap.dart';
+import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/common/widgets/tv_tab_rail.dart';
 import 'package:PiliPlus/common/widgets/view_insets_safe_area.dart';
 import 'package:PiliPlus/http/loading_state.dart';
@@ -13,6 +14,7 @@ import 'package:PiliPlus/pages/member/widget/tv_page_columns.dart';
 import 'package:PiliPlus/pages/search/controller.dart';
 import 'package:PiliPlus/pages/search/widgets/hot_keyword.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
+import 'package:PiliPlus/pages/search/widgets/tv_search_controls.dart';
 import 'package:PiliPlus/utils/em.dart' show Em;
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
@@ -52,7 +54,7 @@ class _SearchPageState extends State<SearchPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (isTelevision) return _tvSearch();
+    if (isTelevision) return TvSearchControls(child: _tvSearch());
     final trending = _searchController.enableTrending
         ? _buildHotSearch()
         : null;
@@ -95,14 +97,27 @@ class _SearchPageState extends State<SearchPage> {
   Widget _tvSearch() {
     final search = _searchController;
     return TvPageColumns(
-      width: 184,
+      width: 212,
       actions: [
-        const BackButton(),
-        _tvQueryButton(),
-        FilledButton.icon(
+        ValueListenableBuilder(
+          valueListenable: search.controller,
+          builder: (_, value, _) => TvSearchQuery(
+            focusNode: search.searchFocusNode,
+            onPressed: _editTvQuery,
+            text: value.text,
+            hint: search.hintText,
+          ),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            shape: const RoundedRectangleBorder(
+              borderRadius: .all(.circular(10)),
+            ),
+            textStyle: const TextStyle(fontSize: 16, fontWeight: .w600),
+            minimumSize: const Size(0, 42),
+          ),
           onPressed: search.submit,
-          icon: const Icon(Icons.search),
-          label: const Text('搜索'),
+          child: const Text('搜索'),
         ),
         Obx(
           () => search.showUidBtn.value
@@ -111,11 +126,14 @@ class _SearchPageState extends State<SearchPage> {
         ),
         ValueListenableBuilder(
           valueListenable: search.controller,
-          builder: (_, value, _) => TextButton(
-            onPressed: value.text.isEmpty ? null : search.onClear,
-            child: const Text('清空输入'),
-          ),
+          builder: (_, value, _) => value.text.isEmpty
+              ? const SizedBox.shrink()
+              : TextButton(
+                  onPressed: search.onClear,
+                  child: const Text('清空输入'),
+                ),
         ),
+        if (search.enableTrending || search.enableSearchRcmd) const Divider(),
         if (search.enableTrending) ...[
           TextButton(
             onPressed: () => Get.toNamed('/searchTrending'),
@@ -132,8 +150,16 @@ class _SearchPageState extends State<SearchPage> {
             child: const Text('刷新搜索发现'),
           ),
         const Divider(),
-        _recordBtn,
-        _exportBtn,
+        Obx(
+          () => TextButton(
+            onPressed: _toggleRecording,
+            child: Text(search.recordSearchHistory.value ? '记录搜索：开' : '记录搜索：关'),
+          ),
+        ),
+        TextButton(
+          onPressed: _importExportHistory,
+          child: const Text('导入/导出历史记录'),
+        ),
         Obx(
           () => TextButton(
             onPressed: search.historyList.isEmpty
@@ -152,41 +178,38 @@ class _SearchPageState extends State<SearchPage> {
         return Focus(
           canRequestFocus: false,
           onKeyEvent: _moveBetweenLists,
-          child: Row(
-            crossAxisAlignment: .stretch,
-            children: [
-              if (suggestions || history.isNotEmpty)
-                _tvColumn([
-                  if (suggestions) _buildSearchSuggest(),
-                  if (history.isNotEmpty) ...[
-                    _tvHeading('搜索历史'),
-                    SliverList.builder(
-                      itemCount: history.length,
-                      itemBuilder: (_, index) => Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 3),
-                        child: SearchText(
-                          text: history[index],
-                          onTap: search.onClickKeyword,
-                          onLongPress: search.onLongSelect,
-                          maxLines: 1,
-                          overflow: .ellipsis,
-                          padding: const EdgeInsets.all(10),
-                        ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+            child: Row(
+              crossAxisAlignment: .stretch,
+              children: [
+                if (suggestions || history.isNotEmpty)
+                  _tvColumn('history', [
+                    if (suggestions) ...[
+                      _tvHeading('搜索建议'),
+                      _buildSearchSuggest(),
+                    ],
+                    if (history.isNotEmpty) ...[
+                      _tvHeading('搜索历史'),
+                      SliverList.builder(
+                        itemCount: history.length,
+                        itemBuilder: (_, index) =>
+                            _tvHistoryItem(history[index]),
                       ),
-                    ),
-                  ],
-                ]),
-              if (search.enableTrending)
-                _tvColumn([
-                  _tvHeading('大家都在搜'),
-                  _buildHotKey(search.trendingState.value, true),
-                ]),
-              if (search.enableSearchRcmd)
-                _tvColumn([
-                  _tvHeading('搜索发现'),
-                  _buildHotKey(search.recommendData.value, false),
-                ]),
-            ],
+                    ],
+                  ]),
+                if (search.enableTrending)
+                  _tvColumn('trending', [
+                    _tvHeading('大家都在搜'),
+                    _buildHotKey(search.trendingState.value, true),
+                  ]),
+                if (search.enableSearchRcmd)
+                  _tvColumn('discovery', [
+                    _tvHeading('搜索发现'),
+                    _buildHotKey(search.recommendData.value, false),
+                  ]),
+              ],
+            ),
           ),
         );
       }),
@@ -197,44 +220,101 @@ class _SearchPageState extends State<SearchPage> {
     final key = event.logicalKey;
     if (key != .arrowLeft && key != .arrowRight) return .ignored;
     if (event is KeyUpEvent) return .handled;
-    final current = primaryFocus;
-    if (current == null || current is FocusScopeNode) return .ignored;
+    final current = primaryFocus?.nearestScope;
+    if (current == null) return .ignored;
     final origin = current.rect;
-    final bounds = lists.rect;
-    FocusNode? target;
-    var nearestColumn = double.infinity;
-    var nearestRow = double.infinity;
-    for (final candidate in lists.traversalDescendants) {
-      if (candidate is FocusScopeNode) continue;
-      final rect = candidate.rect;
-      if (rect.isEmpty || !rect.isFinite || !rect.overlaps(bounds)) continue;
+    FocusNode? first;
+    var distance = double.infinity;
+    for (final column in lists.children.whereType<FocusScopeNode>()) {
+      if (column == current) continue;
+      final bounds = column.rect;
       final gap = key == .arrowLeft
-          ? origin.left - rect.right
-          : rect.left - origin.right;
-      if (gap < 0 || gap > nearestColumn) continue;
-      final row = (rect.center.dy - origin.center.dy).abs();
-      if (gap == nearestColumn && row >= nearestRow) continue;
-      nearestColumn = gap;
-      nearestRow = row;
-      target = candidate;
+          ? origin.left - bounds.right
+          : bounds.left - origin.right;
+      if (gap < 0 || gap >= distance) continue;
+      final top = TvRailColumn.firstVisible(column);
+      if (top == null) continue;
+      first = top;
+      distance = gap;
     }
-    if (target == null) return .ignored;
-    FocusTraversalPolicy.defaultTraversalRequestFocusCallback(target);
+    if (first == null) return .ignored;
+    first.requestFocus();
     return .handled;
+  }
+
+  Widget _tvHistoryItem(String word) => TvContextMenu(
+    openMenu: () async {
+      final remove = await showDialog<bool>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          shape: const RoundedRectangleBorder(
+            borderRadius: .all(.circular(12)),
+          ),
+          titleTextStyle: theme.textTheme.titleMedium?.copyWith(fontSize: 17),
+          title: Text(word, maxLines: 2, overflow: .ellipsis),
+          children: [
+            TextButton(
+              autofocus: true,
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('删除这条搜索历史', style: TextStyle(fontSize: 16)),
+            ),
+          ],
+        ),
+      );
+      if (mounted && remove == true) _removeHistory(word);
+    },
+    child: Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: SearchText(
+        text: word,
+        onTap: _searchController.onClickKeyword,
+        onLongPress: _removeHistory,
+        fontSize: 16,
+        bgColor: theme.colorScheme.surface,
+        textColor: theme.colorScheme.onSurface,
+        borderRadius: const .all(.circular(8)),
+        maxLines: 1,
+        overflow: .ellipsis,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      ),
+    ),
+  );
+
+  void _removeHistory(String word) {
+    _searchController.onLongSelect(word);
+    _searchController.searchFocusNode.requestFocus();
   }
 
   Widget _tvHeading(String label) => SliverToBoxAdapter(
     child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-      child: Text(label, style: theme.textTheme.titleMedium),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 17,
+          fontWeight: .bold,
+          color: theme.colorScheme.primary,
+        ),
+      ),
     ),
   );
 
-  Widget _tvColumn(List<Widget> slivers) => Expanded(
-    child: TvRailColumn(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        child: CustomScrollView(primary: false, slivers: slivers),
+  Widget _tvColumn(String name, List<Widget> slivers) => Expanded(
+    key: ValueKey(name),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: Material(
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: const .all(.circular(12)),
+        clipBehavior: .antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: FocusScope(
+            child: TvRailColumn(
+              child: CustomScrollView(primary: false, slivers: slivers),
+            ),
+          ),
+        ),
       ),
     ),
   );
@@ -273,6 +353,7 @@ class _SearchPageState extends State<SearchPage> {
 
   Widget _queryField({BuildContext? dialogContext}) => TextField(
     autofocus: true,
+    style: dialogContext == null ? null : const TextStyle(fontSize: 17),
     focusNode: dialogContext == null ? _searchController.searchFocusNode : null,
     controller: _searchController.controller,
     textInputAction: TextInputAction.search,
@@ -291,30 +372,12 @@ class _SearchPageState extends State<SearchPage> {
     },
   );
 
-  Widget _tvQueryButton() => OutlinedButton.icon(
-    autofocus: true,
-    focusNode: _searchController.searchFocusNode,
-    onPressed: _editTvQuery,
-    icon: const Icon(Icons.edit_outlined, size: 18),
-    label: Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: ValueListenableBuilder<TextEditingValue>(
-        valueListenable: _searchController.controller,
-        builder: (_, value, _) => Text(
-          value.text.isEmpty
-              ? _searchController.hintText ?? '输入关键词'
-              : value.text,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ),
-    ),
-  );
-
   Future<void> _editTvQuery() async {
     final submit = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        shape: const RoundedRectangleBorder(borderRadius: .all(.circular(12))),
+        titleTextStyle: theme.textTheme.titleMedium?.copyWith(fontSize: 17),
         title: const Text('搜索'),
         content: _queryField(dialogContext: dialogContext),
         actions: [
@@ -342,13 +405,15 @@ class _SearchPageState extends State<SearchPage> {
               children: list
                   .map(
                     (item) => InkWell(
-                      borderRadius: const .all(.circular(4)),
+                      borderRadius: .all(.circular(isTelevision ? 8 : 4)),
                       onTap: () => _searchController.onClickKeyword(
                         item.term!,
                         clearSuggest: false,
                       ),
                       child: Padding(
-                        padding: const .only(left: 20, top: 9, bottom: 9),
+                        padding: isTelevision
+                            ? const .symmetric(horizontal: 12, vertical: 10)
+                            : const .only(left: 20, top: 9, bottom: 9),
                         child: Text.rich(
                           TextSpan(
                             children: Em.regTitle(item.textRich)
@@ -365,6 +430,11 @@ class _SearchPageState extends State<SearchPage> {
                                 )
                                 .toList(),
                           ),
+                          maxLines: isTelevision ? 1 : null,
+                          overflow: isTelevision ? .ellipsis : null,
+                          style: isTelevision
+                              ? const TextStyle(fontSize: 16)
+                              : null,
                         ),
                       ),
                     ),
@@ -574,9 +644,15 @@ class _SearchPageState extends State<SearchPage> {
     );
   }
 
+  void _toggleRecording() {
+    final enabled = !_searchController.recordSearchHistory.value;
+    _searchController.recordSearchHistory.value = enabled;
+    GStorage.setting.put(SettingBoxKey.recordSearchHistory, enabled);
+  }
+
   Widget get _recordBtn => Obx(
     () {
-      bool enable = _searchController.recordSearchHistory.value;
+      final enable = _searchController.recordSearchHistory.value;
       return IconButton(
         iconSize: 22,
         tooltip: enable ? '记录搜索' : '无痕搜索',
@@ -592,14 +668,7 @@ class _SearchPageState extends State<SearchPage> {
           tapTargetSize: .shrinkWrap,
           padding: WidgetStatePropertyAll(.zero),
         ),
-        onPressed: () {
-          enable = !enable;
-          _searchController.recordSearchHistory.value = enable;
-          GStorage.setting.put(
-            SettingBoxKey.recordSearchHistory,
-            enable,
-          );
-        },
+        onPressed: _toggleRecording,
       );
     },
   );
@@ -616,17 +685,19 @@ class _SearchPageState extends State<SearchPage> {
       tapTargetSize: .shrinkWrap,
       padding: WidgetStatePropertyAll(.zero),
     ),
-    onPressed: () => showImportExportDialog<List>(
-      context,
-      title: '历史记录',
-      localFileName: () => 'search',
-      onExport: () => jsonEncode(_searchController.historyList),
-      onImport: (json) {
-        final list = List<String>.from(json);
-        _searchController.historyList.value = list;
-        GStorage.historyWord.put('cacheList', list);
-      },
-    ),
+    onPressed: _importExportHistory,
+  );
+
+  void _importExportHistory() => showImportExportDialog<List>(
+    context,
+    title: '历史记录',
+    localFileName: () => 'search',
+    onExport: () => jsonEncode(_searchController.historyList),
+    onImport: (json) {
+      final list = List<String>.from(json);
+      _searchController.historyList.value = list;
+      GStorage.historyWord.put('cacheList', list);
+    },
   );
 
   Widget _buildHotKey(
@@ -637,6 +708,7 @@ class _SearchPageState extends State<SearchPage> {
       Success(:final response) when (response.list?.isNotEmpty ?? false) =>
         SliverHotKeyword(
           hotSearchList: response.list!,
+          ranked: isTelevision && isTrending,
           onClick: _searchController.onClickKeyword,
         ),
       Error(:final errMsg) => HttpError(

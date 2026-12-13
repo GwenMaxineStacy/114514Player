@@ -1,0 +1,56 @@
+name: pilitv Android TV
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: pubspec.yaml
+          channel: stable
+      - name: Patch Flutter and fetch dependencies
+        shell: pwsh
+        run: lib/scripts/patch.ps1 android
+      - name: Test TV navigation and playback
+        run: |
+          python3 -B test/tv_route_coverage.py
+          flutter test --no-pub
+      - name: Build preview APKs
+        run: |
+          flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 \
+            --no-pub --dart-define=pili.tv=true --dart-define=pili.time="$(git show -s --format=%ct)" \
+            --dart-define=pili.name="pilitv-${GITHUB_SHA:0:8}" --build-number="$GITHUB_RUN_NUMBER"
+          mkdir dist
+          cd build/app/outputs/flutter-apk
+          for apk in app-*-release.apk; do
+            case "$apk" in
+              app-arm64-v8a-release.apk) abi=arm64 ;;
+              app-armeabi-*-release.apk) abi=arm32 ;;
+              *) exit 1 ;;
+            esac
+            cp "$apk" "$GITHUB_WORKSPACE/dist/pilitv-$abi.apk"
+          done
+          cd "$GITHUB_WORKSPACE/dist"
+          sha256sum pilitv-arm32.apk pilitv-arm64.apk > SHA256SUMS
+          cat SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pilitv-preview-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error

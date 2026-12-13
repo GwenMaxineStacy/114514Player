@@ -11,6 +11,7 @@ import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -44,7 +45,9 @@ class _RcmdPageState extends State<RcmdPage>
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
             SliverPadding(
-              padding: const .only(top: Style.cardSpace, bottom: 100),
+              padding: isTelevision
+                  ? const .symmetric(vertical: 12)
+                  : const .only(top: Style.cardSpace, bottom: 100),
               sliver: Obx(
                 () => _buildBody(colorScheme, controller.loadingState.value),
               ),
@@ -75,11 +78,13 @@ class _RcmdPageState extends State<RcmdPage>
   }
 
   late final gridDelegate = SliverGridDelegateWithExtentAndRatio(
-    mainAxisSpacing: Style.cardSpace,
-    crossAxisSpacing: Style.cardSpace,
+    mainAxisSpacing: isTelevision ? 12 : Style.cardSpace,
+    crossAxisSpacing: isTelevision ? 12 : Style.cardSpace,
     maxCrossAxisExtent: Pref.recommendCardWidth,
-    childAspectRatio: Style.aspectRatio,
-    mainAxisExtent: MediaQuery.textScalerOf(context).scale(90),
+    childAspectRatio: isTelevision ? Style.aspectRatio16x9 : Style.aspectRatio,
+    mainAxisExtent: isTelevision
+        ? 22 + MediaQuery.textScalerOf(context).scale(64)
+        : MediaQuery.textScalerOf(context).scale(90),
   );
 
   Widget _buildBody(
@@ -107,7 +112,7 @@ class _RcmdPageState extends State<RcmdPage>
                             alignment: Alignment.center,
                             padding: const .symmetric(horizontal: 10),
                             child: Text(
-                              '上次看到这里\n点击刷新',
+                              isTelevision ? '上次看到这里\n按确定刷新' : '上次看到这里\n点击刷新',
                               textAlign: .center,
                               style: TextStyle(
                                 color: colorScheme.onSurfaceVariant,
@@ -156,9 +161,9 @@ class _RcmdPageState extends State<RcmdPage>
 
   Widget get _buildSkeleton => SliverGrid(
     gridDelegate: gridDelegate,
-    delegate: const SliverSingleChildDelegate(
+    delegate: SliverSingleChildDelegate(
       count: 10,
-      child: VideoCardVSkeleton(),
+      child: VideoCardVSkeleton(tvRecommendation: isTelevision),
     ),
   );
 }

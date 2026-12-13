@@ -15,13 +15,15 @@ import 'package:PiliPlus/pages/mine/controller.dart';
 import 'package:PiliPlus/pages/mine/view.dart';
 import 'package:PiliPlus/pages/mine/widgets/tv_mine_columns.dart';
 import 'package:PiliPlus/services/account_service.dart';
+import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/tv.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart'
-    show Get, GetMaterialApp, GetResetExt, Inst, RxBool;
+    show Get, GetMaterialApp, GetPage, GetResetExt, Inst, RxBool;
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -64,6 +66,13 @@ Future<MineController> _mount(
   }
   await tester.pumpWidget(
     GetMaterialApp(
+      getPages: [
+        for (final route in ['/loginPage', '/download', '/member', '/fav'])
+          GetPage(
+            name: route,
+            page: () => Scaffold(body: Text(route)),
+          ),
+      ],
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(navigationMode: .directional),
         child: child!,
@@ -97,6 +106,10 @@ void main() {
   setUpAll(() async {
     GStorage.setting = await Hive.openBox('setting', bytes: Uint8List(0));
     GStorage.localCache = await Hive.openBox('localCache', bytes: Uint8List(0));
+    Accounts.account = await Hive.openBox<LoginAccount>(
+      'account',
+      bytes: Uint8List(0),
+    );
     GStorage.userInfo = await Hive.openBox<UserInfoData>(
       'userInfo',
       bytes: Uint8List(0),
@@ -126,26 +139,26 @@ void main() {
       expect(mine.mineTabs, orderedEquals(MineTabType.values));
       expect(find.byType(PlayerBar), findsNothing);
       expect(find.byType(ListView), findsNWidgets(5));
-      _focused(tester, ' 历史0');
+      _focused(tester, '历史0');
       for (var index = 1; index <= 8; index++) {
         await _press(tester, .arrowDown);
-        _focused(tester, ' 历史$index');
+        _focused(tester, '历史$index');
       }
       final offset = mine.historyCtr!.scrollController.offset;
       expect(offset, greaterThan(0));
       expect(mine.favCtr!.scrollController.offset, 0);
       await _press(tester, .arrowRight);
-      _focused(tester, ' 稍后');
+      _focused(tester, '稍后');
       await _press(tester, .arrowRight);
-      _focused(tester, ' 订阅');
+      _focused(tester, '订阅');
       expect(primaryFocus!.rect.right, lessThanOrEqualTo(640));
       await _press(tester, .arrowLeft);
       await _press(tester, .arrowLeft);
-      _focused(tester, ' 历史8');
+      _focused(tester, '历史8');
       expect(mine.historyCtr!.scrollController.offset, offset);
       for (var index = 7; index >= 0; index--) {
         await _press(tester, .arrowUp);
-        _focused(tester, ' 历史$index');
+        _focused(tester, '历史$index');
       }
       await _press(tester, .arrowUp);
       await _press(tester, .arrowLeft);
@@ -160,6 +173,10 @@ void main() {
   testWidgets('Mine returns to its selected tab and reenters at the top', (
     tester,
   ) async {
+    await tester.binding.setSurfaceSize(const Size(640, 180));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
     Widget button(String label) => TextButton(
       onPressed: () {},
       child: Text(label),
@@ -182,7 +199,12 @@ void main() {
               Expanded(
                 child: TvMineColumns(
                   account: ListView(
-                    children: [button('我的账号'), button('动态')],
+                    controller: scroll,
+                    itemExtent: 60,
+                    children: [
+                      for (final label in ['我的账号', '动态', '关注', '粉丝', '离线缓存'])
+                        button(label),
+                    ],
                   ),
                   categories: [button('我的收藏')],
                 ),
@@ -198,6 +220,15 @@ void main() {
     _focused(tester, '我的');
     await _press(tester, .arrowRight);
     _focused(tester, '我的账号');
+    scroll.jumpTo(120);
+    await tester.pumpAndSettle();
+    Focus.of(tester.element(find.text('离线缓存'))).requestFocus();
+    await tester.pumpAndSettle();
+    await _press(tester, .arrowLeft);
+    _focused(tester, '我的');
+    await _press(tester, .arrowRight);
+    _focused(tester, '关注');
+    expect(scroll.offset, 120);
   });
 
   testWidgets('Mine keeps empty and failed categories reachable', (
@@ -219,19 +250,80 @@ void main() {
     }
   });
 
-  testWidgets('signed out Mine has login and scrollable account actions', (
+  testWidgets('signed out Mine opens login and local actions with the remote', (
     tester,
   ) async {
+    await tester.binding.setSurfaceSize(const Size(960, 540));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     await _mount(tester, signedIn: false);
-    _focused(tester, '点击登录');
-    expect(find.text('请先登录'), findsNWidgets(4));
-    for (var step = 0; step < 14; step++) {
-      await _press(tester, .arrowDown);
+    _focused(tester, '扫码登录');
+    expect(find.text('请先登录'), findsNothing);
+    expect(find.text('刷新全部'), findsNothing);
+    expect(find.text('进入无痕模式'), findsNothing);
+    for (final tab in MineTabType.values) {
+      expect(find.text(tab.label), findsNothing);
     }
-    _focused(tester, '刷新全部');
+    await _press(tester, .enter);
+    expect(find.text('/loginPage'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    _focused(tester, '扫码登录');
     await _press(tester, .arrowRight);
-    _focused(tester, '我的收藏');
+    _focused(tester, '离线缓存');
+    await _press(tester, .enter);
+    expect(find.text('/download'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    _focused(tester, '离线缓存');
+    await _press(tester, .arrowDown);
+    _focused(tester, '搜索');
+    await _press(tester, .arrowDown);
+    _focused(tester, '切换账号');
+    await _press(tester, .arrowDown);
+    await _press(tester, .arrowDown);
+    _focused(tester, '设置');
+    await _press(tester, .arrowLeft);
+    _focused(tester, '扫码登录');
+    await _press(tester, .arrowRight);
+    _focused(tester, '设置');
   });
+
+  testWidgets(
+    'TV keeps the profile and category destinations on a short screen',
+    (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(884, 540));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final mine = await _mount(tester);
+      mine.userInfo.value = UserInfoData(
+        mid: 42,
+        uname: '一个很长很长的哔哩哔哩昵称',
+        levelInfo: LevelInfo(
+          currentLevel: 5,
+          currentExp: 22219,
+          nextExp: 28800,
+        ),
+        money: 1934.5,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('经验 22219 / 28800'), findsOneWidget);
+      expect(tester.getRect(find.text('订阅')).right, lessThanOrEqualTo(884));
+      await _press(tester, .arrowUp);
+      await _press(tester, .arrowLeft);
+      _focused(tester, '我的收藏');
+      await _press(tester, .arrowLeft);
+      _focused(tester, mine.userInfo.value.uname!);
+      await _press(tester, .enter);
+      expect(find.text('/member'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await _press(tester, .arrowRight);
+      _focused(tester, '我的收藏');
+      await _press(tester, .enter);
+      expect(find.text('/fav'), findsOneWidget);
+    },
+  );
 
   testWidgets('phone Mine keeps the existing header and horizontal list', (
     tester,

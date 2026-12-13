@@ -247,7 +247,7 @@ void main() {
       expect(
         tester.renderObject(overlay),
         paints..rrect(
-          rrect: RRect.fromRectAndRadius(rect, const Radius.circular(6)),
+          rrect: RRect.fromRectAndRadius(rect, const Radius.circular(9)),
         ),
       );
     }
@@ -340,7 +340,7 @@ void main() {
         paints..rrect(
           rrect: RRect.fromRectAndRadius(
             button.deflate(2),
-            const Radius.circular(6),
+            const Radius.circular(9),
           ),
         ),
       );

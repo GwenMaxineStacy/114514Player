@@ -105,7 +105,9 @@ class VideoCardV extends StatelessWidget {
               crossAxisAlignment: .start,
               children: [
                 AspectRatio(
-                  aspectRatio: Style.aspectRatio,
+                  aspectRatio: isTelevision
+                      ? Style.aspectRatio16x9
+                      : Style.aspectRatio,
                   child: LayoutBuilder(
                     builder: (context, boxConstraints) {
                       double maxWidth = boxConstraints.maxWidth;
@@ -119,7 +121,9 @@ class VideoCardV extends StatelessWidget {
                             height: maxHeight,
                             borderRadius: const .vertical(top: .circular(12)),
                           ),
-                          if (videoItem.duration > 0)
+                          if (isTelevision)
+                            _tvCoverInfo()
+                          else if (videoItem.duration > 0)
                             PBadge(
                               bottom: 6,
                               right: 7,
@@ -134,12 +138,12 @@ class VideoCardV extends StatelessWidget {
                     },
                   ),
                 ),
-                content(context),
+                if (isTelevision) _tvContent(context) else content(context),
               ],
             ),
           ),
         ),
-        if (menu != null)
+        if (menu != null && !isTelevision)
           Positioned(
             right: -5,
             bottom: -2,
@@ -154,6 +158,135 @@ class VideoCardV extends StatelessWidget {
       child: card,
       onPreview: videoItem.cover?.isNotEmpty == true ? onLongPress : null,
       actions: menu?.actions,
+    );
+  }
+
+  Widget _tvCoverInfo() {
+    final stat = videoItem.stat;
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: 0,
+      child: Container(
+        padding: const .fromLTRB(10, 20, 10, 7),
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: .topCenter,
+            end: .bottomCenter,
+            colors: [Colors.transparent, Color(0xDC000000)],
+          ),
+        ),
+        child: Row(
+          spacing: 8,
+          children: [
+            Expanded(
+              child: FittedBox(
+                fit: .scaleDown,
+                alignment: .centerLeft,
+                child: Row(
+                  spacing: 10,
+                  children: [
+                    if (stat.view != null)
+                      StatWidget(
+                        type: .play,
+                        value: stat.view,
+                        color: Colors.white,
+                        iconSize: 15,
+                      ),
+                    if (videoItem.goto != 'picture' && stat.danmu != null)
+                      StatWidget(
+                        type: .danmaku,
+                        value: stat.danmu,
+                        color: Colors.white,
+                        iconSize: 15,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            if (videoItem.duration > 0)
+              Text(
+                DurationUtils.formatDuration(videoItem.duration),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: .w600,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _tvContent(BuildContext context) {
+    final colors = ColorScheme.of(context);
+    final owner = videoItem.owner.name ?? '';
+    final date = videoItem.pubdate;
+    final reason = switch (videoItem.goto) {
+      'bangumi' => videoItem.pgcBadge ?? '番剧',
+      'picture' => '动态',
+      _ => videoItem.isFollowed ? '已关注' : videoItem.rcmdReason,
+    };
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 7, 10, 9),
+        child: Column(
+          crossAxisAlignment: .stretch,
+          children: [
+            Expanded(
+              child: Text(
+                videoItem.title,
+                maxLines: 2,
+                overflow: .ellipsis,
+                style: const TextStyle(
+                  fontSize: 16,
+                  height: 1.32,
+                  fontWeight: .w600,
+                ),
+              ),
+            ),
+            DefaultTextStyle(
+              style: TextStyle(
+                color: colors.onSurfaceVariant,
+                fontSize: 13,
+                height: 1.3,
+              ),
+              maxLines: 1,
+              overflow: .ellipsis,
+              child: Row(
+                spacing: 8,
+                mainAxisAlignment: .spaceBetween,
+                children: [
+                  Flexible(
+                    child: Text(owner, semanticsLabel: 'UP：$owner'),
+                  ),
+                  if (reason != null && reason.isNotEmpty)
+                    Flexible(
+                      child: Text(
+                        reason,
+                        style: TextStyle(
+                          color: colors.primary,
+                          fontWeight: .w600,
+                        ),
+                      ),
+                    )
+                  else if (date != null && date > 0)
+                    Flexible(
+                      child: Text(
+                        DateFormatUtils.dateFormat(
+                          date,
+                          short: shortFormat,
+                          long: longFormat,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -221,8 +354,7 @@ class VideoCardV extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (!isTelevision && videoItem.goto == 'av')
-                  const SizedBox(width: 10),
+                if (videoItem.goto == 'av') const SizedBox(width: 10),
               ],
             ),
           ],

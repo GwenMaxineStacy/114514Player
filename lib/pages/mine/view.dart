@@ -21,6 +21,7 @@ import 'package:PiliPlus/pages/mine/widgets/later_item.dart';
 import 'package:PiliPlus/pages/mine/widgets/sub_item.dart';
 import 'package:PiliPlus/pages/mine/widgets/tv_mine_columns.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
+import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
@@ -93,27 +94,30 @@ class _MediaPageState extends CommonPageState<MinePage>
     if (isTelevision) {
       return Material(
         type: .transparency,
-        child: TvMineColumns(
-          account: ListView(
-            primary: false,
-            padding: const .symmetric(horizontal: 8, vertical: 12),
-            children: [
-              if (widget.showBackBtn) const BackButton(),
-              _buildUserInfo(theme, secondary),
-              const Divider(),
-              for (final action in controller.list)
-                _tvAction(action.title, Icon(action.icon), action.onTap),
-              const Divider(),
-              _buildHeaderActions,
-              _tvAction(
-                '刷新全部',
-                const Icon(Icons.refresh),
-                controller.onRefresh,
-              ),
-            ],
-          ),
-          categories: categories,
-        ),
+        child: Obx(() {
+          if (!controller.isLogin) return _tvGuest();
+          return TvMineColumns(
+            account: ListView(
+              primary: false,
+              padding: const .symmetric(horizontal: 10, vertical: 12),
+              children: [
+                if (widget.showBackBtn) const BackButton(),
+                _buildUserInfo(theme, secondary),
+                const Divider(height: 20),
+                for (final action in controller.list)
+                  _tvAction(action.title, Icon(action.icon), action.onTap),
+                const Divider(height: 20),
+                _buildHeaderActions,
+                _tvAction(
+                  '刷新全部',
+                  const Icon(Icons.refresh),
+                  controller.onRefresh,
+                ),
+              ],
+            ),
+            categories: categories,
+          );
+        }),
       );
     }
     return Column(
@@ -179,13 +183,103 @@ class _MediaPageState extends CommonPageState<MinePage>
     );
   }
 
+  Widget _tvGuest() {
+    final colors = theme.colorScheme;
+    final offline = controller.offline;
+    const shape = RoundedRectangleBorder(borderRadius: Style.mdRadius);
+
+    Widget panel(Color color, List<Widget> children) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: DecoratedBox(
+        decoration: BoxDecoration(color: color, borderRadius: Style.mdRadius),
+        child: LayoutBuilder(
+          builder: (context, bounds) => ListView(
+            primary: false,
+            padding: EdgeInsets.zero,
+            children: [
+              Container(
+                constraints: BoxConstraints(minHeight: bounds.maxHeight),
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  mainAxisAlignment: .center,
+                  crossAxisAlignment: .stretch,
+                  children: children,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 860, maxHeight: 420),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+          child: TvMineColumns.guest(
+            account: panel(colors.primaryContainer.withValues(alpha: 0.45), [
+              if (widget.showBackBtn)
+                const Align(alignment: .centerLeft, child: BackButton()),
+              Text(
+                '登录哔哩哔哩',
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: .bold,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                '同步收藏、观看记录、稍后再看和订阅',
+                style: theme.textTheme.bodyLarge,
+              ),
+              const SizedBox(height: 28),
+              TvContextMenu(
+                openMenu: controller.onLogin,
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    shape: shape,
+                    minimumSize: const Size(0, 56),
+                    textStyle: theme.textTheme.titleMedium,
+                  ),
+                  onPressed: controller.onLogin,
+                  icon: const Icon(Icons.qr_code_scanner_rounded, size: 26),
+                  label: const Text('扫码登录'),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                '用哔哩哔哩 App 扫描下一页的二维码\n也可选择密码、短信或 Cookie 登录',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                  height: 1.6,
+                ),
+              ),
+            ]),
+            localActions: panel(colors.surfaceContainer, [
+              Padding(
+                padding: const EdgeInsets.only(left: 10, bottom: 12),
+                child: Text('本机功能', style: theme.textTheme.titleLarge),
+              ),
+              _tvAction(offline.title, Icon(offline.icon), offline.onTap),
+              _buildHeaderActions,
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _tvAction(String label, Widget icon, VoidCallback onTap) =>
       TextButton.icon(
         style: TextButton.styleFrom(
           alignment: Alignment.centerLeft,
           foregroundColor: theme.colorScheme.onSurface,
+          iconColor: theme.colorScheme.primary,
+          shape: const RoundedRectangleBorder(borderRadius: Style.mdRadius),
+          textStyle: theme.textTheme.titleSmall,
           minimumSize: const Size(0, 44),
           padding: const EdgeInsets.symmetric(horizontal: 8),
+          tapTargetSize: .shrinkWrap,
         ),
         onPressed: onTap,
         icon: icon,
@@ -224,18 +318,19 @@ class _MediaPageState extends CommonPageState<MinePage>
           onPressed: () => Get.toNamed('/myReply'),
           icon: const Icon(Icons.message_outlined),
         ),
-      Obx(
-        () {
-          final anonymity = MineController.anonymity.value;
-          return action(
-            tooltip: "${anonymity ? '退出' : '进入'}无痕模式",
-            onPressed: MineController.onChangeAnonymity,
-            icon: anonymity
-                ? const Icon(MdiIcons.incognito)
-                : const Icon(MdiIcons.incognitoOff),
-          );
-        },
-      ),
+      if (!isTelevision || controller.isLogin || Accounts.account.isNotEmpty)
+        Obx(
+          () {
+            final anonymity = MineController.anonymity.value;
+            return action(
+              tooltip: "${anonymity ? '退出' : '进入'}无痕模式",
+              onPressed: MineController.onChangeAnonymity,
+              icon: anonymity
+                  ? const Icon(MdiIcons.incognito)
+                  : const Icon(MdiIcons.incognitoOff),
+            );
+          },
+        ),
       action(
         tooltip: '切换账号',
         onPressed: () => LoginPageController.switchAccountDialog(context),
@@ -295,79 +390,75 @@ class _MediaPageState extends CommonPageState<MinePage>
       final hasLevel = levelInfo != null;
       final isVip = userInfo.vipStatus != null && userInfo.vipStatus! > 0;
       final userStat = controller.userStat.value;
-      final profile = GestureDetector(
-        behavior: .opaque,
-        onTap: controller.onLogin,
-        onLongPress: () {
-          Feedback.forLongPress(context);
-          controller.onLogin(true);
-        },
-        onSecondaryTap: PlatformUtils.isMobile
-            ? null
-            : () => controller.onLogin(true),
-        child: Row(
-          mainAxisSize: .min,
-          children: [
-            SizedBox(width: isTelevision ? 4 : 20),
-            userInfo.face != null
-                ? Stack(
-                    clipBehavior: .none,
-                    children: [
-                      NetworkImgLayer(
-                        src: userInfo.face,
-                        type: .avatar,
-                        width: 55,
-                        height: 55,
-                      ),
-                      if (isVip)
-                        Positioned(
-                          right: -1,
-                          bottom: -2,
-                          child: SvgPicture.asset(
-                            Assets.vipIcon,
-                            height: 19,
-                            semanticsLabel: "大会员",
-                          ),
-                        ),
-                    ],
-                  )
-                : ClipOval(
-                    child: Image.asset(
-                      width: 55,
-                      height: 55,
-                      cacheHeight: 55.cacheSize(context),
-                      Assets.avatarPlaceHolder,
-                      semanticLabel: "默认头像",
+      final name = Text(
+        userInfo.uname ?? (isTelevision ? '个人主页' : '点击登录'),
+        style: theme.textTheme.titleMedium!.copyWith(
+          height: isTelevision ? 1.3 : 1,
+          color: isVip && userInfo.vipType == 2
+              ? theme.colorScheme.vipColor
+              : null,
+        ),
+        maxLines: isTelevision ? 2 : 1,
+        overflow: .ellipsis,
+      );
+      final level = BiliUtils.levelPicture(
+        levelInfo?.currentLevel ?? 0,
+        isSeniorMember: userInfo.isSeniorMember == 1,
+        height: isTelevision ? 13 : 10,
+      );
+      final avatarSize = isTelevision ? 44.0 : 55.0;
+      final identity = Row(
+        mainAxisSize: .min,
+        children: [
+          if (!isTelevision) const SizedBox(width: 20),
+          userInfo.face != null
+              ? Stack(
+                  clipBehavior: .none,
+                  children: [
+                    NetworkImgLayer(
+                      src: userInfo.face,
+                      type: .avatar,
+                      width: avatarSize,
+                      height: avatarSize,
                     ),
+                    if (isVip)
+                      Positioned(
+                        right: -1,
+                        bottom: -2,
+                        child: SvgPicture.asset(
+                          Assets.vipIcon,
+                          height: 19,
+                          semanticsLabel: "大会员",
+                        ),
+                      ),
+                  ],
+                )
+              : ClipOval(
+                  child: Image.asset(
+                    width: avatarSize,
+                    height: avatarSize,
+                    cacheHeight: avatarSize.cacheSize(context),
+                    Assets.avatarPlaceHolder,
+                    semanticLabel: "默认头像",
                   ),
-            SizedBox(width: isTelevision ? 8 : 16),
-            Expanded(
-              child: Column(
-                mainAxisSize: .min,
-                mainAxisAlignment: .center,
-                crossAxisAlignment: .start,
-                children: [
+                ),
+          SizedBox(width: isTelevision ? 8 : 16),
+          Expanded(
+            child: Column(
+              mainAxisSize: .min,
+              mainAxisAlignment: .center,
+              crossAxisAlignment: .start,
+              children: [
+                if (isTelevision) ...[
+                  name,
+                  const SizedBox(height: 4),
+                  level,
+                ] else ...[
                   Row(
                     spacing: 6,
                     children: [
-                      Flexible(
-                        child: Text(
-                          userInfo.uname ?? '点击登录',
-                          style: theme.textTheme.titleMedium!.copyWith(
-                            height: 1,
-                            color: isVip && userInfo.vipType == 2
-                                ? theme.colorScheme.vipColor
-                                : null,
-                          ),
-                          maxLines: 1,
-                          overflow: .ellipsis,
-                        ),
-                      ),
-                      BiliUtils.levelPicture(
-                        levelInfo?.currentLevel ?? 0,
-                        isSeniorMember: userInfo.isSeniorMember == 1,
-                        height: 10,
-                      ),
+                      Flexible(child: name),
+                      level,
                     ],
                   ),
                   const SizedBox(height: 8),
@@ -413,11 +504,53 @@ class _MediaPageState extends CommonPageState<MinePage>
                     ),
                   ),
                 ],
-              ),
+              ],
             ),
-            SizedBox(width: isTelevision ? 4 : 20),
-          ],
-        ),
+          ),
+          if (!isTelevision) const SizedBox(width: 20),
+        ],
+      );
+      final profile = GestureDetector(
+        behavior: .opaque,
+        onTap: controller.onLogin,
+        onLongPress: () {
+          Feedback.forLongPress(context);
+          controller.onLogin(true);
+        },
+        onSecondaryTap: PlatformUtils.isMobile
+            ? null
+            : () => controller.onLogin(true),
+        child: isTelevision
+            ? Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerHigh,
+                  borderRadius: Style.mdRadius,
+                ),
+                child: Column(
+                  crossAxisAlignment: .stretch,
+                  spacing: 6,
+                  children: [
+                    identity,
+                    if (userInfo.money != null) Text('硬币 ${userInfo.money}'),
+                    if (levelInfo?.currentExp case final int current)
+                      if (levelInfo?.nextExp case final int next
+                          when next > 0) ...[
+                        Text(
+                          '经验 $current / $next',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        LinearProgressIndicator(
+                          value: (current / next).clamp(0.0, 1.0),
+                          stopIndicatorColor: Colors.transparent,
+                        ),
+                      ],
+                  ],
+                ),
+              )
+            : identity,
       ).withRemoteFocus();
       final stats = [
         _btn(
@@ -473,11 +606,24 @@ class _MediaPageState extends CommonPageState<MinePage>
     if (isTelevision) {
       return TextButton(
         onPressed: onTap,
+        style: TextButton.styleFrom(
+          minimumSize: const Size(0, 38),
+          tapTargetSize: .shrinkWrap,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          shape: const RoundedRectangleBorder(borderRadius: Style.mdRadius),
+        ),
         child: Row(
           mainAxisAlignment: .spaceBetween,
           children: [
-            Text(name, style: labelStyle),
-            Text(count?.toString() ?? '-', style: countStyle),
+            Text(name, style: theme.textTheme.bodyLarge),
+            Flexible(
+              child: Text(
+                count?.toString() ?? '–',
+                style: countStyle,
+                maxLines: 1,
+                overflow: .ellipsis,
+              ),
+            ),
           ],
         ),
       );
@@ -579,22 +725,27 @@ class _MediaPageState extends CommonPageState<MinePage>
     required VoidCallback onPushDetail,
   }) {
     if (isTelevision) {
-      final signedIn = controller.isLogin;
       final state = tabCtr.loadingState.value;
       final data = state.dataOrNull;
-      final count = signedIn && state.isSuccess ? tabCtr.count : null;
+      final count = state.isSuccess ? tabCtr.count : null;
       return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8),
+        padding: const EdgeInsets.fromLTRB(6, 10, 6, 0),
         child: Column(
           crossAxisAlignment: .stretch,
           children: [
             TvContextMenu(
-              openMenu: signedIn ? tabCtr.onRefresh : controller.onLogin,
+              openMenu: tabCtr.onRefresh,
               child: TextButton(
-                onPressed: signedIn ? onPushDetail : controller.onLogin,
+                onPressed: onPushDetail,
                 style: TextButton.styleFrom(
-                  minimumSize: const Size(0, 48),
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  minimumSize: const Size(0, 42),
+                  tapTargetSize: .shrinkWrap,
+                  padding: const EdgeInsets.only(left: 8, right: 4),
+                  backgroundColor: theme.colorScheme.secondaryContainer,
+                  foregroundColor: theme.colorScheme.onSecondaryContainer,
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: Style.mdRadius,
+                  ),
                 ),
                 child: Row(
                   children: [
@@ -603,7 +754,7 @@ class _MediaPageState extends CommonPageState<MinePage>
                         tab.label,
                         maxLines: 1,
                         overflow: .ellipsis,
-                        style: const TextStyle(fontWeight: .bold),
+                        style: const TextStyle(fontSize: 16, fontWeight: .bold),
                       ),
                     ),
                     if (count != null)
@@ -611,7 +762,7 @@ class _MediaPageState extends CommonPageState<MinePage>
                         constraints: const BoxConstraints(maxWidth: 38),
                         child: Text(
                           '$count',
-                          style: theme.textTheme.labelSmall,
+                          style: const TextStyle(fontSize: 13),
                           maxLines: 1,
                           overflow: .ellipsis,
                         ),
@@ -622,7 +773,7 @@ class _MediaPageState extends CommonPageState<MinePage>
               ),
             ),
             Expanded(
-              child: signedIn && data != null && data.isNotEmpty
+              child: data != null && data.isNotEmpty
                   ? ListView.separated(
                       key: PageStorageKey(tab),
                       controller: tabCtr.scrollController,
@@ -632,19 +783,21 @@ class _MediaPageState extends CommonPageState<MinePage>
                         if (index == data.length - 1) tabCtr.onLoadMore();
                         return itemBuilder(data[index]);
                       },
-                      separatorBuilder: (_, _) => const SizedBox(height: 20),
+                      separatorBuilder: (_, _) => const SizedBox(height: 12),
                     )
                   : Center(
                       child: Text(
-                        !signedIn
-                            ? '请先登录'
-                            : switch (state) {
-                                Loading() => '加载中…',
-                                Error(:final errMsg) => errMsg ?? '加载失败',
-                                Success() => '暂无内容',
-                              },
+                        switch (state) {
+                          Loading() => '加载中…',
+                          Error(:final errMsg) => errMsg ?? '加载失败',
+                          Success() => '暂无内容',
+                        },
                         textAlign: .center,
-                        style: theme.textTheme.bodySmall,
+                        maxLines: 5,
+                        overflow: .ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
             ),

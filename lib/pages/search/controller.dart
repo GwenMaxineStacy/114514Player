@@ -123,6 +123,7 @@ class SSearchController extends GetxController
     final text = params['text'];
     if (text != null) {
       controller.text = text;
+      if (isTelevision) validateUid();
     }
 
     if (searchSuggestion) {

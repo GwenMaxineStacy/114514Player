@@ -168,7 +168,7 @@ class _FocusPainter extends CustomPainter {
     if (rect == null || rect.shortestSide < 5) return;
     final outline = RRect.fromRectAndRadius(
       rect.deflate(2),
-      const Radius.circular(6),
+      const Radius.circular(9),
     );
     final paint = Paint()..style = PaintingStyle.stroke;
     canvas
@@ -176,13 +176,13 @@ class _FocusPainter extends CustomPainter {
         outline,
         paint
           ..color = const Color(0xCC121212)
-          ..strokeWidth = 4,
+          ..strokeWidth = 4.5,
       )
       ..drawRRect(
         outline,
         paint
           ..color = const Color(0xFFFFFFFF)
-          ..strokeWidth = 2,
+          ..strokeWidth = 2.5,
       );
   }
 

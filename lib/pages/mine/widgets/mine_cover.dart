@@ -1,6 +1,92 @@
+import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/utils/tv.dart';
 import 'package:material_ui/material_ui.dart';
+
+class MineCard extends StatelessWidget {
+  const MineCard({
+    super.key,
+    required this.cover,
+    required this.title,
+    this.subtitle,
+  });
+
+  final Widget cover;
+  final String? title;
+  final String? subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final lines = subtitle == null ? 2 : 1;
+    if (!isTelevision) {
+      return Column(
+        crossAxisAlignment: .start,
+        children: [
+          cover,
+          const SizedBox(height: 8),
+          Text(
+            ' $title',
+            maxLines: lines,
+            overflow: .ellipsis,
+            style: const TextStyle(height: 1.42, letterSpacing: 0.3),
+          ),
+          if (subtitle != null)
+            Text(
+              ' $subtitle',
+              style: theme.textTheme.labelSmall!.copyWith(
+                color: theme.colorScheme.outline,
+              ),
+            ),
+        ],
+      );
+    }
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainer,
+        borderRadius: Style.mdRadius,
+      ),
+      child: Column(
+        crossAxisAlignment: .stretch,
+        children: [
+          cover,
+          Container(
+            constraints: BoxConstraints(
+              minHeight: MediaQuery.textScalerOf(context).scale(15) * 2.8 + 14,
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+            child: Column(
+              crossAxisAlignment: .start,
+              children: [
+                Text(
+                  title ?? '无标题',
+                  maxLines: lines,
+                  overflow: .ellipsis,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    height: 1.4,
+                    fontWeight: .w500,
+                  ),
+                ),
+                if (subtitle != null)
+                  Text(
+                    subtitle!,
+                    maxLines: 1,
+                    overflow: .ellipsis,
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 13,
+                      height: 21 / 13,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class MineCover extends StatelessWidget {
   const MineCover({super.key, required this.src});

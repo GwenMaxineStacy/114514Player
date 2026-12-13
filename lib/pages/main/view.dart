@@ -261,8 +261,11 @@ class _MainAppState extends PopScopeState<MainApp>
                         IconButtonTheme(
                           data: IconButtonThemeData(
                             style: IconButton.styleFrom(
-                              minimumSize: const Size.square(36),
-                              padding: const EdgeInsets.all(6),
+                              minimumSize: const Size.square(38),
+                              padding: const EdgeInsets.all(7),
+                              shape: const RoundedRectangleBorder(
+                                borderRadius: Style.mdRadius,
+                              ),
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
                           ),
@@ -275,35 +278,34 @@ class _MainAppState extends PopScopeState<MainApp>
                             Obx(() {
                               final selected =
                                   _mainController.selectedIndex.value == index;
-                              return Semantics(
-                                selected: selected,
-                                child: TextButton(
-                                  style: TextButton.styleFrom(
-                                    minimumSize: const Size(64, 48),
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 6,
+                              return Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 3,
+                                ),
+                                child: Semantics(
+                                  selected: selected,
+                                  child: TextButton(
+                                    style: tvRailButtonStyle(
+                                      context,
+                                      selected: selected,
+                                      height: 58,
                                     ),
-                                    foregroundColor: selected
-                                        ? _colorScheme.onSecondaryContainer
-                                        : _colorScheme.onSurface,
-                                    backgroundColor: selected
-                                        ? _colorScheme.secondaryContainer
-                                        : null,
-                                  ),
-                                  onPressed: () =>
-                                      _mainController.setIndex(index),
-                                  child: Column(
-                                    mainAxisSize: .min,
-                                    children: [
-                                      _buildIcon(
-                                        type: page,
-                                        selected: selected,
-                                      ),
-                                      if (!_mainController.hideSideBarLabel)
-                                        Text(page.label)
-                                      else
-                                        Semantics(label: page.label),
-                                    ],
+                                    onPressed: () =>
+                                        _mainController.setIndex(index),
+                                    child: Column(
+                                      mainAxisSize: .min,
+                                      spacing: 2,
+                                      children: [
+                                        _buildIcon(
+                                          type: page,
+                                          selected: selected,
+                                        ),
+                                        if (!_mainController.hideSideBarLabel)
+                                          Text(page.label)
+                                        else
+                                          Semantics(label: page.label),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               );

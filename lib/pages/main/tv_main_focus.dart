@@ -40,18 +40,7 @@ TvBrowseTarget? _homePriority(Widget ancestor) => switch (ancestor) {
 
 TvBrowseTarget? _dynamicPriority(Widget ancestor) {
   if (ancestor is! TvDynamicCard) return null;
-  final item = ancestor.item;
-  if (item.orig != null) return .item;
-  final major = item.modules.moduleDynamic?.major;
-  if (major?.pgc?.epid != null) return .playable;
-  final playable = switch (item.type) {
-    'DYNAMIC_TYPE_AV' => major?.archive?.bvid != null,
-    'DYNAMIC_TYPE_UGC_SEASON' => major?.ugcSeason?.aid != null,
-    'DYNAMIC_TYPE_LIVE_RCMD' => major?.liveRcmd?.roomId != null,
-    'DYNAMIC_TYPE_LIVE' => major?.live?.id != null,
-    _ => false,
-  };
-  return playable ? .playable : .item;
+  return ancestor.playable ? .playable : .item;
 }
 
 TvBrowsePriority mainBrowsePriority(NavigationBarType page) => switch (page) {

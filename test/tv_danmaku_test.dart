@@ -85,6 +85,7 @@ void main() {
     }) {
       String? lastLog;
       for (int index = 0; index < count; index++) {
+        timestamp += interval;
         final log = budget.recordFrame(
           vsyncUs: timestamp,
           buildUs: build,
@@ -93,7 +94,6 @@ void main() {
           active: active,
         );
         if (log != null) lastLog = log;
-        timestamp += interval;
       }
       return lastLog;
     }
@@ -114,7 +114,7 @@ void main() {
       expect(budget.weight(0), 2);
     });
 
-    test('Hisense frame gaps with five items do not escalate filtering', () {
+    test('persistent frame gaps reduce density even with a fast raster', () {
       final log = frames(
         231,
         interval: 45455,
@@ -125,48 +125,67 @@ void main() {
       );
       expect(log, contains('fps=22.0'));
       expect(log, contains('longGaps=22 busy=0'));
-      expect(budget.weight(3), 3);
-      expect(budget.cap, 48);
+      expect(budget.weight(3), 10);
+      expect(budget.cap, 3);
     });
 
-    test('brief dips below six items do not reset the filter', () {
-      frames(331, interval: 33334);
-      expect(budget.weight(0), 2);
+    test('Chromecast cadence keeps reducing the actual number admitted', () {
+      final items = List.generate(
+        40,
+        (index) => DanmakuElem(weight: index % 11),
+      );
+      frames(221, interval: 22728, active: 12, raster: 3400);
+      expect(budget.weight(0), 5);
+      expect(budget.cap, 9);
+      final admitted = budget.select(items, manual: 0, active: 5);
+      expect(admitted, hasLength(4));
+      expect(admitted.every((item) => item.weight >= 5), isTrue);
       budget.updateActivity(2, 1000);
-      frames(30, interval: 33334, active: 2);
-      budget.updateActivity(6, 2000);
-      expect(budget.weight(4), 6);
-      budget.updateActivity(3, 3000);
-      budget.updateActivity(2, 5500);
-      expect(budget.weight(4), 6);
-      budget.updateActivity(2, 6000);
+      frames(44, interval: 22728, active: 2);
+      budget.updateActivity(2, 5000);
+      expect(budget.weight(0), 6);
+      expect(budget.cap, 7);
+    });
+
+    test('59.94 Hz maintains full density and can recover after a dip', () {
+      frames(241, interval: 16684);
+      expect(budget.cap, 48);
+      frames(30, interval: 33334);
+      expect(budget.weight(0), 1);
+      frames(179, interval: 16684);
+      expect(budget.cap, 36);
+      frames(1, interval: 16684);
+      expect(budget.cap, 48);
+    });
+
+    test('a small sustained deficit matters but a single dip does not', () {
+      frames(60, interval: 16950);
+      expect(budget.cap, 48);
+      frames(59, interval: 16950);
+      expect(budget.weight(0), 1);
+      budget.resetSample();
+      frames(60, interval: 16950);
+      frames(61, interval: 16684);
+      expect(budget.weight(0), 1);
+    });
+
+    test('a lone comment does not drive the filter to maximum', () {
+      frames(361, interval: 30000, raster: 29000, active: 1);
       expect(budget.weight(4), 4);
       expect(budget.cap, 48);
     });
 
-    test('compositor gaps leave an existing overload limit in place', () {
-      frames(241, raster: 20000);
-      expect(budget.weight(0), 4);
-      frames(60, interval: 33334);
-      expect(budget.weight(0), 4);
-    });
-
-    test('a slow compositor with sparse comments keeps the chosen filter', () {
-      frames(181, interval: 30000, raster: 29000, active: 2);
-      expect(budget.weight(3), 3);
-      expect(budget.cap, 48);
-    });
-
-    test('sparse ongoing comments recover even without more frame samples', () {
-      frames(721, raster: 20000);
+    test('empty intervals do not span seek or activity changes', () {
+      frames(121, raster: 20000);
       budget
-        ..updateActivity(5, 1000)
-        ..updateActivity(2, 3500)
-        ..updateActivity(1, 4000);
-      expect(budget.weight(4), 4);
-      expect(budget.cap, 48);
-      final item = DanmakuElem(weight: 4);
-      expect(budget.select([item], manual: 4, active: 1), [item]);
+        ..updateActivity(0, 15000)
+        ..updateActivity(0, 1000)
+        ..updateActivity(0, 2000)
+        ..updateActivity(1, 2100)
+        ..updateActivity(0, 3000);
+      expect(budget.weight(4), 6);
+      budget.updateActivity(0, 4500);
+      expect(budget.weight(4), 5);
     });
 
     test(
@@ -200,7 +219,12 @@ void main() {
       expect(budget.weight(11), 11);
       budget
         ..updateActivity(0, 0)
-        ..updateActivity(0, 3000);
+        ..updateActivity(0, 1500);
+      expect(budget.weight(0), 9);
+      expect(budget.cap, 4);
+      for (var ms = 3000; ms <= 15000; ms += 1500) {
+        budget.updateActivity(0, ms);
+      }
       expect(budget.weight(0), 0);
       expect(budget.weight(9), 9);
     });
@@ -316,6 +340,34 @@ void main() {
         await tester.pumpWidget(const SizedBox.shrink());
       },
     );
+
+    testWidgets('live and fixed items share the cap and keep self messages', (
+      tester,
+    ) async {
+      await tester.pumpWidget(screen());
+      for (int frame = 0; frame <= 300; frame++) {
+        budget.recordFrame(
+          vsyncUs: frame * 33334,
+          buildUs: 800,
+          rasterUs: 3500,
+          manual: 0,
+          active: 8,
+        );
+      }
+      expect(budget.cap, 3);
+      expect(controller.addDanmaku(DanmakuContentItem('one')), isTrue);
+      expect(
+        controller.addDanmaku(DanmakuContentItem('two', type: .top)),
+        isTrue,
+      );
+      expect(controller.addDanmaku(DanmakuContentItem('three')), isTrue);
+      expect(controller.addDanmaku(DanmakuContentItem('four')), isFalse);
+      expect(
+        controller.addDanmaku(DanmakuContentItem('mine', selfSend: true)),
+        isTrue,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
 
     testWidgets('pause survives buffering and hiding releases every layer', (
       tester,

@@ -10,7 +10,7 @@ void main() {
     );
     final assets = [
       for (final abi in ['arm32', 'arm64'])
-        {'name': 'PiliPlus-TV-$abi.apk', 'browser_download_url': abi},
+        {'name': 'pilitv-$abi.apk', 'browser_download_url': abi},
     ];
     const abi64 =
         'arm64'

@@ -49,7 +49,12 @@ class LoginPageController extends GetxController
   Timer? qrCodeTimer;
   Timer? smsSendCooldownTimer;
 
-  bool _isReq = false;
+  bool _refreshingQR = false;
+  ModalRoute<dynamic>? loginRoute;
+  bool get _canPoll =>
+      tabController.index == 2 &&
+      (!isTelevision || loginRoute?.isCurrent != false);
+
   bool _isVerifyingCaptcha = false;
 
   @override
@@ -69,6 +74,7 @@ class LoginPageController extends GetxController
       ..removeListener(_handleTabChange)
       ..dispose();
     qrCodeTimer?.cancel();
+    loginRoute = null;
     smsSendCooldownTimer?.cancel();
     telTextController.dispose();
     usernameTextController.dispose();
@@ -78,49 +84,83 @@ class LoginPageController extends GetxController
     super.onClose();
   }
 
-  int _qrRequest = 0;
+  @protected
+  Future<LoadingState<({String authCode, String url})>> requestQRCode() =>
+      LoginHttp.getHDcode();
+
+  @protected
+  Future<dynamic> pollQRCode(String authCode) => LoginHttp.codePoll(authCode);
 
   Future<void> refreshQRCode() async {
-    final request = ++_qrRequest;
-    final res = await LoginHttp.getHDcode();
-    if (isClosed || request != _qrRequest) return;
-    if (res case Success(:final response)) {
+    if (_refreshingQR || isClosed) return;
+    _refreshingQR = true;
+    if (isTelevision) {
       qrCodeTimer?.cancel();
-      codeInfo.value = res;
-      qrCodeTimer = Timer.periodic(const Duration(milliseconds: 1000), (t) {
-        final left = 180 - t.tick;
-        if (left <= 0) {
-          t.cancel();
-          statusQRCode.value = '二维码已过期，请刷新';
-          qrCodeLeftTime.value = 0;
-          return;
-        }
-        qrCodeLeftTime.value = left;
-        if (_isReq || tabController.index != 2) return;
-
-        _isReq = true;
-        LoginHttp.codePoll(response.authCode).then((value) async {
-          _isReq = false;
-          if (isClosed || qrCodeTimer != t) return;
-          if (value['status']) {
-            t.cancel();
-            statusQRCode.value = '扫码成功';
-            await setAccount(
-              value['data'],
-              value['data']['cookie_info']['cookies'],
-            );
-            Get.back();
-          } else if (value['code'] == 86038) {
-            t.cancel();
-            qrCodeLeftTime.value = 0;
-          } else {
-            statusQRCode.value = value['msg'];
-          }
-        });
-      });
-    } else if (isTelevision && codeInfo.value is! Success) {
-      codeInfo.value = res;
+      codeInfo.value = LoadingState.loading();
     }
+    try {
+      final res = await requestQRCode();
+      if (isClosed) return;
+      if (res is! Success) {
+        if (isTelevision) codeInfo.value = res;
+        return;
+      }
+      qrCodeTimer?.cancel();
+      statusQRCode.value = '';
+      qrCodeLeftTime.value = 180;
+      codeInfo.value = res;
+      _startPolling(res.data.authCode);
+    } catch (_) {
+      if (isTelevision && !isClosed) codeInfo.value = const Error('二维码加载失败');
+    } finally {
+      _refreshingQR = false;
+    }
+  }
+
+  void _expireQRCode(Timer timer) {
+    timer.cancel();
+    qrCodeLeftTime.value = 0;
+    statusQRCode.value = '二维码已过期，请刷新';
+  }
+
+  void _startPolling(String authCode) {
+    var polling = false;
+    qrCodeTimer = Timer.periodic(const Duration(seconds: 1), (timer) async {
+      final left = 180 - timer.tick;
+      if (left <= 0) {
+        _expireQRCode(timer);
+        return;
+      }
+      qrCodeLeftTime.value = left;
+      if (polling || !_canPoll) return;
+
+      polling = true;
+      final dynamic value;
+      try {
+        value = await pollQRCode(authCode);
+      } catch (_) {
+        if (timer.isActive && isTelevision) statusQRCode.value = '网络异常，正在重试';
+        return;
+      } finally {
+        polling = false;
+      }
+      if (!timer.isActive || isClosed || !_canPoll) return;
+      if (value['status'] == true) {
+        timer.cancel();
+        statusQRCode.value = '扫码成功';
+        await setAccount(
+          value['data'],
+          value['data']['cookie_info']['cookies'],
+        );
+        if (!isClosed && (!isTelevision || loginRoute?.isCurrent != false)) {
+          Get.back();
+        }
+      } else if (value['code'] == 86038) {
+        _expireQRCode(timer);
+      } else {
+        statusQRCode.value = value['msg'] ?? '';
+      }
+    });
   }
 
   void _handleTabChange() {

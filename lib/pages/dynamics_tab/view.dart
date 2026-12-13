@@ -82,9 +82,9 @@ class _DynamicsTabPageState extends State<DynamicsTabPage>
           if (items[index].visible != false) index,
       ];
       return SliverGrid.builder(
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 3,
-          mainAxisExtent: 232,
+          mainAxisExtent: 190 + MediaQuery.textScalerOf(context).scale(15) * 2.8,
           mainAxisSpacing: 10,
           crossAxisSpacing: 10,
         ),

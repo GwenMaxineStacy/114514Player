@@ -1,0 +1,38 @@
+name: Check PiliPlus updates
+
+on:
+  schedule:
+    - cron: '17 1 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency: pilitv-upstream
+
+jobs:
+  sync:
+    if: github.repository == 'GwenMaxineStacy/pilitv' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fetch upstream and prepare review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch --no-tags https://github.com/bggRGjQaUbCoE/PiliPlus.git refs/heads/main
+          upstream=$(git rev-parse FETCH_HEAD)
+          if git merge-base --is-ancestor "$upstream" origin/main; then
+            echo "main already includes $upstream" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git push origin "$upstream:refs/heads/sync/upstream"
+          echo "https://github.com/$GITHUB_REPOSITORY/compare/main...sync/upstream?expand=1" >> "$GITHUB_STEP_SUMMARY"
+          existing=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --head sync/upstream --json number --jq length)
+          if [ "$existing" = 0 ]; then
+            gh pr create --repo "$GITHUB_REPOSITORY" --base main --head sync/upstream \
+              --draft --title "同步 PiliPlus 上游更新" --body "请检查电视版遥控器、播放器及构建配置后合并。"
+          fi

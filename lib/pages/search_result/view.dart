@@ -6,6 +6,7 @@ import 'package:PiliPlus/models/common/search/search_type.dart';
 import 'package:PiliPlus/pages/main/tv_browse_focus.dart';
 import 'package:PiliPlus/pages/member/widget/tv_page_columns.dart';
 import 'package:PiliPlus/pages/search/controller.dart';
+import 'package:PiliPlus/pages/search/widgets/tv_search_controls.dart';
 import 'package:PiliPlus/pages/search_panel/all/view.dart';
 import 'package:PiliPlus/pages/search_panel/all/widgets/activity.dart';
 import 'package:PiliPlus/pages/search_panel/all/widgets/esports.dart';
@@ -120,27 +121,23 @@ class _SearchResultPageState extends State<SearchResultPage>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     if (isTelevision) {
-      return TvSearchActions(
-        actions: [
-          const BackButton(),
-          OutlinedButton.icon(
-            onPressed: _editQuery,
-            icon: const Icon(Icons.edit_outlined, size: 18),
-            label: Text(
-              _searchResultController.keyword,
-              maxLines: 2,
-              overflow: .ellipsis,
+      return TvSearchControls(
+        child: TvSearchActions(
+          actions: [
+            TvSearchQuery(
+              onPressed: _editQuery,
+              text: _searchResultController.keyword,
             ),
-          ),
-          Obx(
-            () => TvPageTabs(
-              controller: _tabController,
-              labels: SearchType.actives.map(_label).toList(),
-              onReselect: _reselect,
+            Obx(
+              () => TvPageTabs(
+                controller: _tabController,
+                labels: SearchType.actives.map(_label).toList(),
+                onReselect: _reselect,
+              ),
             ),
-          ),
-        ],
-        child: _panels(),
+          ],
+          child: _panels(),
+        ),
       );
     }
     return SimpleScaffold(

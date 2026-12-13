@@ -15,17 +15,21 @@ import 'package:material_ui/material_ui.dart';
 class SliverHotKeyword extends StatelessWidget {
   final List<SearchTrendingItemModel> hotSearchList;
   final Function? onClick;
+  final bool ranked;
   const SliverHotKeyword({
     super.key,
     required this.hotSearchList,
     this.onClick,
+    this.ranked = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final colors = ColorScheme.of(context);
+    final radius = BorderRadius.circular(isTelevision ? 8 : 3);
     late final style = TextStyle(
-      fontSize: 14,
-      color: ColorScheme.of(context).outline,
+      fontSize: isTelevision ? 15 : 14,
+      color: isTelevision ? colors.onSurfaceVariant : colors.outline,
     );
 
     late final cacheHeight = (MediaQuery.devicePixelRatioOf(context) * 15.0)
@@ -36,70 +40,88 @@ class SliverHotKeyword extends StatelessWidget {
         mainAxisSpacing: 5,
         crossAxisSpacing: 0.4,
         crossAxisCount: isTelevision ? 1 : 2,
-        children: hotSearchList
-            .map(
-              (i) => Material(
-                type: .transparency,
-                borderRadius: const .all(.circular(3)),
-                child: InkWell(
-                  borderRadius: const .all(.circular(3)),
-                  onTap: () => onClick?.call(i.keyword),
-                  child: Padding(
-                    padding: isTelevision
-                        ? const EdgeInsets.symmetric(vertical: 5)
-                        : const EdgeInsets.only(left: 2, right: 10),
-                    child: Tooltip(
-                      message: i.showName,
-                      child: Row(
-                        children: [
-                          Flexible(
-                            child: Padding(
-                              padding: const .fromLTRB(6, 5, 0, 5),
-                              child: Text(
-                                i.showName,
-                                overflow: TextOverflow.ellipsis,
-                                maxLines: 1,
-                                style: const TextStyle(fontSize: 14),
+        children: hotSearchList.indexed.map(
+          (entry) {
+            final (index, item) = entry;
+            return Material(
+              type: .transparency,
+              borderRadius: radius,
+              child: InkWell(
+                borderRadius: radius,
+                onTap: () => onClick?.call(item.keyword),
+                child: Padding(
+                  padding: isTelevision
+                      ? const EdgeInsets.symmetric(horizontal: 6, vertical: 6)
+                      : const EdgeInsets.only(left: 2, right: 10),
+                  child: Tooltip(
+                    message: item.showName,
+                    child: Row(
+                      children: [
+                        if (ranked)
+                          SizedBox(
+                            width: 26,
+                            child: Text(
+                              '${index + 1}',
+                              textAlign: .center,
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: .bold,
+                                color: index < 3
+                                    ? colors.primary
+                                    : colors.onSurfaceVariant,
                               ),
                             ),
                           ),
-                          if (!i.icon.isNullOrEmpty)
-                            Padding(
-                              padding: const .only(left: 4),
-                              child: CachedNetworkImage(
-                                height: 15,
-                                memCacheHeight: cacheHeight,
-                                imageUrl: ImageUtils.thumbnailUrl(i.icon!),
-                                placeholder: (_, _) => const SizedBox.shrink(),
-                              ),
-                            )
-                          else if (i.showLiveIcon == true)
-                            Padding(
-                              padding: const .only(left: 4),
-                              child: Image.asset(
-                                Assets.livingRect,
-                                width: 48,
-                                height: 15,
-                                cacheHeight: cacheHeight,
-                              ),
-                            )
-                          else if (i.recommendReason?.isNotEmpty == true)
-                            Flexible(
-                              child: Text(
-                                i.recommendReason!,
-                                style: style,
-                                maxLines: 1,
-                                overflow: .ellipsis,
+                        Flexible(
+                          child: Padding(
+                            padding: const .fromLTRB(6, 5, 0, 5),
+                            child: Text(
+                              item.showName,
+                              overflow: TextOverflow.ellipsis,
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: isTelevision ? 16 : 14,
                               ),
                             ),
-                        ],
-                      ),
+                          ),
+                        ),
+                        if (!item.icon.isNullOrEmpty)
+                          Padding(
+                            padding: const .only(left: 4),
+                            child: CachedNetworkImage(
+                              height: 15,
+                              memCacheHeight: cacheHeight,
+                              imageUrl: ImageUtils.thumbnailUrl(item.icon!),
+                              placeholder: (_, _) => const SizedBox.shrink(),
+                            ),
+                          )
+                        else if (item.showLiveIcon == true)
+                          Padding(
+                            padding: const .only(left: 4),
+                            child: Image.asset(
+                              Assets.livingRect,
+                              width: 48,
+                              height: 15,
+                              cacheHeight: cacheHeight,
+                            ),
+                          )
+                        else if (item.recommendReason?.isNotEmpty == true)
+                          Flexible(
+                            child: Text(
+                              item.recommendReason!,
+                              style: style,
+                              maxLines: 1,
+                              overflow: .ellipsis,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                 ),
               ),
-            )
-            .toList(),
+            );
+          },
+        ).toList(),
       ),
     );
   }

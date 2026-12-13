@@ -1,6 +1,32 @@
 import 'package:flutter/services.dart' show KeyEvent, KeyUpEvent;
 import 'package:material_ui/material_ui.dart';
 
+ButtonStyle tvRailButtonStyle(
+  BuildContext context, {
+  required bool selected,
+  double height = 46,
+}) {
+  final colors = ColorScheme.of(context);
+  return TextButton.styleFrom(
+    minimumSize: Size(60, height),
+    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+    shape: const RoundedRectangleBorder(borderRadius: .all(.circular(10))),
+    textStyle: TextStyle(fontSize: 15, fontWeight: selected ? .w700 : .w500),
+    tapTargetSize: .shrinkWrap,
+    animationDuration: Duration.zero,
+    splashFactory: NoSplash.splashFactory,
+  ).copyWith(
+    foregroundColor: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.focused)) return colors.onPrimary;
+      return selected ? colors.onSecondaryContainer : colors.onSurfaceVariant;
+    }),
+    backgroundColor: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.focused)) return colors.primary;
+      return selected ? colors.secondaryContainer : Colors.transparent;
+    }),
+  );
+}
+
 class TvRailColumn extends StatelessWidget {
   const TvRailColumn({
     super.key,
@@ -17,25 +43,30 @@ class TvRailColumn extends StatelessWidget {
       .where((parent) => parent.context?.widget is _ColumnFocus)
       .firstOrNull;
 
-  static FocusNode? _firstVisible(FocusNode rail) {
+  static FocusNode? firstVisible(FocusNode rail) {
     final viewport = rail.rect;
     FocusNode? first;
+    FocusNode? partial;
     for (final candidate in rail.traversalDescendants) {
       if (candidate is FocusScopeNode) continue;
       final box = candidate.context?.findRenderObject();
       if (box is! RenderBox || !box.attached || !box.hasSize) continue;
       final rect = candidate.rect;
-      if (rect.isEmpty || !viewport.overlaps(rect)) continue;
+      if (!rect.isFinite || rect.isEmpty || !viewport.overlaps(rect)) continue;
+      if (!viewport.contains(rect.center)) {
+        partial ??= candidate;
+        continue;
+      }
       if (first == null ||
           rect.top < first.rect.top ||
           (rect.top == first.rect.top && rect.left < first.rect.left)) {
         first = candidate;
       }
     }
-    return first;
+    return first ?? partial;
   }
 
-  static FocusNode? _selected(FocusNode rail) {
+  static FocusNode? selectedTab(FocusNode rail) {
     for (final candidate in rail.traversalDescendants) {
       if (candidate is FocusScopeNode) continue;
       var selected = false;
@@ -80,9 +111,9 @@ class TvRailColumn extends StatelessWidget {
     final target = _rail(next);
     if (target != null && target != column) {
       if ((target.context!.widget as _ColumnFocus).tabs) {
-        next = _selected(target) ?? _firstVisible(target) ?? next;
+        next = selectedTab(target) ?? firstVisible(target) ?? next;
       } else if (source.tabs) {
-        (_firstVisible(target) ?? next).requestFocus();
+        (firstVisible(target) ?? next).requestFocus();
         return .handled;
       } else {
         return .ignored;
@@ -155,14 +186,13 @@ class TvTabRail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = ColorScheme.of(context);
     return TvRailColumn(
       tabs: true,
       child: SizedBox(
-        width: 70,
+        width: 76,
         child: SingleChildScrollView(
           primary: false,
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
           child: ListenableBuilder(
             listenable: controller,
             builder: (context, _) => Column(
@@ -174,15 +204,9 @@ class TvTabRail extends StatelessWidget {
                     child: Semantics(
                       selected: index == controller.index,
                       child: TextButton(
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(60, 44),
-                          padding: const EdgeInsets.symmetric(horizontal: 3),
-                          foregroundColor: index == controller.index
-                              ? colors.onSecondaryContainer
-                              : colors.onSurface,
-                          backgroundColor: index == controller.index
-                              ? colors.secondaryContainer
-                              : null,
+                        style: tvRailButtonStyle(
+                          context,
+                          selected: index == controller.index,
                         ),
                         onPressed: () {
                           if (controller.index == index) {
@@ -195,7 +219,10 @@ class TvTabRail extends StatelessWidget {
                       ),
                     ),
                   ),
-                ...actions,
+                if (actions.isNotEmpty) ...[
+                  const Divider(height: 20, indent: 10, endIndent: 10),
+                  ...actions,
+                ],
               ],
             ),
           ),

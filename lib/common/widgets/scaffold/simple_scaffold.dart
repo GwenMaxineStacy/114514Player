@@ -142,8 +142,9 @@ class _TvPageState extends State<_TvPage> {
           )
         : Row(
             children: [
-              SizedBox(
+              Container(
                 key: _anchor,
+                color: ColorScheme.of(context).surfaceContainerLow,
                 width: title is TextField ? 210 : 112,
                 child: TvRailColumn(
                   child: ListView(
@@ -153,11 +154,8 @@ class _TvPageState extends State<_TvPage> {
                       vertical: 8,
                     ),
                     children: [
-                      if (bar.leading != null)
-                        bar.leading!
-                      else if (bar.automaticallyImplyLeading &&
-                          Navigator.canPop(context))
-                        const BackButton(),
+                      if (bar.leading != null && bar.leading is! BackButton)
+                        bar.leading!,
                       if (title != null)
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 12),
@@ -209,8 +207,9 @@ class PageTabs extends StatelessWidget {
     final controller = tabs.controller ?? DefaultTabController.of(context);
     return Row(
       children: [
-        SizedBox(
-          width: 100,
+        Container(
+          width: 106,
+          color: ColorScheme.of(context).surfaceContainerLow,
           child: TvRailColumn(
             tabs: true,
             child: Focus(
@@ -232,10 +231,9 @@ class PageTabs extends StatelessWidget {
                       Semantics(
                         selected: controller.index == index,
                         child: TextButton(
-                          style: TextButton.styleFrom(
-                            backgroundColor: controller.index == index
-                                ? ColorScheme.of(context).secondaryContainer
-                                : null,
+                          style: tvRailButtonStyle(
+                            context,
+                            selected: controller.index == index,
                           ),
                           onPressed: () {
                             controller.animateTo(index);

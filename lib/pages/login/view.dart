@@ -4,6 +4,8 @@ import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
+import 'package:PiliPlus/common/widgets/tv_focus.dart';
+import 'package:PiliPlus/common/widgets/tv_tab_rail.dart';
 import 'package:PiliPlus/common/widgets/view_insets_safe_area.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/pages/login/controller.dart';
@@ -22,6 +24,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pretty_qr_code/pretty_qr_code.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+part 'tv_login.dart';
+
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
 
@@ -30,17 +34,23 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
-  final _firstFields = [FocusNode(), FocusNode(), null, FocusNode()];
+  final _firstFields = List.generate(4, (_) => FocusNode());
+  late final _methods = List.generate(4, (_) => FocusNode());
 
   @override
   void dispose() {
-    for (final field in _firstFields) {
-      field?.dispose();
+    for (final node in _firstFields) {
+      node.dispose();
+    }
+    if (isTelevision) {
+      for (final node in _methods) {
+        node.dispose();
+      }
     }
     super.dispose();
   }
+
   final LoginPageController _loginPageCtr = Get.put(LoginPageController());
-  // 二维码生成时间
   bool showPassword = false;
   GlobalKey globalKey = GlobalKey();
   late bool isPortrait;
@@ -51,12 +61,40 @@ class _LoginPageState extends State<LoginPage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _loginPageCtr.didChangeDependencies(context);
+    if (isTelevision) _loginPageCtr.loginRoute = ModalRoute.of(context);
     theme = Theme.of(context);
     isPortrait = MediaQuery.isPortraitOf(context);
     padding =
         MediaQuery.viewPaddingOf(context).copyWith(top: 0) +
         const EdgeInsets.only(bottom: 25);
   }
+
+  Future<void> _saveQRCode(String authCode) async {
+    final boundary = globalKey.currentContext?.findRenderObject();
+    if (boundary is! RenderRepaintBoundary) return;
+    SmartDialog.showLoading(msg: '正在生成截图');
+    try {
+      final image = await boundary.toImage(pixelRatio: 3);
+      try {
+        final byteData = await image.toByteData(format: .png);
+        if (byteData == null) return;
+        ImageUtils.saveByteImg(
+          bytes: byteData.buffer.asUint8List(),
+          fileName:
+              '${Constants.appName}_loginQRCode_${authCode.hashCode.toUnsigned(32).toRadixString(16)}',
+        );
+      } finally {
+        image.dispose();
+      }
+    } finally {
+      SmartDialog.dismiss();
+    }
+  }
+
+  void _openQRCode(String url) => PageUtils.launchURL(
+    'bilibili://browser?url=${Uri.encodeComponent(url)}',
+    mode: LaunchMode.externalNonBrowserApplication,
+  );
 
   Widget loginByQRCode() {
     return Column(
@@ -80,42 +118,18 @@ class _LoginPageState extends State<LoginPage> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               TextButton.icon(
-                autofocus: isTelevision,
                 onPressed: _loginPageCtr.refreshQRCode,
                 icon: const Icon(Icons.refresh),
                 label: const Text('刷新二维码'),
               ),
               TextButton.icon(
-                onPressed: qr == null
-                    ? null
-                    : () async {
-                        SmartDialog.showLoading(msg: '正在生成截图');
-                        final boundary =
-                            globalKey.currentContext!.findRenderObject()
-                                as RenderRepaintBoundary;
-                        final image = await boundary.toImage(pixelRatio: 3);
-                        final byteData = await image.toByteData(format: .png);
-                        final pngBytes = byteData!.buffer.asUint8List();
-                        image.dispose();
-                        SmartDialog.dismiss();
-                        final picName =
-                            "${Constants.appName}_loginQRCode_${qr.authCode.hashCode.toUnsigned(32).toRadixString(16)}";
-                        ImageUtils.saveByteImg(
-                          bytes: pngBytes,
-                          fileName: picName,
-                        );
-                      },
+                onPressed: qr == null ? null : () => _saveQRCode(qr.authCode),
                 icon: const Icon(Icons.save),
                 label: const Text('保存至相册'),
               ),
               if (kDebugMode || PlatformUtils.isMobile)
                 TextButton.icon(
-                  onPressed: qr == null
-                      ? null
-                      : () => PageUtils.launchURL(
-                          'bilibili://browser?url=${Uri.encodeComponent(qr.url)}',
-                          mode: LaunchMode.externalNonBrowserApplication,
-                        ),
+                  onPressed: qr == null ? null : () => _openQRCode(qr.url),
                   icon: const Icon(Icons.open_in_browser_outlined),
                   label: const Text('其他应用打开'),
                 ),
@@ -175,12 +189,7 @@ class _LoginPageState extends State<LoginPage> {
               ),
             ),
           );
-          return isTelevision
-              ? TextButton(
-                  onPressed: url.isEmpty ? null : copyUrl,
-                  child: label,
-                )
-              : GestureDetector(onTap: copyUrl, child: label);
+          return GestureDetector(onTap: copyUrl, child: label);
         }),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -200,15 +209,17 @@ class _LoginPageState extends State<LoginPage> {
       mainAxisSize: MainAxisSize.min,
       children: [
         const SizedBox(height: 20),
-        const Text('使用Cookie登录'),
+        if (!isTelevision) const Text('使用Cookie登录'),
         const SizedBox(height: 10),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Text(
-            '使用App端Api实现的功能将不可用',
-            style: theme.textTheme.labelMedium!.copyWith(
-              color: theme.colorScheme.primary,
-            ),
+            isTelevision ? '部分依赖 App 接口的功能将不可用' : '使用App端Api实现的功能将不可用',
+            style: isTelevision
+                ? theme.textTheme.bodyLarge
+                : theme.textTheme.labelMedium!.copyWith(
+                    color: theme.colorScheme.primary,
+                  ),
           ),
         ),
         const SizedBox(height: 10),
@@ -217,6 +228,9 @@ class _LoginPageState extends State<LoginPage> {
           child: TextField(
             minLines: 1,
             maxLines: isTelevision ? 1 : 10,
+            obscureText: isTelevision,
+            enableSuggestions: !isTelevision,
+            autocorrect: !isTelevision,
             focusNode: _firstFields[3],
             controller: _loginPageCtr.cookieTextController,
             inputFormatters: [FilteringTextInputFormatter.deny(RegExp(r"\s"))],
@@ -244,7 +258,7 @@ class _LoginPageState extends State<LoginPage> {
     return Column(
       children: [
         const SizedBox(height: 20),
-        const Text('使用账号密码登录'),
+        if (!isTelevision) const Text('使用账号密码登录'),
         const SizedBox(height: 20),
         Padding(
           padding: const .symmetric(horizontal: 20),
@@ -372,20 +386,22 @@ class _LoginPageState extends State<LoginPage> {
           icon: const Icon(Icons.login),
           label: const Text('登录'),
         ),
-        const SizedBox(height: 20),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Text(
-            '根据 bilibili 官方登录接口规范，密码将在本地加盐、加密后传输。\n'
-            '盐与公钥均由官方提供；以 RSA/ECB/PKCS1Padding 方式加密。\n'
-            '账号密码仅用于该登录接口，不予保存；本地仅存储登录凭证。\n'
-            '请务必在 ${Constants.appName} 开源仓库等可信渠道下载安装。',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.labelSmall!.copyWith(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
+        if (!isTelevision) ...[
+          const SizedBox(height: 20),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Text(
+              '根据 bilibili 官方登录接口规范，密码将在本地加盐、加密后传输。\n'
+              '盐与公钥均由官方提供；以 RSA/ECB/PKCS1Padding 方式加密。\n'
+              '账号密码仅用于该登录接口，不予保存；本地仅存储登录凭证。\n'
+              '请务必在 ${Constants.appName} 开源仓库等可信渠道下载安装。',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.labelSmall!.copyWith(
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
+              ),
             ),
           ),
-        ),
+        ],
       ],
     );
   }
@@ -394,7 +410,7 @@ class _LoginPageState extends State<LoginPage> {
     return Column(
       children: [
         const SizedBox(height: 20),
-        const Text('使用手机短信验证码登录'),
+        if (!isTelevision) const Text('使用手机短信验证码登录'),
         const SizedBox(height: 10),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
@@ -524,25 +540,28 @@ class _LoginPageState extends State<LoginPage> {
           icon: const Icon(Icons.login),
           label: const Text('登录'),
         ),
-        const SizedBox(height: 20),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Text(
-            '手机号仅用于 bilibili 官方发送验证码与登录接口，不予保存；\n'
-            '本地仅存储登录凭证。\n'
-            '请务必在 ${Constants.appName} 开源仓库等可信渠道下载安装。',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.labelSmall!.copyWith(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
+        if (!isTelevision) ...[
+          const SizedBox(height: 20),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Text(
+              '手机号仅用于 bilibili 官方发送验证码与登录接口，不予保存；\n'
+              '本地仅存储登录凭证。\n'
+              '请务必在 ${Constants.appName} 开源仓库等可信渠道下载安装。',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.labelSmall!.copyWith(
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
+              ),
             ),
           ),
-        ),
+        ],
       ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    if (isTelevision) return _tvLogin();
     return SimpleScaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -553,7 +572,7 @@ class _LoginPageState extends State<LoginPage> {
         title: Row(
           children: [
             const Text('登录'),
-            if (!isPortrait && !isTelevision)
+            if (!isPortrait)
               Expanded(
                 child: Align(
                   alignment: Alignment.centerRight,
@@ -597,9 +616,8 @@ class _LoginPageState extends State<LoginPage> {
         ),
       ),
       body: PageTabs(
-        firstField: (index) => _firstFields[index],
         children: [
-          if (isPortrait || isTelevision)
+          if (isPortrait)
             TabBar(
               tabs: const [
                 Tab(icon: Icon(Icons.password), text: '密码'),
@@ -612,8 +630,7 @@ class _LoginPageState extends State<LoginPage> {
           Expanded(
             child: NotificationListener<ScrollStartNotification>(
               onNotification: (notification) {
-                if (!isTelevision &&
-                    notification.metrics.axis == Axis.horizontal) {
+                if (notification.metrics.axis == Axis.horizontal) {
                   FocusScope.of(context).unfocus();
                 }
                 return false;

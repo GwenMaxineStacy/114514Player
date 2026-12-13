@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show FramePhase, FrameTiming;
 
 import 'package:PiliPlus/pages/danmaku/danmaku_model.dart';
 import 'package:PiliPlus/pages/danmaku/tv_danmaku.dart';
@@ -8,7 +9,7 @@ import 'package:canvas_danmaku/scroll_danmaku_painter.dart';
 import 'package:canvas_danmaku/special_danmaku_painter.dart';
 import 'package:canvas_danmaku/static_danmaku_painter.dart';
 import 'package:canvas_danmaku/utils/utils.dart';
-import 'package:flutter/scheduler.dart' show Ticker;
+import 'package:flutter/scheduler.dart' show SchedulerBinding, Ticker;
 import 'package:material_ui/material_ui.dart';
 
 typedef _Item = DanmakuItem<DanmakuExtra>;
@@ -22,6 +23,8 @@ class TvDanmakuScreen extends StatefulWidget {
     required this.size,
     required this.visible,
     this.blocked = false,
+    this.manualWeight,
+    this.onReport,
   });
 
   final ValueChanged<DanmakuController<DanmakuExtra>> createdController;
@@ -30,6 +33,8 @@ class TvDanmakuScreen extends StatefulWidget {
   final Size size;
   final bool visible;
   final bool blocked;
+  final int Function()? manualWeight;
+  final ValueChanged<String>? onReport;
 
   @override
   State<TvDanmakuScreen> createState() => _TvDanmakuScreenState();
@@ -55,11 +60,13 @@ class _TvDanmakuScreenState extends State<TvDanmakuScreen>
   int _tickBase = 0;
 
   bool get _moving => _scrollCount > 0 || _special.isNotEmpty;
+  int get _active => _scrollCount + _special.length + _fixed.nonNulls.length;
 
   @override
   void initState() {
     super.initState();
     _ticker = createTicker(_onTick);
+    SchedulerBinding.instance.addTimingsCallback(_onTimings);
     _option = widget.option;
     _layoutTracks();
     _syncRunning();
@@ -80,6 +87,27 @@ class _TvDanmakuScreenState extends State<TvDanmakuScreen>
         specialDanmaku: _special,
       ),
     );
+  }
+
+  void _onTimings(List<FrameTiming> timings) {
+    if (!mounted || !_running || !_moving || !_ticker.isTicking) return;
+    final active = _active;
+    final manual = widget.manualWeight?.call() ?? 0;
+    for (final timing in timings) {
+      final log = widget.budget.recordFrame(
+        vsyncUs: timing.timestampInMicroseconds(FramePhase.vsyncStart),
+        buildUs: timing.buildDuration.inMicroseconds,
+        rasterUs: timing.rasterDuration.inMicroseconds,
+        manual: manual,
+        active: active,
+      );
+      if (log != null) {
+        widget.onReport?.call(
+          '$log active=$active fixed=${_fixed.nonNulls.length} '
+          'special=${_special.length}',
+        );
+      }
+    }
   }
 
   @override
@@ -197,6 +225,9 @@ class _TvDanmakuScreenState extends State<TvDanmakuScreen>
         _option.hideWhat(content.type)) {
       return false;
     }
+    // Live messages arrive individually without the video's cloud weight.
+    // Apply the shared limit before allocating paragraphs or images.
+    if (!content.selfSend && _active >= widget.budget.cap) return false;
     if (content is SpecialDanmakuContentItem<DanmakuExtra>) {
       _special.add(
         _Item(
@@ -323,6 +354,7 @@ class _TvDanmakuScreenState extends State<TvDanmakuScreen>
       }
     } else if (_ticker.isActive) {
       _ticker.stop();
+      widget.budget.resetSample();
     }
   }
 
@@ -363,7 +395,7 @@ class _TvDanmakuScreenState extends State<TvDanmakuScreen>
       _removeExpired(_special);
       _specialPaint.value++;
     }
-    if (!_moving) _ticker.stop();
+    if (!_moving) _syncTicker();
   }
 
   static int _removeExpired(List<_Item> items) {
@@ -469,6 +501,7 @@ class _TvDanmakuScreenState extends State<TvDanmakuScreen>
 
   @override
   void dispose() {
+    SchedulerBinding.instance.removeTimingsCallback(_onTimings);
     _running = false;
     _clock.stop();
     _clear();

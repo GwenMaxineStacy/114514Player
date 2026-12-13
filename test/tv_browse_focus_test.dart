@@ -117,7 +117,11 @@ void main() {
   testWidgets('tabs keep independent choices and ignore hidden content', (
     tester,
   ) async {
-    final tabs = TabController(length: 2, vsync: tester);
+    final tabs = TabController(
+      length: 2,
+      vsync: tester,
+      animationDuration: Duration.zero,
+    );
     addTearDown(tabs.dispose);
     await tester.pumpWidget(
       _screen(
@@ -178,6 +182,66 @@ void main() {
     await tester.pumpAndSettle();
     expect(_focus(tester, 'Direct video').hasPrimaryFocus, isTrue);
   });
+
+  testWidgets(
+    'forwarded videos open as posts and keep fold actions in the menu',
+    (
+      tester,
+    ) async {
+      final post = DynamicItemModel.fromJson({
+        'id_str': '1',
+        'type': 'DYNAMIC_TYPE_FORWARD',
+        'modules': {
+          'module_author': {
+            'name': 'Author',
+            'mid': 7,
+            'type': 'AUTHOR_TYPE_NORMAL',
+          },
+          'module_fold': {
+            'ids': ['2'],
+          },
+        },
+        'orig': {
+          'type': 'DYNAMIC_TYPE_AV',
+          'modules': {
+            'module_dynamic': {
+              'major': {
+                'archive': {'bvid': 'BV1', 'title': 'Forwarded video'},
+              },
+            },
+          },
+        },
+      });
+      var unfolds = 0;
+      final card = TvDynamicCard(
+        item: post,
+        onBlock: () {},
+        onRemove: (_) {},
+        onUnfold: () => unfolds++,
+      );
+      expect(card.playable, isFalse);
+      await tester.pumpWidget(
+        _screen(
+          SizedBox(
+            width: 240,
+            height: 232,
+            child: card,
+          ).withBrowseFocus(priority: mainBrowsePriority(.dynamics)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('转发'), findsOneWidget);
+      expect(_focus(tester, 'Forwarded video').hasPrimaryFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.contextMenu);
+      await tester.pumpAndSettle();
+      expect(_focus(tester, '展开折叠动态').hasPrimaryFocus, isTrue);
+      expect(find.text('访问 Author 的空间'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      expect(unfolds, 1);
+      expect(_focus(tester, 'Forwarded video').hasPrimaryFocus, isTrue);
+    },
+  );
 
   testWidgets(
     'horizontal entry prefers active tabs and first visible content',
