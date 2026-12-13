@@ -45,18 +45,28 @@ class TvDanmakuTimeline {
 
 class TvDanmakuBudget {
   static const maxFps = 60.0;
+  double _reportedFps = maxFps;
   double _targetFps = maxFps;
+  int _near20ms = 0;
   int _frameBudgetUs = (Duration.microsecondsPerSecond / maxFps).ceil();
 
   double get targetFps => _targetFps;
 
   void updateRefreshRate(double hz) {
-    final target = hz.isFinite && hz > 0 ? math.min(hz, maxFps) : maxFps;
-    if (target == _targetFps) return;
-    _targetFps = target;
-    _frameBudgetUs = (Duration.microsecondsPerSecond / target).ceil();
+    final rate = hz.isFinite && hz > 0 ? hz : maxFps;
+    final target = rate >= 99.9 && rate <= 120.01
+        ? math.min(rate / 2, maxFps)
+        : math.min(rate, maxFps);
+    if (target == _reportedFps) return;
+    _reportedFps = target;
+    _setTarget(target);
     resetSample();
     _windowsSinceLog = 0;
+  }
+
+  void _setTarget(double target) {
+    _targetFps = target;
+    _frameBudgetUs = (Duration.microsecondsPerSecond / target).ceil();
   }
 
   static const _caps = [48, 36, 26, 18, 12, 9, 7, 6, 5, 4, 3];
@@ -113,6 +123,7 @@ class TvDanmakuBudget {
   }
 
   void _resetWindow() {
+    _near20ms = 0;
     _frames = _slowFrames = _busyFrames = 0;
     _buildUs = _rasterUs = _longGaps = 0;
     _vsyncDelayUs = _maxGapUs = 0;
@@ -141,6 +152,7 @@ class TvDanmakuBudget {
     _buildUs += buildUs;
     _rasterUs += rasterUs;
     final gap = vsyncUs - previous;
+    if ((gap - 20000).abs() <= 600) _near20ms++;
     _vsyncDelayUs += vsyncDelayUs;
     _minGapUs = math.min(_minGapUs, gap);
     _maxGapUs = math.max(_maxGapUs, gap);
@@ -153,10 +165,24 @@ class TvDanmakuBudget {
     if (elapsed < Duration.microsecondsPerSecond) return null;
 
     final fps = _frames * Duration.microsecondsPerSecond / elapsed;
+    // Some TVs keep advertising 60 Hz during 50 Hz playback. A mix of
+    // 16.7 and 33.3 ms frames can also average 50 fps, but indicates drops.
+    if (_reportedFps >= 59 && _reportedFps <= 60) {
+      if (_near20ms >= _frames * 0.9) {
+        _setTarget(50);
+      } else if (_near20ms < _frames * 0.5) {
+        _setTarget(_reportedFps);
+      }
+    }
     final slowRate = _slowFrames / _frames;
     final before = _pressure;
     final belowTarget = fps < targetFps * (59.5 / 60);
-    if (belowTarget || slowRate >= 0.1) {
+    // On TVs switching internally to 50 Hz, presentation can miss its
+    // deadline even while Flutter is producing every frame.
+    final inferred50 = _targetFps == 50 && _reportedFps != 50;
+    final rasterUsPerFrame = _rasterUs / _frames;
+    final tight = inferred50 && rasterUsPerFrame > 4500 && active > 12;
+    if (belowTarget || slowRate >= 0.1 || tight) {
       _healthyWindows = 0;
       _belowTargetWindows++;
       if (active > 1 &&
@@ -168,7 +194,7 @@ class TvDanmakuBudget {
       }
     } else {
       _belowTargetWindows = 0;
-      if (slowRate > 0.03) {
+      if (slowRate > 0.03 || (inferred50 && rasterUsPerFrame > 3500)) {
         _healthyWindows = 0;
       } else if (++_healthyWindows >= 3) {
         _pressure = math.max(0, _pressure - 1);

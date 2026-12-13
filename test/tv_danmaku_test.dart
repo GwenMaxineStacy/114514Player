@@ -98,6 +98,27 @@ void main() {
       return lastLog;
     }
 
+    test('cadence: Hisense stable 20ms vsync under nominal 60 Hz', () {
+      for (var i = 0; i < 600; i++) {
+        budget.updateRefreshRate(60.000004);
+        frames(1, interval: i.isEven ? 19879 : 20121, build: 554, raster: 2858);
+      }
+      expect(budget.cap, 48);
+      expect(budget.targetFps, 50);
+      frames(121, interval: 16667);
+      expect(budget.targetFps, 60);
+    });
+
+    test('cadence: reserve compositor time on inferred 50 Hz', () {
+      frames(101, interval: 20000, build: 950, raster: 5900);
+      expect(budget.cap, lessThan(48));
+      final cap = budget.cap;
+      frames(200, interval: 20000, build: 800, raster: 4000);
+      expect(budget.cap, cap);
+      frames(150, interval: 20000, build: 550, raster: 2900);
+      expect(budget.cap, greaterThan(cap));
+    });
+
     test('50 Hz scales the stage budget and long gap threshold', () {
       budget.updateRefreshRate(50);
       final log = frames(251, interval: 20000, build: 18000, raster: 20000);
@@ -124,7 +145,13 @@ void main() {
       expect(budget.cap, 36);
       budget.updateRefreshRate(60);
       expect(budget.cap, 36);
-      frames(51, interval: 20000);
+      // A real missed refresh every fifth frame also averages 50 fps.
+      frames(1);
+      for (var i = 0; i < 10; i++) {
+        frames(4, interval: 16667);
+        frames(1, interval: 33334);
+      }
+      expect(budget.targetFps, 60);
       expect(budget.cap, 26);
     });
 
@@ -138,8 +165,9 @@ void main() {
 
     test('invalid and high display rates use the 60 fps limit', () {
       for (final hz in [0.0, -1.0, double.nan, double.infinity, 120.0]) {
-        budget.updateRefreshRate(50);
-        budget.updateRefreshRate(hz);
+        budget
+          ..updateRefreshRate(50)
+          ..updateRefreshRate(hz);
         expect(budget.targetFps, 60);
       }
     });
@@ -339,6 +367,33 @@ void main() {
           ),
         ),
       );
+    }
+
+    for (final hz in [50.0, 100.0, 119.88, 120.0]) {
+      testWidgets('cadence: uniform scroll at $hz Hz', (tester) async {
+        final display = tester.view.display;
+        addTearDown(display.resetRefreshRate);
+        display.refreshRate = hz == 50 ? 60.000004 : hz;
+        await tester.pumpWidget(screen());
+        controller.addDanmaku(DanmakuContentItem('scroll'));
+        await tester.pump();
+        final item = controller.scrollDanmaku.first.single;
+        var last = item.xPosition;
+        var time = 0;
+        final steps = <double>[];
+        for (var i = 1; i <= 120; i++) {
+          final now = (i * 1000000 / hz).round() + (i.isOdd ? -121 : 0);
+          await tester.pump(Duration(microseconds: now - time));
+          time = now;
+          if (last != item.xPosition) steps.add(last - item.xPosition);
+          last = item.xPosition;
+        }
+        expect(steps.length, hz == 50 ? 120 : 60);
+        if (hz > 60) expect(budget.targetFps, hz / 2);
+        steps.sort();
+        expect(steps.last / steps.first, lessThan(1.02));
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
     }
 
     testWidgets('moving comments follow display changes and cap at 60', (

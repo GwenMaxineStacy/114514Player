@@ -58,8 +58,8 @@ class _TvDanmakuScreenState extends State<TvDanmakuScreen>
   bool _playing = true;
   bool _running = false;
   int _scrollCount = 0;
-  int _tick = 0;
-  int _tickBase = 0;
+  int _tickUs = 0;
+  int _tickBaseUs = 0;
 
   bool get _moving => _scrollCount > 0 || _special.isNotEmpty;
   int get _active => _scrollCount + _special.length + _fixed.nonNulls.length;
@@ -363,7 +363,7 @@ class _TvDanmakuScreenState extends State<TvDanmakuScreen>
   void _syncTicker() {
     if (_running && _moving) {
       if (!_ticker.isActive) {
-        _tickBase = _tick;
+        _tickBaseUs = _tickUs;
         _lastPaintSlot = -1;
         _ticker.start();
       }
@@ -401,15 +401,15 @@ class _TvDanmakuScreenState extends State<TvDanmakuScreen>
   void _onTick(Duration elapsed) {
     final hz = _view.display.refreshRate;
     widget.budget.updateRefreshRate(hz);
-    if (hz > TvDanmakuBudget.maxFps) {
-      final slot =
-          (elapsed.inMicroseconds + 500) *
-          TvDanmakuBudget.maxFps ~/
-          Duration.microsecondsPerSecond;
+    if (hz.isFinite && hz > TvDanmakuBudget.maxFps + 0.01) {
+      // Allow a quarter frame of timestamp jitter without admitting the
+      // intermediate refresh on a double-rate display.
+      final periodUs = Duration.microsecondsPerSecond / widget.budget.targetFps;
+      final slot = (elapsed.inMicroseconds / periodUs + 0.25).floor();
       if (slot == _lastPaintSlot) return;
       _lastPaintSlot = slot;
     }
-    _tick = _tickBase + elapsed.inMilliseconds;
+    _tickUs = _tickBaseUs + elapsed.inMicroseconds;
     if (_scrollCount > 0) {
       for (final track in _scroll) {
         if (track.isNotEmpty) _scrollCount -= _removeExpired(track);
@@ -433,18 +433,21 @@ class _TvDanmakuScreenState extends State<TvDanmakuScreen>
 
   void _paintScroll(Canvas canvas, Size size) {
     if (_scrollCount > 0) {
+      // The scroll painter uses the ratio of tick delta to duration.
+      // Supply both in microseconds so a 20 ms frame never rounds to 19/21 ms.
+      final durationUs = _option.durationInMilliseconds * 1000.0;
       ScrollDanmakuPainter(
         length: _scrollCount,
         trackHeight: _lineHeight,
         danmakuItems: _scroll,
         durationInMilliseconds: _option.scrollFixedVelocity
-            ? -size.width / _option.durationInMilliseconds
-            : _option.durationInMilliseconds,
+            ? -size.width / durationUs
+            : durationUs,
         fontSize: _option.fontSize,
         fontWeight: _option.fontWeight,
         strokeWidth: _option.strokeWidth,
         running: _running,
-        tick: _tick,
+        tick: _tickUs,
         batchThreshold: _scrollCount,
       ).paint(canvas, size);
     }
@@ -459,7 +462,7 @@ class _TvDanmakuScreenState extends State<TvDanmakuScreen>
         fontWeight: _option.fontWeight,
         strokeWidth: _option.strokeWidth,
         running: _running,
-        tick: _tick,
+        tick: _tickUs ~/ 1000,
         batchThreshold: _special.length,
       ).paint(canvas, size);
     }

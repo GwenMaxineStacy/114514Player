@@ -89,6 +89,35 @@ import 'package:screen_brightness_platform_interface/screen_brightness_platform_
 
 part 'widgets.dart';
 
+class _TvPauseMark extends CustomPainter {
+  const _TvPauseMark();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final screen = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(3, 11, 46, 32),
+      const Radius.circular(7),
+    );
+    final outline = Paint()
+      ..color = Colors.white.withValues(alpha: 0.85)
+      ..strokeWidth = 3.5
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    canvas
+      ..drawLine(const Offset(15, 3), const Offset(23, 11), outline)
+      ..drawLine(const Offset(37, 3), const Offset(29, 11), outline)
+      ..drawRRect(screen, Paint()..color = Colors.black45)
+      ..drawRRect(screen, outline);
+    outline.strokeWidth = 5;
+    canvas
+      ..drawLine(const Offset(20, 21), const Offset(20, 33), outline)
+      ..drawLine(const Offset(32, 21), const Offset(32, 33), outline);
+  }
+
+  @override
+  bool shouldRepaint(_TvPauseMark oldDelegate) => false;
+}
+
 class PLVideoPlayer extends StatefulWidget {
   const PLVideoPlayer({
     required this.maxWidth,
@@ -1577,6 +1606,30 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         // 头部、底部控制条
         if (isTelevision && !isLive) ...[
           Offstage(child: widget.headerControl),
+          Positioned(
+            bottom: 24,
+            right: 28,
+            child: IgnorePointer(
+              child: StreamBuilder<bool>(
+                stream: plPlayerController.videoPlayerController?.stream.playing,
+                initialData: plPlayerController.videoPlayerController?.state.playing,
+                builder: (_, snapshot) {
+                  if (snapshot.data != false) return const SizedBox.shrink();
+                  return Obx(() {
+                    if (plPlayerController.isSeeking.value ||
+                        plPlayerController.dataStatus.loading ||
+                        !plPlayerController.playerStatus.isPaused) {
+                      return const SizedBox.shrink();
+                    }
+                    return const CustomPaint(
+                      size: Size(52, 48),
+                      painter: _TvPauseMark(),
+                    );
+                  });
+                },
+              ),
+            ),
+          ),
           Positioned(
             bottom: 0,
             left: 0,
