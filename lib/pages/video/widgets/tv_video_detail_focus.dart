@@ -8,11 +8,13 @@ class TvVideoDetailFocus extends StatefulWidget {
   const TvVideoDetailFocus({
     super.key,
     required this.fullScreen,
+    this.ended = false,
     required this.onMenu,
     required this.child,
   });
 
   final bool fullScreen;
+  final bool ended;
   final ValueChanged<VoidCallback?> onMenu;
   final Widget child;
 
@@ -28,8 +30,13 @@ class _TvVideoDetailFocusState extends State<TvVideoDetailFocus> {
   @override
   void didUpdateWidget(TvVideoDetailFocus oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.fullScreen == oldWidget.fullScreen) return;
-    if (widget.fullScreen && _page.hasFocus) _lastDetail = primaryFocus;
+    if (widget.fullScreen == oldWidget.fullScreen &&
+        (!widget.fullScreen || widget.ended == oldWidget.ended)) {
+      return;
+    }
+    if (widget.fullScreen && !oldWidget.fullScreen && _page.hasFocus) {
+      _lastDetail = primaryFocus;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
       if (widget.fullScreen) {
@@ -46,7 +53,10 @@ class _TvVideoDetailFocusState extends State<TvVideoDetailFocus> {
   }
 
   FocusNode? get _surface => _page.descendants
-      .where((node) => node.context?.widget is TvPlaybackSurface)
+      .where(
+        (node) =>
+            node.canRequestFocus && node.context?.widget is TvPlaybackSurface,
+      )
       .firstOrNull;
 
   void _onFocusChange(bool focused) {

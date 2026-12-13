@@ -105,6 +105,7 @@ class _MainAppState extends PopScopeState<MainApp>
   void didPopNext() {
     addObserverMobile(this);
     _mainController
+      ..refreshVisibleMine()
       ..checkUnreadDynamic()
       ..checkDefaultSearch(true)
       ..checkUnread(_mainController.useBottomNav);
@@ -123,6 +124,7 @@ class _MainAppState extends PopScopeState<MainApp>
     if (state == AppLifecycleState.paused) _tvExit.reset();
     if (state == AppLifecycleState.resumed) {
       _mainController
+        ..refreshVisibleMine()
         ..checkUnreadDynamic()
         ..checkDefaultSearch(true)
         ..checkUnread(_mainController.useBottomNav);

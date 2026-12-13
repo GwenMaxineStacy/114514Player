@@ -9,6 +9,7 @@ import 'package:PiliPlus/pages/video/introduction/local/controller.dart';
 import 'package:PiliPlus/pages/video/introduction/pgc/controller.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/controller.dart';
 import 'package:PiliPlus/pages/video/related/controller.dart';
+import 'package:PiliPlus/utils/tv_focus_outline.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -25,30 +26,6 @@ class TvEndScreen extends StatefulWidget {
   final Map<String, List<TvEndCard>> rows;
   final VoidCallback replay;
   final Future<List<TvEndCard>>? related;
-
-  Future<VoidCallback?> showWhileEnded(
-    BuildContext context,
-    Stream<bool> completed,
-  ) async {
-    final navigator = Navigator.of(context, rootNavigator: true);
-    final route = RawDialogRoute<VoidCallback>(
-      barrierLabel: '关闭片尾推荐',
-      transitionDuration: Duration.zero,
-      pageBuilder: (_, _, _) => this,
-    );
-    void dismiss() {
-      if (route.isActive) navigator.removeRoute(route);
-    }
-
-    final subscription = completed.listen((ended) {
-      if (!ended) dismiss();
-    }, onDone: dismiss);
-    try {
-      return await navigator.push(route);
-    } finally {
-      subscription.cancel();
-    }
-  }
 
   static TvEndScreen forVideo(CommonIntroController intro) {
     final detail = intro.videoDetailCtr;
@@ -152,6 +129,7 @@ class TvEndScreen extends StatefulWidget {
       }
     }
     return TvEndScreen(
+      key: UniqueKey(),
       rows: rows,
       replay: () => detail.plPlayerController.play(repeat: true),
       related:
@@ -187,11 +165,11 @@ class _TvEndScreenState extends State<TvEndScreen> {
   KeyEventResult _key(FocusNode node, KeyEvent event) {
     final key = event.logicalKey;
     if (key == .enter || key == .select || key == .numpadEnter) {
-      if (event is KeyDownEvent) {
-        Navigator.pop(
-          context,
-          column < 0 ? widget.replay : rows.values.elementAt(row)[column].play,
-        );
+      if (event is KeyDownEvent && !event.synthesized) {
+        final play = column < 0
+            ? widget.replay
+            : rows.values.elementAt(row)[column].play;
+        play();
       }
       return .handled;
     }
@@ -217,94 +195,105 @@ class _TvEndScreenState extends State<TvEndScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => TvPlaybackSurface(
+    onKeyEvent: _key,
+    child: LayoutBuilder(
+      builder: (context, constraints) =>
+          _layout(context, constraints.maxWidth < 700),
+    ),
+  );
+
+  Widget _layout(BuildContext context, bool compact) {
     final accent = Theme.of(context).colorScheme.primary;
-    return Focus(
-      autofocus: true,
-      onKeyEvent: _key,
-      child: Material(
-        color: const Color(0xFF121416),
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                SizedBox(
-                  width: 88,
-                  child: Center(
-                    child: CircleAvatar(
-                      radius: 31,
-                      backgroundColor: column < 0 ? accent : Colors.white12,
-                      child: Icon(
-                        Icons.replay_rounded,
-                        size: 38,
-                        semanticLabel: '重播',
-                        color: column < 0
-                            ? Theme.of(context).colorScheme.onPrimary
-                            : Colors.white,
-                      ),
+    final focused = Focus.of(context).hasPrimaryFocus;
+    final replayFocused = focused && column < 0;
+    return Material(
+      color: const Color(0xFF121416),
+      child: SafeArea(
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 8 : 32,
+            vertical: 16,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              SizedBox(
+                width: compact ? 52 : 88,
+                child: Center(
+                  child: CircleAvatar(
+                    radius: compact ? 22 : 31,
+                    backgroundColor: replayFocused ? accent : Colors.white12,
+                    child: Icon(
+                      Icons.replay_rounded,
+                      size: compact ? 28 : 38,
+                      semanticLabel: '重播',
+                      color: replayFocused
+                          ? Theme.of(context).colorScheme.onPrimary
+                          : Colors.white,
                     ),
                   ),
                 ),
-                if (rows.isNotEmpty)
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        for (final (r, entry) in rows.entries.indexed)
-                          Flexible(
-                            child: Padding(
-                              padding: const EdgeInsets.only(
-                                left: 12,
-                                bottom: 8,
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    entry.key,
-                                    style: const TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w600,
-                                      color: Colors.white,
-                                    ),
+              ),
+              if (rows.isNotEmpty)
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (final (r, entry) in rows.entries.indexed)
+                        Flexible(
+                          child: Padding(
+                            padding: const EdgeInsets.only(
+                              left: 12,
+                              bottom: 8,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  entry.key,
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white,
                                   ),
-                                  const SizedBox(height: 4),
-                                  Flexible(
-                                    child: Row(
-                                      children: [
-                                        for (var c = 0; c < 3; c++)
-                                          Expanded(
-                                            child: c >= entry.value.length
-                                                ? const SizedBox.shrink()
-                                                : Padding(
-                                                    padding:
-                                                        const EdgeInsets.only(
-                                                          right: 10,
-                                                        ),
-                                                    child: AspectRatio(
-                                                      aspectRatio: 16 / 9,
-                                                      child: _card(
-                                                        entry.value[c],
-                                                        r == row && c == column,
+                                ),
+                                const SizedBox(height: 4),
+                                Flexible(
+                                  child: Row(
+                                    children: [
+                                      for (var c = 0; c < 3; c++)
+                                        Expanded(
+                                          child: c >= entry.value.length
+                                              ? const SizedBox.shrink()
+                                              : Padding(
+                                                  padding:
+                                                      const EdgeInsets.only(
+                                                        right: 10,
                                                       ),
+                                                  child: AspectRatio(
+                                                    aspectRatio: 16 / 9,
+                                                    child: _card(
+                                                      entry.value[c],
+                                                      focused &&
+                                                          r == row &&
+                                                          c == column,
                                                     ),
                                                   ),
-                                          ),
-                                      ],
-                                    ),
+                                                ),
+                                        ),
+                                    ],
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
                           ),
-                      ],
-                    ),
+                        ),
+                    ],
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
         ),
       ),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/http/fav.dart';
 import 'package:PiliPlus/http/loading_state.dart';
@@ -300,7 +302,23 @@ class MineController extends GetxController with AccountMixin {
     }
   }
 
+  Timer? _refreshTimer;
+
+  void scheduleRefresh() {
+    _refreshTimer?.cancel();
+    _refreshTimer = Timer(const Duration(milliseconds: 150), () {
+      if (!isClosed) onRefresh(isManual: false);
+    });
+  }
+
+  @override
+  void onClose() {
+    _refreshTimer?.cancel();
+    super.onClose();
+  }
+
   Future<void> onRefresh({bool isManual = true}) {
+    _refreshTimer?.cancel();
     if (!accountService.isLogin.value) {
       return Future.syncValue(null);
     }
@@ -308,7 +326,9 @@ class MineController extends GetxController with AccountMixin {
       queryUserInfo();
     }
     return Future.wait(
-      tabCtr().map((ctr) => ctr.onRefresh(isManual: isManual)),
+      tabCtr()
+          .where((ctr) => !ctr.isLoading)
+          .map((ctr) => ctr.onRefresh(isManual: isManual)),
     );
   }
 

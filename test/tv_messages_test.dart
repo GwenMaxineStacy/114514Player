@@ -133,6 +133,55 @@ void main() {
     await directory.delete(recursive: true);
   });
 
+  for (final reversed in [false, true]) {
+    testWidgets('read long messages before moving focus, reverse=$reversed', (
+      tester,
+    ) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      final list = ListView(
+        controller: controller,
+        reverse: reversed,
+        children: [
+          SizedBox(
+            height: 1500,
+            child: TextButton(
+              autofocus: true,
+              onPressed: () {},
+              child: const Text('长消息'),
+            ),
+          ),
+          TextButton(onPressed: () {}, child: const Text('相邻消息')),
+        ],
+      );
+      await _open(
+        tester,
+        reversed
+            ? TvMessageColumns(
+                title: '私信',
+                actions: const [],
+                body: list,
+                hasItems: true,
+              )
+            : Scaffold(body: list.asMessageColumn()),
+      );
+      await tester.pumpAndSettle();
+      _focused(tester, '长消息');
+      final start = controller.offset;
+      final top = primaryFocus!.rect.top;
+      await _press(tester, .arrowDown);
+      expect(primaryFocus!.rect.top, lessThan(top));
+      _focused(tester, '长消息');
+      await _press(tester, .arrowUp);
+      expect(controller.offset, closeTo(start, 0.1));
+      _focused(tester, '长消息');
+      for (var i = 0; i < 4; i++) {
+        await _press(tester, reversed ? .arrowUp : .arrowDown);
+      }
+      _focused(tester, '相邻消息');
+    });
+  }
+
   testWidgets('chat header is read only and MENU uses a single column', (
     tester,
   ) async {

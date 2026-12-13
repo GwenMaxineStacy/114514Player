@@ -5,7 +5,51 @@ import 'package:flutter/services.dart' show KeyUpEvent;
 import 'package:material_ui/material_ui.dart';
 
 extension MessageColumn on Widget {
-  Widget asMessageColumn() => isTelevision ? TvRailColumn(child: this) : this;
+  Widget asMessageColumn() => isTelevision
+      ? TvRailColumn(
+          child: Focus(
+            canRequestFocus: false,
+            onKeyEvent: _scrollMessage,
+            child: this,
+          ),
+        )
+      : this;
+}
+
+KeyEventResult _scrollMessage(FocusNode column, KeyEvent event) {
+  final key = event.logicalKey;
+  if (event is KeyUpEvent || (key != .arrowUp && key != .arrowDown)) {
+    return .ignored;
+  }
+  final focus = primaryFocus;
+  if (focus == null || focus.context == null) return .ignored;
+  final scroll = Scrollable.maybeOf(focus.context!, axis: Axis.vertical);
+  final box = scroll?.context.findRenderObject();
+  if (scroll == null || box is! RenderBox || !box.hasSize) return .ignored;
+  final viewport = box.localToGlobal(Offset.zero) & box.size;
+  final down = key == .arrowDown;
+  final position = scroll.position;
+  // A link inside the bubble may own focus. Scroll the whole message.
+  for (final node in [focus, ...focus.ancestors]) {
+    if (node == column || node is FocusScopeNode) break;
+    if (!node.canRequestFocus) continue;
+    final rect = node.rect;
+    if (rect.height <= viewport.height) continue;
+    final remaining = down
+        ? rect.bottom - viewport.bottom
+        : viewport.top - rect.top;
+    if (remaining <= 0.5) continue;
+    final step = remaining.clamp(0.0, viewport.height * 0.8);
+    final forward = down == (position.axisDirection == AxisDirection.down);
+    final target = (position.pixels + (forward ? step : -step)).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+    if ((target - position.pixels).abs() <= 0.5) continue;
+    position.jumpTo(target);
+    return .handled;
+  }
+  return .ignored;
 }
 
 class TvMessageColumns extends StatefulWidget {
@@ -76,7 +120,11 @@ class _TvMessageColumnsState extends State<TvMessageColumns> {
     if (ModalRoute.isCurrentOf(context) != false && widget.hasItems != null) {
       WidgetsBinding.instance.addPostFrameCallback(_restoreFocus);
     }
-    final content = FocusScope(node: _content, child: widget.body);
+    final content = FocusScope(
+      node: _content,
+      onKeyEvent: _scrollMessage,
+      child: widget.body,
+    );
     if (widget.actions.isEmpty) {
       return SimpleScaffold(
         body: SafeArea(

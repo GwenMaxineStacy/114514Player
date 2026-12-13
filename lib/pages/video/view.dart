@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 import 'dart:math';
 
@@ -54,6 +55,7 @@ import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/models/fullscreen_mode.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_repeat.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_status.dart';
+import 'package:PiliPlus/plugin/pl_player/tv_media3.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
 import 'package:PiliPlus/plugin/pl_player/view/view.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/tv_player_focus.dart';
@@ -151,6 +153,32 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   final videoRelatedKey = GlobalKey();
   final videoIntroKey = GlobalKey();
   final _tvDetailKey = GlobalKey<TvVideoDetailTabsState>();
+  final _tvEnd = Rxn<({TvMedia3 media, int cid, TvEndScreen screen})>();
+  StreamSubscription<bool>? _completion;
+
+  void _showTvEnd(TvMedia3 media) {
+    _completion?.cancel();
+    videoDetailController.clearSkipNotice();
+    final player = videoDetailController.plPlayerController;
+    player.isSeeking.value = false;
+    player.controls = false;
+    player.tvResumePosition.value = null;
+    _tvEnd.value = (
+      media: media,
+      cid: videoDetailController.cid.value,
+      screen: TvEndScreen.forVideo(introController),
+    );
+    void clear() {
+      if (_tvEnd.value?.media != media) return;
+      _completion?.cancel();
+      _completion = null;
+      _tvEnd.value = null;
+    }
+
+    _completion = media.stream.completed.listen((ended) {
+      if (!ended) clear();
+    }, onDone: clear);
+  }
 
   @override
   void initState() {
@@ -290,17 +318,6 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
             queue = TvQueue.playlist;
           }
           final action = player.tvEndAction(queue);
-          if (action == TvEndAction.stay && mounted && isShowing &&
-              ModalRoute.isCurrentOf(context) == true) {
-            final cid = videoDetailController.cid.value;
-            final screen = TvEndScreen.forVideo(introController);
-            final play = await screen.showWhileEnded(context, media.stream.completed);
-            if (mounted && videoDetailController.cid.value == cid &&
-                player.nativeVideo.value == media && media.state.completed) {
-              play?.call();
-            }
-            return;
-          }
           repeat = action.repeat;
           exitFullscreen = action == TvEndAction.exit;
         }
@@ -317,6 +334,11 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       }
 
       if (exitFlag) {
+        final media = player.nativeVideo.value;
+        if (isTelevision && mounted && isShowing &&
+            media != null && media.state.completed && !media.state.playing) {
+          _showTvEnd(media);
+        }
         if (exitFullscreen) {
           plPlayerController!.triggerFullScreen(status: false);
           if (plPlayerController!.controlsLock.value) {
@@ -374,6 +396,8 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
   @override
   void dispose() {
+    _completion?.cancel();
+    _tvEnd.close();
     plPlayerController
       ?..removeStatusLister(playerListener)
       ..removePositionListener(positionListener);
@@ -1377,6 +1401,11 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     final detail = videoDetailController;
     final player = detail.plPlayerController;
     final fullScreen = isFullScreen;
+    final end = _tvEnd.value;
+    final ended = end != null &&
+        end.media == player.nativeVideo.value &&
+        end.cid == detail.cid.value &&
+        end.media.state.completed;
     final panelWidth = min(
       maxWidth * 0.48,
       clampDouble(maxWidth * 0.38, 340, 512),
@@ -1430,6 +1459,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
     return TvVideoDetailFocus(
       fullScreen: fullScreen,
+      ended: ended,
       onMenu: (itemMenu) => _openPlaybackMenu(
         detailEntries: [
           ListTile(
@@ -1476,7 +1506,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
           children: [
             Positioned.fill(
               child: ExcludeFocus(
-                excluding: !fullScreen,
+                excluding: !fullScreen || ended,
                 child: Obx(() {
                   final media = player.nativeVideo.value;
                   if (media == null) return playerArea(null);
@@ -1487,6 +1517,14 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                 }),
               ),
             ),
+            if (ended)
+              Positioned.fill(
+                right: fullScreen ? 0 : panelWidth,
+                child: ExcludeFocus(
+                  excluding: !fullScreen,
+                  child: end.screen,
+                ),
+              ),
             ExcludeFocus(
               excluding: fullScreen,
               child: Offstage(

@@ -43,6 +43,16 @@ android {
     defaultConfig.buildConfigField("boolean", "TV_BUILD", tvBuild.toString())
     if (tvBuild) {
         packaging.jniLibs.excludes.addAll(listOf("**/libmpv.so", "**/libmedia_kit_native_event_loop.so", "**/libmediakitandroidhelper.so"))
+
+        // Clean this module once before a TV build. The root build directory
+        // also contains the local Flutter SDK and device verification files.
+        val cleanApp = project.tasks.named("clean")
+        project.tasks.configureEach {
+            if (name != "clean") mustRunAfter(cleanApp)
+            if (name.startsWith("assemble") || name.startsWith("bundle")) {
+                dependsOn(cleanApp)
+            }
+        }
     }
 
     val keyProperties = Properties().also {
