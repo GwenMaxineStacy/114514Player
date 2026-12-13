@@ -1,4 +1,4 @@
-name: pilitv Android TV
+name: PiliTV Android TV
 
 on:
   push:
@@ -39,7 +39,7 @@ jobs:
         run: |
           flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 \
             --no-pub --dart-define=pili.tv=true --dart-define=pili.time="$(git show -s --format=%ct)" \
-            --dart-define=pili.name="pilitv-${GITHUB_SHA:0:8}" --build-number="$GITHUB_RUN_NUMBER"
+            --dart-define=pili.name="PiliTV-${GITHUB_SHA:0:8}" --build-number="$GITHUB_RUN_NUMBER"
           mkdir dist
           cd build/app/outputs/flutter-apk
           for apk in app-*-release.apk; do

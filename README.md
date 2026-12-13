@@ -1,6 +1,6 @@
-# pilitv
+# PiliTV
 
-![pilitv](android/app/src/main/res/drawable-xhdpi/tv_banner.png)
+![PiliTV](android/app/src/main/res/drawable-xhdpi/tv_banner.png)
 
 中文 | [English](README.en.md)
 
@@ -10,7 +10,7 @@
 
 ## Android 电视遥控器
 
-从电视桌面打开 pilitv，使用方向键移动焦点，按确认键打开选中项，短按返回键退出当前页面。构建 Android 电视专用 APK 时，在项目原有的 Flutter 构建命令中加入 `--dart-define=pili.tv=true`。专用包在安卓盒子上也会直接启用遥控模式，视频和音频统一使用 Media3，打包时排除 mpv 原生库。
+从电视桌面打开 PiliTV，使用方向键移动焦点，按确认键打开选中项，短按返回键退出当前页面。构建 Android 电视专用 APK 时，在项目原有的 Flutter 构建命令中加入 `--dart-define=pili.tv=true`。专用包在安卓盒子上也会直接启用遥控模式，视频和音频统一使用 Media3，打包时排除 mpv 原生库。
 
 | 场景 | 操作 |
 | --- | --- |

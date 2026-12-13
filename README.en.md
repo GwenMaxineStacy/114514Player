@@ -1,6 +1,6 @@
-# pilitv
+# PiliTV
 
-![pilitv](android/app/src/main/res/drawable-xhdpi/tv_banner.png)
+![PiliTV](android/app/src/main/res/drawable-xhdpi/tv_banner.png)
 
 [中文](README.md) | English
 
