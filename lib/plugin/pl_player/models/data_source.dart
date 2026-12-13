@@ -15,6 +15,7 @@ class NetworkSource extends DataSource {
   final String? fallbackAudio;
   final List<Map<String, Object>>? segments;
   final double? frameRate;
+  final String? videoCodec;
 
   NetworkSource({
     required super.videoSource,
@@ -22,6 +23,7 @@ class NetworkSource extends DataSource {
     this.fallbackAudio,
     this.segments,
     this.frameRate,
+    this.videoCodec,
   });
 }
 

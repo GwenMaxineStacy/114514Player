@@ -5,12 +5,14 @@ import android.graphics.Bitmap
 import android.graphics.Rect
 import android.media.MediaFormat
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.view.Gravity
 import android.view.PixelCopy
+import android.view.Surface
 import android.view.SurfaceView
 import android.widget.FrameLayout
 import androidx.media3.common.C
@@ -18,6 +20,7 @@ import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
@@ -32,6 +35,7 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter
+import androidx.media3.exoplayer.mediacodec.ForwardingMediaCodecAdapter
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
 import androidx.media3.exoplayer.source.ConcatenatingMediaSource2
@@ -41,12 +45,14 @@ import androidx.media3.exoplayer.source.MergingMediaSource
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import io.flutter.view.TextureRegistry
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.Executors
 
 @UnstableApi
 class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
+    private val textures: TextureRegistry = engine.renderer
     private val channel = MethodChannel(engine.dartExecutor.binaryMessenger, "piliplus/media3")
     private val handler = Handler(Looper.getMainLooper())
     private val sessions = mutableMapOf<Long, Session>()
@@ -86,7 +92,8 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
                     val replacement = Session(id, call)
                     sessions.put(id, replacement)?.release()
                     try {
-                        if (underlayHost != null) layoutUnderlay(id, call.argument("bounds"))
+                        replacement.configureOutput()
+                        layoutUnderlay(id, call.argument("bounds"))
                         replacement.prepare()
                     } catch (error: Exception) {
                         sessions.remove(id)?.release()
@@ -119,7 +126,7 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
 
     private fun layoutUnderlay(id: Long, bounds: List<Int>?) {
         val host = underlayHost ?: return
-        if (bounds == null) return removeUnderlay(id)
+        if (bounds == null || sessions[id]?.usesTexture == true) return removeUnderlay(id)
         val frame = Rect(bounds[0], bounds[1], bounds[2], bounds[3])
         val clip = Rect(bounds[4], bounds[5], bounds[6], bounds[7])
         if (!clip.intersect(frame)) return removeUnderlay(id)
@@ -185,8 +192,12 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
         context: Context,
         private val degrees: Int,
         private val leveler: TvPcmLeveler,
-        private val passthrough: Boolean
+        private val passthrough: Boolean,
+        private val pace25: Boolean,
+        speed: Float
     ) : DefaultRenderersFactory(context) {
+        @Volatile var playbackSpeed = speed
+
         override fun buildAudioSink(
             context: Context,
             enableFloatOutput: Boolean,
@@ -211,19 +222,41 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
 
         override fun getCodecAdapterFactory(): MediaCodecAdapter.Factory {
             val factory = super.getCodecAdapterFactory()
-            if (degrees == 0) return factory
+            if (degrees == 0 && !pace25) return factory
             return MediaCodecAdapter.Factory { config ->
-                if (config.surface != null) {
+                if (config.surface != null && degrees != 0) {
                     val angle = (config.format.rotationDegrees + degrees) % 360
                     config.mediaFormat.setInteger(MediaFormat.KEY_ROTATION, angle)
                 }
-                factory.createAdapter(config)
+                val adapter = factory.createAdapter(config)
+                if (!pace25 || config.surface == null) return@Factory adapter
+                // VIDAA still reports 60 Hz during 50 Hz playback. Media3
+                // snaps 25 fps releases to alternating 33/50 ms intervals.
+                object : ForwardingMediaCodecAdapter(adapter) {
+                    private var lastNs = 0L
+
+                    override fun flush() {
+                        lastNs = 0L
+                        super.flush()
+                    }
+
+                    override fun releaseOutputBuffer(index: Int, renderTimeStampNs: Long) {
+                        val expected = lastNs + 40_000_000L
+                        // Follow the player clock on seeks, rate changes and drops.
+                        lastNs = if (playbackSpeed == 1f && lastNs != 0L &&
+                            renderTimeStampNs - expected in -15_000_000L..15_000_000L
+                        ) expected else renderTimeStampNs
+                        super.releaseOutputBuffer(index, lastNs)
+                    }
+                }
             }
         }
     }
 
     private inner class Session(val id: Long, call: MethodCall) : Runnable {
         private val live = call.argument<Boolean>("live") == true
+        private val pace25 = Build.VERSION.SDK_INT == 28 && Build.BOARD == "hisense_m7642_cn" &&
+            !live && call.argument<Number>("sourceFps")?.toDouble() == 25.0
         private val audioOnly = call.argument<Boolean>("audioOnly") == true
         private var audio = call.argument<String>("audio")?.takeIf { it.isNotBlank() }
         private val fallbackAudio = call.argument<String>("fallbackAudio")?.takeIf { it.isNotBlank() }
@@ -248,6 +281,30 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
         private var rendered = false
         private var videoDecoder: String? = null
         private var capturing = false
+        private val sourceWidth = call.argument<Int>("sourceWidth") ?: 0
+        private val sourceHeight = call.argument<Int>("sourceHeight") ?: 0
+        private val avc = call.argument<String>("sourceCodec")?.startsWith("avc", true) == true
+        private var texture: TextureRegistry.SurfaceTextureEntry? = null
+        private var textureSurface: Surface? = null
+        val usesTexture get() = textureSurface != null
+
+        fun configureOutput() {
+            // Separate video and Flutter layers on this board alternate 10/30 ms
+            // presents at 50 Hz. Composite them together for tested HD AVC streams.
+            if (!pace25 || audioOnly || !avc || sourceWidth !in 1..1920 ||
+                sourceHeight !in 1..1080
+            ) return
+            try {
+                val entry = textures.createSurfaceTexture()
+                texture = entry
+                entry.surfaceTexture().setDefaultBufferSize(sourceWidth, sourceHeight)
+                textureSurface = Surface(entry.surfaceTexture())
+            } catch (_: RuntimeException) {
+                texture?.release()
+                texture = null
+            }
+        }
+
         var player: ExoPlayer? = null
             private set
 
@@ -281,12 +338,14 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
             val position = previous?.currentPosition ?: initialPosition
             val rate = previous?.playbackParameters?.speed ?: initialRate
             val play = previous?.playWhenReady ?: false
-            release()
+            releasePlayer()
             val processor = TvPcmLeveler()
             leveler = processor
             audioOutput = null
-            val renderers = VideoRenderers(context, degrees, processor, passthrough && volume > 0f)
-                .setEnableDecoderFallback(true)
+            val renderers = VideoRenderers(
+                context, degrees, processor, passthrough && volume > 0f, usesTexture && !software, rate
+            )
+            renderers.setEnableDecoderFallback(true)
             if (software) renderers.setMediaCodecSelector(MediaCodecSelector.PREFER_SOFTWARE)
             val exo = ExoPlayer.Builder(context, renderers).build()
             player = exo
@@ -345,6 +404,10 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
                     ) retryWithAac()
                 }
 
+                override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
+                    renderers.playbackSpeed = playbackParameters.speed
+                }
+
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     if (player === exo && live && playbackState == Player.STATE_ENDED) {
                         reconnect()
@@ -361,6 +424,8 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
                 exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
                     .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
                     .build()
+            } else if (usesTexture) {
+                exo.setVideoSurface(textureSurface)
             } else {
                 exo.setVideoSurfaceView(surfaces[id])
             }
@@ -388,6 +453,7 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
         }
 
         fun attach(view: SurfaceView?) {
+            if (usesTexture) return
             rendered = false
             if (!audioOnly) player?.setVideoSurfaceView(view)
         }
@@ -512,6 +578,7 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
                 "buffering" to (!failed && (retrying || exo.playbackState == Player.STATE_BUFFERING)),
                 "ended" to ended,
                 "frames" to counters?.renderedOutputBufferCount,
+                "textureId" to texture?.id(),
                 "decoder" to videoDecoder,
                 "audioFormat" to exo.audioFormat?.sampleMimeType,
                 "audioOutput" to if (usingFallback) "已回退 AAC · ${audioOutput ?: "检测中"}" else audioOutput,
@@ -529,12 +596,15 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
         fun screenshot(result: MethodChannel.Result) {
             val view = surfaces[id]
             val exo = player
-            if (capturing || !rendered || exo == null || view == null ||
-                !view.holder.surface.isValid || view.width <= 0 || view.height <= 0
+            val surface = textureSurface ?: view?.holder?.surface
+            val width = view?.width ?: sourceWidth
+            val height = view?.height ?: sourceHeight
+            if (capturing || !rendered || exo == null || surface == null ||
+                !surface.isValid || width <= 0 || height <= 0
             ) return result.success(null)
 
             val bitmap = try {
-                Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+                Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
             } catch (_: OutOfMemoryError) {
                 return result.success(null)
             }
@@ -545,7 +615,7 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
                 result.success(if (player === exo && surfaces[id] === view) bytes else null)
             }
             try {
-                PixelCopy.request(view, bitmap, { status ->
+                PixelCopy.request(surface, bitmap, { status ->
                     if (status != PixelCopy.SUCCESS || player !== exo || surfaces[id] !== view) {
                         finish(null)
                     } else {
@@ -570,6 +640,14 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
         }
 
         fun release() {
+            releasePlayer()
+            textureSurface?.release()
+            textureSurface = null
+            texture?.release()
+            texture = null
+        }
+
+        private fun releasePlayer() {
             handler.removeCallbacks(this)
             handler.removeCallbacks(restart)
             retrying = false

@@ -17,7 +17,7 @@ class TvMedia3 extends PlatformPlayer with TvAudioSettings {
   }
 
   final bool audioOnly;
-  final aspectRatio = ValueNotifier<double?>(null);
+  final _output = ValueNotifier<(double?, int?)>((null, null));
   static final _sessions = <int, TvMedia3>{};
   String userAgent = 'Mozilla/5.0';
   String referer = 'https://www.bilibili.com/';
@@ -92,7 +92,7 @@ class TvMedia3 extends PlatformPlayer with TvAudioSettings {
     videoDecoder = videoFormat = audioFormat = audioOutput = null;
     frameRate = null;
     frames = droppedFrames = skippedFrames = audioSampleRate = null;
-    aspectRatio.value = null;
+    _output.value = (null, null);
     _underlayBounds = _RenderVideoHole.visible[id]?.bounds;
     await _channel.invokeMethod<void>('open', {
       ...options,
@@ -207,7 +207,10 @@ class TvMedia3 extends PlatformPlayer with TvAudioSettings {
       ..height = data['height'] as int;
     if (current.width > 0 && current.height > 0) {
       final pixelRatio = data['pixelRatio'] as num? ?? 1;
-      aspectRatio.value = current.width * pixelRatio / current.height;
+      _output.value = (
+        current.width * pixelRatio / current.height,
+        data['textureId'] as int?,
+      );
     }
     videoDecoder = data['decoder'] as String?;
     videoFormat = data['format'] as String?;
@@ -245,7 +248,7 @@ class TvMedia3 extends PlatformPlayer with TvAudioSettings {
   Future<void> dispose() async {
     if (!active) return;
     active = false;
-    aspectRatio.dispose();
+    _output.dispose();
     _sessions.remove(id);
     if (_sessions.isEmpty) _channel.setMethodCallHandler(null);
     try {
@@ -269,20 +272,21 @@ class TvMediaSurface extends StatelessWidget {
   final bool transparentBackground;
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<double?>(
-    valueListenable: player.aspectRatio,
+  Widget build(BuildContext context) => ValueListenableBuilder<(double?, int?)>(
+    valueListenable: player._output,
     child: _VideoHole(
       player.id,
       View.of(context),
       transparentBackground,
       key: ValueKey((player.id, transparentBackground)),
     ),
-    builder: (context, ratio, child) {
+    builder: (context, output, child) {
+      final (ratio, textureId) = output;
       final aspect = ratio ?? initialRatio;
       return Center(
         child: AspectRatio(
           aspectRatio: aspect.isFinite && aspect > 0 ? aspect : 16 / 9,
-          child: child,
+          child: textureId == null ? child : Texture(textureId: textureId),
         ),
       );
     },

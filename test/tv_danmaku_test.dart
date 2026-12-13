@@ -109,14 +109,15 @@ void main() {
       expect(budget.targetFps, 60);
     });
 
-    test('cadence: reserve compositor time on inferred 50 Hz', () {
-      frames(101, interval: 20000, build: 950, raster: 5900);
-      expect(budget.cap, lessThan(48));
-      final cap = budget.cap;
-      frames(200, interval: 20000, build: 800, raster: 4000);
-      expect(budget.cap, cap);
-      frames(150, interval: 20000, build: 550, raster: 2900);
-      expect(budget.cap, greaterThan(cap));
+    test('Hisense 50 Hz composition recovers density at 10 ms raster', () {
+      frames(101, interval: 20000, build: 636, raster: 10634, active: 26);
+      expect(budget.targetFps, 50);
+      expect(budget.cap, 48);
+      frames(50, interval: 20000, raster: 21000);
+      expect(budget.cap, 36);
+      frames(150, interval: 20000, build: 635, raster: 9494, active: 18);
+      expect(budget.cap, 48);
+      expect(budget.weight(2), 2);
     });
 
     test('50 Hz scales the stage budget and long gap threshold', () {

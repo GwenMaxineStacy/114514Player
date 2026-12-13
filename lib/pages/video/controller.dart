@@ -836,6 +836,7 @@ class VideoDetailController extends GetxController
                   ? null
                   : VideoUtils.getCdnUrl(fallback.playUrls, isAudio: true),
               frameRate: VideoUtils.parseFrameRate(firstVideo.frameRate),
+              videoCodec: firstVideo.codecs,
               segments: isTelevision && data.dash == null &&
                       (data.durl?.length ?? 0) > 1
                   ? [

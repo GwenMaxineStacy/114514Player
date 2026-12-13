@@ -177,12 +177,9 @@ class TvDanmakuBudget {
     final slowRate = _slowFrames / _frames;
     final before = _pressure;
     final belowTarget = fps < targetFps * (59.5 / 60);
-    // On TVs switching internally to 50 Hz, presentation can miss its
-    // deadline even while Flutter is producing every frame.
-    final inferred50 = _targetFps == 50 && _reportedFps != 50;
-    final rasterUsPerFrame = _rasterUs / _frames;
-    final tight = inferred50 && rasterUsPerFrame > 4500 && active > 12;
-    if (belowTarget || slowRate >= 0.1 || tight) {
+    // Raster time includes video composition. Only count it as a slow frame
+    // when it exceeds the current display's frame budget.
+    if (belowTarget || slowRate >= 0.1) {
       _healthyWindows = 0;
       _belowTargetWindows++;
       if (active > 1 &&
@@ -194,7 +191,7 @@ class TvDanmakuBudget {
       }
     } else {
       _belowTargetWindows = 0;
-      if (slowRate > 0.03 || (inferred50 && rasterUsPerFrame > 3500)) {
+      if (slowRate > 0.03) {
         _healthyWindows = 0;
       } else if (++_healthyWindows >= 3) {
         _pressure = math.max(0, _pressure - 1);
