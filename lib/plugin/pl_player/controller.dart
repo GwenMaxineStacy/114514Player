@@ -1001,7 +1001,6 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
         ..position = seekTo ?? Duration.zero
         ..duration = Duration.zero
         ..playing = false
-        ..completed = false
         ..rate = isLive ? 1 : playbackSpeed;
       await player.start({
         'video': dataSource.videoSource,

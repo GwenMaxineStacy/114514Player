@@ -74,6 +74,33 @@ Playurl _room(List<List<Map<String, dynamic>>> sources) => Playurl.fromJson({
 });
 
 void main() {
+  test('TV labels omit only SDR and keep fractional frame rates', () {
+    String label(int id, int height, Object fps) =>
+        _prepare([_video(id, height, fps)]).dash!.video!.single.tvQualityLabel;
+    expect(label(64, 720, 30), '720P 30帧');
+    expect(label(80, 1080, '30000/1001'), '1080P 29.97帧');
+    expect(label(80, 1080, 25), '1080P 25帧');
+    expect(label(125, 2160, '60000/1001'), '4K HDR 59.94帧');
+    expect(label(126, 1080, 30), '1080P 杜比视界 30帧');
+    expect(label(129, 2160, 60), '4K HDR Vivid 60帧');
+  });
+
+  test('prefer supported Dolby Vision over Vivid at equal size and fps', () async {
+    for (final vision in [true, false]) {
+      final data = _prepare([
+        _video(129, 2160, 60, codec: 'hev1'),
+        _video(126, 2160, 60, codec: 'dvhe.05.06'),
+      ]);
+      await VideoUtils.filterTvHdr(data, (tracks) async {
+        expect(tracks.first['mime'], 'video/dolby-vision');
+        return TvHdrSupport(supported: {if (vision) 0, 1});
+      }, enabled: true);
+      final videos = data.dash!.video!;
+      await VideoUtils.checkTvDecoderRates(videos, (_, _) async => {});
+      expect(TvQualitySession().selectVideo(videos).id, vision ? 126 : 129);
+    }
+  });
+
   test('TV filters each HDR and Dolby resolution independently', () async {
     for (final (id, codec) in [(126, 'dvhe.05.06'), (125, 'hev1')]) {
       final data = _prepare(
@@ -108,7 +135,7 @@ void main() {
     final target = videos.singleWhere(
       (video) => video.height == 1080 && video.codecs == 'dvhe',
     );
-    expect(target.tvQualityLabel, '1920×1080 杜比视界');
+    expect(target.tvQualityLabel, '1080P 杜比视界 60帧');
     session.change(
       playing: videos.first,
       videoId: 120,

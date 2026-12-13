@@ -241,7 +241,10 @@ class _TvDanmakuScreenState extends State<TvDanmakuScreen>
     }
     // Live messages arrive individually without the video's cloud weight.
     // Apply the shared limit before allocating paragraphs or images.
-    if (!content.selfSend && _active >= widget.budget.cap) return false;
+    if (!content.selfSend && _active >= widget.budget.cap) {
+      widget.budget.recordFullScreen();
+      return false;
+    }
     if (content is SpecialDanmakuContentItem<DanmakuExtra>) {
       _special.add(
         _Item(
@@ -268,7 +271,10 @@ class _TvDanmakuScreenState extends State<TvDanmakuScreen>
             _option.strokeWidth +
             (content.selfSend ? 4 : 0);
         final slot = _slot(content, width);
-        if (slot == null) return false;
+        if (slot == null) {
+          widget.budget.recordNoTrack();
+          return false;
+        }
         final item = _Item(
           content: content,
           width: width,

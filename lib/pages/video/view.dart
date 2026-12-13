@@ -48,6 +48,7 @@ import 'package:PiliPlus/pages/video/view_point/view.dart';
 import 'package:PiliPlus/pages/video/widgets/header_control.dart';
 import 'package:PiliPlus/pages/video/widgets/intro_layout.dart';
 import 'package:PiliPlus/pages/video/widgets/player_focus.dart';
+import 'package:PiliPlus/pages/video/widgets/tv_end_screen.dart';
 import 'package:PiliPlus/pages/video/widgets/tv_video_detail_focus.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/models/fullscreen_mode.dart';
@@ -57,6 +58,7 @@ import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
 import 'package:PiliPlus/plugin/pl_player/view/view.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/tv_player_focus.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/tv_segments.dart';
+import 'package:PiliPlus/plugin/pl_player/widgets/tv_playback_mark.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/tv_video_back_scope.dart';
 import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/services/shutdown_timer_service.dart'
@@ -274,6 +276,10 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       } else {
         var repeat = player.playRepeat;
         if (isTelevision) {
+          final media = player.nativeVideo.value;
+          if (media == null || !media.state.completed || media.state.playing) {
+            return;
+          }
           var queue = introController.tvQueue;
           final detail = introController.videoDetail.value;
           if (queue == TvQueue.parts &&
@@ -284,6 +290,17 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
             queue = TvQueue.playlist;
           }
           final action = player.tvEndAction(queue);
+          if (action == TvEndAction.stay && mounted && isShowing &&
+              ModalRoute.isCurrentOf(context) == true) {
+            final cid = videoDetailController.cid.value;
+            final screen = TvEndScreen.forVideo(introController);
+            final play = await screen.showWhileEnded(context, media.stream.completed);
+            if (mounted && videoDetailController.cid.value == cid &&
+                player.nativeVideo.value == media && media.state.completed) {
+              play?.call();
+            }
+            return;
+          }
           repeat = action.repeat;
           exitFullscreen = action == TvEndAction.exit;
         }
@@ -1268,7 +1285,9 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
           !videoDetailController.videoState.value ||
               !videoDetailController.autoPlay ||
               plPlayerController?.videoPlayerController == null
-          ? const SizedBox.shrink()
+          ? isTelevision && videoDetailController.autoPlay
+              ? const Center(child: TvPlaybackMark.loading())
+              : const SizedBox.shrink()
           : PLVideoPlayer(
               maxWidth: width,
               maxHeight: height,
@@ -1362,7 +1381,20 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       maxWidth * 0.48,
       clampDouble(maxWidth * 0.38, 340, 512),
     );
-    final videoWidth = fullScreen ? maxWidth : maxWidth - panelWidth;
+    Widget playerArea(double? ratio) {
+      final aspect = ratio ?? (player.width ?? 16) / (player.height ?? 9);
+      final width = fullScreen
+          ? maxWidth
+          : clampDouble(maxHeight * aspect, maxWidth - panelWidth, maxWidth);
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: SizedBox(
+          width: width,
+          height: maxHeight,
+          child: videoPlayer(width: width, height: maxHeight),
+        ),
+      );
+    }
     final hasRelated = detail.isUgc && detail.showRelatedVideo;
     final intro = videoIntro(
       width: panelWidth - TvVideoDetailTabs.railWidth,
@@ -1439,12 +1471,20 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       ),
       child: Material(
         type: MaterialType.transparency,
-        child: Row(
+        child: Stack(
+          alignment: Alignment.centerRight,
           children: [
-            Expanded(
+            Positioned.fill(
               child: ExcludeFocus(
                 excluding: !fullScreen,
-                child: videoPlayer(width: videoWidth, height: maxHeight),
+                child: Obx(() {
+                  final media = player.nativeVideo.value;
+                  if (media == null) return playerArea(null);
+                  return ValueListenableBuilder(
+                    valueListenable: media.output,
+                    builder: (_, output, _) => playerArea(output.$1),
+                  );
+                }),
               ),
             ),
             ExcludeFocus(

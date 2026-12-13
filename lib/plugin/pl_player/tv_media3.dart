@@ -18,6 +18,7 @@ class TvMedia3 extends PlatformPlayer with TvAudioSettings {
 
   final bool audioOnly;
   final _output = ValueNotifier<(double?, int?)>((null, null));
+  ValueListenable<(double?, int?)> get output => _output;
   static final _sessions = <int, TvMedia3>{};
   String userAgent = 'Mozilla/5.0';
   String referer = 'https://www.bilibili.com/';
@@ -82,6 +83,7 @@ class TvMedia3 extends PlatformPlayer with TvAudioSettings {
 
   Future<void> start(Map<String, Object?> options) async {
     if (!active) return;
+    _clearCompletion();
     _sessions[id] = this;
     _channel.setMethodCallHandler((call) async {
       final session = _sessions[(call.arguments as Map)['id']];
@@ -133,12 +135,22 @@ class TvMedia3 extends PlatformPlayer with TvAudioSettings {
     await play();
   }
 
+  void _clearCompletion() {
+    if (!active || !state.completed) return;
+    state.completed = false;
+    completedController.add(false);
+  }
+
   @override
-  Future<void> play() => send('play');
+  Future<void> play() {
+    _clearCompletion();
+    return send('play');
+  }
   @override
   Future<void> pause() => send('pause');
   @override
   Future<void> seek(Duration duration) {
+    _clearCompletion();
     state.position = duration;
     return send('seek', duration.inMilliseconds);
   }

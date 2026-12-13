@@ -361,6 +361,7 @@ pages/video/reply/view.dart VideoReplyPanel
 pages/video/reply_reply/view.dart TvReplyReader
 pages/video/reply_search_item/child/view.dart ReplySearchChildPage
 pages/video/view_point/view.dart ViewPointsPage
+pages/video/widgets/tv_end_screen.dart TvEndScreen
 ```
 
 `panels` 校验重点宿主中的调用名和最低次数。一个类的定义仍在时，打开它的入口也可能已经丢失。

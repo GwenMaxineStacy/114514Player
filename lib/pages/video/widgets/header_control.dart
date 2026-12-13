@@ -479,11 +479,26 @@ class HeaderControlState extends State<HeaderControl>
       String label,
       VoidCallback action, {
       String? value,
+      bool fitValue = false,
     }) => ListTile(
       dense: true,
       leading: Icon(icon, size: 21),
-      title: Text(label, maxLines: 1, overflow: .ellipsis),
-      trailing: value == null
+      title: fitValue && value != null
+          ? Row(
+              children: [
+                Text(label),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(value, maxLines: 1, softWrap: false),
+                  ),
+                ),
+              ],
+            )
+          : Text(label, maxLines: 1, overflow: .ellipsis),
+      trailing: value == null || fitValue
           ? null
           : ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 116),
@@ -659,6 +674,7 @@ class HeaderControlState extends State<HeaderControl>
                         '画质',
                         showSetVideoQa,
                         value: videoDetailCtr.firstVideo.tvQualityLabel,
+                        fitValue: true,
                       ),
                     if (speeds.any((speed) => speed != player.playbackSpeed))
                       item(Icons.speed, '倍速', () {

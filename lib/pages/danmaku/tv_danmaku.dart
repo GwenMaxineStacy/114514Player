@@ -69,9 +69,15 @@ class TvDanmakuBudget {
     _frameBudgetUs = (Duration.microsecondsPerSecond / target).ceil();
   }
 
-  static const _maxCap = 48;
+  static const _initialCap = 48;
+  static const _maxCap = 96;
   static const _minCap = 3;
-  int _cap = _maxCap;
+  int _cap = _initialCap;
+  int _rejected = 0;
+  int _noTrack = 0;
+
+  void recordFullScreen() => _rejected++;
+  void recordNoTrack() => _noTrack++;
   int _lastOverload = _maxCap + 1;
   double? _previousLoss;
   double? _delayedFps;
@@ -111,7 +117,7 @@ class TvDanmakuBudget {
   }
 
   void updateActivity(int active, int positionMs) {
-    if (active > 0 || _cap == _maxCap) {
+    if (active > 0 || _cap >= _initialCap && _pressure == 0) {
       _emptySinceMs = null;
       return;
     }
@@ -137,6 +143,7 @@ class TvDanmakuBudget {
 
   void _resetWindow() {
     _near20ms = _loadSum = 0;
+    _rejected = _noTrack = 0;
     _frames = _slowFrames = _busyFrames = 0;
     _buildUs = _rasterUs = _longGaps = 0;
     _partialGapUs = _partialGaps = _partialSlowFrames = 0;
@@ -151,8 +158,11 @@ class TvDanmakuBudget {
     // restore capacity faster, particularly after a quiet scene.
     final distance = _lastOverload - _cap;
     final step = idle ? 5 : (distance ~/ 2).clamp(1, 4);
-    _cap = math.min(_maxCap, _cap + step);
-    _pressure = _cap == _maxCap ? 0 : math.max(0, _pressure - 1);
+    final limit = _rejected > 0 && !idle && _delayedFps == null
+        ? _maxCap
+        : math.max(_cap, _initialCap);
+    _cap = math.min(limit, _cap + step);
+    _pressure = _cap >= _initialCap ? 0 : math.max(0, _pressure - 1);
     _previousLoss = null;
     _holdWindows = 0;
     if (_cap > _lastOverload) _lastOverload = _maxCap + 1;
@@ -318,7 +328,7 @@ class TvDanmakuBudget {
           _paintTime.elapsedMicroseconds ~/ math.max(1, _paintCalls);
       log =
           'TVDanmaku fps=${fps.toStringAsFixed(1)} target=${targetFps.toStringAsFixed(2)} '
-          'slow=$_slowFrames/$_frames manual=$manual weight=${weight(manual)} cap=$cap '
+          'slow=$_slowFrames/$_frames manual=$manual weight=${weight(manual)} cap=$cap rejected=$_rejected noTrack=$_noTrack '
           'avgBuildUs=${_buildUs ~/ _frames} avgRasterUs=${_rasterUs ~/ _frames} '
           'longGaps=$_longGaps busy=$_busyFrames paintCalls=$_paintCalls avgDmPaintUs=$paintUs '
           'gapUs=$_minGapUs..$_maxGapUs avgVsyncDelayUs=${_vsyncDelayUs ~/ _frames}';
@@ -345,6 +355,12 @@ class TvDanmakuBudget {
       eligible.add(item);
     }
     if (eligible.length + active <= cap) return eligible;
+    if (eligible.isNotEmpty) {
+      _rejected += math.max(
+        0,
+        eligible.where((e) => !e.isSelf).length - math.max(0, remaining),
+      );
+    }
     if (remaining <= 0) return eligible.where((item) => item.isSelf);
 
     final ranked = eligible.indexed.where((entry) => !entry.$2.isSelf).toList()

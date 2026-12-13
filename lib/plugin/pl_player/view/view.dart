@@ -50,6 +50,7 @@ import 'package:PiliPlus/plugin/pl_player/widgets/common_btn.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/forward_seek.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/mpv_convert_webp.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/play_pause_btn.dart';
+import 'package:PiliPlus/plugin/pl_player/widgets/tv_playback_mark.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/tv_subtitle_view.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
 import 'package:PiliPlus/utils/cache_manager.dart';
@@ -88,35 +89,6 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'package:screen_brightness_platform_interface/screen_brightness_platform_interface.dart';
 
 part 'widgets.dart';
-
-class _TvPauseMark extends CustomPainter {
-  const _TvPauseMark();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final screen = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(3, 11, 46, 32),
-      const Radius.circular(7),
-    );
-    final outline = Paint()
-      ..color = Colors.white.withValues(alpha: 0.85)
-      ..strokeWidth = 3.5
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-    canvas
-      ..drawLine(const Offset(15, 3), const Offset(23, 11), outline)
-      ..drawLine(const Offset(37, 3), const Offset(29, 11), outline)
-      ..drawRRect(screen, Paint()..color = Colors.black45)
-      ..drawRRect(screen, outline);
-    outline.strokeWidth = 5;
-    canvas
-      ..drawLine(const Offset(20, 21), const Offset(20, 33), outline)
-      ..drawLine(const Offset(32, 21), const Offset(32, 33), outline);
-  }
-
-  @override
-  bool shouldRepaint(_TvPauseMark oldDelegate) => false;
-}
 
 class PLVideoPlayer extends StatefulWidget {
   const PLVideoPlayer({
@@ -1621,10 +1593,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                         !plPlayerController.playerStatus.isPaused) {
                       return const SizedBox.shrink();
                     }
-                    return const CustomPaint(
-                      size: Size(52, 48),
-                      painter: _TvPauseMark(),
-                    );
+                    return const TvPlaybackMark.paused();
                   });
                 },
               ),
@@ -1977,6 +1946,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
           if (plPlayerController.dataStatus.loading ||
               (plPlayerController.isBuffering.value &&
                   plPlayerController.playerStatus.isPlaying)) {
+            if (isTelevision) return const Center(child: TvPlaybackMark.loading());
             return Center(
               child: GestureDetector(
                 onTap: plPlayerController.refreshPlayer,

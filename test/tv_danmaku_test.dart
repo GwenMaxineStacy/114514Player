@@ -98,6 +98,18 @@ void main() {
       return lastLog;
     }
 
+    test('sustained demand probes above 48 only while frames are healthy', () {
+      frames(181, active: 48);
+      expect(budget.cap, 48);
+      for (var i = 0; i < 12; i++) {
+        budget.select([DanmakuElem(weight: 5)], manual: 0, active: budget.cap);
+        frames(60, active: budget.cap);
+      }
+      expect(budget.cap, 64);
+      frames(60, active: 64, raster: 21000);
+      expect(budget.cap, 51);
+    });
+
     test('a single 180 ms stall does not reduce density', () {
       frames(51, active: 40);
       frames(1, interval: 180000, active: 40);

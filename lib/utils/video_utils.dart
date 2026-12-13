@@ -25,11 +25,14 @@ extension TvVideoTrack on VideoItem {
 
   String get tvQualityLabel {
     final track = tvQuality;
-    final size = track.width > 0 && track.height > 0
-        ? '${track.width}×${track.height}'
-        : '';
-    final name = track.range == .vision ? track.range.label : quality.desc;
-    return '$size $name'.trim();
+    final size = TvResolution.of(width, height, quality: id);
+    final fps = VideoUtils._videoFps(this);
+    final rate = double.parse(fps.toStringAsFixed(2));
+    return [
+      if (size != null) size.label,
+      if (track.range != .sdr) id == 129 ? 'HDR Vivid' : track.range.label,
+      if (rate > 0) '${rate == rate.round() ? rate.round() : rate}帧',
+    ].join(' ');
   }
 }
 
@@ -565,6 +568,10 @@ abstract final class VideoUtils {
               _fpsClass(_videoFps(left)),
             );
             if (fps != 0) return fps;
+            // HDR filtering removes unsupported Dolby profiles before playback.
+            final leftVision = left.tvQuality.range == .vision;
+            final rightVision = right.tvQuality.range == .vision;
+            if (leftVision != rightVision) return leftVision ? -1 : 1;
             final quality = right.id.compareTo(left.id);
             if (quality != 0) return quality;
             final codec = _codecRank(
