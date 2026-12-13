@@ -6,7 +6,7 @@
 
 基于 [PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus) 开发的 Android TV 和 Google TV 客户端。使用方向、确认、返回和菜单键即可浏览、搜索和播放视频。
 
-`main` 是电视版主分支。[云构建](https://github.com/GwenMaxineStacy/pilitv/actions/workflows/pilitv.yml) 提供 ARM32 和 ARM64 安装包及 SHA-256 校验值。每周一北京时间 09:17 检查上游更新，更新提交保存在 `sync/upstream` 分支，审核后合入 `main`。
+`main` 是电视版主分支。[云构建](https://github.com/GwenMaxineStacy/pilitv/actions/workflows/pilitv.yml) 和[检查上游更新](https://github.com/GwenMaxineStacy/pilitv/actions/workflows/sync-upstream.yml) 均按需手动运行。在 Actions 中选择对应工作流和 `main`，点击 **Run workflow**。构建成功后可下载 ARM32、ARM64 安装包及 SHA-256 校验值。上游更新进入 `sync/upstream` 分支，审核后合入 `main`。
 
 ## Android 电视遥控器
 
