@@ -68,7 +68,7 @@ List<SettingsModel> get styleSettings => [
       needReboot: true,
     ),
   ],
-  if (Platform.isLinux) _useSSDModel(),
+  if (!isTelevision && Platform.isLinux) _useSSDModel(),
   if (!isTelevision) ...[
     SwitchModel(
       title: '横屏适配',

@@ -58,6 +58,7 @@ class _WebviewPageState extends State<WebviewPage> with RouteAware {
   bool _off = false;
 
   InAppWebViewController? _webViewController;
+  bool get _useLinuxWebView => !isTelevision && Platform.isLinux;
   LinuxWebViewController? _linuxController;
 
   @override
@@ -135,14 +136,14 @@ class _WebviewPageState extends State<WebviewPage> with RouteAware {
   Future<void> _handleMenuItem(WebviewMenuItem item) async {
     switch (item) {
       case WebviewMenuItem.refresh:
-        if (Platform.isLinux) {
+        if (_useLinuxWebView) {
           _linuxController?.reload();
         } else {
           _webViewController?.reload();
         }
         break;
       case WebviewMenuItem.copy:
-        if (Platform.isLinux) {
+        if (_useLinuxWebView) {
           Utils.copyText(_currentUrl);
         } else {
           WebUri? uri = await _webViewController?.getUrl();
@@ -152,7 +153,7 @@ class _WebviewPageState extends State<WebviewPage> with RouteAware {
         }
         break;
       case WebviewMenuItem.openInBrowser:
-        if (Platform.isLinux) {
+        if (_useLinuxWebView) {
           PageUtils.launchURL(_currentUrl);
         } else {
           WebUri? uri = await _webViewController?.getUrl();
@@ -163,7 +164,7 @@ class _WebviewPageState extends State<WebviewPage> with RouteAware {
         break;
       case WebviewMenuItem.clearCache:
         try {
-          if (Platform.isLinux) {
+          if (_useLinuxWebView) {
             await LinuxCookieManager.clearAllWebsiteData();
             _linuxController?.reload();
             SmartDialog.showToast('已清理缓存并刷新', alignment: Alignment.topCenter);
@@ -177,7 +178,7 @@ class _WebviewPageState extends State<WebviewPage> with RouteAware {
         }
         break;
       case WebviewMenuItem.goBack:
-        if (Platform.isLinux) {
+        if (_useLinuxWebView) {
           _linuxController?.goBack();
         } else {
           if (await _webViewController?.canGoBack() == true) {
@@ -188,7 +189,7 @@ class _WebviewPageState extends State<WebviewPage> with RouteAware {
         }
         break;
       case WebviewMenuItem.resetCookie:
-        if (Platform.isLinux) {
+        if (_useLinuxWebView) {
           final currentUrl = _currentUrl;
           if (LinuxCookieManager.isBiliDomain(currentUrl)) {
             final js = LinuxCookieManager.generateCookieInjectionJs();
@@ -378,7 +379,7 @@ document.addEventListener('click', function(e) {
 
   @override
   Widget build(BuildContext context) {
-    if (Platform.isLinux) {
+    if (_useLinuxWebView) {
       return _buildLinuxView(context);
     }
     final page = Scaffold(
