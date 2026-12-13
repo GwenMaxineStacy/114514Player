@@ -59,6 +59,7 @@ import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:collection/collection.dart' show IterableExtension;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/services.dart' show KeyUpEvent;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -412,6 +413,7 @@ class ReplyItemGrpc extends StatelessWidget {
     required this.replyItem,
     required this.replyLevel,
     this.actionsInMenu = false,
+    this.tvDetail = false,
     this.replyReply,
     this.needDivider = true,
     this.onReply,
@@ -433,6 +435,7 @@ class ReplyItemGrpc extends StatelessWidget {
   final ReplyInfo replyItem;
   final int replyLevel;
   final bool actionsInMenu;
+  final bool tvDetail;
   final void Function(ReplyInfo replyItem, int? rpid)? replyReply;
   final bool needDivider;
   final ValueChanged<ReplyInfo>? onReply;
@@ -471,8 +474,22 @@ class ReplyItemGrpc extends StatelessWidget {
             )
           : null,
     );
+    if (tvDetail) {
+      Navigator.of(context).push(
+        RawDialogRoute<void>(
+          transitionDuration: Duration.zero,
+          barrierDismissible: false,
+          pageBuilder: (dialog, _, _) => panel(dialog),
+        ),
+      );
+      return;
+    }
     if (actionsInMenu) {
-      showDialog<void>(context: context, builder: panel);
+      showDialog<void>(
+        context: context,
+        animationStyle: AnimationStyle.noAnimation,
+        builder: panel,
+      );
       return;
     }
     showModalBottomSheet(
@@ -486,6 +503,45 @@ class ReplyItemGrpc extends StatelessWidget {
     );
   }
 
+  Future<void> _readReply(BuildContext context) async {
+    final scroll = ScrollController();
+    final route = RawDialogRoute<void>(
+      transitionDuration: Duration.zero,
+      barrierDismissible: false,
+      pageBuilder: (dialog, _, _) => Dialog(
+        constraints: const BoxConstraints(maxWidth: 620),
+        child: TvContextMenu(
+          openMenu: () => _showMore(dialog),
+          child: Focus(
+            autofocus: true,
+            onKeyEvent: (node, event) {
+              final key = event.logicalKey;
+              if (key != .arrowDown && key != .arrowUp) return .ignored;
+              if (event is! KeyUpEvent && scroll.hasClients) {
+                final position = scroll.position;
+                final step = position.viewportDimension * 0.6;
+                final next =
+                    position.pixels + (key == .arrowDown ? step : -step);
+                scroll.jumpTo(next.clamp(0.0, position.maxScrollExtent));
+              }
+              return .handled;
+            },
+            child: ExcludeFocus(
+              child: SingleChildScrollView(
+                controller: scroll,
+                padding: const EdgeInsets.all(16),
+                child: _buildCommon(dialog, ColorScheme.of(dialog), full: true),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await Navigator.of(context).push(route);
+    await route.completed;
+    scroll.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = ColorScheme.of(context);
@@ -493,6 +549,24 @@ class ReplyItemGrpc extends StatelessWidget {
     final child = reason != null
         ? _buildPlaceholder(context, colorScheme)
         : _buildCommon(context, colorScheme);
+    if (tvDetail) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: TvContextMenu(
+          openMenu: () => _showMore(context),
+          child: withTvActivation(
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: colorScheme.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: ExcludeFocus(child: child),
+            ),
+            () => _readReply(context),
+          ),
+        ),
+      );
+    }
     if (!isTelevision ||
         replyLevel != 1 ||
         replyReply == null ||
@@ -544,7 +618,11 @@ class ReplyItemGrpc extends StatelessWidget {
     );
   }
 
-  Widget _buildCommon(BuildContext context, ColorScheme colorScheme) {
+  Widget _buildCommon(
+    BuildContext context,
+    ColorScheme colorScheme, {
+    bool full = false,
+  }) {
     final replyControl = replyItem.replyControl;
     final noPad = replyLevel == 0 || depth >= 0;
     return _replyItemLayout(
@@ -561,7 +639,7 @@ class ReplyItemGrpc extends StatelessWidget {
         voteOption: replyControl.hasVoteOption()
             ? _buildVoteOption(colorScheme, replyControl.voteOption)
             : null,
-        message: _buildMessageWidget(context, colorScheme, replyControl),
+        message: _buildMessageWidget(context, colorScheme, replyControl, full),
         pictures: _buildPictures(),
         actions: replyLevel == 0 || actionsInMenu
             ? null
@@ -711,11 +789,16 @@ class ReplyItemGrpc extends StatelessWidget {
     BuildContext context,
     ColorScheme colorScheme,
     ReplyControl replyControl,
+    bool full,
   ) {
     return TextMore.rich(
       primary: colorScheme.primary,
       style: const TextStyle(height: 1.75, fontSize: 14),
-      maxLines: replyLevel == 1 ? replyLengthLimit : null,
+      maxLines: tvDetail && !full
+          ? 4
+          : replyLevel == 1
+          ? replyLengthLimit
+          : null,
       TextSpan(
         children: [
           if (replyControl.isUpTop) ...[
@@ -834,13 +917,19 @@ class ReplyItemGrpc extends StatelessWidget {
       dialogBtn = _replyTextButton(
         label: '查看对话',
         textStyle: textStyle,
-        onPressed: () => dialogueCallback?.call(replyItem),
+        onPressed: () {
+          if (actionsInMenu) Get.back();
+          dialogueCallback?.call(replyItem);
+        },
       );
     } else if (replyLevel == 3 && replyItem.parent != replyItem.root) {
       dialogBtn = _replyTextButton(
         label: '跳转回复',
         textStyle: textStyle,
-        onPressed: () => dialogueCallback?.call(replyItem),
+        onPressed: () {
+          if (actionsInMenu) Get.back();
+          dialogueCallback?.call(replyItem);
+        },
       );
     } else if (toggleCollapse != null) {
       dialogBtn = _replyTextButton(
@@ -1449,7 +1538,8 @@ class ReplyItemGrpc extends StatelessWidget {
             leading: Icon(Icons.delete_outlined, color: errorColor, size: 19),
             title: Text('删除', style: style.copyWith(color: errorColor)),
           ),
-        if (ownerMid.isZero)
+        if (ownerMid.isZero ||
+            (isTelevision && item.mid != ownerMid && !item.mid.isZero))
           ListTile(
             onTap: () {
               Get.back();
@@ -1464,8 +1554,8 @@ class ReplyItemGrpc extends StatelessWidget {
               '屏蔽',
               style: TextStyle(fontSize: 14, color: errorColor),
             ),
-          )
-        else
+          ),
+        if (!ownerMid.isZero)
           ListTile(
             onTap: () {
               Get.back();

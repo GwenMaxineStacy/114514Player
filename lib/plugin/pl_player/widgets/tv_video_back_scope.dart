@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:PiliPlus/common/widgets/custom_toast.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:material_ui/material_ui.dart';
@@ -103,21 +104,8 @@ class _TvVideoBackScopeState extends State<TvVideoBackScope> {
             child: IgnorePointer(
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: const Color(0xDD161616),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 9,
-                    ),
-                    child: Text(
-                      '已续播至 ${DurationUtils.formatDuration(_resume!.inSeconds)}',
-                      style: const TextStyle(color: Colors.white, fontSize: 15),
-                    ),
-                  ),
+                child: TvNotice(
+                  '已续播至 ${DurationUtils.formatDuration(_resume!.inSeconds)}',
                 ),
               ),
             ),

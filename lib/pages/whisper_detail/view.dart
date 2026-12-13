@@ -149,7 +149,22 @@ class _WhisperDetailPageState
           openMenu: openMenu,
           child: TvMessageColumns(
             title: '私信',
-            header: profile,
+            header: Stack(
+              alignment: Alignment.center,
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    '按菜单键查看更多功能',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+                FractionallySizedBox(
+                  widthFactor: 0.5,
+                  child: Center(child: profile),
+                ),
+              ],
+            ),
             actions: const [],
             hasItems: state is Loading
                 ? null
@@ -235,7 +250,11 @@ class _WhisperDetailPageState
                     item: item,
                     eInfos: _whisperDetailController.eInfos,
                     onLongPress: () {
-                      void action() => onLongPress(index, item, isOwner);
+                      void action() {
+                        if (isTelevision && !isOwner) return onReport(item);
+                        onLongPress(index, item, isOwner);
+                      }
+
                       if (onMenu == null) return action();
                       onMenu(action, isOwner);
                     },

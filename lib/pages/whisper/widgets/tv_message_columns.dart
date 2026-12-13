@@ -33,11 +33,9 @@ class TvMessageColumns extends StatefulWidget {
 class _TvMessageColumnsState extends State<TvMessageColumns> {
   final _actions = FocusScopeNode();
   final _content = FocusScopeNode();
-  final _back = FocusNode();
 
   @override
   void dispose() {
-    _back.dispose();
     _actions.dispose();
     _content.dispose();
     super.dispose();
@@ -45,10 +43,7 @@ class _TvMessageColumnsState extends State<TvMessageColumns> {
 
   bool _enter(FocusScopeNode column) {
     final nodes = column.traversalDescendants;
-    final target =
-        column.focusedChild ??
-        nodes.where((node) => node != _back).firstOrNull ??
-        nodes.firstOrNull;
+    final target = column.focusedChild ?? nodes.firstOrNull;
     if (target == null) return false;
     FocusTraversalPolicy.defaultTraversalRequestFocusCallback(target);
     return true;
@@ -111,17 +106,13 @@ class _TvMessageColumnsState extends State<TvMessageColumns> {
                       crossAxisAlignment: .stretch,
                       spacing: 4,
                       children: [
-                        TextButton.icon(
-                          focusNode: _back,
-                          onPressed: () => Navigator.maybePop(context),
-                          icon: const BackButtonIcon(),
-                          label: Text(
-                            widget.title,
-                            maxLines: 1,
-                            overflow: .ellipsis,
-                          ),
-                        ),
                         ...widget.actions,
+                        const SizedBox(height: 8),
+                        Text(
+                          '按菜单键查看更多功能',
+                          textAlign: .center,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
                       ],
                     ),
                   ),

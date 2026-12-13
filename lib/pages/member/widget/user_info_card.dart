@@ -87,9 +87,33 @@ class UserInfoCard extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final isLight = colorScheme.isLight;
     if (isTelevision) {
-      return LayoutBuilder(
-        builder: (context, constraints) =>
-            _buildV(context, colorScheme, isLight, constraints.maxWidth),
+      return Column(
+        crossAxisAlignment: .stretch,
+        children: [
+          Row(
+            children: [
+              SizedBox.square(
+                dimension: 58,
+                child: FittedBox(child: _buildAvatar(colorScheme)),
+              ),
+              const SizedBox(width: 8),
+              Expanded(child: _buildRight(colorScheme)),
+            ],
+          ),
+          TextButton(
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (context) => SimpleDialog(
+                children: [
+                  ..._buildLeft(context, colorScheme, isLight, false),
+                  if (card.prInfo?.content?.isNotEmpty ?? false)
+                    buildPrInfo(context, colorScheme, isLight, card.prInfo!),
+                ],
+              ),
+            ),
+            child: const Text('详细资料'),
+          ),
+        ],
       );
     }
     final width = MediaQuery.widthOf(context);
@@ -448,33 +472,29 @@ class UserInfoCard extends StatelessWidget {
     spacing: 5,
     mainAxisSize: .min,
     children: [
-      if (isTelevision)
-        for (final type in UserInfoType.values)
-          _countWidget(colorScheme: colorScheme, type: type)
-      else
-        Row(
-          children: UserInfoType.values
-              .map(
-                (e) => Expanded(
-                  child: _countWidget(
-                    colorScheme: colorScheme,
-                    type: e,
-                  ),
+      Row(
+        children: UserInfoType.values
+            .map(
+              (e) => Expanded(
+                child: _countWidget(
+                  colorScheme: colorScheme,
+                  type: e,
                 ),
-              )
-              .expand((child) sync* {
-                yield const SizedBox(
-                  height: 15,
-                  width: 1,
-                  child: VerticalDivider(),
-                );
-                yield child;
-              })
-              .skip(1)
-              .toList(),
-        ),
+              ),
+            )
+            .expand((child) sync* {
+              yield const SizedBox(
+                height: 15,
+                width: 1,
+                child: VerticalDivider(),
+              );
+              yield child;
+            })
+            .skip(1)
+            .toList(),
+      ),
       Flex(
-        direction: isTelevision ? Axis.vertical : Axis.horizontal,
+        direction: Axis.horizontal,
         spacing: 10,
         mainAxisSize: .min,
         children: [
@@ -509,7 +529,6 @@ class UserInfoCard extends StatelessWidget {
               ),
             ),
           Flexible(
-            flex: isTelevision ? 0 : 1,
             fit: FlexFit.tight,
             child: FilledButton.tonal(
               onPressed: !isOwner && relation == -1 ? null : onFollow,
@@ -625,21 +644,15 @@ class UserInfoCard extends StatelessWidget {
       mainAxisSize: .min,
       crossAxisAlignment: .start,
       children: [
-        if (isTelevision) ...[
-          Center(child: _buildAvatar(scheme)),
-          const SizedBox(height: 8),
-          Center(child: _buildRight(scheme)),
-        ] else
-          HeaderLayoutWidget(
-            header: header,
-            avatar: _buildAvatar(scheme),
-            actions: _buildRight(scheme),
-          ),
+        HeaderLayoutWidget(
+          header: header,
+          avatar: _buildAvatar(scheme),
+          actions: _buildRight(scheme),
+        ),
         const SizedBox(height: 5),
-        ..._buildLeft(context, scheme, isLight, !isTelevision),
+        ..._buildLeft(context, scheme, isLight, true),
         if (card.prInfo?.content?.isNotEmpty ?? false)
           buildPrInfo(context, scheme, isLight, card.prInfo!),
-        if (isTelevision) header,
         const SizedBox(height: 5),
       ],
     );

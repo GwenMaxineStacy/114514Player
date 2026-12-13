@@ -120,6 +120,18 @@ class _TvMineColumnsState extends State<TvMineColumns> {
     }
     if (key == .arrowUp) nearest ??= heading;
     if (nearest != null) {
+      final list = Scrollable.maybeOf(nearest.context!, axis: .vertical);
+      if (key == .arrowUp && list != null) {
+        final position = list.position;
+        // ensureVisible stops at the card edge, leaving the top padding hidden.
+        final top = list.context.findRenderObject()! as RenderBox;
+        final offset = nearest.rect.top - top.localToGlobal(Offset.zero).dy;
+        if (position.pixels + offset <= position.minScrollExtent + 12.5) {
+          position.jumpTo(position.minScrollExtent);
+          nearest.requestFocus();
+          return .handled;
+        }
+      }
       FocusTraversalPolicy.defaultTraversalRequestFocusCallback(
         nearest,
         alignmentPolicy: key == .arrowUp || key == .arrowLeft
@@ -144,9 +156,10 @@ class _TvMineColumnsState extends State<TvMineColumns> {
       final accountWidth = widget._guest
           ? width * 0.54
           : math.min(width, (width * 0.23).clamp(168.0, 248.0));
+      final gap = widget._guest ? 0.0 : (width * 0.012).clamp(6.0, 16.0);
       final categoryWidth = math.max(
         136.0,
-        (width - accountWidth) / math.max(1, widget.categories.length),
+        (width - accountWidth) / math.max(1, widget.categories.length) - gap,
       );
       return Row(
         crossAxisAlignment: .stretch,
@@ -163,8 +176,11 @@ class _TvMineColumnsState extends State<TvMineColumns> {
                 child: Row(
                   crossAxisAlignment: .stretch,
                   children: [
-                    for (final (index, category) in widget.categories.indexed)
+                    for (final (index, category)
+                        in widget.categories.indexed) ...[
+                      SizedBox(width: gap),
                       _column(index + 1, category, categoryWidth),
+                    ],
                   ],
                 ),
               ),

@@ -86,6 +86,7 @@ class ChatItem extends StatelessWidget {
     if (!isSystem) {
       final isPic = msgType == MsgType.EN_MSG_TYPE_PIC.value; // 图片
       child = Row(
+        mainAxisSize: isTelevision ? .min : .max,
         mainAxisAlignment: isOwner ? .end : .start,
         children: [
           Container(
@@ -143,6 +144,23 @@ class ChatItem extends StatelessWidget {
       );
     }
 
+    Widget bubble = GestureDetector(
+      behavior: .opaque,
+      onLongPress: onLongPress,
+      onSecondaryTapUp: onSecondaryTapUp,
+      child: child,
+    ).withRemoteFocus();
+    if (isTelevision) {
+      bubble = isSystem
+          ? ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 400),
+              child: bubble,
+            )
+          : Align(
+              alignment: isOwner ? Alignment.centerRight : Alignment.centerLeft,
+              child: bubble,
+            );
+    }
     return Column(
       children: [
         Padding(
@@ -153,12 +171,7 @@ class ChatItem extends StatelessWidget {
             style: TextStyle(color: theme.colorScheme.outline),
           ),
         ),
-        GestureDetector(
-          behavior: .opaque,
-          onLongPress: onLongPress,
-          onSecondaryTapUp: onSecondaryTapUp,
-          child: child,
-        ).withRemoteFocus(),
+        bubble,
       ],
     );
   }

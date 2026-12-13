@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/custom_toast.dart';
 import 'package:PiliPlus/common/widgets/progress_bar/segment_progress_bar.dart';
 import 'package:PiliPlus/models/common/sponsor_block/segment_model.dart';
 import 'package:PiliPlus/models/common/sponsor_block/segment_type.dart';
@@ -252,19 +253,10 @@ class _TvSkipHintState extends State<TvSkipHint> {
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
-    child: DecoratedBox(
-      decoration: BoxDecoration(
-        color: const Color(0xDE161616),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
-        child: Text(switch (widget.state) {
-          .manual => '${widget.title} · 按确定跳过',
-          .undone => '已取消跳过 · 按确定重新跳过',
-          .skipped => '已跳过${widget.title} · 按返回取消',
-        }, style: const TextStyle(color: Colors.white, fontSize: 14)),
-      ),
-    ),
+    child: TvNotice(switch (widget.state) {
+      .manual => '${widget.title} · 按确定跳过',
+      .undone => '已取消跳过 · 按确定重新跳过',
+      .skipped => '已跳过${widget.title} · 按返回取消',
+    }),
   );
 }

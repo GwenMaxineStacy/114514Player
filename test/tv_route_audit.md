@@ -249,6 +249,8 @@ pages/share/view.dart ContactPage
 pages/video/controller.dart SendDanmakuPanel
 pages/video/download_panel/view.dart DownloadPage
 pages/video/pay_coins/view.dart PayCoinsPage
+pages/video/reply/widgets/reply_item_grpc.dart RawDialogRoute panel
+pages/video/reply/widgets/reply_item_grpc.dart route
 pages/video/reply_new/view.dart ReplySearchPage
 pages/video/reply_reply/controller.dart ReplyPage
 pages/video/reply_reply/view.dart VideoReplyReplyPanel

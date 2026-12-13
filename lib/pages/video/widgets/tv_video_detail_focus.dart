@@ -65,7 +65,12 @@ class _TvVideoDetailFocusState extends State<TvVideoDetailFocus> {
         key != .tvMediaContext) {
       return .ignored;
     }
-    if (!_page.hasFocus || ModalRoute.isCurrentOf(context) != true) {
+    if (!_page.hasFocus ||
+        ModalRoute.isCurrentOf(context) != true ||
+        primaryFocus?.context
+                ?.findAncestorWidgetOfExactType<ReplyItemGrpc>()
+                ?.tvDetail ==
+            true) {
       _pressedKey = null;
       return .ignored;
     }

@@ -137,7 +137,8 @@ class WhisperSessionList extends StatelessWidget {
           onRemove: (talkerId) => controller.onRemove(index, talkerId),
         );
       },
-      separatorBuilder: (context, index) => divider,
+      separatorBuilder: (context, index) =>
+          isTelevision ? const SizedBox.shrink() : divider,
     );
   }
 }

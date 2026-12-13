@@ -1,5 +1,38 @@
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:material_ui/material_ui.dart';
+
+class TvNotice extends StatelessWidget {
+  const TvNotice(this.message, {super.key, this.leading});
+
+  final String message;
+  final Widget? leading;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    constraints: const BoxConstraints(maxWidth: 500),
+    decoration: BoxDecoration(
+      color: const Color(0xE6161616),
+      border: Border.all(color: const Color(0x30FFFFFF)),
+      borderRadius: BorderRadius.circular(8),
+    ),
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+    child: Row(
+      mainAxisSize: .min,
+      spacing: 10,
+      children: [
+        ?leading,
+        if (message.isNotEmpty)
+          Flexible(
+            child: Text(
+              message,
+              style: const TextStyle(color: Colors.white, fontSize: 15),
+            ),
+          ),
+      ],
+    ),
+  );
+}
 
 class CustomToast extends StatelessWidget {
   const CustomToast(this.msg, {super.key});
@@ -10,6 +43,12 @@ class CustomToast extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (isTelevision) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 58),
+        child: TvNotice(msg),
+      );
+    }
     final colorScheme = ColorScheme.of(context);
     return Container(
       margin: .only(
@@ -39,6 +78,15 @@ class LoadingWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (isTelevision) {
+      return TvNotice(
+        msg,
+        leading: const SizedBox.square(
+          dimension: 20,
+          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+        ),
+      );
+    }
     final theme = Theme.of(context);
     final onSurfaceVariant = theme.colorScheme.onSurfaceVariant;
     return Container(
@@ -71,6 +119,12 @@ class NotifyWarning extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (isTelevision) {
+      return TvNotice(
+        msg,
+        leading: const Icon(Icons.warning_amber_rounded, color: Colors.white),
+      );
+    }
     final theme = Theme.of(context);
     final onSurfaceVariant = theme.colorScheme.onSurfaceVariant;
     return Container(

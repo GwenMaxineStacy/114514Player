@@ -73,12 +73,25 @@ class _TvFocusOutlineState extends State<TvFocusOutline> {
         : .ignored;
   }
 
+  bool _ready(BuildContext? target) {
+    if (target == null || !target.mounted) return false;
+    final route = ModalRoute.of(target);
+    return route == null ||
+        (route.isCurrent &&
+            (route.animation?.isCompleted ?? true) &&
+            (route.secondaryAnimation?.isDismissed ?? true));
+  }
+
   void _afterLayout(Duration _) {
     if (!mounted) return;
     final focus = FocusManager.instance.primaryFocus;
-    final target = focus?.context?.findRenderObject();
+    final ready = _ready(focus?.context);
+    final target = ready ? focus?.context?.findRenderObject() : null;
     final surface = context.findRenderObject();
-    if (focus is FocusScopeNode && surface is RenderBox && surface.hasSize) {
+    if (ready &&
+        focus is FocusScopeNode &&
+        surface is RenderBox &&
+        surface.hasSize) {
       if (!identical(_checkedScope, focus.descendants)) {
         _checkedScope = focus.descendants;
         _focusVisibleControl(focus, surface);
@@ -112,7 +125,7 @@ class _TvFocusOutlineState extends State<TvFocusOutline> {
     for (final node in scope.traversalDescendants) {
       final target = node.context;
       if (node is FocusScopeNode || target == null || !target.mounted) continue;
-      if (ModalRoute.of(target)?.isCurrent != true) continue;
+      if (ModalRoute.of(target) == null || !_ready(target)) continue;
       final box = target.findRenderObject();
       if (box is! RenderBox || !box.attached || !box.hasSize) continue;
       final bounds = MatrixUtils.transformRect(

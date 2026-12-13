@@ -2,6 +2,7 @@ import 'dart:async' show Completer;
 
 import 'package:PiliPlus/common/widgets/scaffold/bottom_sheet.dart';
 import 'package:PiliPlus/common/widgets/scaffold/bottom_sheet_layout.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:get/get_core/src/get_main.dart';
 import 'package:get/get_navigation/src/extension_navigation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -147,7 +148,9 @@ class MiniScaffoldState extends State<MiniScaffold>
         (transitionAnimationController ??
               BottomSheet.createAnimationController(
                 this,
-                sheetAnimationStyle: sheetAnimationStyle,
+                sheetAnimationStyle: isTelevision
+                    ? AnimationStyle.noAnimation
+                    : sheetAnimationStyle,
               ))
           ..forward();
     setState(() {

@@ -2,12 +2,18 @@ name: PiliTV Android TV
 
 on:
   workflow_dispatch:
+    inputs:
+      release_version:
+        description: 'Formal version (e.g. 1.0.0). Leave blank for a preview.'
+        required: false
+        type: string
 
 permissions:
   contents: read
 
 jobs:
   android:
+    if: inputs.release_version == '' || (github.repository == 'GwenMaxineStacy/pilitv' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -33,11 +39,21 @@ jobs:
         run: |
           python3 -B test/tv_route_coverage.py
           flutter test --no-pub
-      - name: Build preview APKs
+      - name: Build TV APKs
+        env:
+          RELEASE_VERSION: ${{ inputs.release_version }}
         run: |
+          version="PiliTV-${GITHUB_SHA:0:8}"
+          args=()
+          if [[ -n "$RELEASE_VERSION" ]]; then
+            [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+            version="$RELEASE_VERSION"
+            args+=(--android-project-arg unsignedTvRelease=1 --build-name="$version")
+          fi
           flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 \
             --no-pub --dart-define=pili.tv=true --dart-define=pili.time="$(git show -s --format=%ct)" \
-            --dart-define=pili.name="PiliTV-${GITHUB_SHA:0:8}" --build-number="$GITHUB_RUN_NUMBER"
+            --dart-define=pili.name="$version" --dart-define=pili.hash="$GITHUB_SHA" \
+            --dart-define=pili.code="$GITHUB_RUN_NUMBER" --build-number="$GITHUB_RUN_NUMBER" "${args[@]}"
           mkdir dist
           cd build/app/outputs/flutter-apk
           for apk in app-*-release.apk; do
@@ -51,8 +67,55 @@ jobs:
           cd "$GITHUB_WORKSPACE/dist"
           sha256sum pilitv-arm32.apk pilitv-arm64.apk > SHA256SUMS
           cat SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: pilitv-preview-${{ github.sha }}
+          name: pilitv-${{ inputs.release_version && 'unsigned' || 'preview' }}-${{ github.sha }}
           path: dist/
+          if-no-files-found: error
+
+  sign:
+    needs: android
+    if: inputs.release_version != '' && github.repository == 'GwenMaxineStacy/pilitv' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: pilitv-release
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: pilitv-unsigned-${{ github.sha }}
+          path: unsigned
+      - name: Sign and verify both Android TV packages
+        env:
+          KEYSTORE: ${{ secrets.PILITV_KEYSTORE }}
+          STORE_PASSWORD: ${{ secrets.PILITV_STORE_PASSWORD }}
+          VERSION: ${{ inputs.release_version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          umask 077
+          key="$RUNNER_TEMP/pilitv.p12"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEYSTORE" | base64 -d > "$key"
+          unset KEYSTORE
+          mkdir signed
+          for abi in arm32 arm64; do
+            src="unsigned/pilitv-$abi.apk"
+            apk="signed/PiliTV-$VERSION-$abi.apk"
+            "$tools/zipalign" -c 4 "$src"
+            "$tools/apksigner" sign --ks "$key" --ks-key-alias pilitv \
+              --ks-pass env:STORE_PASSWORD --out "$apk" "$src"
+            "$tools/apksigner" verify --verbose --print-certs "$apk" | tee "$RUNNER_TEMP/cert"
+            grep -Fxq 'Signer #1 certificate SHA-256 digest: d42e5b908814a8f5e30a716653f0c9a663909e05aa877e83ed27a95399f3b327' "$RUNNER_TEMP/cert"
+          done
+          cd signed
+          sha256sum *.apk > SHA256SUMS
+          cat SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: PiliTV-${{ inputs.release_version }}-signed
+          path: |
+            signed/*.apk
+            signed/SHA256SUMS
           if-no-files-found: error

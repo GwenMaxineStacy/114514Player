@@ -378,6 +378,17 @@ class WhisperSessionItem extends StatelessWidget {
       ),
     );
     if (!isTelevision) return tile;
-    return TvContextMenu(openMenu: showActions, child: tile);
+    return TvContextMenu(
+      openMenu: showActions,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+        child: Material(
+          color: theme.colorScheme.surfaceContainer,
+          borderRadius: BorderRadius.circular(9),
+          clipBehavior: Clip.antiAlias,
+          child: tile,
+        ),
+      ),
+    );
   }
 }

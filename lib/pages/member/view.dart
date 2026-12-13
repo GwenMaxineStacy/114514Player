@@ -193,21 +193,37 @@ class _MemberPageState extends State<MemberPage> {
   Widget _tvPage(ColorScheme theme, SpaceData? response) {
     final tabs = _userController.tab2;
     return TvPageColumns(
-      width: 264,
+      width: (MediaQuery.widthOf(context) * 0.24).clamp(214.0, 288.0),
       actions: [
         if (response == null)
           TextButton(
             onPressed: _userController.onReload,
             child: Text(_userController.username ?? '重新加载'),
           ),
-        ..._actions(theme),
+        if (response != null)
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  response.card?.name ?? _userController.username ?? '',
+                  maxLines: 1,
+                  overflow: .ellipsis,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              ..._actions(theme),
+            ],
+          )
+        else
+          ..._actions(theme),
+        if (response != null) _profile(context, response),
+        const Divider(height: 16),
         if (tabs != null && tabs.length > 1)
           TvPageTabs(
             controller: _userController.tabController!,
             labels: [for (final tab in tabs) tab.title ?? ''],
             onReselect: _userController.onTapTab,
           ),
-        if (response != null) _profile(context, response),
       ],
       body: ExtendedNestedScrollView(
         onlyOneScrollInBody: true,

@@ -23,7 +23,7 @@ import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:extended_nested_scroll_view/extended_nested_scroll_view.dart';
 import 'package:fixnum/fixnum.dart' show Int64;
-import 'package:flutter/services.dart' show KeyDownEvent, KeyUpEvent;
+import 'package:flutter/services.dart' show KeyUpEvent;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -135,6 +135,18 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
       ),
       tag: _tag,
     );
+    if (isTelevision) {
+      // A persistent sheet shares its route with the already focused list.
+      // Claim focus explicitly so remote keys cannot move the covered cards.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
+        final scope = _readerScope!;
+        final first = scope.traversalDescendants
+            .where(_isReplyCard)
+            .firstOrNull;
+        (first ?? scope).requestFocus();
+      });
+    }
   }
 
   @override
@@ -147,7 +159,7 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
   @override
   Widget buildPage() {
     Widget child() => enableSlide ? slideList() : buildList();
-    if (isTelevision && widget.isVideoDetail) {
+    if (isTelevision) {
       return FocusScope(
         node: _readerScope ??= FocusScopeNode(
           directionalTraversalEdgeBehavior: .stop,
@@ -157,10 +169,7 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
           child: MiniScaffold(
             body: TvReadOnlyHeader(
               title: Text(isDialogue ? '对话列表' : '评论详情'),
-              body: TvReplyReader(
-                controller: scrollController,
-                child: buildList(),
-              ),
+              body: TvReplyReader(child: buildList()),
             ),
           ),
         ),
@@ -230,7 +239,7 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
                 }
                 return _header(firstFloor);
               }),
-            _sortWidget(theme.colorScheme),
+            if (!isTelevision) _sortWidget(theme.colorScheme),
           ],
           Obx(
             () => _buildBody(controller.loadingState.value),
@@ -245,6 +254,8 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
       slivers: [
         SliverToBoxAdapter(
           child: ReplyItemGrpc(
+            tvDetail: isTelevision,
+            actionsInMenu: isTelevision,
             replyItem: firstFloor,
             replyLevel: 2,
             needDivider: false,
@@ -253,13 +264,14 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
             onCheckReply: controller.onCheckReply,
           ),
         ),
-        SliverToBoxAdapter(
-          child: Divider(
-            height: 20,
-            color: theme.dividerColor.withValues(alpha: 0.1),
-            thickness: 6,
+        if (!isTelevision)
+          SliverToBoxAdapter(
+            child: Divider(
+              height: 20,
+              color: theme.dividerColor.withValues(alpha: 0.1),
+              thickness: 6,
+            ),
           ),
-        ),
       ],
     );
   }
@@ -378,6 +390,8 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
 
               final node = tree[index];
               final child = ReplyItemGrpc(
+                tvDetail: isTelevision,
+                actionsInMenu: isTelevision,
                 replyItem: node.reply,
                 replyLevel: 2,
                 upMid: controller.upMid,
@@ -429,6 +443,8 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
 
   Widget _replyItem(BuildContext context, ReplyInfo replyItem, int index) {
     return ReplyItemGrpc(
+      tvDetail: isTelevision,
+      actionsInMenu: isTelevision,
       replyItem: replyItem,
       replyLevel: isDialogue ? 3 : 2,
       onReply: (replyItem) => controller.onReply(replyItem, index: index),
@@ -463,58 +479,46 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
   }
 }
 
-class TvReplyReader extends StatelessWidget {
-  const TvReplyReader({
-    super.key,
-    required this.controller,
-    required this.child,
-  });
+bool _isReplyCard(FocusNode node) =>
+    node is! FocusScopeNode &&
+    node.context?.findAncestorWidgetOfExactType<ReplyItemGrpc>()?.tvDetail ==
+        true;
 
-  final ScrollController controller;
+class TvReplyReader extends StatelessWidget {
+  const TvReplyReader({super.key, required this.child});
+
   final Widget child;
 
   @override
   Widget build(BuildContext context) => Focus(
-    autofocus: true,
+    canRequestFocus: false,
     onKeyEvent: (node, event) {
       final key = event.logicalKey;
-      if (!node.hasPrimaryFocus) {
-        if (key != .arrowLeft) return .ignored;
-        if (event is KeyDownEvent &&
-            primaryFocus?.focusInDirection(.left) != true) {
-          node.requestFocus();
+      if (key == .arrowLeft || key == .arrowRight) return .handled;
+      if (key != .arrowUp && key != .arrowDown) return .ignored;
+      if (event is KeyUpEvent) return .handled;
+      final current = primaryFocus;
+      if (current == null || current is FocusScopeNode) return .ignored;
+      final down = key == .arrowDown;
+      FocusNode? next;
+      var distance = double.infinity;
+      for (final candidate in node.traversalDescendants) {
+        if (candidate == current || !_isReplyCard(candidate)) continue;
+        final box = candidate.context?.findRenderObject();
+        if (box is! RenderBox || !box.attached || !box.hasSize) continue;
+        final delta =
+            (candidate.rect.center.dy - current.rect.center.dy) *
+            (down ? 1 : -1);
+        if (delta > 0 && delta < distance) {
+          next = candidate;
+          distance = delta;
         }
-        return .handled;
       }
-      if (key == .arrowUp || key == .arrowDown) {
-        if (event is! KeyUpEvent && controller.hasClients) {
-          final position = controller.positions.last;
-          final step = position.viewportDimension * 0.45;
-          final target = position.pixels + (key == .arrowDown ? step : -step);
-          position.jumpTo(
-            target.clamp(position.minScrollExtent, position.maxScrollExtent),
-          );
-        }
-        return .handled;
-      }
-      if (key == .arrowLeft) return .handled;
-      if (key != .select &&
-          key != .enter &&
-          key != .numpadEnter &&
-          key != .arrowRight) {
-        return .ignored;
-      }
-      if (event is KeyDownEvent) {
-        final viewport = node.rect;
-        for (final item in node.traversalDescendants) {
-          if (item is FocusScopeNode) continue;
-          final box = item.context?.findRenderObject();
-          if (box is! RenderBox || !box.attached || !box.hasSize) continue;
-          if (viewport.contains(item.rect.center)) {
-            item.requestFocus();
-            break;
-          }
-        }
+      if (next != null) {
+        FocusTraversalPolicy.defaultTraversalRequestFocusCallback(
+          next,
+          alignmentPolicy: down ? .keepVisibleAtEnd : .keepVisibleAtStart,
+        );
       }
       return .handled;
     },

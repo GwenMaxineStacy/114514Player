@@ -7,6 +7,7 @@ import 'package:PiliPlus/pages/common/common_page.dart';
 import 'package:PiliPlus/pages/home/controller.dart';
 import 'package:PiliPlus/pages/main/controller.dart';
 import 'package:PiliPlus/pages/mine/controller.dart';
+import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:PiliPlus/utils/tv.dart' show isTelevision;
@@ -209,7 +210,7 @@ Widget userAvatar({
   required MainController mainController,
 }) {
   return Semantics(
-    label: "我的",
+    label: isTelevision ? '个人主页' : '我的',
     child: Obx(
       () {
         if (mainController.accountService.isLogin.value) {
@@ -226,7 +227,9 @@ Widget userAvatar({
                 child: Material(
                   type: .transparency,
                   child: InkWell(
-                    onTap: mainController.toMinePage,
+                    onTap: isTelevision
+                        ? () => Get.toNamed('/member?mid=${Accounts.main.mid}')
+                        : mainController.toMinePage,
                     splashColor: colorScheme.primaryContainer.withValues(
                       alpha: 0.3,
                     ),

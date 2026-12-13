@@ -28,8 +28,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    val unsignedTvRelease = project.hasProperty("unsignedTvRelease")
     defaultConfig {
-        applicationId = "com.example.piliplus"
+        applicationId = if (unsignedTvRelease) "io.github.gwenmaxinestacy.pilitv" else "com.example.piliplus"
         minSdk = flutter.minSdkVersion
         targetSdk = 37
         versionCode = flutter.versionCode
@@ -73,6 +74,10 @@ android {
             signingConfig = config ?: signingConfigs["debug"]
         }
         release {
+            if (unsignedTvRelease) {
+                require(tvBuild && !project.hasProperty("dev"))
+                signingConfig = null
+            }
             if (project.hasProperty("dev")) {
                 applicationIdSuffix = ".dev"
                 resValue(

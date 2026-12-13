@@ -160,6 +160,7 @@ void main() {
         await _press(tester, .arrowUp);
         _focused(tester, '历史$index');
       }
+      expect(mine.historyCtr!.scrollController.offset, 0);
       await _press(tester, .arrowUp);
       await _press(tester, .arrowLeft);
       _focused(tester, '我的收藏');

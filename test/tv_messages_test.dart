@@ -133,7 +133,7 @@ void main() {
     await directory.delete(recursive: true);
   });
 
-  testWidgets('chat header is read only and MENU combines both groups', (
+  testWidgets('chat header is read only and MENU uses a single column', (
     tester,
   ) async {
     var selected = '';
@@ -165,11 +165,14 @@ void main() {
     _focused(tester, '消息内容');
     await _press(tester, .select);
     _focused(tester, '主页');
-    await _press(tester, .arrowRight);
-    _focused(tester, '举报');
-    await _press(tester, .arrowLeft);
     await _press(tester, .arrowDown);
     _focused(tester, '写消息');
+    await _press(tester, .arrowDown);
+    _focused(tester, '设置');
+    await _press(tester, .arrowDown);
+    _focused(tester, '举报');
+    await _press(tester, .arrowUp);
+    await _press(tester, .arrowUp);
     await _press(tester, .select);
     expect(selected, 'compose');
     _focused(tester, '消息内容');
@@ -195,8 +198,9 @@ void main() {
     await _press(tester, .arrowLeft);
     _focused(tester, '回复我的');
     await _press(tester, .arrowUp);
-    _focused(tester, '消息');
-    for (final entry in ['回复我的', '@我', '收到的赞', '系统通知', '新增粉丝', '通讯录']) {
+    _focused(tester, '回复我的');
+    expect(find.byType(BackButtonIcon), findsNothing);
+    for (final entry in ['@我', '收到的赞', '系统通知', '新增粉丝', '通讯录']) {
       await _press(tester, .arrowDown);
       _focused(tester, entry);
     }
