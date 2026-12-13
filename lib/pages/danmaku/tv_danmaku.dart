@@ -60,6 +60,9 @@ class TvDanmakuBudget {
   int _buildUs = 0;
   int _rasterUs = 0;
   int _longGaps = 0;
+  int _vsyncDelayUs = 0;
+  int _minGapUs = 250000;
+  int _maxGapUs = 0;
   final _paintTime = Stopwatch();
   int _paintCalls = 0;
   int _windowsSinceLog = 0;
@@ -100,12 +103,15 @@ class TvDanmakuBudget {
   void _resetWindow() {
     _frames = _slowFrames = _busyFrames = 0;
     _buildUs = _rasterUs = _longGaps = 0;
+    _vsyncDelayUs = _maxGapUs = 0;
+    _minGapUs = 250000;
     _paintTime.reset();
     _paintCalls = 0;
   }
 
   String? recordFrame({
     required int vsyncUs,
+    int vsyncDelayUs = 0,
     required int buildUs,
     required int rasterUs,
     required int manual,
@@ -122,7 +128,11 @@ class TvDanmakuBudget {
     _frames++;
     _buildUs += buildUs;
     _rasterUs += rasterUs;
-    final longGap = vsyncUs - previous > _frameBudgetUs * 1.5;
+    final gap = vsyncUs - previous;
+    _vsyncDelayUs += vsyncDelayUs;
+    _minGapUs = math.min(_minGapUs, gap);
+    _maxGapUs = math.max(_maxGapUs, gap);
+    final longGap = gap > _frameBudgetUs * 1.5;
     if (longGap) _longGaps++;
     final busy = buildUs > _frameBudgetUs || rasterUs > _frameBudgetUs;
     if (busy) _busyFrames++;
@@ -163,7 +173,8 @@ class TvDanmakuBudget {
           'TVDanmaku fps=${fps.toStringAsFixed(1)} target=$targetFps '
           'slow=$_slowFrames/$_frames manual=$manual weight=${weight(manual)} cap=$cap '
           'avgBuildUs=${_buildUs ~/ _frames} avgRasterUs=${_rasterUs ~/ _frames} '
-          'longGaps=$_longGaps busy=$_busyFrames paintCalls=$_paintCalls avgDmPaintUs=$paintUs';
+          'longGaps=$_longGaps busy=$_busyFrames paintCalls=$_paintCalls avgDmPaintUs=$paintUs '
+          'gapUs=$_minGapUs..$_maxGapUs avgVsyncDelayUs=${_vsyncDelayUs ~/ _frames}';
     }
     _startUs = vsyncUs;
     _resetWindow();

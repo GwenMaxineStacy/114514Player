@@ -5,10 +5,12 @@ import 'package:PiliPlus/models/common/video/tv_codec.dart';
 import 'package:PiliPlus/models/common/video/video_decode_type.dart';
 import 'package:PiliPlus/models/video/play/url.dart' show Volume;
 import 'package:PiliPlus/pages/setting/models/play_settings.dart';
+import 'package:PiliPlus/pages/setting/models/recommend_settings.dart';
 import 'package:PiliPlus/pages/setting/pages/play_speed_set.dart';
 import 'package:PiliPlus/pages/setting/view.dart';
 import 'package:PiliPlus/plugin/pl_player/tv_media3.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -71,6 +73,47 @@ void main() {
     isTelevision = previousTv;
     await Hive.close();
     await directory.delete(recursive: true);
+  });
+
+  test(
+    'TV feed uses four columns and preserves legacy width settings',
+    () async {
+      expect(Pref.tvFeedColumns, 4);
+      expect(recommendSettings.first.title, '视频信息流列数');
+      await GStorage.setting.put(SettingBoxKey.recommendCardWidth, 235.0);
+      expect(Pref.tvFeedColumns, 0);
+      await GStorage.setting.put(SettingBoxKey.tvFeedColumns, 5);
+      expect(Pref.tvFeedColumns, 5);
+      isTelevision = false;
+      expect(recommendSettings.first.title, '首页推荐来源');
+    },
+  );
+
+  testWidgets('changing columns relayouts the same width immediately', (
+    tester,
+  ) async {
+    for (final columns in [4, 6, 2, 0]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: GridView.builder(
+            gridDelegate: SliverGridDelegateWithExtentAndRatio(
+              maxCrossAxisExtent: 300,
+              columns: columns,
+              crossAxisSpacing: 12,
+            ),
+            itemCount: 12,
+            itemBuilder: (_, index) => Text('card $index'),
+          ),
+        ),
+      );
+      final count = columns == 0 ? 3 : columns;
+      final first = tester.getTopLeft(find.text('card 0'));
+      expect(tester.getTopLeft(find.text('card ${count - 1}')).dy, first.dy);
+      expect(
+        tester.getTopLeft(find.text('card $count')).dy,
+        greaterThan(first.dy),
+      );
+    }
   });
 
   test('autoplay defaults to TV and respects saved choices', () async {

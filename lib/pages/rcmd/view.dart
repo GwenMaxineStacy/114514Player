@@ -77,15 +77,19 @@ class _RcmdPageState extends State<RcmdPage>
     return child;
   }
 
-  late final gridDelegate = SliverGridDelegateWithExtentAndRatio(
-    mainAxisSpacing: isTelevision ? 12 : Style.cardSpace,
-    crossAxisSpacing: isTelevision ? 12 : Style.cardSpace,
-    maxCrossAxisExtent: Pref.recommendCardWidth,
-    childAspectRatio: isTelevision ? Style.aspectRatio16x9 : Style.aspectRatio,
-    mainAxisExtent: isTelevision
-        ? 22 + MediaQuery.textScalerOf(context).scale(64)
-        : MediaQuery.textScalerOf(context).scale(90),
-  );
+  SliverGridDelegateWithExtentAndRatio get gridDelegate =>
+      SliverGridDelegateWithExtentAndRatio(
+        columns: isTelevision ? Pref.tvFeedColumns : 0,
+        mainAxisSpacing: isTelevision ? 12 : Style.cardSpace,
+        crossAxisSpacing: isTelevision ? 12 : Style.cardSpace,
+        maxCrossAxisExtent: Pref.recommendCardWidth,
+        childAspectRatio: isTelevision
+            ? Style.aspectRatio16x9
+            : Style.aspectRatio,
+        mainAxisExtent: isTelevision
+            ? 22 + MediaQuery.textScalerOf(context).scale(64)
+            : MediaQuery.textScalerOf(context).scale(90),
+      );
 
   Widget _buildBody(
     ColorScheme colorScheme,

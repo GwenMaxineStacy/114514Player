@@ -96,6 +96,7 @@ class _TvDanmakuScreenState extends State<TvDanmakuScreen>
     for (final timing in timings) {
       final log = widget.budget.recordFrame(
         vsyncUs: timing.timestampInMicroseconds(FramePhase.vsyncStart),
+        vsyncDelayUs: timing.vsyncOverhead.inMicroseconds,
         buildUs: timing.buildDuration.inMicroseconds,
         rasterUs: timing.rasterDuration.inMicroseconds,
         manual: manual,

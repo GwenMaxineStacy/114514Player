@@ -196,6 +196,12 @@ abstract final class Pref {
   static int get previewQ =>
       _setting.get(SettingBoxKey.previewQuality, defaultValue: 100);
 
+  static int get tvFeedColumns {
+    final value = _setting.get(SettingBoxKey.tvFeedColumns);
+    if (value is int && (value == 0 || value >= 2 && value <= 6)) return value;
+    return _setting.containsKey(SettingBoxKey.recommendCardWidth) ? 0 : 4;
+  }
+
   static double get smallCardWidth =>
       _setting.get(SettingBoxKey.smallCardWidth, defaultValue: 240.0);
 

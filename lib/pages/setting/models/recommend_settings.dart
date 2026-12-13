@@ -7,12 +7,40 @@ import 'package:PiliPlus/utils/recommend_filter.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart' hide StatefulBuilder;
 
 List<SettingsModel> get recommendSettings => [
+  if (isTelevision)
+    NormalModel(
+      title: '视频信息流列数',
+      leading: const Icon(Icons.grid_view_outlined),
+      getSubtitle: () => Pref.tvFeedColumns == 0
+          ? '首页推荐 · 按卡片宽度自动排列'
+          : '首页推荐 · ${Pref.tvFeedColumns} 列',
+      onTap: (context, setState) async {
+        final columns = await showDialog<int>(
+          context: context,
+          builder: (_) => SelectDialog<int>(
+            title: '视频信息流列数',
+            value: Pref.tvFeedColumns,
+            values: [
+              for (var count = 2; count <= 6; count++) (count, '$count 列'),
+              (0, '按卡片宽度自动排列'),
+            ],
+          ),
+        );
+        if (columns == null || columns == Pref.tvFeedColumns) return;
+        await GStorage.setting.put(SettingBoxKey.tvFeedColumns, columns);
+        if (Get.isRegistered<RcmdController>()) {
+          Get.find<RcmdController>().loadingState.refresh();
+        }
+        if (context.mounted) setState();
+      },
+    ),
   NormalModel(
     title: '首页推荐来源',
     getSubtitle: () => Pref.rcmdSource.label,
