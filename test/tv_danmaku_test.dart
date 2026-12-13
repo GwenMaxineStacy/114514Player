@@ -98,6 +98,52 @@ void main() {
       return lastLog;
     }
 
+    test('50 Hz scales the stage budget and long gap threshold', () {
+      budget.updateRefreshRate(50);
+      final log = frames(251, interval: 20000, build: 18000, raster: 20000);
+      expect(log, contains('target=50.00 slow=0/50'));
+      expect(budget.cap, 48);
+      expect(frames(36, interval: 28000), contains('longGaps=0'));
+      expect(budget.cap, 36);
+      expect(frames(32, interval: 32000), contains('longGaps=32'));
+      expect(budget.cap, 26);
+      frames(50, interval: 20000, raster: 20001);
+      expect(budget.cap, 18);
+      frames(150, interval: 20000);
+      expect(budget.cap, 26);
+    });
+
+    test('rate changes discard partial windows and consecutive dips', () {
+      frames(60, interval: 16950);
+      frames(30, raster: 25000);
+      budget.updateRefreshRate(50);
+      frames(50, interval: 20409);
+      expect(budget.cap, 48);
+      budget.updateRefreshRate(50);
+      frames(50, interval: 20409);
+      expect(budget.cap, 36);
+      budget.updateRefreshRate(60);
+      expect(budget.cap, 36);
+      frames(51, interval: 20000);
+      expect(budget.cap, 26);
+    });
+
+    test('fractional refresh retains its own frame budget', () {
+      budget.updateRefreshRate(59.94);
+      frames(61, interval: 16684, build: 16684);
+      expect(budget.cap, 48);
+      final log = frames(60, interval: 16684, build: 16685);
+      expect(log, contains('target=59.94 slow=60/60'));
+    });
+
+    test('invalid and high display rates use the 60 fps limit', () {
+      for (final hz in [0.0, -1.0, double.nan, double.infinity, 120.0]) {
+        budget.updateRefreshRate(50);
+        budget.updateRefreshRate(hz);
+        expect(budget.targetFps, 60);
+      }
+    });
+
     test('low cadence raises the filter and reduces total capacity', () {
       final initial = budget.cap;
       final log = frames(31, interval: 33334, manual: 4);
@@ -294,6 +340,30 @@ void main() {
         ),
       );
     }
+
+    testWidgets('moving comments follow display changes and cap at 60', (
+      tester,
+    ) async {
+      final display = tester.view.display;
+      addTearDown(display.resetRefreshRate);
+      display.refreshRate = 50;
+      await tester.pumpWidget(screen());
+      expect(budget.targetFps, 50);
+      controller.addDanmaku(DanmakuContentItem('scroll'));
+      await tester.pump();
+      final item = controller.scrollDanmaku.first.single;
+      for (final hz in [59.94, 60.0, 50.0, 120.0]) {
+        display.refreshRate = hz;
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(budget.targetFps, hz > 60 ? 60 : hz);
+      }
+      final position = item.xPosition;
+      await tester.pump(const Duration(microseconds: 8333));
+      expect(item.xPosition, position);
+      await tester.pump(const Duration(microseconds: 8334));
+      expect(item.xPosition, lessThan(position));
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
 
     testWidgets(
       'shrink clips all layers and preserves travel through a font change',

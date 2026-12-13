@@ -13,8 +13,29 @@ import 'package:flutter/foundation.dart' show kDebugMode, debugPrint;
 
 typedef TvLiveSelection = ({int stream, int format, int codec, int url});
 
+typedef TvVideoQuality = ({int id, int width, int height, TvDynamicRange range});
+
+extension TvVideoTrack on VideoItem {
+  TvVideoQuality get tvQuality => (
+    id: id,
+    width: width ?? 0,
+    height: height ?? 0,
+    range: TvDynamicRange.of(id, codecs!),
+  );
+
+  String get tvQualityLabel {
+    final track = tvQuality;
+    final size = track.width > 0 && track.height > 0
+        ? '${track.width}×${track.height}'
+        : '';
+    final name = track.range == .vision ? track.range.label : quality.desc;
+    return '$size $name'.trim();
+  }
+}
+
 class TvQualitySession {
   int? _videoId;
+  TvVideoQuality? _quality;
   int? _audioId;
   VideoDecodeFormatType? _codec;
   int? _playingAudioId;
@@ -24,35 +45,54 @@ class TvQualitySession {
     required int videoId,
     required int? audioId,
     required VideoDecodeFormatType codec,
+    TvVideoQuality? quality,
   }) {
-    if (videoId != playing.id) {
+    if (quality != null || videoId != playing.id) {
       _videoId = videoId;
+      _quality = quality;
       _codec = null;
+    } else if (!codec.codes.any(playing.codecs!.startsWith)) {
+      _videoId = playing.id;
+      _quality = playing.tvQuality;
+      _codec = codec;
     }
     if (audioId != _playingAudioId) _audioId = audioId;
-    if (!codec.codes.any(playing.codecs!.startsWith)) _codec = codec;
   }
 
   VideoItem selectVideo(List<VideoItem> videos, {int? quality}) {
     final target = quality ?? _videoId;
     final matches = videos.where((video) => video.id == target);
-    final candidates = matches.isEmpty ? videos : matches;
+    final selected = matches.where((video) => video.tvQuality == _quality);
+    if (selected.isEmpty) return matches.firstOrNull ?? videos.first;
     final codec = _codec;
-    if (codec == null) return candidates.first;
-    return candidates.firstWhere(
-      (video) =>
-          video.id == candidates.first.id &&
-          codec.codes.any(video.codecs!.startsWith),
-      orElse: () => candidates.first,
+    if (codec == null) return selected.first;
+    return selected.firstWhere(
+      (video) => tvBaseCodec(video.codecs!) == codec,
+      orElse: () => selected.first,
     );
   }
 
-  AudioItem? selectAudio(List<AudioItem>? audios) {
+  AudioItem? selectAudio(List<AudioItem>? audios, {bool preferDolby = false}) {
     final audio =
         audios?.where((item) => item.id == _audioId).firstOrNull ??
+        (preferDolby ? audios?.where(isDolby).firstOrNull : null) ??
         audios?.firstOrNull;
     _playingAudioId = audio?.id;
     return audio;
+  }
+
+  static bool isDolby(AudioItem item) =>
+      item.id == AudioQuality.dolby_30250.code ||
+      item.id == AudioQuality.dolby_30255.code;
+
+  static AudioItem? fallbackAudio(List<AudioItem>? tracks, int? selected) {
+    if (tracks == null ||
+        !tracks.any((item) => item.id == selected && isDolby(item))) {
+      return null;
+    }
+    return tracks
+        .where((item) => const {30280, 30232, 30216}.contains(item.id))
+        .firstOrNull;
   }
 }
 
@@ -534,13 +574,9 @@ abstract final class VideoUtils {
             if (codec != 0) return codec;
             return (right.bandWidth ?? 0).compareTo(left.bandWidth ?? 0);
           });
-    final seen = <(int, VideoDecodeFormatType, TvDynamicRange)>{};
+    final seen = <(TvVideoQuality, VideoDecodeFormatType)>{};
     dash.video = videos.where((video) {
-      return seen.add((
-        video.id,
-        tvBaseCodec(video.codecs!),
-        TvDynamicRange.of(video.id, video.codecs!),
-      ));
+      return seen.add((video.tvQuality, tvBaseCodec(video.codecs!)));
     }).toList();
 
     final formats = {

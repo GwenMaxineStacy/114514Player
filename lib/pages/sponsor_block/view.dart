@@ -1,8 +1,8 @@
 import 'package:PiliPlus/common/widgets/pair.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
-import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/sponsor_block.dart';
+import 'package:PiliPlus/http/sponsor_block_servers.dart';
 import 'package:PiliPlus/models/common/sponsor_block/segment_type.dart';
 import 'package:PiliPlus/models/common/sponsor_block/skip_type.dart';
 import 'package:PiliPlus/models_new/sponsor_block/user_info.dart';
@@ -58,15 +58,39 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
   }
 
   Future<void> _checkServerStatus() async {
-    _serverStatus.value = (await SponsorBlock.uptimeStatus()).isSuccess;
+    final server = _blockServer;
+    final status = await SponsorBlock.uptimeStatus();
+    if (mounted && server == _blockServer) {
+      _serverStatus.value = status.isSuccess;
+    }
   }
 
   Future<void> _getUserInfo() async {
-    _userInfo.value = await SponsorBlock.userInfo(const [
+    final server = _blockServer;
+    final user = _userId;
+    final info = await SponsorBlock.userInfo(const [
       'viewCount',
       'minutesSaved',
       'segmentCount',
-    ], userId: _userId);
+    ], userId: user);
+    if (mounted && server == _blockServer && user == _userId) {
+      _userInfo.value = info;
+    }
+  }
+
+  Future<void> _saveServer(String? address) async {
+    if (address == null) {
+      await setting.delete(SettingBoxKey.blockServer);
+    } else {
+      await setting.put(SettingBoxKey.blockServer, address);
+    }
+    AccountManager.blockServer = Pref.blockServer;
+    if (!mounted) return;
+    setState(() => _blockServer = Pref.blockServer);
+    _serverStatus.value = null;
+    _userInfo.value = LoadingState<UserInfo>.loading();
+    _checkServerStatus();
+    _getUserInfo();
   }
 
   Widget _blockLimitItem(
@@ -327,10 +351,7 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
                 TextButton(
                   onPressed: () {
                     Get.back();
-                    _blockServer = HttpString.sponsorBlockBaseUrl;
-                    setting.put(SettingBoxKey.blockServer, _blockServer);
-                    AccountManager.blockServer = _blockServer;
-                    (context as Element).markNeedsBuild();
+                    _saveServer(null);
                   },
                   child: const Text('重置'),
                 ),
@@ -345,13 +366,15 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
                 ),
                 TextButton(
                   onPressed: () {
+                    final server = SponsorBlockServers.normalize(
+                      _textController.text,
+                    );
+                    if (server == null) {
+                      SmartDialog.showToast('请输入有效的 HTTP 或 HTTPS 服务器地址');
+                      return;
+                    }
                     Get.back();
-                    _blockServer = _textController.text;
-                    setting.put(SettingBoxKey.blockServer, _blockServer);
-                    AccountManager.blockServer = _blockServer;
-                    _checkServerStatus();
-                    _getUserInfo();
-                    (context as Element).markNeedsBuild();
+                    _saveServer(server);
                   },
                   child: const Text('确定'),
                 ),
@@ -364,7 +387,7 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
           style: titleStyle,
         ),
         subtitle: Text(
-          _blockServer,
+          '$_blockServer\n公开查询失败时自动切换节点',
           style: subTitleStyle,
         ),
       );
@@ -391,7 +414,7 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
           _serverStatus.value = null;
           _checkServerStatus();
         },
-        title: Text('服务器状态', style: titleStyle),
+        title: Text('公开查询服务状态', style: titleStyle),
         trailing: Text(
           status,
           style: TextStyle(fontSize: 13, color: color),

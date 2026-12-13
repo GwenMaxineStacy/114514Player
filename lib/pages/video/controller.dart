@@ -741,7 +741,10 @@ class VideoDetailController extends GetxController
     );
     currentDecodeFormats = VideoDecodeFormatType.fromString(firstVideo.codecs!);
     videoUrl = VideoUtils.getCdnUrl(firstVideo.playUrls);
-    final audio = _tvQuality.selectAudio(dash.audio);
+    final audio = _tvQuality.selectAudio(
+      dash.audio,
+      preferDolby: Pref.tvPreferSurround,
+    );
     currentAudioQa = audio == null ? null : AudioQuality.fromCode(audio.id);
     audioUrl = audio == null
         ? ''
@@ -751,7 +754,7 @@ class VideoDetailController extends GetxController
   }
 
   /// 更新画质、音质
-  void updatePlayer() {
+  void updatePlayer({TvVideoQuality? tvQuality, VideoDecodeFormatType? tvCodec}) {
     final currentVideoQa = this.currentVideoQa.value;
     if (currentVideoQa == null) return;
     _resumeFromHistory = false;
@@ -764,9 +767,10 @@ class VideoDetailController extends GetxController
     if (isTelevision) {
       _tvQuality.change(
         playing: firstVideo,
-        videoId: currentVideoQa.code,
+        videoId: tvQuality?.id ?? currentVideoQa.code,
+        quality: tvQuality,
         audioId: currentAudioQa?.code,
-        codec: currentDecodeFormats,
+        codec: tvCodec ?? currentDecodeFormats,
       );
       _applyTvTracks(data.dash!);
       playerInit();
@@ -814,6 +818,9 @@ class VideoDetailController extends GetxController
     _resumeFromHistory = false;
     if (seek == .zero) seek = null;
     seek ??= getFirstSegment();
+    final fallback = isTelevision && !isFileSource
+        ? TvQualitySession.fallbackAudio(data.dash?.audio, currentAudioQa?.code)
+        : null;
     await plPlayerController.setDataSource(
       isFileSource
           ? FileSource(
@@ -825,6 +832,9 @@ class VideoDetailController extends GetxController
           : NetworkSource(
               videoSource: videoUrl!,
               audioSource: audioUrl,
+              fallbackAudio: fallback == null
+                  ? null
+                  : VideoUtils.getCdnUrl(fallback.playUrls, isAudio: true),
               frameRate: VideoUtils.parseFrameRate(firstVideo.frameRate),
               segments: isTelevision && data.dash == null &&
                       (data.durl?.length ?? 0) > 1

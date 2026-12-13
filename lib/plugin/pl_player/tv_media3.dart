@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:PiliPlus/models/common/audio_normalization.dart';
 import 'package:PiliPlus/models/common/video/tv_codec.dart';
+import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/tv.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
@@ -71,6 +72,7 @@ class TvMedia3 extends PlatformPlayer with TvAudioSettings {
   String? videoDecoder;
   String? videoFormat;
   String? audioFormat;
+  String? audioOutput;
   double? frameRate;
   int? audioSampleRate;
   int? frames;
@@ -87,7 +89,7 @@ class TvMedia3 extends PlatformPlayer with TvAudioSettings {
     });
     _options = options;
     summary = 'Media3';
-    videoDecoder = videoFormat = audioFormat = null;
+    videoDecoder = videoFormat = audioFormat = audioOutput = null;
     frameRate = null;
     frames = droppedFrames = skippedFrames = audioSampleRate = null;
     aspectRatio.value = null;
@@ -96,6 +98,7 @@ class TvMedia3 extends PlatformPlayer with TvAudioSettings {
       ...options,
       'id': id,
       'volume': gain,
+      'passthrough': isTelevision && Pref.tvPassthrough,
       'leveling': _leveling,
       'bounds': ?_underlayBounds,
     });
@@ -191,6 +194,7 @@ class TvMedia3 extends PlatformPlayer with TvAudioSettings {
       return;
     }
     final current = state;
+    final wasCompleted = current.completed;
     final position = Duration(milliseconds: data['position'] as int);
     final duration = Duration(milliseconds: data['duration'] as int);
     current
@@ -208,6 +212,7 @@ class TvMedia3 extends PlatformPlayer with TvAudioSettings {
     videoDecoder = data['decoder'] as String?;
     videoFormat = data['format'] as String?;
     audioFormat = data['audioFormat'] as String?;
+    audioOutput = data['audioOutput'] as String?;
     audioSampleRate = data['audioRate'] as int?;
     frames = data['frames'] as int?;
     droppedFrames = data['drops'] as int?;
@@ -231,7 +236,9 @@ class TvMedia3 extends PlatformPlayer with TvAudioSettings {
     bufferingController.add(current.buffering);
     positionController.add(position);
     bufferController.add(current.buffer);
-    completedController.add(current.completed);
+    if (current.completed != wasCompleted) {
+      completedController.add(current.completed);
+    }
   }
 
   @override

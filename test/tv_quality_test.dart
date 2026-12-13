@@ -74,6 +74,57 @@ Playurl _room(List<List<Map<String, dynamic>>> sources) => Playurl.fromJson({
 });
 
 void main() {
+  test('TV filters each HDR and Dolby resolution independently', () async {
+    for (final (id, codec) in [(126, 'dvhe.05.06'), (125, 'hev1')]) {
+      final data = _prepare(
+        [_video(id, 2160, 60, codec: codec)],
+        supplement: Dash.fromJson({
+          'video': [
+            _video(id, 1080, 30, codec: codec),
+            _video(id, 1080, 60, codec: codec),
+          ],
+        }, null),
+      );
+      await VideoUtils.filterTvHdr(data, (tracks) async {
+        expect(tracks.map((track) => track['height']), [2160, 1080]);
+        return const TvHdrSupport(supported: {1});
+      }, enabled: true);
+      final videos = data.dash!.video!;
+      await VideoUtils.checkTvDecoderRates(videos, (_, _) async => {});
+      expect(videos.single.frameRate, '60');
+      expect(TvQualitySession().selectVideo(videos).height, 1080);
+    }
+  });
+
+  test('TV manual quality and codec stay within resolution and range', () {
+    final videos = _prepare([
+      _video(120, 2160, 60, codec: 'dvhe'),
+      _video(120, 1080, 60, codec: 'hev1'),
+      _video(120, 1080, 60, codec: 'dvhe'),
+      _video(120, 1080, 60, codec: 'dav1'),
+    ]).dash!.video!;
+    expect(videos.map((video) => video.tvQuality).toSet(), hasLength(3));
+    final session = TvQualitySession();
+    final target = videos.singleWhere(
+      (video) => video.height == 1080 && video.codecs == 'dvhe',
+    );
+    expect(target.tvQualityLabel, '1920×1080 杜比视界');
+    session.change(
+      playing: videos.first,
+      videoId: 120,
+      audioId: null,
+      codec: .DVH1,
+      quality: target.tvQuality,
+    );
+    final playing = session.selectVideo(videos);
+    expect(playing.tvQuality, target.tvQuality);
+    session.change(playing: playing, videoId: 120, audioId: null, codec: .HEVC);
+    expect(session.selectVideo(videos), target);
+    session.change(playing: target, videoId: 120, audioId: null, codec: .AV1);
+    expect(session.selectVideo(videos).codecs, 'dav1');
+    expect(TvQualitySession().selectVideo(videos).height, 2160);
+  });
+
   test('TV codec tiers use source dimensions and tolerate older settings', () {
     expect(TvResolution.of(1080, 1920), TvResolution.fullHd);
     expect(TvResolution.of(3840, 1600), TvResolution.uhd4k);
@@ -495,6 +546,19 @@ void main() {
       supplement: supplement,
     );
     expect(data.dash!.video!.single.frameRate, '60');
+    final session = TvQualitySession();
+    final tracks = data.dash!.audio;
+    expect(session.selectAudio(tracks)!.id, 30251);
+    expect(session.selectAudio(tracks, preferDolby: true)!.id, 30255);
+    expect(TvQualitySession.fallbackAudio(tracks, 30255)?.id, 30280);
+    expect(TvQualitySession.fallbackAudio(tracks, 30251), isNull);
+    session.change(
+      playing: data.dash!.video!.single,
+      videoId: 120,
+      audioId: 30280,
+      codec: .AVC,
+    );
+    expect(session.selectAudio(tracks, preferDolby: true)!.id, 30280);
     expect(data.dash!.audio!.map((audio) => audio.id), [
       30251,
       30255,

@@ -23,14 +23,14 @@ void main() {
         failures++;
       });
       await native.start({'video': 'test', 'sourceFps': 59.937});
-      Future<void> event(String name, int id, {double fps = -1}) async {
+      Future<void> event(String name, int id, {double fps = -1, bool ended = false}) async {
         final call = MethodCall(name, {
           'id': id,
           'position': 4500,
           'duration': 9000,
           'buffer': 8000,
           'playing': true,
-          'ended': false,
+          'ended': ended,
           'buffering': false,
           'width': 3840,
           'height': 2160,
@@ -38,6 +38,7 @@ void main() {
           'fps': fps,
           'drops': 1,
           'format': 'video/avc',
+          'audioOutput': 'PCM',
         });
         await messenger.handlePlatformMessage(
           channel.name,
@@ -55,10 +56,20 @@ void main() {
       expect(native.state.duration.inSeconds, 9);
       expect(native.summary, contains('3840×2160'));
       expect(native.frameRate, 59.937);
+      expect(native.audioOutput, 'PCM');
       expect(native.summary, contains('59.94 fps'));
       await event('state', native.id, fps: 30);
       expect(native.frameRate, 30);
+      final completions = <bool>[];
+      final subscription = native.stream.completed.listen(completions.add);
+      await event('state', native.id, ended: true);
+      await event('state', native.id, ended: true);
+      await event('state', native.id);
+      await Future<void>.delayed(Duration.zero);
+      expect(completions, [true, false]);
+      await subscription.cancel();
       await native.start({'video': 'another'});
+      expect(native.audioOutput, isNull);
       await event('state', native.id);
       expect(native.frameRate, isNull);
       await native.send('seek', 2000);

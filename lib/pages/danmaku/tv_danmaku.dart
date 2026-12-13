@@ -44,9 +44,21 @@ class TvDanmakuTimeline {
 }
 
 class TvDanmakuBudget {
-  static const targetFps = 60;
-  static const _frameBudgetUs =
-      (Duration.microsecondsPerSecond + targetFps - 1) ~/ targetFps;
+  static const maxFps = 60.0;
+  double _targetFps = maxFps;
+  int _frameBudgetUs = (Duration.microsecondsPerSecond / maxFps).ceil();
+
+  double get targetFps => _targetFps;
+
+  void updateRefreshRate(double hz) {
+    final target = hz.isFinite && hz > 0 ? math.min(hz, maxFps) : maxFps;
+    if (target == _targetFps) return;
+    _targetFps = target;
+    _frameBudgetUs = (Duration.microsecondsPerSecond / target).ceil();
+    resetSample();
+    _windowsSinceLog = 0;
+  }
+
   static const _caps = [48, 36, 26, 18, 12, 9, 7, 6, 5, 4, 3];
 
   int _pressure = 0;
@@ -143,14 +155,14 @@ class TvDanmakuBudget {
     final fps = _frames * Duration.microsecondsPerSecond / elapsed;
     final slowRate = _slowFrames / _frames;
     final before = _pressure;
-    // Treat 59.94 Hz as 60. Missed vsyncs count even when both Flutter
-    // stages finish quickly, as can happen on a TV with video overlays.
-    final belowTarget = fps < targetFps - 0.5;
+    final belowTarget = fps < targetFps * (59.5 / 60);
     if (belowTarget || slowRate >= 0.1) {
       _healthyWindows = 0;
       _belowTargetWindows++;
       if (active > 1 &&
-          (fps < 55 || slowRate >= 0.1 || _belowTargetWindows >= 2)) {
+          (fps < targetFps * (55 / 60) ||
+              slowRate >= 0.1 ||
+              _belowTargetWindows >= 2)) {
         _pressure = math.min(_caps.length - 1, _pressure + 1);
         _belowTargetWindows = 0;
       }
@@ -170,7 +182,7 @@ class TvDanmakuBudget {
       final paintUs =
           _paintTime.elapsedMicroseconds ~/ math.max(1, _paintCalls);
       log =
-          'TVDanmaku fps=${fps.toStringAsFixed(1)} target=$targetFps '
+          'TVDanmaku fps=${fps.toStringAsFixed(1)} target=${targetFps.toStringAsFixed(2)} '
           'slow=$_slowFrames/$_frames manual=$manual weight=${weight(manual)} cap=$cap '
           'avgBuildUs=${_buildUs ~/ _frames} avgRasterUs=${_rasterUs ~/ _frames} '
           'longGaps=$_longGaps busy=$_busyFrames paintCalls=$_paintCalls avgDmPaintUs=$paintUs '

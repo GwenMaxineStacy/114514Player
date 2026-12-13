@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' show FramePhase, FrameTiming;
+import 'dart:ui' show FlutterView, FramePhase, FrameTiming;
 
 import 'package:PiliPlus/pages/danmaku/danmaku_model.dart';
 import 'package:PiliPlus/pages/danmaku/tv_danmaku.dart';
@@ -41,7 +41,7 @@ class TvDanmakuScreen extends StatefulWidget {
 }
 
 class _TvDanmakuScreenState extends State<TvDanmakuScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   final _scroll = <List<_Item>>[];
   final _fixed = <_Item?>[];
   final _special = <_Item>[];
@@ -50,6 +50,8 @@ class _TvDanmakuScreenState extends State<TvDanmakuScreen>
   final _fixedPaint = ValueNotifier(0);
   final _clock = Stopwatch();
   late final Ticker _ticker;
+  late FlutterView _view;
+  int _lastPaintSlot = -1;
   Timer? _expiry;
   late DanmakuOption _option;
   late double _lineHeight;
@@ -66,6 +68,7 @@ class _TvDanmakuScreenState extends State<TvDanmakuScreen>
   void initState() {
     super.initState();
     _ticker = createTicker(_onTick);
+    WidgetsBinding.instance.addObserver(this);
     SchedulerBinding.instance.addTimingsCallback(_onTimings);
     _option = widget.option;
     _layoutTracks();
@@ -114,6 +117,8 @@ class _TvDanmakuScreenState extends State<TvDanmakuScreen>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _view = View.of(context);
+    widget.budget.updateRefreshRate(_view.display.refreshRate);
     final ratio = MediaQuery.devicePixelRatioOf(context);
     final family = DefaultTextStyle.of(context).style.fontFamily;
     if (ratio != DmUtils.devicePixelRatio || family != DmUtils.fontFamily) {
@@ -124,8 +129,16 @@ class _TvDanmakuScreenState extends State<TvDanmakuScreen>
   }
 
   @override
+  void didChangeMetrics() {
+    widget.budget.updateRefreshRate(_view.display.refreshRate);
+  }
+
+  @override
   void didUpdateWidget(TvDanmakuScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.budget != oldWidget.budget) {
+      widget.budget.updateRefreshRate(_view.display.refreshRate);
+    }
     _syncRunning();
     if (!widget.visible || widget.size.isEmpty) {
       _clear();
@@ -351,6 +364,7 @@ class _TvDanmakuScreenState extends State<TvDanmakuScreen>
     if (_running && _moving) {
       if (!_ticker.isActive) {
         _tickBase = _tick;
+        _lastPaintSlot = -1;
         _ticker.start();
       }
     } else if (_ticker.isActive) {
@@ -385,6 +399,16 @@ class _TvDanmakuScreenState extends State<TvDanmakuScreen>
   }
 
   void _onTick(Duration elapsed) {
+    final hz = _view.display.refreshRate;
+    widget.budget.updateRefreshRate(hz);
+    if (hz > TvDanmakuBudget.maxFps) {
+      final slot =
+          (elapsed.inMicroseconds + 500) *
+          TvDanmakuBudget.maxFps ~/
+          Duration.microsecondsPerSecond;
+      if (slot == _lastPaintSlot) return;
+      _lastPaintSlot = slot;
+    }
     _tick = _tickBase + elapsed.inMilliseconds;
     if (_scrollCount > 0) {
       for (final track in _scroll) {
@@ -502,6 +526,7 @@ class _TvDanmakuScreenState extends State<TvDanmakuScreen>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     SchedulerBinding.instance.removeTimingsCallback(_onTimings);
     _running = false;
     _clock.stop();

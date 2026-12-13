@@ -12,6 +12,7 @@ import 'package:PiliPlus/models_new/video/video_detail/stat_detail.dart';
 import 'package:PiliPlus/models_new/video/video_tag/data.dart';
 import 'package:PiliPlus/pages/video/controller.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/widgets/triple_mixin.dart';
+import 'package:PiliPlus/plugin/pl_player/models/play_repeat.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/global_data.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
@@ -63,6 +64,16 @@ abstract class CommonIntroController extends GetxController
 
   bool prevPlay();
   bool nextPlay();
+
+  TvQueue get tvQueue {
+    if (videoDetailCtr.isFileSource || !videoDetailCtr.isUgc) {
+      return .playlist;
+    }
+    if (videoDetail.value.hasParts) return .parts;
+    return videoDetailCtr.isPlayAll || videoDetail.value.hasSeason
+        ? .playlist
+        : .related;
+  }
 
   void actionShareVideo(BuildContext context);
 

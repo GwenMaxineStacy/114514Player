@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:PiliPlus/common/style.dart';
@@ -21,9 +22,29 @@ import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:flutter/services.dart';
+import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nativeapi/nativeapi.dart' as nativeapi;
+
+class TvExitConfirmation {
+  static const duration = Duration(seconds: 2);
+  Timer? _timer;
+
+  bool confirm() {
+    if (_timer?.isActive ?? false) {
+      reset();
+      return true;
+    }
+    _timer = Timer(duration, reset);
+    return false;
+  }
+
+  void reset() {
+    _timer?.cancel();
+    _timer = null;
+  }
+}
 
 class MainApp extends StatefulWidget {
   const MainApp({super.key});
@@ -35,6 +56,7 @@ class MainApp extends StatefulWidget {
 class _MainAppState extends PopScopeState<MainApp>
     with RouteAware, RouteAwareMixin, WidgetsBindingObserver {
   final _mainController = Get.put(MainController());
+  final _tvExit = TvExitConfirmation();
   late EdgeInsets _padding;
   late ColorScheme _colorScheme;
   Brightness? _brightness;
@@ -91,12 +113,14 @@ class _MainAppState extends PopScopeState<MainApp>
 
   @override
   void didPushNext() {
+    _tvExit.reset();
     removeObserverMobile(this);
     super.didPushNext();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) _tvExit.reset();
     if (state == AppLifecycleState.resumed) {
       _mainController
         ..checkUnreadDynamic()
@@ -107,6 +131,7 @@ class _MainAppState extends PopScopeState<MainApp>
 
   @override
   void dispose() {
+    _tvExit.reset();
     if (Platform.isMacOS) {
       HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
     }
@@ -136,6 +161,23 @@ class _MainAppState extends PopScopeState<MainApp>
 
   @override
   void onPopInvokedWithResult(bool didPop, Object? result) {
+    if (isTelevision) {
+      if (didPop) return;
+      final route = ModalRoute.of(context);
+      if (route == null || !route.isCurrent) return;
+      if (route.willHandlePopInternally) {
+        _tvExit.reset();
+        Navigator.of(context).pop();
+      } else if (_tvExit.confirm()) {
+        SystemNavigator.pop();
+      } else {
+        SmartDialog.showToast(
+          '再按一次返回键退出应用',
+          displayTime: TvExitConfirmation.duration,
+        );
+      }
+      return;
+    }
     if (_mainController.directExitOnBack) {
       _onBack();
     } else {

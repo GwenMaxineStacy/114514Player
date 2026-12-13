@@ -276,6 +276,12 @@ abstract final class Pref {
   static bool get tvEnableHdr =>
       _setting.get(SettingBoxKey.tvEnableHdr, defaultValue: true);
 
+  static bool get tvPassthrough =>
+      _setting.get(SettingBoxKey.tvPassthrough, defaultValue: false);
+
+  static bool get tvPreferSurround =>
+      _setting.get(SettingBoxKey.tvPreferSurround, defaultValue: true);
+
   static List<VideoDecodeFormatType> get preferCodecs {
     final codecs = _setting.get(SettingBoxKey.preferCodecs);
     if (codecs is List) {
@@ -734,7 +740,7 @@ abstract final class Pref {
       _setting.get(SettingBoxKey.enableWordRe, defaultValue: false);
 
   static bool get autoExitFullscreen =>
-      _setting.get(SettingBoxKey.enableAutoExit, defaultValue: true);
+      _setting.get(SettingBoxKey.enableAutoExit, defaultValue: !isTelevision);
 
   static bool get autoPlayEnable =>
       _setting.get(SettingBoxKey.autoPlayEnable, defaultValue: isTelevision);

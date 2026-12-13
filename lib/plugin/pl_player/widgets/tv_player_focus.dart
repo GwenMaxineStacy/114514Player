@@ -22,6 +22,7 @@ class TvPlayerFocus extends StatefulWidget {
     required this.controller,
     required this.child,
     this.startPlayback,
+    this.openSegments,
     this.canPop = true,
     this.externalBack = false,
   });
@@ -29,6 +30,7 @@ class TvPlayerFocus extends StatefulWidget {
   final PlPlayerController controller;
   final Widget child;
   final VoidCallback? startPlayback;
+  final VoidCallback? openSegments;
   final bool canPop;
   final bool externalBack;
 
@@ -214,7 +216,11 @@ class _TvPlayerFocusState extends State<TvPlayerFocus> {
       if (controller.isLive || widget.startPlayback != null) {
         _focusBar(node, top: key == .arrowUp);
       } else if (key == .arrowUp) {
-        _endPreview(controller);
+        if (_previewing) {
+          _endPreview(controller);
+        } else {
+          widget.openSegments?.call();
+        }
       } else if (controller.videoPlayerController case final player?) {
         _showPreview(
           _previewing

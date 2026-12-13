@@ -14,19 +14,23 @@ import android.view.PixelCopy
 import android.view.SurfaceView
 import android.widget.FrameLayout
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
@@ -95,7 +99,10 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
                     sessions.remove(id)?.release()
                     removeUnderlay(id)
                 }
-                "play" -> session?.player?.play()
+                "play" -> session?.player?.let { player ->
+                    if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
+                    player.play()
+                }
                 "pause" -> session?.player?.pause()
                 "seek" -> session?.player?.seekTo(value().toLong().coerceAtLeast(0))
                 "rate" -> session?.player?.setPlaybackSpeed(value().toFloat())
@@ -177,17 +184,30 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
     private class VideoRenderers(
         context: Context,
         private val degrees: Int,
-        private val leveler: TvPcmLeveler
+        private val leveler: TvPcmLeveler,
+        private val passthrough: Boolean
     ) : DefaultRenderersFactory(context) {
         override fun buildAudioSink(
             context: Context,
             enableFloatOutput: Boolean,
             enableAudioTrackPlaybackParams: Boolean
-        ): AudioSink = DefaultAudioSink.Builder(context)
-            .setEnableFloatOutput(false)
-            .setEnableAudioOutputPlaybackParameters(enableAudioTrackPlaybackParams)
-            .setAudioProcessors(arrayOf(leveler))
-            .build()
+        ): AudioSink {
+            val sink = DefaultAudioSink.Builder(context)
+                .setEnableFloatOutput(false)
+                .setEnableAudioOutputPlaybackParameters(enableAudioTrackPlaybackParams)
+                .setAudioProcessors(arrayOf(leveler))
+                .build()
+            // Let Media3 negotiate the active route only when the user opts in.
+            if (passthrough) return sink
+            return object : ForwardingAudioSink(sink) {
+                override fun supportsFormat(format: Format): Boolean =
+                    format.sampleMimeType == MimeTypes.AUDIO_RAW && super.supportsFormat(format)
+
+                override fun getFormatSupport(format: Format): Int =
+                    if (format.sampleMimeType == MimeTypes.AUDIO_RAW) super.getFormatSupport(format)
+                    else AudioSink.SINK_FORMAT_UNSUPPORTED
+            }
+        }
 
         override fun getCodecAdapterFactory(): MediaCodecAdapter.Factory {
             val factory = super.getCodecAdapterFactory()
@@ -205,15 +225,19 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
     private inner class Session(val id: Long, call: MethodCall) : Runnable {
         private val live = call.argument<Boolean>("live") == true
         private val audioOnly = call.argument<Boolean>("audioOnly") == true
-        private val audio = call.argument<String>("audio")?.takeIf { it.isNotBlank() }
+        private var audio = call.argument<String>("audio")?.takeIf { it.isNotBlank() }
+        private val fallbackAudio = call.argument<String>("fallbackAudio")?.takeIf { it.isNotBlank() }
+        private var usingFallback = false
         private val video = call.argument<String>("video")?.takeIf { it.isNotBlank() }
-        private val primary = requireNotNull(if (audioOnly) audio ?: video else video)
+        private val primary get() = requireNotNull(if (audioOnly) audio ?: video else video)
         private val segments = call.argument<List<Map<String, Any>>>("segments")
         private val primaryPath = Uri.parse(primary).path.orEmpty()
         private var hls = primaryPath.endsWith(".m3u8", ignoreCase = true)
         private val initialPosition = call.argument<Number>("position")?.toLong()?.coerceAtLeast(0) ?: 0L
         private var volume = call.argument<Number>("volume")?.toFloat() ?: 1f
         private var leveling = call.argument<Boolean>("leveling") == true
+        private var passthrough = call.argument<Boolean>("passthrough") == true
+        private var audioOutput: String? = null
         private var leveler: TvPcmLeveler? = null
         private val initialRate = call.argument<Number>("rate")?.toFloat() ?: 1f
         private var degrees = rotation(call.argument<Number>("rotate")?.toInt() ?: 0)
@@ -260,11 +284,32 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
             release()
             val processor = TvPcmLeveler()
             leveler = processor
-            val renderers = VideoRenderers(context, degrees, processor).setEnableDecoderFallback(true)
+            audioOutput = null
+            val renderers = VideoRenderers(context, degrees, processor, passthrough && volume > 0f)
+                .setEnableDecoderFallback(true)
             if (software) renderers.setMediaCodecSelector(MediaCodecSelector.PREFER_SOFTWARE)
             val exo = ExoPlayer.Builder(context, renderers).build()
             player = exo
             exo.addAnalyticsListener(object : AnalyticsListener {
+                override fun onAudioTrackInitialized(
+                    eventTime: AnalyticsListener.EventTime,
+                    audioTrackConfig: AudioSink.AudioTrackConfig
+                ) {
+                    if (player !== exo) return
+                    audioOutput = when (val encoding = audioTrackConfig.encoding) {
+                        C.ENCODING_E_AC3_JOC -> "直通 · E-AC-3 JOC"
+                        C.ENCODING_E_AC3 -> "直通 · E-AC-3"
+                        C.ENCODING_AC3 -> "直通 · AC-3"
+                        C.ENCODING_DOLBY_TRUEHD -> "直通 · TrueHD"
+                        C.ENCODING_DTS -> "直通 · DTS"
+                        C.ENCODING_DTS_HD -> "直通 · DTS-HD"
+                        C.ENCODING_PCM_16BIT, C.ENCODING_PCM_FLOAT, C.ENCODING_PCM_8BIT,
+                        C.ENCODING_PCM_24BIT, C.ENCODING_PCM_32BIT -> "PCM"
+                        else -> "AudioTrack · $encoding"
+                    }
+                    Log.i("TvMedia3", "Session $id: audio=${exo.audioFormat?.sampleMimeType} output=$audioOutput")
+                }
+
                 override fun onVideoDecoderInitialized(
                     eventTime: AnalyticsListener.EventTime,
                     decoderName: String,
@@ -294,6 +339,12 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
                     if (player === exo) recover(error)
                 }
 
+                override fun onTracksChanged(tracks: Tracks) {
+                    if (player === exo && !retrying && tracks.containsType(C.TRACK_TYPE_AUDIO) &&
+                        !tracks.isTypeSupported(C.TRACK_TYPE_AUDIO)
+                    ) retryWithAac()
+                }
+
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     if (player === exo && live && playbackState == Player.STATE_ENDED) {
                         reconnect()
@@ -321,7 +372,7 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
                 }
                 sequence.build()
             } else if (!audioOnly && audio != null && audio != primary) {
-                MergingMediaSource(source(primary), source(audio))
+                MergingMediaSource(source(primary), source(requireNotNull(audio)))
             } else {
                 source(primary)
             }
@@ -359,9 +410,31 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
             }
         }
 
+        private fun retryWithAac(): Boolean {
+            if (usingFallback || fallbackAudio == null || fallbackAudio == audio) return false
+            usingFallback = true
+            audio = fallbackAudio
+            passthrough = false
+            retrying = true
+            handler.post(restart)
+            return true
+        }
+
         private fun recover(error: PlaybackException) {
+            if (retrying) return
             Log.w("TvMedia3", "Session $id: ${error.errorCodeName}")
+            val mime = (error as? ExoPlaybackException)?.rendererFormat?.sampleMimeType
             when (error.errorCode) {
+                PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED,
+                PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED -> {
+                    if (!passthrough) {
+                        if (!retryWithAac()) fail()
+                        return
+                    }
+                    passthrough = false
+                    retrying = true
+                    handler.post(restart)
+                }
                 PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED -> {
                     if (!live || hls || primaryPath.endsWith(".flv", ignoreCase = true)) return fail()
                     hls = true
@@ -374,6 +447,7 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
                 PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
                 PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
                 PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED -> {
+                    if (mime?.startsWith("audio/") == true && retryWithAac()) return
                     if (software) return fail()
                     software = true
                     retrying = true
@@ -440,6 +514,7 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
                 "frames" to counters?.renderedOutputBufferCount,
                 "decoder" to videoDecoder,
                 "audioFormat" to exo.audioFormat?.sampleMimeType,
+                "audioOutput" to if (usingFallback) "已回退 AAC · ${audioOutput ?: "检测中"}" else audioOutput,
                 "audioRate" to exo.audioFormat?.sampleRate,
                 "fps" to exo.videoFormat?.frameRate,
                 "skipped" to counters?.skippedOutputBufferCount,

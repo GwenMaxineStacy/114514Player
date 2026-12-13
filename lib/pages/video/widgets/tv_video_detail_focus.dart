@@ -102,12 +102,14 @@ class _TvVideoDetailFocusState extends State<TvVideoDetailFocus> {
 class TvVideoDetailTabs extends StatefulWidget {
   const TvVideoDetailTabs({
     super.key,
+    this.onEnterFullScreen,
     required this.controller,
     required this.tabs,
     required this.children,
   });
 
   final TabController controller;
+  final VoidCallback? onEnterFullScreen;
   final List<Widget> tabs;
   final List<Widget> children;
 
@@ -280,6 +282,8 @@ class TvVideoDetailTabsState extends State<TvVideoDetailTabs> {
       if (event is KeyDownEvent) {
         if (key == .arrowRight) {
           _enterContent();
+        } else {
+          widget.onEnterFullScreen?.call();
         }
       }
       return .handled;

@@ -11,6 +11,7 @@ import 'package:PiliPlus/models/common/sponsor_block/skip_type.dart';
 import 'package:PiliPlus/models_new/sponsor_block/segment_item.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:easy_debounce/easy_throttle.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -35,12 +36,60 @@ mixin BlockConfigMixin {
   Color _getColor(SegmentType segment) => blockColor[segment.index];
 }
 
+enum TvSkipState { manual, skipped, undone }
+
 mixin BlockMixin on GetxController {
   int? _lastBlockPos;
   BlockConfigMixin get blockConfig;
   StreamSubscription<Duration>? _blockListener;
   StreamSubscription<Duration>? get blockListener => _blockListener;
   late final List<SegmentModel> _segmentList = <SegmentModel>[];
+  Iterable<SegmentModel> get playbackSegments => _segmentList;
+  final tvSkipNotice = ValueNotifier<({SegmentModel item, TvSkipState state})?>(
+    null,
+  );
+  Timer? _noticeTimer;
+
+  void clearSkipNotice() {
+    _noticeTimer?.cancel();
+    tvSkipNotice.value = null;
+  }
+
+  void _notice(SegmentModel item, TvSkipState state) {
+    _noticeTimer?.cancel();
+    tvSkipNotice.value = (item: item, state: state);
+    _noticeTimer = Timer(const Duration(seconds: 5), clearSkipNotice);
+  }
+
+  bool toggleTvSkip({required bool undo}) {
+    final notice = tvSkipNotice.value;
+    if (notice == null || (notice.state == TvSkipState.skipped) != undo) {
+      return false;
+    }
+    final item = notice.item;
+    watchSegmentOnce(undo ? item : null);
+    if (notice.state == TvSkipState.manual) {
+      clearSkipNotice();
+      onSkip(item);
+      return true;
+    }
+    _notice(item, undo ? .undone : .skipped);
+    seekTo(Duration(milliseconds: undo ? item.segment.$1 : item.segment.$2));
+    return true;
+  }
+
+  SegmentModel? _watchOnce;
+  bool _enteredSegment = false;
+
+  void watchSegmentOnce(SegmentModel? segment) {
+    _watchOnce = segment;
+    _enteredSegment = false;
+  }
+
+  List<int> get highlightPositions => ({
+    for (final item in _segmentList)
+      if (item.segmentType == SegmentType.poi_highlight) item.segment.$1,
+  }.toList()..sort());
   late final RxList<Segment> segmentProgressList = <Segment>[].obs;
 
   Timer? _skipTimer;
@@ -59,13 +108,16 @@ mixin BlockMixin on GetxController {
   bool get isFileSource => false;
   late final isBlock = isUgc || !blockConfig.enablePgcSkip;
 
+  int _queryGeneration = 0;
+
   Future<void> querySponsorBlock({
     required String bvid,
     required int cid,
   }) async {
     resetBlock();
-
+    final generation = _queryGeneration;
     final result = await SponsorBlock.getSkipSegments(bvid: bvid, cid: cid);
+    if (isClosed || generation != _queryGeneration) return;
     switch (result) {
       case Success<List<SegmentItemModel>>(:final response):
         handleSBData(response);
@@ -80,14 +132,34 @@ mixin BlockMixin on GetxController {
   Future<void> initSkip() async {
     if (isClosed) return;
     if (_segmentList.isNotEmpty) {
+      final current = player;
+      if (current == null) return;
+      final generation = _queryGeneration;
       _blockListener?.cancel();
-      await player?.stream.buffer.first;
-      if (isClosed) return;
-      _blockListener = player?.stream.position.listen(_onPosChanged);
+      if (!isTelevision) await current.stream.buffer.first;
+      if (isClosed || generation != _queryGeneration || current != player) return;
+      _blockListener = current.stream.position.listen(_onPosChanged);
     }
   }
 
   void _onPosChanged(Duration position) {
+    final notice = tvSkipNotice.value;
+    if (notice != null &&
+        notice.state == TvSkipState.manual &&
+        !notice.item.segment.contains(position.inMilliseconds)) {
+      clearSkipNotice();
+    }
+    final watch = _watchOnce;
+    if (watch != null) {
+      if (watch.segment.contains(position.inMilliseconds)) {
+        _enteredSegment = true;
+        return;
+      }
+      if (_enteredSegment) {
+        watchSegmentOnce(null);
+        if (notice?.state == TvSkipState.undone) clearSkipNotice();
+      }
+    }
     final currentPos = position.inSeconds;
     if (currentPos != _lastBlockPos) {
       _lastBlockPos = currentPos;
@@ -111,7 +183,11 @@ mixin BlockMixin on GetxController {
             case SkipType.skipManually:
               if (!item.hasSkipped) {
                 item.hasSkipped = true;
-                onAddItem(item);
+                if (isTelevision) {
+                  _notice(item, .manual);
+                } else {
+                  onAddItem(item);
+                }
               }
               break;
             default:
@@ -224,7 +300,11 @@ mixin BlockMixin on GetxController {
   Future<void>? seekTo(Duration duration);
 
   void _skipToast(SegmentModel item) {
-    if (autoPlay && Pref.blockToast) {
+    if (isTelevision &&
+        (item.skipType == SkipType.skipManually || Pref.blockToast) &&
+        item.segment.$2 > item.segment.$1) {
+      _notice(item, .skipped);
+    } else if (autoPlay && Pref.blockToast) {
       _showBlockToast('已跳过${item.segmentType.shortTitle}片段');
     }
     if (isBlock && Pref.blockTrack) {
@@ -233,8 +313,10 @@ mixin BlockMixin on GetxController {
   }
 
   Future<void> onSkip(SegmentModel item, {bool isSkip = true}) async {
+    final generation = _queryGeneration;
     try {
       await seekTo(Duration(milliseconds: item.segment.$2));
+      if (isClosed || generation != _queryGeneration) return;
       if (isSkip) {
         _skipToast(item);
       } else {
@@ -444,6 +526,9 @@ mixin BlockMixin on GetxController {
   }
 
   void resetBlock() {
+    clearSkipNotice();
+    watchSegmentOnce(null);
+    _queryGeneration++;
     cancelBlockListener();
     _lastBlockPos = null;
     videoLabel?.value = '';
@@ -482,6 +567,8 @@ mixin BlockMixin on GetxController {
     if (blockConfig.enableBlock) {
       resetBlock();
     }
+    _noticeTimer?.cancel();
+    tvSkipNotice.dispose();
     super.onClose();
   }
 }

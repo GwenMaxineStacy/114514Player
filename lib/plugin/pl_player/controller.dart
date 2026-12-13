@@ -501,6 +501,16 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   // 播放顺序相关
   late PlayRepeat playRepeat = Pref.playRepeat;
 
+  TvEndAction tvEndAction(TvQueue queue) =>
+      queue.resolve(video.get(queue.key), playRepeat, autoExitFullscreen);
+
+  PlayRepeat repeatFor(TvQueue queue) =>
+      isTelevision ? tvEndAction(queue).repeat : playRepeat;
+
+  void setTvEndAction(TvQueue queue, TvEndAction action) {
+    video.put(queue.key, action.name);
+  }
+
   TextStyle get subTitleStyle => TextStyle(
     height: 1.5,
     fontSize:
@@ -997,6 +1007,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
         'video': dataSource.videoSource,
         if (dataSource is NetworkSource) ...{
           'segments': ?dataSource.segments,
+          'fallbackAudio': ?dataSource.fallbackAudio,
           'sourceFps': ?dataSource.frameRate,
         },
         'audio': dataSource.audioSource,

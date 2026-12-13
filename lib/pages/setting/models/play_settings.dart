@@ -75,6 +75,20 @@ List<SettingsModel> get playSettings => [
         TvCodecDialog(value: Pref.tvResolutionCodecs),
       ),
     ),
+    const SwitchModel(
+      title: '多声道优先',
+      leading: Icon(Icons.speaker_group_outlined),
+      subtitle: '下次播放优先杜比全景声，关闭后优先 Hi-Res 无损。可在播放菜单手动选音轨。',
+      setKey: SettingBoxKey.tvPreferSurround,
+      defaultVal: true,
+    ),
+    const SwitchModel(
+      title: '音频直通',
+      leading: Icon(Icons.surround_sound),
+      subtitle: '下次播放生效。直通时请用功放调音量，响度均衡暂停。不兼容时回到 PCM。',
+      setKey: SettingBoxKey.tvPassthrough,
+      defaultVal: false,
+    ),
     NormalModel(
       title: '左右键快进快退',
       leading: const Icon(Icons.fast_forward_outlined),
@@ -397,13 +411,14 @@ List<SettingsModel> get playSettings => [
       setKey: SettingBoxKey.enableAutoEnter,
       defaultVal: false,
     ),
-  const SwitchModel(
-    title: '自动退出全屏',
-    subtitle: '视频结束播放时退出全屏',
-    leading: Icon(Icons.fullscreen_exit_outlined),
-    setKey: SettingBoxKey.enableAutoExit,
-    defaultVal: true,
-  ),
+  if (!isTelevision)
+    const SwitchModel(
+      title: '自动退出全屏',
+      subtitle: '视频结束播放时退出全屏',
+      leading: Icon(Icons.fullscreen_exit_outlined),
+      setKey: SettingBoxKey.enableAutoExit,
+      defaultVal: true,
+    ),
   const SwitchModel(
     title: '延长播放控件显示时间',
     subtitle: '开启后延长至30秒，便于屏幕阅读器滑动切换控件焦点',

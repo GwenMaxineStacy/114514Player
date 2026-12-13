@@ -41,6 +41,7 @@ import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/request_utils.dart';
 import 'package:PiliPlus/utils/share_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -633,11 +634,12 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
     final currIndex = episodes.indexWhere((e) => e.cid == targetCid);
 
     int prevIndex = currIndex - 1;
-    final playRepeat = videoDetailCtr.plPlayerController.playRepeat;
+    final playRepeat = videoDetailCtr.plPlayerController.repeatFor(skipPart ? .playlist : tvQueue);
 
     // 列表循环
     if (prevIndex < 0) {
-      if (isPart && (videoDetailCtr.isPlayAll || videoDetail.hasSeason)) {
+      if (isPart && (!isTelevision || playRepeat != PlayRepeat.listCycle) &&
+          (videoDetailCtr.isPlayAll || videoDetail.hasSeason)) {
         return prevPlay(skipPart: true);
       }
       if (playRepeat == PlayRepeat.listCycle) {
@@ -686,7 +688,7 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
       }
 
       final PlayRepeat playRepeat =
-          videoDetailCtr.plPlayerController.playRepeat;
+          videoDetailCtr.plPlayerController.repeatFor(skipPart ? .playlist : tvQueue);
 
       if (episodes.isEmpty) {
         if (playRepeat == PlayRepeat.listCycle) {
@@ -713,7 +715,7 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
 
       // 列表循环
       if (nextIndex >= episodes.length) {
-        if (isPart &&
+        if (isPart && (!isTelevision || playRepeat != PlayRepeat.listCycle) &&
             (videoDetailCtr.isPlayAll || videoDetail.ugcSeason != null)) {
           return nextPlay(skipPart: true);
         }

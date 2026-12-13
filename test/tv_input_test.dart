@@ -9,6 +9,7 @@ import 'package:PiliPlus/models/video/play/url.dart';
 import 'package:PiliPlus/models_new/video/video_detail/data.dart';
 import 'package:PiliPlus/models_new/video/video_detail/page.dart';
 import 'package:PiliPlus/models_new/video/video_play_info/subtitle.dart';
+import 'package:PiliPlus/pages/main/view.dart' show TvExitConfirmation;
 import 'package:PiliPlus/pages/video/controller.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/controller.dart';
 import 'package:PiliPlus/pages/video/reply/controller.dart';
@@ -47,8 +48,19 @@ class _Player extends Fake implements Player {
 }
 
 class _Controller extends Fake implements PlPlayerController {
+  final endActions = <TvQueue, TvEndAction>{};
+  @override
+  TvEndAction tvEndAction(TvQueue queue) =>
+      endActions[queue] ?? queue.resolve(null, playRepeat, false);
+  @override
+  PlayRepeat repeatFor(TvQueue queue) => tvEndAction(queue).repeat;
+  @override
+  void setTvEndAction(TvQueue queue, TvEndAction action) =>
+      endActions[queue] = action;
   @override
   PlayRepeat playRepeat = .listOrder;
+  @override
+  void setPlayRepeat(PlayRepeat type) => playRepeat = type;
   @override
   final enableShowDanmaku = RxBool(true);
   @override
@@ -57,6 +69,17 @@ class _Controller extends Fake implements PlPlayerController {
   List<double> speedList = [1, 1.5];
   @override
   final tvResumePosition = ValueNotifier<Duration?>(null);
+  @override
+  final isFullScreen = RxBool(false);
+  @override
+  Future<void> triggerFullScreen({
+    bool status = true,
+    bool inAppFullScreen = false,
+    DeviceOrientation? orientation,
+    bool isManualFS = true,
+  }) async {
+    isFullScreen.value = status;
+  }
   @override
   final _Player videoPlayerController = _Player();
   @override
@@ -98,6 +121,8 @@ class _Controller extends Fake implements PlPlayerController {
 
 class _Intro extends Fake implements UgcIntroController {
   @override
+  TvQueue get tvQueue => .parts;
+  @override
   int? get seasonCid => null;
   @override
   final onStart = InternalFinalCallback<void>(callback: () {});
@@ -122,6 +147,10 @@ class _Replies extends VideoReplyController {
 }
 
 class _Detail extends Fake implements VideoDetailController {
+  @override
+  late VideoItem firstVideo = data.dash!.video!.first;
+  @override
+  final List<int> highlightPositions = [];
   @override
   bool isFileSource = false;
   @override
@@ -183,8 +212,22 @@ void main() {
   });
   tearDown(() => isTelevision = previousTv);
 
-  testWidgets('resume restart and timed double back', (tester) async {
-    final controller = _Controller();
+  testWidgets('TV root accepts immediate double back and resets', (tester) async {
+    final exit = TvExitConfirmation();
+    expect(exit.confirm(), isFalse);
+    expect(exit.confirm(), isTrue);
+    expect(exit.confirm(), isFalse);
+    await tester.pump(const Duration(seconds: 2));
+    expect(exit.confirm(), isFalse);
+    exit.reset();
+    expect(exit.confirm(), isFalse);
+    expect(exit.confirm(), isTrue);
+  });
+
+  Future<NavigatorState> openVideo(
+    WidgetTester tester,
+    _Controller controller,
+  ) async {
     await tester.pumpWidget(const MaterialApp(home: Text('列表')));
     final navigator = tester.state<NavigatorState>(find.byType(Navigator))
       ..push(
@@ -194,21 +237,51 @@ void main() {
         ),
       );
     await tester.pumpAndSettle();
+    return navigator;
+  }
+
+  testWidgets('back exits inline video even during resume notice', (tester) async {
+    final controller = _Controller();
+    final navigator = await openVideo(tester, controller);
     controller.tvResumePosition.value = const Duration(minutes: 1);
     await tester.pump();
-    expect(find.textContaining('从头播放'), findsOneWidget);
+    expect(find.text('已续播至 01:00'), findsOneWidget);
     await navigator.maybePop();
-    await tester.pump();
-    expect(controller.seeks, [Duration.zero]);
+    await tester.pumpAndSettle();
+    expect(controller.seeks, isEmpty);
+    expect(controller.pops, [true]);
+    expect(find.text('列表'), findsOneWidget);
+  });
+
+  testWidgets('back cancels preview then leaves fullscreen', (tester) async {
+    final controller = _Controller();
+    controller.isFullScreen.value = true;
+    final navigator = await openVideo(tester, controller);
     controller.tvResumePosition.value = const Duration(minutes: 2);
     await tester.pump(const Duration(seconds: 5));
-    expect(find.textContaining('从头播放'), findsNothing);
+    expect(find.textContaining('已续播至'), findsNothing);
+    controller.isSeeking.value = true;
+    controller.controls = true;
+    await navigator.maybePop();
+    expect(controller.isSeeking.value, isFalse);
+    expect(controller.showControls.value, isFalse);
+    expect(controller.isFullScreen.value, isTrue);
+    expect(controller.seeks, isEmpty);
     await navigator.maybePop();
     await tester.pump();
-    expect(find.textContaining('再按一次'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 3));
+    expect(controller.isFullScreen.value, isFalse);
+    expect(controller.pops, isEmpty);
     expect(find.textContaining('再按一次'), findsNothing);
+  });
+
+  testWidgets('two backs without a frame exit fullscreen video', (tester) async {
+    final controller = _Controller();
+    controller.isFullScreen.value = true;
+    final navigator = await openVideo(tester, controller);
+    controller.tvResumePosition.value = const Duration(minutes: 1);
     await navigator.maybePop();
+    expect(controller.isFullScreen.value, isFalse);
+    expect(controller.pops, isEmpty);
     await navigator.maybePop();
     await tester.pumpAndSettle();
     expect(find.text('列表'), findsOneWidget);
@@ -476,6 +549,7 @@ void main() {
     addTearDown(tabs.dispose);
     var selected = -1;
     var cardMenus = 0;
+    var fullScreenRequests = 0;
     VoidCallback? itemAction;
     await tester.pumpWidget(
       MaterialApp(
@@ -500,6 +574,7 @@ void main() {
                 Expanded(
                   child: TvVideoDetailTabs(
                     key: key,
+                    onEnterFullScreen: () => fullScreenRequests++,
                     controller: tabs,
                     tabs: const [
                       Tab(text: '相关视频'),
@@ -550,7 +625,9 @@ void main() {
     expect(tabs.index, 1);
     await press(.enter);
     await press(.arrowLeft);
+    expect(fullScreenRequests, 0);
     await press(.arrowLeft);
+    expect(fullScreenRequests, 1);
     expect(Focus.of(tester.element(find.text('评论'))).hasFocus, isTrue);
     await press(.contextMenu);
     await press(.arrowUp);
@@ -955,7 +1032,22 @@ void main() {
     expectTab(1);
     await press(.contextMenu);
     await press(.arrowRight);
-    for (final label in ['倍速', '音质', '解码格式', '字幕', '播放信息', '更多设置']) {
+    expect(Focus.of(tester.element(find.text('从头播放'))).hasFocus, isTrue);
+    await press(.arrowDown);
+    await press(.enter);
+    expect(find.text('播完后 · 分别设置'), findsOneWidget);
+    await press(.enter);
+    expect(find.text('暂停，退出全屏'), findsOneWidget);
+    await press(.arrowUp);
+    await press(.arrowUp);
+    await press(.enter);
+    expect(player.tvEndAction(.parts), TvEndAction.exit);
+    expect(player.tvEndAction(.playlist), TvEndAction.next);
+    expect(player.tvEndAction(.related), TvEndAction.stay);
+    player.endActions.clear();
+    await press(.contextMenu);
+    await press(.arrowRight);
+    for (final label in ['播完后', '画质', '倍速', '音质', '解码格式', '字幕', '播放信息', '更多设置']) {
       await press(.arrowDown);
       expect(
         Focus.of(tester.element(find.text(label))).hasFocus,
@@ -971,9 +1063,13 @@ void main() {
     expectVisibleRow('分享');
     expect(find.text('192K'), findsOneWidget);
     expect(find.text('关'), findsOneWidget);
-    await press(.arrowLeft);
-    await press(.arrowUp);
-    await press(.arrowUp);
+    await press(.escape);
+    await press(.contextMenu);
+    await press(.arrowRight);
+    for (var step = 0; step < 6; step++) {
+      await press(.arrowDown);
+    }
+    expect(Focus.of(tester.element(find.text('字幕'))).hasFocus, isTrue);
     await press(.enter);
     expect(find.text('en'), findsNothing);
     expect(Focus.of(tester.element(find.text('关闭字幕'))).hasFocus, isTrue);
@@ -1001,6 +1097,8 @@ void main() {
     expect(find.text('下一集'), findsOneWidget);
     expect(find.text('倍速'), findsNothing);
     await press(.arrowRight);
+    await press(.arrowDown);
+    await press(.arrowDown);
     await press(.arrowDown);
     expect(Focus.of(tester.element(find.text('更多设置'))).hasFocus, isTrue);
     await press(.arrowRight);

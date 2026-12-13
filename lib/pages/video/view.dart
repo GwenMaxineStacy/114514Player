@@ -56,6 +56,7 @@ import 'package:PiliPlus/plugin/pl_player/models/play_status.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
 import 'package:PiliPlus/plugin/pl_player/view/view.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/tv_player_focus.dart';
+import 'package:PiliPlus/plugin/pl_player/widgets/tv_segments.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/tv_video_back_scope.dart';
 import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/services/shutdown_timer_service.dart'
@@ -264,12 +265,29 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       } catch (_) {}
 
       bool exitFlag = true;
+      final player = plPlayerController!;
+      var exitFullscreen = autoExitFullscreen;
 
       /// 顺序播放 列表循环
       if (shutdownTimerService.isWaiting) {
         shutdownTimerService.handleWaiting();
       } else {
-        switch (plPlayerController!.playRepeat) {
+        var repeat = player.playRepeat;
+        if (isTelevision) {
+          var queue = introController.tvQueue;
+          final detail = introController.videoDetail.value;
+          if (queue == TvQueue.parts &&
+              (player.tvEndAction(queue) == TvEndAction.next ||
+                  player.tvEndAction(queue) == TvEndAction.continueRelated) &&
+              detail.pages!.last.cid == videoDetailController.cid.value &&
+              (videoDetailController.isPlayAll || detail.hasSeason)) {
+            queue = TvQueue.playlist;
+          }
+          final action = player.tvEndAction(queue);
+          repeat = action.repeat;
+          exitFullscreen = action == TvEndAction.exit;
+        }
+        switch (repeat) {
           case PlayRepeat.singleCycle:
             exitFlag = false;
             plPlayerController!.play(repeat: true);
@@ -282,7 +300,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       }
 
       if (exitFlag) {
-        if (autoExitFullscreen) {
+        if (exitFullscreen) {
           plPlayerController!.triggerFullScreen(status: false);
           if (plPlayerController!.controlsLock.value) {
             plPlayerController!.onLockControl(false);
@@ -1442,6 +1460,8 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                       body: SafeArea(
                         child: TvVideoDetailTabs(
                           key: _tvDetailKey,
+                          onEnterFullScreen: () =>
+                              player.triggerFullScreen(status: true),
                           controller: detail.tabCtr,
                           tabs: tabs.map(_detailTab).toList(),
                           children: panels.values.toList(),
@@ -1780,14 +1800,60 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     return Obx(
       () => TvVideoBackScope(
         controller: videoDetailController.plPlayerController,
+        undoSkip: () => videoDetailController.toggleTvSkip(undo: true),
         child: TvPlayerFocus(
           controller: videoDetailController.plPlayerController,
           externalBack: true,
+          openSegments: isFullScreen ? _openTvSegments : null,
           startPlayback: videoDetailController.autoPlay ? null : handlePlay,
-          child: child,
+          child: Stack(fit: StackFit.expand, children: [
+            child,
+            Positioned(
+              bottom: 24,
+              left: 24,
+              child: ValueListenableBuilder(
+                valueListenable: videoDetailController.tvSkipNotice,
+                builder: (_, notice, _) => notice == null
+                    ? const SizedBox.shrink()
+                    : TvSkipHint(
+                        title: notice.item.segmentType.shortTitle,
+                        state: notice.state,
+                        redo: () => videoDetailController.toggleTvSkip(undo: false),
+                      ),
+              ),
+            ),
+          ]),
         ),
       ),
     );
+  }
+
+  Future<void> _openTvSegments() async {
+    final detail = videoDetailController;
+    detail.clearSkipNotice();
+    final cid = detail.cid.value;
+    final player = detail.plPlayerController;
+    final items = tvSegments(
+      detail.viewPointList,
+      detail.playbackSegments,
+      player.durationInMilliseconds,
+    );
+    if (items.isEmpty) {
+      SmartDialog.showToast('当前视频暂无分段');
+      return;
+    }
+    final selection = await showDialog<({int ms, int index})>(
+      context: context,
+      barrierColor: Colors.transparent,
+      builder: (_) => TvSegments(
+        items: items,
+        position: player.positionInMilliseconds,
+      ),
+    );
+    if (!mounted || selection == null || detail.cid.value != cid) return;
+    final item = items[selection.index];
+    detail.watchSegmentOnce(selection.ms == item.start ? item.range : null);
+    await player.seekTo(Duration(milliseconds: selection.ms));
   }
 
   Widget localIntroPanel({

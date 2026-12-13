@@ -17,6 +17,7 @@ import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/models/common/super_resolution_type.dart';
 import 'package:PiliPlus/models/common/video/base_quality.dart';
 import 'package:PiliPlus/models/common/video/cdn_type.dart';
+import 'package:PiliPlus/models/common/video/tv_codec.dart';
 import 'package:PiliPlus/models/common/video/video_decode_type.dart';
 import 'package:PiliPlus/models/video/play/url.dart';
 import 'package:PiliPlus/models_new/video/video_play_info/subtitle.dart';
@@ -43,6 +44,7 @@ import 'package:PiliPlus/services/shutdown_timer_service.dart'
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/android/android_helper.dart';
 import 'package:PiliPlus/utils/connectivity_utils.dart';
+import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:PiliPlus/utils/ios/pip_helper.dart';
@@ -361,19 +363,13 @@ class HeaderControlState extends State<HeaderControl>
     }
   }
 
-  bool get _canChangeVideoQuality {
-    final current = videoDetailCtr.currentVideoQa.value;
-    final available = videoInfo.dash?.video?.availableVideoQualities;
-    return current != null &&
-        available != null &&
-        available.contains(current.code) &&
-        videoInfo.supportFormats?.any(
-              (format) =>
-                  format.quality != current.code &&
-                  available.contains(format.quality),
-            ) ==
-            true;
-  }
+  List<VideoItem> get _tvQualities => {
+    for (final video in videoInfo.dash?.video ?? <VideoItem>[])
+      video.tvQuality: video,
+  }.values.toList();
+
+  bool get _canChangeVideoQuality =>
+      videoDetailCtr.currentVideoQa.value != null && _tvQualities.length > 1;
 
   bool get _canChangeAudioQuality {
     final current = videoDetailCtr.currentAudioQa;
@@ -384,14 +380,13 @@ class HeaderControlState extends State<HeaderControl>
         audio.any((track) => track.id != current.code);
   }
 
-  bool get _canChangeCodec {
-    final quality = videoDetailCtr.currentVideoQa.value;
-    if (quality == null || videoInfo.dash == null) return false;
-    final codecs = videoInfo.supportFormats
-        ?.firstWhereOrNull((format) => format.quality == quality.code)
-        ?.codecs;
-    return codecs != null && codecs.length > 1;
-  }
+  List<String> get _tvCodecs => [
+    for (final video in videoInfo.dash?.video ?? <VideoItem>[])
+      if (video.tvQuality == videoDetailCtr.firstVideo.tvQuality) video.codecs!,
+  ];
+
+  bool get _canChangeCodec =>
+      videoDetailCtr.currentVideoQa.value != null && _tvCodecs.length > 1;
 
   Map<int, String> get _tvSubtitleTracks {
     final tracks = <int, String>{};
@@ -413,7 +408,7 @@ class HeaderControlState extends State<HeaderControl>
 
   ({bool previous, bool next}) get _tvEpisodeActions {
     final intro = introController;
-    final repeat = plPlayerController.playRepeat;
+    final repeat = plPlayerController.repeatFor(intro.tvQueue);
     final cycle = repeat == PlayRepeat.listCycle;
     if (intro is LocalIntroController) {
       final index = intro.index.value;
@@ -473,6 +468,12 @@ class HeaderControlState extends State<HeaderControl>
     final tracks = _tvSubtitleTracks;
     final subtitleIndex = videoDetailCtr.vttSubtitlesIndex.value;
     final episodes = _tvEpisodeActions;
+    final highlights = videoDetailCtr.highlightPositions;
+    String timestamp(int ms) => DurationUtils.formatDuration(ms ~/ 1000);
+    Future<void> jumpToHighlight(int index) async {
+      await player.seekTo(Duration(milliseconds: highlights[index]));
+      if (mounted) await player.play();
+    }
     Widget item(
       IconData icon,
       String label,
@@ -609,12 +610,55 @@ class HeaderControlState extends State<HeaderControl>
                   ]),
                   const VerticalDivider(width: 1),
                   section('播放', [
+                    item(Icons.replay, '从头播放', () => player.play(repeat: true)),
+                    if (highlights.isNotEmpty)
+                      item(Icons.flag_outlined, '跳到精彩位置', () {
+                        if (highlights.length == 1) {
+                          jumpToHighlight(0);
+                          return;
+                        }
+                        options(
+                          '空降助手 · 精彩位置',
+                          highlights.map(timestamp).toList(),
+                          highlights.indexWhere(
+                            (ms) => ms > player.positionInMilliseconds,
+                          ),
+                          jumpToHighlight,
+                        );
+                      }, value: highlights.length == 1
+                          ? timestamp(highlights.first)
+                          : '${highlights.length} 处'),
+                    item(Icons.playlist_play, '播完后', () {
+                      final active = introController.tvQueue;
+                      options(
+                        '播完后 · 分别设置',
+                        [
+                          for (final queue in TvQueue.values)
+                            '${queue.label}  ·  ${player.tvEndAction(queue).label}',
+                        ],
+                        active.index,
+                        (index) {
+                          final queue = TvQueue.values[index];
+                          final choices = queue.choices;
+                          if (queue == TvQueue.playlist &&
+                              introController is! UgcIntroController) {
+                            choices.remove(TvEndAction.continueRelated);
+                          }
+                          options(
+                            queue.label,
+                            [for (final action in choices) action.label],
+                            choices.indexOf(player.tvEndAction(queue)),
+                            (i) => player.setTvEndAction(queue, choices[i]),
+                          );
+                        },
+                      );
+                    }, value: player.tvEndAction(introController.tvQueue).label),
                     if (!isFileSource && _canChangeVideoQuality)
                       item(
                         Icons.hd_outlined,
                         '画质',
                         showSetVideoQa,
-                        value: videoDetailCtr.currentVideoQa.value?.shortDesc,
+                        value: videoDetailCtr.firstVideo.tvQualityLabel,
                       ),
                     if (speeds.any((speed) => speed != player.playbackSpeed))
                       item(Icons.speed, '倍速', () {
@@ -637,7 +681,7 @@ class HeaderControlState extends State<HeaderControl>
                         Icons.memory,
                         '解码格式',
                         showSetDecodeFormats,
-                        value: videoDetailCtr.currentDecodeFormats.description,
+                        value: tvBaseCodec(videoDetailCtr.firstVideo.codecs!).name,
                       ),
                     if (tracks.isNotEmpty)
                       item(Icons.subtitles_outlined, '字幕', () {
@@ -1275,6 +1319,7 @@ class HeaderControlState extends State<HeaderControl>
     if (currentVideoQa == null) return;
 
     final List<FormatItem> videoFormat = videoInfo.supportFormats!;
+    final tvChoices = isTelevision ? _tvQualities : null;
     final availableQa = videoInfo.dash!.video!.availableVideoQualities;
 
     showBottomSheet(
@@ -1311,8 +1356,27 @@ class HeaderControlState extends State<HeaderControl>
                   ),
                 ),
                 SliverList.builder(
-                  itemCount: videoFormat.length,
+                  itemCount: tvChoices?.length ?? videoFormat.length,
                   itemBuilder: (context, index) {
+                    final track = tvChoices?[index];
+                    if (track != null) {
+                      final selected =
+                          track.tvQuality == videoDetailCtr.firstVideo.tvQuality;
+                      return ListTile(
+                        autofocus: selected,
+                        dense: true,
+                        title: Text(track.tvQualityLabel),
+                        trailing: selected
+                            ? Icon(Icons.done, color: theme.colorScheme.primary)
+                            : null,
+                        onTap: () {
+                          if (selected) return;
+                          Get.back();
+                          videoDetailCtr.updatePlayer(tvQuality: track.tvQuality);
+                          SmartDialog.showToast('画质已变为：${track.tvQualityLabel}');
+                        },
+                      );
+                    }
                     final item = videoFormat[index];
                     final isCurr = currentVideoQa.code == item.quality;
                     return ListTile(
@@ -1454,7 +1518,9 @@ class HeaderControlState extends State<HeaderControl>
     // 当前视频可用的解码格式
     final videoFormat = videoInfo.supportFormats!;
 
-    final list = videoFormat.firstWhere((e) => e.quality == firstCode).codecs;
+    final list = isTelevision
+        ? _tvCodecs
+        : videoFormat.firstWhere((e) => e.quality == firstCode).codecs;
     if (list == null) {
       SmartDialog.showToast('当前视频不支持选择解码格式');
       return;
@@ -1486,17 +1552,25 @@ class HeaderControlState extends State<HeaderControl>
                         itemCount: list.length,
                         itemBuilder: (context, index) {
                           final item = list[index];
-                          final format = VideoDecodeFormatType.fromString(item);
-                          final isCurr = curCodecs.any(item.startsWith);
+                          final format = isTelevision
+                              ? tvBaseCodec(item)
+                              : VideoDecodeFormatType.fromString(item);
+                          final isCurr = isTelevision
+                              ? videoDetailCtr.firstVideo.codecs == item
+                              : curCodecs.any(item.startsWith);
                           return ListTile(
                             autofocus: isTelevision && isCurr,
                             dense: true,
                             onTap: () {
                               if (isCurr) return;
                               Get.back();
-                              videoDetailCtr
-                                ..currentDecodeFormats = format
-                                ..updatePlayer();
+                              if (isTelevision) {
+                                videoDetailCtr.updatePlayer(tvCodec: format);
+                              } else {
+                                videoDetailCtr
+                                  ..currentDecodeFormats = format
+                                  ..updatePlayer();
+                              }
                               SmartDialog.showToast("解码已变为：${format.name}");
                             },
                             contentPadding: const .symmetric(horizontal: 20),

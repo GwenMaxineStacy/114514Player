@@ -140,7 +140,7 @@ void main() {
     }
   });
 
-  testWidgets('system Back cancels before resume or exit confirmation', (
+  testWidgets('system Back cancels preview without restarting playback', (
     tester,
   ) async {
     final controller = await _mount(tester, external: true);
@@ -152,20 +152,11 @@ void main() {
     await tester.pump();
     _expectHidden(controller);
     expect(controller.seeks, isEmpty);
-    expect(find.textContaining('从头播放'), findsOneWidget);
-    await tester.binding.handlePopRoute();
-    await tester.pump();
-    expect(controller.seeks, [Duration.zero]);
-    await tester.sendKeyEvent(.arrowDown);
-    await tester.pump();
-    await tester.binding.handlePopRoute();
-    await tester.pump();
-    _expectHidden(controller);
+    expect(find.text('已续播至 00:12'), findsOneWidget);
     expect(find.textContaining('再按一次'), findsNothing);
-    await tester.binding.handlePopRoute();
-    await tester.pump();
-    expect(find.textContaining('再按一次'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
+    expect(controller.seeks, isEmpty);
+    expect(find.textContaining('已续播至'), findsNothing);
   });
 
   testWidgets('Back closes a reply sheet before handling video shortcuts', (
@@ -184,11 +175,8 @@ void main() {
     await tester.pump();
     expect(closed, 1);
     expect(controller.seeks, isEmpty);
-    expect(find.textContaining('从头播放'), findsNothing);
+    expect(find.textContaining('已续播至'), findsNothing);
     expect(find.textContaining('再按一次'), findsNothing);
-    await tester.binding.handlePopRoute();
-    await tester.pump();
-    expect(find.textContaining('再按一次'), findsOneWidget);
     showReply();
     await tester.pump();
     await tester.binding.handlePopRoute();

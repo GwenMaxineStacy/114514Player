@@ -122,7 +122,7 @@ class LocalIntroController extends CommonIntroController {
       return true;
     } else {
       final playCtr = videoDetailCtr.plPlayerController;
-      if (playCtr.playRepeat == PlayRepeat.listCycle) {
+      if (playCtr.repeatFor(.playlist) == PlayRepeat.listCycle) {
         if (list.length == 1) {
           if (playCtr.videoPlayerController case final ctr?) {
             ctr.seek(Duration.zero).whenComplete(ctr.play);
