@@ -69,11 +69,18 @@ class TvDanmakuBudget {
     _frameBudgetUs = (Duration.microsecondsPerSecond / target).ceil();
   }
 
-  static const _caps = [48, 36, 26, 18, 12, 9, 7, 6, 5, 4, 3];
-
+  static const _maxCap = 48;
+  static const _minCap = 3;
+  int _cap = _maxCap;
+  int _lastOverload = _maxCap + 1;
+  double? _previousLoss;
+  double? _delayedFps;
+  int _delayedLoad = 0;
+  int _holdWindows = 0;
+  int _loadSum = 0;
   int _pressure = 0;
   int _healthyWindows = 0;
-  int _belowTargetWindows = 0;
+  int _recentDeficits = 0;
   int? _startUs;
   int? _lastUs;
   int _frames = 0;
@@ -82,6 +89,9 @@ class TvDanmakuBudget {
   int _buildUs = 0;
   int _rasterUs = 0;
   int _longGaps = 0;
+  int _partialGapUs = 0;
+  int _partialGaps = 0;
+  int _partialSlowFrames = 0;
   int _vsyncDelayUs = 0;
   int _minGapUs = 250000;
   int _maxGapUs = 0;
@@ -90,7 +100,7 @@ class TvDanmakuBudget {
   int _windowsSinceLog = 0;
   int? _emptySinceMs;
 
-  int get cap => _caps[_pressure];
+  int get cap => _cap;
   int weight(int manual) => math.max(manual, math.min(10, manual + _pressure));
 
   void startPaint() => _paintTime.start();
@@ -101,7 +111,7 @@ class TvDanmakuBudget {
   }
 
   void updateActivity(int active, int positionMs) {
-    if (active > 0 || _pressure == 0) {
+    if (active > 0 || _cap == _maxCap) {
       _emptySinceMs = null;
       return;
     }
@@ -111,25 +121,130 @@ class TvDanmakuBudget {
     if (positionMs < start) {
       _emptySinceMs = positionMs;
     } else if (positionMs - start >= 1500) {
-      _pressure--;
+      _recover(idle: true);
       _emptySinceMs = positionMs;
     }
   }
 
   void resetSample() {
     _startUs = _lastUs = null;
-    _belowTargetWindows = _healthyWindows = 0;
+    _recentDeficits = _healthyWindows = 0;
+    _previousLoss = null;
+    _delayedFps = null;
+    _holdWindows = 0;
     _resetWindow();
   }
 
   void _resetWindow() {
-    _near20ms = 0;
+    _near20ms = _loadSum = 0;
     _frames = _slowFrames = _busyFrames = 0;
     _buildUs = _rasterUs = _longGaps = 0;
+    _partialGapUs = _partialGaps = _partialSlowFrames = 0;
     _vsyncDelayUs = _maxGapUs = 0;
     _minGapUs = 250000;
     _paintTime.reset();
     _paintCalls = 0;
+  }
+
+  void _recover({bool idle = false}) {
+    // Probe one slot at a time near a measured overload. Far below it,
+    // restore capacity faster, particularly after a quiet scene.
+    final distance = _lastOverload - _cap;
+    final step = idle ? 5 : (distance ~/ 2).clamp(1, 4);
+    _cap = math.min(_maxCap, _cap + step);
+    _pressure = _cap == _maxCap ? 0 : math.max(0, _pressure - 1);
+    _previousLoss = null;
+    _holdWindows = 0;
+    if (_cap > _lastOverload) _lastOverload = _maxCap + 1;
+  }
+
+  void _adjustCapacity(double fps, double slowRate) {
+    final load = (_loadSum / _frames).round();
+    final deficit = 1 - fps / targetFps;
+    // When callbacks arrive late but rendering is cheap, try one reduction.
+    // If it buys less than 5% throughput, probe upward while the same
+    // scheduling delay persists. A real increase in draw cost cancels this.
+    final delayed =
+        _vsyncDelayUs > _frames * _frameBudgetUs * 0.35 &&
+        _buildUs + _rasterUs < _frames * _frameBudgetUs * 0.65 &&
+        _busyFrames <= _frames * 0.05 &&
+        deficit > 0.05;
+    if (!delayed) {
+      _delayedFps = null;
+    } else if (_delayedFps == null ||
+        fps < _delayedFps! * 0.85 ||
+        fps > _delayedFps! * 1.15) {
+      _delayedFps = fps;
+      _delayedLoad = load;
+    } else if (_delayedLoad == 0 ||
+        (load < _delayedLoad && fps <= _delayedFps! * 1.05)) {
+      _delayedLoad = 0;
+      _lastOverload = _maxCap + 1;
+      _recentDeficits = 0;
+      if (++_healthyWindows >= 3) {
+        _recover();
+        _healthyWindows = 0;
+      }
+      return;
+    }
+    final severe = deficit > 1 / 12 || slowRate >= 0.10;
+    final strained = severe || deficit > 1 / 120 || slowRate > 0.03;
+    // Old comments stay visible until expiry. Don't penalize the new limit
+    // before the renderer has actually spent a window at that load.
+    if (load > _cap) {
+      _recentDeficits = _healthyWindows = 0;
+      return;
+    }
+    if (strained) {
+      _healthyWindows = 0;
+      if (_previousLoss != null &&
+          load < _lastOverload &&
+          !severe &&
+          math.max(deficit, slowRate / 2) >= _previousLoss! * 0.95) {
+        _cap = _lastOverload;
+        _pressure = math.max(0, _pressure - 1);
+        _previousLoss = null;
+        _holdWindows = 5;
+        _recentDeficits = 0;
+        return;
+      }
+      if (_holdWindows > 0) {
+        _holdWindows--;
+        return;
+      }
+      final repeated = _recentDeficits != 0;
+      _recentDeficits = 2;
+      if (load <= _minCap || (!repeated && (!severe || load < _cap / 4))) {
+        return;
+      }
+      final loss = math.max(deficit, slowRate / 2);
+      // A substantial drop in density without any improvement suggests
+      // another bottleneck. Give it time to clear before reducing again.
+      if (_previousLoss != null &&
+          load <= _lastOverload * 0.85 &&
+          loss >= _previousLoss! * 0.95) {
+        _holdWindows = 5;
+        _previousLoss = null;
+        _recentDeficits = 0;
+        return;
+      }
+      _previousLoss = loss;
+      final fraction = math.min(loss, 0.20);
+      final cut = math.max(1, (load * fraction).round());
+      // A failed one-slot probe should return to the last working load.
+      final retry = load == _lastOverload && _cap == load;
+      _lastOverload = load;
+      _cap = math.max(_minCap, load - (retry ? 1 : cut));
+      _pressure = math.min(10, _pressure + 1);
+      _recentDeficits = 0;
+      return;
+    }
+    _holdWindows = 0;
+    if (_recentDeficits > 0) _recentDeficits--;
+    if (_cap < _maxCap && ++_healthyWindows >= 3) {
+      _recover();
+      _healthyWindows = 0;
+    }
   }
 
   String? recordFrame({
@@ -149,6 +264,7 @@ class TvDanmakuBudget {
     if (vsyncUs <= previous) return null;
     _lastUs = vsyncUs;
     _frames++;
+    _loadSum += active;
     _buildUs += buildUs;
     _rasterUs += rasterUs;
     final gap = vsyncUs - previous;
@@ -159,6 +275,11 @@ class TvDanmakuBudget {
     final longGap = gap > _frameBudgetUs * 1.5;
     if (longGap) _longGaps++;
     final busy = buildUs > _frameBudgetUs || rasterUs > _frameBudgetUs;
+    if (!busy && gap > _frameBudgetUs * 1.35 && gap < _frameBudgetUs * 1.7) {
+      _partialGapUs += gap - _frameBudgetUs;
+      _partialGaps++;
+      if (longGap) _partialSlowFrames++;
+    }
     if (busy) _busyFrames++;
     if (busy || longGap) _slowFrames++;
     final elapsed = vsyncUs - _startUs!;
@@ -174,33 +295,24 @@ class TvDanmakuBudget {
         _setTarget(_reportedFps);
       }
     }
-    final slowRate = _slowFrames / _frames;
-    final before = _pressure;
-    final belowTarget = fps < targetFps * (59.5 / 60);
-    // Raster time includes video composition. Only count it as a slow frame
-    // when it exceeds the current display's frame budget.
-    if (belowTarget || slowRate >= 0.1) {
-      _healthyWindows = 0;
-      _belowTargetWindows++;
-      if (active > 1 &&
-          (fps < targetFps * (55 / 60) ||
-              slowRate >= 0.1 ||
-              _belowTargetWindows >= 2)) {
-        _pressure = math.min(_caps.length - 1, _pressure + 1);
-        _belowTargetWindows = 0;
-      }
-    } else {
-      _belowTargetWindows = 0;
-      if (slowRate > 0.03) {
-        _healthyWindows = 0;
-      } else if (++_healthyWindows >= 3) {
-        _pressure = math.max(0, _pressure - 1);
-        _healthyWindows = 0;
-      }
-    }
+    final before = cap;
+    // Limit the influence of one isolated stall to a single missed refresh.
+    // A second missed refresh in the window keeps the full penalty.
+    final outlierUs = _longGaps == 1
+        ? math.max(0, _maxGapUs - 2 * _frameBudgetUs)
+        : 0;
+    // Some panels occasionally delay a callback by half a refresh. Discount
+    // these only when rare and both stages completed inside their budget.
+    final partial = _partialGaps <= (_frames * 0.05).ceil();
+    final adjustedUs = elapsed - outlierUs - (partial ? _partialGapUs : 0);
+    final cadence = _frames * Duration.microsecondsPerSecond / adjustedUs;
+    final slow = partial ? _slowFrames - _partialSlowFrames : _slowFrames;
+    _adjustCapacity(cadence, slow / _frames);
 
     String? log;
-    if (before != _pressure || ++_windowsSinceLog >= 5) {
+    if (before != cap ||
+        _longGaps >= _frames * 0.1 ||
+        ++_windowsSinceLog >= 5) {
       _windowsSinceLog = 0;
       final paintUs =
           _paintTime.elapsedMicroseconds ~/ math.max(1, _paintCalls);

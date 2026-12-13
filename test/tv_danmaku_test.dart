@@ -98,6 +98,87 @@ void main() {
       return lastLog;
     }
 
+    test('a single 180 ms stall does not reduce density', () {
+      frames(51, active: 40);
+      frames(1, interval: 180000, active: 40);
+      expect(budget.cap, 48);
+    });
+
+    test('late callbacks with spare draw time do not starve Chromecast', () {
+      budget.updateRefreshRate(59.94);
+      for (var i = 0; i < 1800; i++) {
+        timestamp += i % 3 == 0 ? 33367 : 16684;
+        budget.recordFrame(
+          vsyncUs: timestamp,
+          vsyncDelayUs: 11000,
+          buildUs: 1100,
+          rasterUs: 3400,
+          manual: 0,
+          active: budget.cap,
+        );
+      }
+      expect(budget.cap, greaterThanOrEqualTo(40));
+      expect(budget.weight(0), lessThanOrEqualTo(1));
+      // Include a full window after the mixed transition window.
+      frames(121, active: budget.cap, raster: 22000);
+      expect(budget.cap, lessThan(40));
+    });
+
+    test('Hisense partial refresh gaps do not ratchet the filter up', () {
+      for (var second = 0; second < 40; second++) {
+        frames(57, active: budget.cap, raster: 9200);
+        frames(3, active: budget.cap, interval: 25104, raster: 9200);
+      }
+      expect(budget.cap, 48);
+      expect(budget.weight(0), 0);
+    });
+
+    test('real repeated refresh misses still reduce the limit', () {
+      for (var second = 0; second < 3; second++) {
+        frames(58, active: budget.cap);
+        frames(1, interval: 33334, active: budget.cap);
+      }
+      expect(budget.cap, 47);
+    });
+
+    test('undo a mild cut when lowering the load has no effect', () {
+      frames(119, interval: 16950, active: 48);
+      expect(budget.cap, 47);
+      frames(59, interval: 16950, active: 47);
+      expect(budget.cap, 48);
+      expect(budget.weight(0), 0);
+      frames(295, interval: 16950, active: 48);
+      expect(budget.cap, 48);
+    });
+
+    test('two small deficits in three windows are detected', () {
+      frames(60, interval: 16950, active: 40);
+      frames(60, active: 40);
+      frames(59, interval: 16950, active: 40);
+      expect(budget.cap, 39);
+    });
+
+    test('waits for existing comments to drain before cutting again', () {
+      frames(31, interval: 33334, active: 24);
+      final limit = budget.cap;
+      expect(limit, inInclusiveRange(18, 23));
+      frames(90, interval: 33334, active: 24);
+      expect(budget.cap, limit);
+      expect(budget.weight(0), 1);
+    });
+
+    test('tracks a device ceiling between old density steps', () {
+      for (var second = 0; second < 60; second++) {
+        final load = budget.cap;
+        if (load > 33) {
+          frames(55, interval: 18200, active: load);
+        } else {
+          frames(60, active: load);
+        }
+        if (second > 20) expect(budget.cap, inInclusiveRange(32, 34));
+      }
+    });
+
     test('cadence: Hisense stable 20ms vsync under nominal 60 Hz', () {
       for (var i = 0; i < 600; i++) {
         budget.updateRefreshRate(60.000004);
@@ -113,10 +194,10 @@ void main() {
       frames(101, interval: 20000, build: 636, raster: 10634, active: 26);
       expect(budget.targetFps, 50);
       expect(budget.cap, 48);
-      frames(50, interval: 20000, raster: 21000);
-      expect(budget.cap, 36);
+      frames(50, interval: 20000, raster: 21000, active: 26);
+      expect(budget.cap, 21);
       frames(150, interval: 20000, build: 635, raster: 9494, active: 18);
-      expect(budget.cap, 48);
+      expect(budget.cap, 23);
       expect(budget.weight(2), 2);
     });
 
@@ -126,13 +207,13 @@ void main() {
       expect(log, contains('target=50.00 slow=0/50'));
       expect(budget.cap, 48);
       expect(frames(36, interval: 28000), contains('longGaps=0'));
-      expect(budget.cap, 36);
-      expect(frames(32, interval: 32000), contains('longGaps=32'));
-      expect(budget.cap, 26);
-      frames(50, interval: 20000, raster: 20001);
+      expect(budget.cap, 16);
+      expect(frames(32, interval: 32000, active: 16), contains('longGaps=32'));
+      expect(budget.cap, 16);
+      frames(50, interval: 20000, raster: 20001, active: 16);
+      expect(budget.cap, 16);
+      frames(150, interval: 20000, active: 16);
       expect(budget.cap, 18);
-      frames(150, interval: 20000);
-      expect(budget.cap, 26);
     });
 
     test('rate changes discard partial windows and consecutive dips', () {
@@ -143,17 +224,17 @@ void main() {
       expect(budget.cap, 48);
       budget.updateRefreshRate(50);
       frames(50, interval: 20409);
-      expect(budget.cap, 36);
+      expect(budget.cap, 19);
       budget.updateRefreshRate(60);
-      expect(budget.cap, 36);
+      expect(budget.cap, 19);
       // A real missed refresh every fifth frame also averages 50 fps.
       frames(1);
       for (var i = 0; i < 10; i++) {
-        frames(4, interval: 16667);
-        frames(1, interval: 33334);
+        frames(4, interval: 16667, active: 19);
+        frames(1, interval: 33334, active: 19);
       }
       expect(budget.targetFps, 60);
-      expect(budget.cap, 26);
+      expect(budget.cap, 16);
     });
 
     test('fractional refresh retains its own frame budget', () {
@@ -185,7 +266,8 @@ void main() {
     test('either pipeline stage can exceed the 60 fps frame budget', () {
       frames(61, build: 18000);
       expect(budget.weight(0), 1);
-      frames(60, raster: 18000);
+      budget.resetSample();
+      frames(61, raster: 18000, active: budget.cap);
       expect(budget.weight(0), 2);
     });
 
@@ -200,26 +282,22 @@ void main() {
       );
       expect(log, contains('fps=22.0'));
       expect(log, contains('longGaps=22 busy=0'));
-      expect(budget.weight(3), 10);
-      expect(budget.cap, 3);
+      expect(budget.weight(3), 4);
+      expect(budget.cap, 4);
     });
 
-    test('Chromecast cadence keeps reducing the actual number admitted', () {
-      final items = List.generate(
-        40,
-        (index) => DanmakuElem(weight: index % 11),
-      );
-      frames(221, interval: 22728, active: 12, raster: 3400);
-      expect(budget.weight(0), 5);
-      expect(budget.cap, 9);
+    test('Chromecast holds when a 20% cut does not improve cadence', () {
+      final items = List.generate(40, (i) => DanmakuElem(weight: i % 11));
+      frames(45, interval: 22728, active: 12, raster: 3400);
+      expect(budget.cap, 10);
+      frames(264, interval: 22728, active: 10, raster: 3400);
+      expect(budget.weight(0), 1);
+      expect(budget.cap, 10);
       final admitted = budget.select(items, manual: 0, active: 5);
-      expect(admitted, hasLength(4));
-      expect(admitted.every((item) => item.weight >= 5), isTrue);
-      budget.updateActivity(2, 1000);
-      frames(44, interval: 22728, active: 2);
-      budget.updateActivity(2, 5000);
-      expect(budget.weight(0), 6);
-      expect(budget.cap, 7);
+      expect(admitted, hasLength(5));
+      expect(admitted.every((item) => item.weight >= 1), isTrue);
+      frames(44, interval: 22728, active: 10);
+      expect(budget.cap, 8);
     });
 
     test('59.94 Hz maintains full density and can recover after a dip', () {
@@ -227,10 +305,10 @@ void main() {
       expect(budget.cap, 48);
       frames(30, interval: 33334);
       expect(budget.weight(0), 1);
-      frames(179, interval: 16684);
-      expect(budget.cap, 36);
-      frames(1, interval: 16684);
-      expect(budget.cap, 48);
+      frames(179, interval: 16684, active: 16);
+      expect(budget.cap, 16);
+      frames(1, interval: 16684, active: 16);
+      expect(budget.cap, 18);
     });
 
     test('a small sustained deficit matters but a single dip does not', () {
@@ -251,16 +329,17 @@ void main() {
     });
 
     test('empty intervals do not span seek or activity changes', () {
-      frames(121, raster: 20000);
+      frames(61, raster: 20000);
+      frames(60, raster: 20000, active: 16);
       budget
         ..updateActivity(0, 15000)
         ..updateActivity(0, 1000)
         ..updateActivity(0, 2000)
         ..updateActivity(1, 2100)
         ..updateActivity(0, 3000);
-      expect(budget.weight(4), 6);
-      budget.updateActivity(0, 4500);
       expect(budget.weight(4), 5);
+      budget.updateActivity(0, 4500);
+      expect(budget.weight(4), 4);
     });
 
     test(
@@ -268,11 +347,13 @@ void main() {
       () {
         final initial = budget.cap;
         frames(61, raster: 22000);
-        frames(120);
+        frames(120, active: 16);
         expect(budget.weight(6), 7);
         expect(budget.weight(11), 11);
-        frames(60);
+        frames(60, active: 16);
         expect(budget.weight(6), 6);
+        expect(budget.cap, 18);
+        frames(2400, active: 16);
         expect(budget.cap, initial);
       },
     );
@@ -289,14 +370,17 @@ void main() {
     });
 
     test('empty screen recovers from overload without lowering the floor', () {
-      frames(721, raster: 20000);
+      for (var second = 0; second < 100; second++) {
+        frames(60, raster: 20000, active: budget.cap);
+      }
+      expect(budget.cap, 3);
       expect(budget.weight(0), 10);
       expect(budget.weight(11), 11);
       budget
         ..updateActivity(0, 0)
         ..updateActivity(0, 1500);
       expect(budget.weight(0), 9);
-      expect(budget.cap, 4);
+      expect(budget.cap, 8);
       for (var ms = 3000; ms <= 15000; ms += 1500) {
         budget.updateActivity(0, ms);
       }
@@ -471,13 +555,13 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(screen());
-      for (int frame = 0; frame <= 300; frame++) {
+      for (int frame = 0; frame <= 900; frame++) {
         budget.recordFrame(
           vsyncUs: frame * 33334,
           buildUs: 800,
           rasterUs: 3500,
           manual: 0,
-          active: 8,
+          active: budget.cap.clamp(3, 8),
         );
       }
       expect(budget.cap, 3);
