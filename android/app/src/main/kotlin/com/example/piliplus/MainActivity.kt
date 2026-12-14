@@ -31,6 +31,8 @@ class MainActivity : AudioServiceActivity() {
     private var useVideoUnderlay = false
     private var pointer: TvRemotePointer? = null
     private var tvChannel: MethodChannel? = null
+    private val updater by lazy { TvUpdateInstaller(this) }
+    private val updateToken by lazy { TvUpdateToken(this) }
     private var videoOutput: TvVideoOutput? = null
     private class ShortBack {
         var reachedActivity = false
@@ -71,6 +73,9 @@ class MainActivity : AudioServiceActivity() {
             it.setMethodCallHandler { call, result ->
                 when (call.method) {
                     "isTelevision" -> result.success(isTelevision())
+                    "verifyUpdate" -> updater.verify(result)
+                    "updateToken" -> updateToken.handle(call.arguments as String?, result)
+                    "installUpdate" -> updater.install(result, call.arguments == true)
                     "isSystemTelevision" -> result.success(isSystemTelevision())
                     "setTelevisionOverride" -> {
                         val force = call.arguments

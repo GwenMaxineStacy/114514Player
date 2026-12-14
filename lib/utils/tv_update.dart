@@ -1,0 +1,465 @@
+import 'dart:ffi' show Abi;
+import 'dart:io';
+
+import 'package:PiliPlus/build_config.dart';
+import 'package:PiliPlus/common/constants.dart';
+import 'package:PiliPlus/http/api.dart';
+import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/storage_key.dart';
+import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:crypto/crypto.dart';
+import 'package:dio/dio.dart';
+import 'package:dio/io.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:socks5_proxy/socks_client.dart';
+
+enum TvUpdateSource {
+  direct('GitHub 直连'),
+  fast('ghfast.top'),
+  proxy('gh-proxy.com'),
+  mirror('gh-proxy.org'),
+  net('ghproxy.net'),
+  custom('自定义');
+
+  const TvUpdateSource(this.label);
+  final String label;
+
+  static TvUpdateSource get selected {
+    final saved = GStorage.setting.get(SettingBoxKey.tvUpdateSource);
+    return values.firstWhere(
+      (source) => source.name == saved,
+      orElse: () => direct,
+    );
+  }
+
+  static String get mirrorAddress =>
+      GStorage.setting.get(SettingBoxKey.tvUpdateMirror, defaultValue: '');
+
+  static bool get fallback =>
+      GStorage.setting.get(SettingBoxKey.tvUpdateFallback, defaultValue: true);
+
+  List<String> urls(
+    String url, {
+    required bool automatic,
+    required String address,
+  }) {
+    if (!automatic) return [downloadUrl(url, address: address)];
+    return {
+      if (validAddress(address)) custom.downloadUrl(url, address: address),
+      url,
+      if (this != custom) downloadUrl(url),
+      for (final source in values)
+        if (source != custom && source != direct) source.downloadUrl(url),
+    }.toList();
+  }
+
+  static bool validAddress(String address) {
+    final uri = Uri.tryParse(address);
+    return uri != null &&
+        (uri.scheme == 'https' || uri.scheme == 'http') &&
+        uri.host.isNotEmpty &&
+        uri.userInfo.isEmpty &&
+        !uri.hasQuery &&
+        !uri.hasFragment &&
+        !address.contains(RegExp(r'[\s\\]'));
+  }
+
+  String downloadUrl(String url, {String? address}) {
+    if (this == direct) return url;
+    final prefix = this == custom ? address ?? mirrorAddress : 'https://$label';
+    if (!validAddress(prefix)) throw const FormatException('Invalid mirror');
+    return '${prefix.replaceFirst(RegExp(r'/+$'), '')}/$url';
+  }
+}
+
+class TvUpdateProxy {
+  static bool official(String url) =>
+      url.startsWith('${Constants.sourceCodeUrl}/releases/') ||
+      url.startsWith('${Api.latestApp}/');
+
+  static String get saved =>
+      GStorage.setting.get(SettingBoxKey.tvUpdateProxy, defaultValue: '');
+
+  static Uri? parse(String text) {
+    final value = text.trim();
+    if (value.isEmpty || value.contains(RegExp(r'[\s\\]'))) return null;
+    final uri = Uri.tryParse(value.contains('://') ? value : 'http://$value');
+    if (uri == null ||
+        !const {'http', 'https', 'socks5'}.contains(uri.scheme) ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasQuery ||
+        uri.hasFragment ||
+        (uri.path.isNotEmpty && uri.path != '/') ||
+        !RegExp(r':\d+/?$').hasMatch(value) ||
+        uri.port < 1 ||
+        uri.port > 65535) {
+      return null;
+    }
+    return uri;
+  }
+
+  static Future<HttpClient> connect(Uri proxy) async {
+    final client = HttpClient();
+    if (proxy.scheme == 'socks5') {
+      final address =
+          InternetAddress.tryParse(proxy.host) ??
+          (await InternetAddress.lookup(proxy.host)
+                  .timeout(const Duration(seconds: 15)))
+              .first;
+      client.findProxy = (_) => 'DIRECT';
+      SocksTCPClient.assignToHttpClient(client, [
+        ProxySettings(address, proxy.port),
+      ]);
+    } else {
+      client.findProxy = (_) => 'PROXY ${proxy.host}:${proxy.port}';
+      if (proxy.scheme == 'https') {
+        client.connectionFactory = (_, _, _) =>
+            SecureSocket.startConnect(proxy.host, proxy.port);
+      }
+    }
+    return client;
+  }
+}
+
+class TvUpdate {
+  static final instance = TvUpdate();
+  static const _channel = MethodChannel('piliplus/tv');
+  final progress = ValueNotifier<int?>(null);
+  CancelToken? _request;
+  bool _installing = false;
+  AppLifecycleListener? _permission;
+
+  static Future<void> saveToken(String value) =>
+      _channel.invokeMethod<void>('updateToken', value);
+
+  static Future<String> _latestTag(
+    Dio client,
+    CancelToken token,
+    bool startup,
+  ) async {
+    try {
+      final secret = await _channel.invokeMethod<String>('updateToken');
+      if (secret != null && secret.isNotEmpty) {
+        final response = await client.get<Map<String, dynamic>>(
+          '${Api.latestApp}/latest',
+          options: Options(
+            headers: {'Authorization': 'Bearer $secret'},
+            followRedirects: false,
+          ),
+          cancelToken: token,
+        );
+        return response.data!['tag_name'] as String;
+      }
+    } on DioException catch (error) {
+      if (token.isCancelled) rethrow;
+      if (!startup && error.response?.statusCode == 401) {
+        SmartDialog.showToast('GitHub 令牌无效，已改用公开发布页');
+      }
+    } on PlatformException {
+      if (!startup) SmartDialog.showToast('无法读取令牌，已改用公开发布页');
+    }
+    const releases = '${Constants.sourceCodeUrl}/releases';
+    final response = await client.head<void>(
+      '$releases/latest',
+      options: Options(
+        followRedirects: false,
+        validateStatus: (status) => status == 302,
+      ),
+      cancelToken: token,
+    );
+    final location = response.headers.value(HttpHeaders.locationHeader);
+    const prefix = '$releases/tag/';
+    if (location == null || !location.startsWith(prefix)) {
+      throw const FormatException('Invalid release redirect');
+    }
+    return location.substring(prefix.length);
+  }
+
+  static Future<void> _downloadFailed(String reason) async {
+    final count = GStorage.setting.get(
+      SettingBoxKey.tvUpdateFailures,
+      defaultValue: 0,
+    ) as int;
+    await GStorage.setting.put(SettingBoxKey.tvUpdateFailures, count + 1);
+    SmartDialog.showToast(
+      count >= 2
+          ? '$reason，已连续失败 ${count + 1} 次，请在「其它设置」切换更新包下载源'
+          : '$reason，请在「关于」中重试',
+    );
+  }
+
+  static bool newer(String tag, String current) {
+    final pattern = RegExp(r'^v?(\d+)\.(\d+)\.(\d+)$');
+    final latest = pattern.firstMatch(tag);
+    final installed = pattern.firstMatch(current);
+    if (latest == null || installed == null) return false;
+    for (var i = 1; i <= 3; i++) {
+      final result = int.parse(latest[i]!).compareTo(int.parse(installed[i]!));
+      if (result != 0) return result > 0;
+    }
+    return false;
+  }
+
+  static String? assetName(String tag, Abi abi) {
+    final arch = switch (abi) {
+      Abi.androidArm => 'arm32',
+      Abi.androidArm64 => 'arm64',
+      _ => null,
+    };
+    if (arch == null) return null;
+    return 'PiliTV-${tag.replaceFirst(RegExp('^v'), '')}-$arch.apk';
+  }
+
+  static String? digestFor(String sums, String name) {
+    for (final line in sums.split('\n')) {
+      final parts = line.trim().split(RegExp(r'\s+'));
+      if (parts.length == 2 &&
+          parts.last == name &&
+          RegExp(r'^[a-f0-9]{64}$').hasMatch(parts.first)) {
+        return parts.first;
+      }
+    }
+    return null;
+  }
+
+  void disable() {
+    _request?.cancel();
+    _permission?.dispose();
+    _permission = null;
+    progress.value = null;
+  }
+
+  Future<bool> _verified(File apk) async {
+    if (!apk.existsSync()) return false;
+    if (await _channel.invokeMethod<bool>('verifyUpdate') == true) return true;
+    await apk.delete();
+    return false;
+  }
+
+  static Future<T> trySources<T>(
+    List<String> urls,
+    CancelToken token,
+    Future<T> Function(String url) attempt,
+  ) async {
+    for (final url in urls) {
+      if (token.isCancelled) throw token.cancelError!;
+      try {
+        return await attempt(url);
+      } on DioException catch (error) {
+        if (token.isCancelled ||
+            url == urls.last ||
+            error.error is FileSystemException) {
+          rethrow;
+        }
+      } on FormatException {
+        if (url == urls.last) rethrow;
+      }
+    }
+    throw StateError('No update source');
+  }
+
+  Future<void> check({required bool startup}) async {
+    if (!Pref.autoUpdate) {
+      if (!startup) SmartDialog.showToast('请在设置中开启「检查更新」');
+      return;
+    }
+    if (_request != null || _installing) return;
+    final token = _request = CancelToken();
+    final direct =
+        Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 15),
+              receiveTimeout: const Duration(seconds: 30),
+              headers: {'User-Agent': 'PiliTV/${BuildConfig.versionName}'},
+            ),
+          )
+          ..httpClientAdapter = IOHttpClientAdapter(
+            createHttpClient: () => HttpClient()..findProxy = (_) => 'DIRECT',
+          );
+    Dio? proxied;
+    Dio clientFor(String url) =>
+        TvUpdateProxy.official(url) ? proxied ?? direct : direct;
+    File? partial;
+    try {
+      final root = await getApplicationSupportDirectory();
+      final folder = Directory('${root.path}/tv-update');
+      final apk = File('${folder.path}/ready.apk');
+      partial = File('${folder.path}/download.part');
+      if (partial.existsSync()) await partial.delete();
+      if (await _verified(apk)) {
+        if (token.isCancelled) return;
+        progress.value = 100;
+        await install();
+        return;
+      }
+      progress.value = null;
+      const releases = '${Constants.sourceCodeUrl}/releases';
+      final automatic = TvUpdateSource.fallback;
+      final proxy = TvUpdateProxy.parse(TvUpdateProxy.saved);
+      String tag;
+      try {
+        if (proxy != null) {
+          final http = await TvUpdateProxy.connect(proxy);
+          proxied = Dio(direct.options.copyWith())
+            ..httpClientAdapter = IOHttpClientAdapter(
+              createHttpClient: () => http,
+            );
+        }
+        tag = await _latestTag(clientFor('$releases/latest'), token, startup);
+      } catch (_) {
+        if (!automatic || proxy == null || token.isCancelled) rethrow;
+        proxied?.close(force: true);
+        proxied = null;
+        tag = await _latestTag(direct, token, startup);
+      }
+      if (!newer(tag, BuildConfig.versionName)) {
+        if (!startup) SmartDialog.showToast('已是最新版本');
+        return;
+      }
+      final name = assetName(tag, Abi.current());
+      if (name == null) throw const FormatException('Unsupported ABI');
+      final base = '$releases/download/$tag';
+      final source = TvUpdateSource.selected;
+      final address = TvUpdateSource.mirrorAddress;
+      List<String> urls(String path) =>
+          source.urls('$base/$path', automatic: automatic, address: address);
+      final expected = await trySources(urls('SHA256SUMS'), token, (url) async {
+        final sums = await clientFor(url).get<String>(
+          url,
+          options: Options(responseType: ResponseType.plain),
+          cancelToken: token,
+        );
+        final digest = digestFor(sums.data!, name);
+        if (digest == null) throw const FormatException('Missing APK checksum');
+        return digest;
+      });
+      if (token.isCancelled) return;
+      progress.value = 0;
+      await folder.create(recursive: true);
+      final download = partial;
+      await trySources(urls(name), token, (url) async {
+        progress.value = 0;
+        await clientFor(url).download(
+          url,
+          download.path,
+          cancelToken: token,
+          onReceiveProgress: (received, size) {
+            if (!token.isCancelled && size > 0) {
+              progress.value = (received * 100 ~/ size).clamp(0, 99);
+            }
+          },
+        );
+        final hash = await sha256.bind(download.openRead()).first;
+        if (hash.toString() != expected) {
+          throw const FormatException('Invalid APK digest');
+        }
+      });
+      if (token.isCancelled) return;
+      await partial.rename(apk.path);
+      if (!await _verified(apk)) throw const FormatException('Invalid APK');
+      await GStorage.setting.delete(SettingBoxKey.tvUpdateFailures);
+      if (!token.isCancelled) progress.value = 100;
+    } catch (error) {
+      final downloading = progress.value != null;
+      progress.value = null;
+      if (!token.isCancelled && downloading) {
+        await _downloadFailed(
+          error is FormatException ? '更新包完整性或签名校验失败，已阻止安装' : '更新包下载失败',
+        );
+      } else if (!token.isCancelled && !startup) {
+        SmartDialog.showToast('检查更新失败，请稍后重试');
+      }
+    } finally {
+      direct.close(force: true);
+      proxied?.close(force: true);
+      try {
+        if (partial != null && partial.existsSync()) await partial.delete();
+      } on FileSystemException {
+        // A subsequent check removes interrupted downloads before reuse.
+      }
+      _request = null;
+      if (token.isCancelled && Pref.autoUpdate) check(startup: false);
+    }
+  }
+
+  Future<void> install({bool askPermission = true}) async {
+    if (_installing || !Pref.autoUpdate || progress.value != 100) return;
+    _installing = true;
+    try {
+      if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+        return;
+      }
+      final opened = await _channel.invokeMethod<bool>(
+        'installUpdate',
+        askPermission,
+      );
+      if (opened == false && askPermission && Pref.autoUpdate) {
+        _permission?.dispose();
+        _permission = AppLifecycleListener(
+          onResume: () {
+            _permission?.dispose();
+            _permission = null;
+            install(askPermission: false);
+          },
+        );
+      }
+    } on PlatformException catch (error) {
+      if (error.code == 'invalid_apk') {
+        progress.value = null;
+        await _downloadFailed('更新包校验失败，已阻止安装');
+        return;
+      }
+      SmartDialog.showToast('无法启动安装，请检查电视的应用安装权限');
+    } finally {
+      _installing = false;
+    }
+  }
+}
+
+class TvUpdateButton extends StatelessWidget {
+  const TvUpdateButton({super.key});
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: TvUpdate.instance.progress,
+    builder: (context, percent, _) {
+      if (percent == null) return const SizedBox.shrink();
+      if (percent == 100) {
+        return TextButton(
+          onPressed: TvUpdate.instance.install,
+          child: const Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [Icon(Icons.system_update_alt), Text('安装')],
+          ),
+        );
+      }
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Stack(
+            alignment: Alignment.center,
+            children: [
+              SizedBox.square(
+                dimension: 28,
+                child: CircularProgressIndicator(
+                  value: percent / 100,
+                  strokeWidth: 2,
+                ),
+              ),
+              const Icon(
+                Icons.arrow_downward_rounded,
+                size: 18,
+                semanticLabel: '正在下载更新',
+              ),
+            ],
+          ),
+          Text('$percent%'),
+        ],
+      );
+    },
+  );
+}

@@ -48,38 +48,29 @@ class _MarkPainter extends CustomPainter {
     final paint = Paint()
       ..color = dots == null ? Colors.white.withValues(alpha: .8) : Colors.white
       ..strokeCap = StrokeCap.round
-      ..strokeWidth = dots == null ? 5.5 : 4;
+      ..style = PaintingStyle.stroke
+      ..strokeJoin = StrokeJoin.round
+      ..strokeWidth = 3.5;
     final body = RRect.fromRectAndRadius(
       const Rect.fromLTRB(2, 10, 53, 48),
       const Radius.circular(10),
     );
-    if (dots == null) {
-      final shape = Path()
-        ..fillType = PathFillType.evenOdd
-        ..addRRect(body)
-        ..moveTo(20, 22)
-        ..quadraticBezierTo(20, 17, 25, 20)
-        ..lineTo(36, 26)
-        ..quadraticBezierTo(41, 29, 36, 32)
-        ..lineTo(25, 38)
-        ..quadraticBezierTo(20, 41, 20, 36)
-        ..close();
-      canvas.drawPath(shape, paint);
-    } else {
-      canvas.drawRRect(body, Paint()..color = const Color(0xFF414244));
-      paint.style = PaintingStyle.stroke;
-      canvas.drawRRect(body, paint);
-    }
     canvas
+      ..drawRRect(body, paint)
       ..drawLine(const Offset(17, 3), const Offset(24, 10), paint)
       ..drawLine(const Offset(38, 3), const Offset(31, 10), paint);
     if (dots case final animation?) {
-      paint.style = PaintingStyle.fill;
       for (var i = 0; i < 3; i++) {
         final phase = (animation.value - i / 3) % 1;
         paint.color = Colors.white.withValues(alpha: 1 - .85 * phase);
-        canvas.drawCircle(Offset(16.5 + i * 11, 29), 3.5, paint);
+        final x = 17.5 + i * 10;
+        final height = 2 + 6 * (1 - (phase * 2 - 1).abs());
+        canvas.drawLine(Offset(x, 29 - height), Offset(x, 29 + height), paint);
       }
+    } else {
+      canvas
+        ..drawLine(const Offset(22, 21), const Offset(22, 37), paint)
+        ..drawLine(const Offset(33, 21), const Offset(33, 37), paint);
     }
   }
 

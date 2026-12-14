@@ -30,10 +30,12 @@ import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/tv.dart';
+import 'package:PiliPlus/utils/tv_update.dart';
 import 'package:PiliPlus/utils/update.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/services.dart' show FilteringTextInputFormatter;
+import 'package:flutter/services.dart'
+    show FilteringTextInputFormatter, PlatformException;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
@@ -274,17 +276,224 @@ List<SettingsModel> get extraSettings => [
   ),
   SwitchModel(
     title: '检查更新',
-    subtitle: '每次启动时检查是否需要更新',
+    subtitle: isTelevision
+        ? '启动时自动检查并下载新版，中断后下次启动重新下载。首页左下角显示进度，下载完成后可按确定安装，或下次启动时打开安装界面。关闭后停止下载和安装提示。'
+        : '每次启动时检查是否需要更新',
     leading: const Icon(Icons.system_update_alt),
     setKey: SettingBoxKey.autoUpdate,
-    defaultVal: !isTelevision,
+    defaultVal: true,
     onChanged: (val) {
       if (val) {
         Update.checkUpdate(false);
+      } else if (isTelevision) {
+        TvUpdate.instance.disable();
       }
     },
   ),
+  if (isTelevision)
+    NormalModel(
+      title: '更新包下载源',
+      leading: const Icon(Icons.cloud_download_outlined),
+      getSubtitle: () =>
+          '${TvUpdateSource.selected.label} · 只下载当前应用架构的安装包。下载后校验 SHA-256 和签名，校验失败禁止安装。连续失败 3 次会提示切换下载源。',
+      onTap: _selectUpdateSource,
+    ),
+  if (isTelevision)
+    SwitchModel(
+      title: '下载源自动回退',
+      subtitle:
+          '开启后依次尝试自定义源（如有）、GitHub 官方、所选镜像和其余镜像。下载失败或文件哈希不符时自动换源。关闭后只用所选下载源。',
+      leading: const Icon(Icons.alt_route),
+      setKey: SettingBoxKey.tvUpdateFallback,
+      defaultVal: true,
+      onChanged: (_) {
+        if (Pref.autoUpdate && TvUpdate.instance.progress.value != 100) {
+          TvUpdate.instance.disable();
+          Update.checkUpdate(false);
+        }
+      },
+    ),
+  if (isTelevision)
+    NormalModel(
+      title: '更新网络代理',
+      leading: const Icon(Icons.router_outlined),
+      getSubtitle: () =>
+          '${TvUpdateProxy.saved.isEmpty ? "关闭" : TvUpdateProxy.saved} · 仅 GitHub 官方查询和下载使用代理，镜像及自定义源直连。支持 HTTP、HTTPS、SOCKS5，直接填 IP:端口默认使用 HTTP。',
+      onTap: (context, refresh) async {
+        final address = await _editUpdateAddress(context, proxy: true);
+        if (!context.mounted ||
+            address == null ||
+            address == TvUpdateProxy.saved) {
+          return;
+        }
+        await _saveUpdateSettings(context, refresh, {
+          SettingBoxKey.tvUpdateProxy: address,
+        });
+      },
+    ),
+  if (isTelevision)
+    const NormalModel(
+      title: 'GitHub 令牌',
+      subtitle: '可选，仅用于向 GitHub 查询版本。令牌在本机加密保存，镜像下载时不会发送。可在此更换或清除。',
+      leading: Icon(Icons.key_outlined),
+      onTap: _editUpdateToken,
+    ),
 ];
+
+Future<void> _editUpdateToken(
+  BuildContext context,
+  VoidCallback refresh,
+) async {
+  var token = '';
+  final value = await showDialog<String>(
+    context: context,
+    builder: (dialog) => AlertDialog(
+      title: const Text('GitHub 令牌'),
+      content: TextField(
+        autofocus: true,
+        obscureText: true,
+        enableSuggestions: false,
+        autocorrect: false,
+        inputFormatters: [FilteringTextInputFormatter.deny(RegExp(r'\s'))],
+        decoration: const InputDecoration(hintText: '输入新令牌'),
+        onChanged: (text) => token = text,
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialog),
+          child: const Text('取消'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(dialog, ''),
+          child: const Text('清除'),
+        ),
+        TextButton(
+          onPressed: () {
+            if (token.isEmpty) {
+              SmartDialog.showToast('请输入令牌');
+              return;
+            }
+            Navigator.pop(dialog, token);
+          },
+          child: const Text('保存'),
+        ),
+      ],
+    ),
+  );
+  if (value == null) return;
+  try {
+    await TvUpdate.saveToken(value);
+    SmartDialog.showToast(value.isEmpty ? '已清除令牌' : '已加密保存令牌');
+  } on PlatformException {
+    SmartDialog.showToast('无法访问设备密钥库，令牌设置失败');
+    return;
+  }
+  if (Pref.autoUpdate && TvUpdate.instance.progress.value == null) {
+    await Update.checkUpdate(false);
+  }
+}
+
+Future<void> _selectUpdateSource(
+  BuildContext context,
+  VoidCallback refresh,
+) async {
+  final current = TvUpdateSource.selected;
+  final source = await showDialog<TvUpdateSource>(
+    context: context,
+    builder: (dialog) => SimpleDialog(
+      title: const Text('更新包下载源'),
+      children: [
+        for (final item in TvUpdateSource.values)
+          ListTile(
+            autofocus: item == current,
+            title: Text(item.label),
+            trailing: item == current ? const Icon(Icons.check) : null,
+            onTap: () => Navigator.pop(dialog, item),
+          ),
+      ],
+    ),
+  );
+  if (source == null || !context.mounted) return;
+  final changes = <String, dynamic>{
+    SettingBoxKey.tvUpdateSource: source.name,
+  };
+  if (source == TvUpdateSource.custom) {
+    final address = await _editUpdateAddress(context, proxy: false);
+    if (address == null) return;
+    if (source == current && address == TvUpdateSource.mirrorAddress) return;
+    changes[SettingBoxKey.tvUpdateMirror] = address;
+    if (address.isEmpty) {
+      changes[SettingBoxKey.tvUpdateSource] = TvUpdateSource.direct.name;
+    }
+  } else if (source == current) {
+    return;
+  }
+  if (context.mounted) await _saveUpdateSettings(context, refresh, changes);
+}
+
+Future<String?> _editUpdateAddress(
+  BuildContext context, {
+  required bool proxy,
+}) async {
+  final form = GlobalKey<FormState>();
+  var address = proxy ? TvUpdateProxy.saved : TvUpdateSource.mirrorAddress;
+  final saved = await showDialog<bool>(
+    context: context,
+    builder: (dialog) => AlertDialog(
+      title: Text(proxy ? '更新网络代理' : '自定义下载源'),
+      content: Form(
+        key: form,
+        child: TextFormField(
+          initialValue: address,
+          autofocus: true,
+          keyboardType: TextInputType.url,
+          decoration: InputDecoration(
+            hintText: proxy ? '192.168.1.2:7890' : 'https://mirror.example.com',
+            helperText: proxy
+                ? '例如 socks5://192.168.1.2:1080 或 https://proxy.example.com:443。留空关闭。'
+                : '填写 HTTP 或 HTTPS 镜像前缀，自动拼接完整 GitHub 下载链接。留空清除并恢复官方源。',
+            helperMaxLines: 3,
+          ),
+          onChanged: (value) => address = value.trim(),
+          validator: (_) => proxy
+              ? (address.isEmpty || TvUpdateProxy.parse(address) != null
+                    ? null
+                    : '请检查代理协议、地址和端口')
+              : address.isEmpty || TvUpdateSource.validAddress(address)
+              ? null
+              : '请输入有效的 HTTP 或 HTTPS 地址，去掉账号、参数和片段',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialog),
+          child: const Text('取消'),
+        ),
+        TextButton(
+          onPressed: () {
+            if (form.currentState!.validate()) Navigator.pop(dialog, true);
+          },
+          child: const Text('保存'),
+        ),
+      ],
+    ),
+  );
+  return saved == true ? address : null;
+}
+
+Future<void> _saveUpdateSettings(
+  BuildContext context,
+  VoidCallback refresh,
+  Map<String, dynamic> changes,
+) async {
+  changes[SettingBoxKey.tvUpdateFailures] = 0;
+  await GStorage.setting.putAll(changes);
+  if (context.mounted) refresh();
+  if (Pref.autoUpdate && TvUpdate.instance.progress.value != 100) {
+    TvUpdate.instance.disable();
+    await Update.checkUpdate(false);
+  }
+}
 
 void _showDownPathDialog(BuildContext context, VoidCallback setState) {
   showDialog(

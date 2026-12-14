@@ -9,6 +9,8 @@ import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
+import 'package:PiliPlus/utils/tv.dart';
+import 'package:PiliPlus/utils/tv_update.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
@@ -18,6 +20,9 @@ import 'package:material_ui/material_ui.dart';
 abstract final class Update {
   // 检查更新
   static Future<void> checkUpdate([bool isAuto = true]) async {
+    if (isTelevision && Platform.isAndroid) {
+      return TvUpdate.instance.check(startup: isAuto);
+    }
     if (kDebugMode) return;
     SmartDialog.dismiss();
     try {

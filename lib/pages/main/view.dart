@@ -21,6 +21,7 @@ import 'package:PiliPlus/utils/mobile_observer.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/tv.dart' show isTelevision;
+import 'package:PiliPlus/utils/tv_update.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
@@ -290,76 +291,93 @@ class _MainAppState extends PopScopeState<MainApp>
           padding: .only(left: _padding.left),
           child: SizedBox(
             width: 76,
-            child: LayoutBuilder(
-              builder: (context, constraints) => SingleChildScrollView(
-                primary: false,
-                padding: .fromLTRB(6, 8 + _padding.top, 6, 8 + _padding.bottom),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: (constraints.maxHeight - 16 - _padding.vertical)
-                        .clamp(0.0, double.infinity),
-                  ),
-                  child: IntrinsicHeight(
-                    child: Column(
-                      children: [
-                        IconButtonTheme(
-                          data: IconButtonThemeData(
-                            style: IconButton.styleFrom(
-                              minimumSize: const Size.square(38),
-                              padding: const EdgeInsets.all(7),
-                              shape: const RoundedRectangleBorder(
-                                borderRadius: Style.mdRadius,
-                              ),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                          ),
-                          child: userAndSearchVertical(),
+            child: Column(
+              children: [
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) => SingleChildScrollView(
+                      primary: false,
+                      padding: .fromLTRB(
+                        6,
+                        8 + _padding.top,
+                        6,
+                        8 + _padding.bottom,
+                      ),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight:
+                              (constraints.maxHeight - 16 - _padding.vertical)
+                                  .clamp(0.0, double.infinity),
                         ),
-                        const SizedBox(height: 8),
-                        const Spacer(),
-                        if (destinations.length > 1)
-                          for (final (index, page) in destinations.indexed)
-                            Obx(() {
-                              final selected =
-                                  _mainController.selectedIndex.value == index;
-                              return Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 3,
-                                ),
-                                child: Semantics(
-                                  selected: selected,
-                                  child: TextButton(
-                                    style: tvRailButtonStyle(
-                                      context,
-                                      selected: selected,
-                                      height: 58,
+                        child: IntrinsicHeight(
+                          child: Column(
+                            children: [
+                              IconButtonTheme(
+                                data: IconButtonThemeData(
+                                  style: IconButton.styleFrom(
+                                    minimumSize: const Size.square(38),
+                                    padding: const EdgeInsets.all(7),
+                                    shape: const RoundedRectangleBorder(
+                                      borderRadius: Style.mdRadius,
                                     ),
-                                    onPressed: () =>
-                                        _mainController.setIndex(index),
-                                    child: Column(
-                                      mainAxisSize: .min,
-                                      spacing: 2,
-                                      children: [
-                                        _buildIcon(
-                                          type: page,
-                                          selected: selected,
-                                        ),
-                                        if (!_mainController.hideSideBarLabel)
-                                          Text(page.label)
-                                        else
-                                          Semantics(label: page.label),
-                                      ],
-                                    ),
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
                                   ),
                                 ),
-                              );
-                            }),
-                        const Spacer(),
-                      ],
+                                child: userAndSearchVertical(),
+                              ),
+                              const SizedBox(height: 8),
+                              const Spacer(),
+                              if (destinations.length > 1)
+                                for (final (index, page)
+                                    in destinations.indexed)
+                                  Obx(() {
+                                    final selected =
+                                        _mainController.selectedIndex.value ==
+                                        index;
+                                    return Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 3,
+                                      ),
+                                      child: Semantics(
+                                        selected: selected,
+                                        child: TextButton(
+                                          style: tvRailButtonStyle(
+                                            context,
+                                            selected: selected,
+                                            height: 58,
+                                          ),
+                                          onPressed: () =>
+                                              _mainController.setIndex(index),
+                                          child: Column(
+                                            mainAxisSize: .min,
+                                            spacing: 2,
+                                            children: [
+                                              _buildIcon(
+                                                type: page,
+                                                selected: selected,
+                                              ),
+                                              if (!_mainController
+                                                  .hideSideBarLabel)
+                                                Text(page.label)
+                                              else
+                                                Semantics(label: page.label),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  }),
+                              const Spacer(),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
+                const TvUpdateButton(),
+              ],
             ),
           ),
         ),

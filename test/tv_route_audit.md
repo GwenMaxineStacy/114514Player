@@ -435,7 +435,7 @@ pages/search_panel/video/controller.dart sheet picker scroll
 pages/setting/common_setting.dart scroll
 pages/setting/models/dm_settings.dart input dialog
 pages/setting/models/dyn_settings.dart input dialog
-pages/setting/models/extra_settings.dart input input input input dialog scroll
+pages/setting/models/extra_settings.dart input input input input input input dialog scroll
 pages/setting/models/model.dart input input dialog
 pages/setting/models/play_settings.dart input dialog
 pages/setting/models/privacy_settings.dart input dialog scroll
