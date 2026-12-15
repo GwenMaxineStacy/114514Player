@@ -31,6 +31,7 @@
 从 TV 主侧栏的齿轮和「我的」设置图标分别进入 `/setting`。横屏打开后焦点应在「播放器设置」。右移进入「整体音量」，在「HDR 与杜比视界」按左应回到「播放器设置」。改选「弹幕设置」，右移进入「弹幕开关」，确定一次切换一次。检查「左右键快进快退」保存、取消和上次自定义值。竖屏逐项打开新页并返回原项。`pages/setting/view.dart` 同时包含以下特殊入口。
 
 - 未自动识别为电视的 Android 设备检查「电视遥控模式」和重启提示。在已识别的 TV 模式检查「遥控器指针」。长按返回分别验证取消和确认回到一级页面，输入法可见或窗口无焦点时检查原生限制，见 `utils/tv.dart` 和仓库根目录 `android/app/src/main/kotlin/com/example/piliplus/TvRemotePointer.kt:104`。
+- 首次启动检查 `LanguageGate` 默认选中简体中文，按下、确定选择 English 后进入 `MainApp`。从设置末尾的 Language 切回中文，检查焦点恢复和重启后语言保留。
 - 检查「切换账号」、有账号时的「退出登录」弹窗及取消回焦。「关于」→ 日志，长列表和菜单分别返回。WebDAV 的地址、用户、密码、显隐按钮、路径、备份、恢复和保存浮钮逐项导航，见 `pages/webdav/view.dart:54`。
 - 「搜索」→ 输入「音量」→ 收键盘 → 下移至瀑布流结果 → 确定 → 返回 → 清空 → 再次关闭。检查无匹配及快速清空后旧结果是否回流。`pages/settings_search/view.dart:32,73,85,99` 只合并下表九个设置列表，WebDAV、关于、电视模式、指针和账号操作需从设置首页单测。搜索框自动获焦，结果区能否接收方向键待测。
 - 任选一项使用 `PopupListTile` 的设置，确定应只弹一次菜单，上下能移动选中项，返回后原值保留。`pages/setting/widgets/popup_item.dart:70,115` 用 `onTapUp` 打开并按 TV 模式请求焦点，`common/widgets/flutter/list_tile.dart:1002` 为 TV 合成中心点回调并关闭重复的 `onTapUp` 分发。
@@ -88,7 +89,7 @@ about AboutPage
 Move across rows or tabs, scroll beyond the first viewport, open an item with OK and return to the originating list.
 
 ```routes
-/ MainApp
+/ LanguageGate
 /home HomePage
 /hot HotPage
 /fav FavPage
@@ -311,6 +312,7 @@ pages/live_room/view.dart LiveDanmaku
 pages/live_room/widgets/chat_panel.dart LiveRoomChatPanel
 pages/live_search/child/view.dart LiveSearchChildPage
 pages/login/geetest/geetest_webview_dialog.dart GeetestWebviewDialog
+pages/main/view.dart MainApp
 pages/member_article/view.dart MemberArticle
 pages/member_audio/view.dart MemberAudio
 pages/member_cheese/view.dart MemberCheese
@@ -336,6 +338,7 @@ pages/search_panel/live/view.dart SearchLivePanel
 pages/search_panel/pgc/view.dart SearchPgcPanel
 pages/search_panel/user/view.dart SearchUserPanel
 pages/search_panel/video/view.dart SearchVideoPanel
+pages/setting/language_dialog.dart LanguageDialog
 pages/setting/widgets/dual_slider_dialog.dart DualSliderDialog
 pages/setting/widgets/multi_select_dialog.dart MultiSelectDialog
 pages/setting/widgets/ordered_multi_select_dialog.dart OrderedMultiSelectDialog
