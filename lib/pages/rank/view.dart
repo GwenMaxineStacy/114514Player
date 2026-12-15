@@ -30,11 +30,17 @@ class _RankPageState extends State<RankPage>
         physics: const NeverScrollableScrollPhysics(),
         controller: _rankController.tabController,
         children: [
-          for (final item in RankType.values)
-            ZonePage(rid: item.rid, seasonType: item.seasonType),
+          for (final item in RankType.values) _zone(item),
         ],
       ),
     );
+  }
+
+  Widget _zone(RankType item) {
+    final page = ZonePage(rid: item.rid, seasonType: item.seasonType);
+    return isTelevision
+        ? tvTabContent(_rankController.tabController, item.index, page)
+        : page;
   }
 }
 

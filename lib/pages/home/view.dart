@@ -46,7 +46,13 @@ class _HomePageState extends CommonPageState<HomePage>
     final pages = onBuild(
       tabBarView(
         controller: _homeController.tabController,
-        children: _homeController.tabs.map((e) => e.page).toList(),
+        children: [
+          for (final (index, tab) in _homeController.tabs.indexed)
+            if (isTelevision)
+              tvTabContent(_homeController.tabController, index, tab.page)
+            else
+              tab.page,
+        ],
       ),
     );
     if (isTelevision) {

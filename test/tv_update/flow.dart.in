@@ -369,7 +369,6 @@ void main() {
         await Future<void>.delayed(Duration.zero);
       }
       expect(requests, [true, if (retry) false]);
-      print('early resume $outcome askPermission=${requests.toList()}');
     });
   }
 
@@ -385,7 +384,6 @@ void main() {
     }
     final requests = fixture.installation.map((args) => args['askPermission']);
     expect(requests, [true, false]);
-    print('late resume cancelled askPermission=${requests.toList()}');
   });
 
   Future<void> configure403(bool proxy) async {
@@ -595,7 +593,6 @@ void main() {
       expect(settings.get(SettingBoxKey.tvUpdateFailures), count);
       expect(SmartDialog.messages.last, contains('已阻止安装'));
       expect(SmartDialog.messages.last.contains('切换更新包下载源'), count == 3);
-      print('444 449 $count ${SmartDialog.messages.last}');
     }
     fixture.corruptHosts.clear();
     await fixture.check(update);

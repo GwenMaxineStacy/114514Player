@@ -313,7 +313,7 @@ List<SettingsModel> get extraSettings => [
     SwitchModel(
       title: '下载源自动回退',
       subtitle:
-          '开启后依次尝试自定义源（如有）、GitHub 官方、所选镜像和其余镜像。下载失败或文件哈希不符时自动换源。关闭后只用所选下载源。',
+          '开启后，代理查询失败会直连 GitHub。下载失败或哈希不符时，按自定义源（如有）、GitHub 官方、所选镜像、其余镜像的顺序换源。关闭后只用所选下载源。无论开关状态，版本接口受限时都会尝试 GitHub 公开发布页。',
       leading: const Icon(Icons.alt_route),
       setKey: SettingBoxKey.tvUpdateFallback,
       defaultVal: true,

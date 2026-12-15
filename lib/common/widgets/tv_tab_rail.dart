@@ -1,6 +1,18 @@
 import 'package:flutter/services.dart' show KeyEvent, KeyUpEvent;
 import 'package:material_ui/material_ui.dart';
 
+// Kept-alive pages still have focus nodes and layout coordinates. Focusing
+// one of them can scroll the enclosing TabBarView back to that page.
+Widget tvTabContent(TabController controller, int index, Widget child) =>
+    ListenableBuilder(
+      listenable: controller,
+      child: child,
+      builder: (context, child) => ExcludeFocus(
+        excluding: controller.index != index,
+        child: child!,
+      ),
+    );
+
 ButtonStyle tvRailButtonStyle(
   BuildContext context, {
   required bool selected,
@@ -81,6 +93,18 @@ class TvRailColumn extends StatelessWidget {
     return null;
   }
 
+  // The default traversal callback scrolls every enclosing viewport,
+  // including the horizontal home pager that contains the ranking rail.
+  static void _focusTab(FocusNode node, ScrollPositionAlignmentPolicy policy) {
+    node.requestFocus();
+    final context = node.context!;
+    final scrollable = Scrollable.maybeOf(context, axis: Axis.vertical);
+    scrollable?.position.ensureVisible(
+      context.findRenderObject()!,
+      alignmentPolicy: policy,
+    );
+  }
+
   static KeyEventResult _horizontal(
     FocusNode column,
     FocusNode current,
@@ -111,7 +135,14 @@ class TvRailColumn extends StatelessWidget {
     final target = _rail(next);
     if (target != null && target != column) {
       if ((target.context!.widget as _ColumnFocus).tabs) {
-        next = selectedTab(target) ?? firstVisible(target) ?? next;
+        final tab = selectedTab(target) ?? firstVisible(target) ?? next;
+        _focusTab(
+          tab,
+          tab.rect.top < target.rect.top
+              ? .keepVisibleAtStart
+              : .keepVisibleAtEnd,
+        );
+        return .handled;
       } else if (source.tabs) {
         (firstVisible(target) ?? next).requestFocus();
         return .handled;
@@ -145,7 +176,9 @@ class TvRailColumn extends StatelessWidget {
         next = node;
       }
     }
-    if (next != null) {
+    if (next != null && (column.context!.widget as _ColumnFocus).tabs) {
+      _focusTab(next, down ? .keepVisibleAtEnd : .keepVisibleAtStart);
+    } else if (next != null) {
       FocusTraversalPolicy.defaultTraversalRequestFocusCallback(
         next,
         alignmentPolicy: down ? .keepVisibleAtEnd : .keepVisibleAtStart,
