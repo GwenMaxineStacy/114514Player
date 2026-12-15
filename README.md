@@ -4,7 +4,7 @@
 
 <h1 align="center">114514Player</h1>
 
-<p align="center">为 Android TV、Google TV 和安卓盒子打造的第三方哔哩哔哩客户端，支持遥控器操作。<br>支持<strong>简体中文和英文</strong>两种界面语言。</p>
+<p align="center">为 Android TV、Google TV 和安卓盒子打造的第三方哔哩哔哩客户端，支持遥控器操作。<br>支持<strong>简体中文和英文</strong>两种界面语言。<br>目前电视上功能最全、体验最好的 B 站客户端之一。</p>
 
 > [!IMPORTANT]
 > **请勿在中国大陆的公共社区宣传或传播本项目、安装包及下载链接**。感谢理解与配合。
