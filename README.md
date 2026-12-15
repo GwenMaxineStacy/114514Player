@@ -13,7 +13,7 @@
   <a href="https://github.com/GwenMaxineStacy/114514Player/releases/latest"><img src="docs/tv/get-it-on-github-zh.svg" width="212" alt="下载最新正式版 APK"></a>
 </p>
 
-<p align="center">中文 · <a href="README.en.md">English</a> · <a href="https://gwenmaxinestacy.github.io/">项目官网</a> · <a href="#下载安装">下载安装</a> · <a href="#遥控器速查">遥控器速查</a> · <a href="https://github.com/GwenMaxineStacy/114514Player/releases">全部版本</a></p>
+<p align="center">中文 · <a href="README.en.md">English</a> · <a href="https://gwenmaxinestacy.github.io/114514Player/tv/">项目官网</a> · <a href="#下载安装">下载安装</a> · <a href="#遥控器速查">遥控器速查</a> · <a href="https://github.com/GwenMaxineStacy/114514Player/releases">全部版本</a></p>
 
 ## 项目亮点
 

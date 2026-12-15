@@ -13,7 +13,7 @@
   <a href="https://github.com/GwenMaxineStacy/114514Player/releases/latest"><img src="docs/tv/get-it-on-github.svg" width="212" alt="Download the latest stable APK"></a>
 </p>
 
-<p align="center"><a href="README.md">中文</a> · English · <a href="https://gwenmaxinestacy.github.io/">Website</a> · <a href="#download-and-install">Download and install</a> · <a href="#remote-controls">Remote controls</a> · <a href="https://github.com/GwenMaxineStacy/114514Player/releases">All releases</a></p>
+<p align="center"><a href="README.md">中文</a> · English · <a href="https://gwenmaxinestacy.github.io/114514Player/tv/">Website</a> · <a href="#download-and-install">Download and install</a> · <a href="#remote-controls">Remote controls</a> · <a href="https://github.com/GwenMaxineStacy/114514Player/releases">All releases</a></p>
 
 ## Highlights
 
