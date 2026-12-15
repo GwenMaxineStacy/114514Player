@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
+import 'package:material_ui/material_ui.dart' as ui;
 
 // UPDATE_SOURCE
 
@@ -118,6 +119,7 @@ class _Fixture {
   Completer<bool>? firstInstallReply;
   bool retrySecondPage = false;
   bool rateLimited = false;
+  int interruptedHandshakes = 0;
   static const releases = '${Constants.sourceCodeUrl}/releases';
   static const firstPage = '${Api.latestApp}?per_page=100&page=1';
   String get expanded => '$releases/expanded_assets/v$version';
@@ -167,6 +169,10 @@ class _Fixture {
         )..headers.set('x-ratelimit-remaining', '0');
       }
       if (uri.toString() == releases) {
+        if (interruptedHandshakes > 0) {
+          interruptedHandshakes--;
+          throw HandshakeException('Connection terminated during handshake');
+        }
         return _Response(
           '<section data-release-anchor="release-v$version">'
           '<include-fragment src="$expanded"></include-fragment></section>',
@@ -426,6 +432,14 @@ void main() {
     });
   }
 
+  test('403 HTML fallback retries a dropped TLS handshake once', () async {
+    await configure403(false);
+    fixture.interruptedHandshakes = 1;
+    await fixture.check(update);
+    expect(fixture.requests.where((url) => url == _Fixture.releases), hasLength(2));
+    expect(update.progress.value, 100);
+  });
+
   test('403 HTML fallback rejects a corrupt APK before native verification', () async {
     await configure403(false);
     fixture.corruptHosts.add('github.com');
@@ -446,8 +460,8 @@ void main() {
       fixture.version = '0.9.8';
       fixture.valid = action != '拒绝校验';
       fixture.needsPermission = true;
-      await tester.pumpWidget(const MaterialApp(home: Scaffold()));
-      final context = tester.element(find.byType(Scaffold));
+      await tester.pumpWidget(const ui.MaterialApp(home: ui.Scaffold()));
+      final context = tester.element(find.byType(ui.Scaffold));
       var done = false;
       final flow = fixture
           .check(update, history: context)

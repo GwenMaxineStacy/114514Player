@@ -10,10 +10,10 @@ import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:html/parser.dart' as html;
+import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:socks5_proxy/socks_client.dart';
 
@@ -281,15 +281,23 @@ class TvUpdate {
     final entries = <Map<String, Object>>[];
     final seen = <String>{};
     Future<String> read(String url) async {
-      final response = await client.get<String>(
-        url,
-        options: Options(
-          responseType: ResponseType.plain,
-          followRedirects: false,
-        ),
-        cancelToken: token,
-      );
-      return response.data ?? '';
+      for (var attempt = 0; ; attempt++) {
+        try {
+          final response = await client.get<String>(
+            url,
+            options: Options(
+              responseType: ResponseType.plain,
+              followRedirects: false,
+            ),
+            cancelToken: token,
+          );
+          return response.data ?? '';
+        } on DioException catch (error) {
+          if (attempt > 0 || token.isCancelled || error.error is! HandshakeException) {
+            rethrow;
+          }
+        }
+      }
     }
 
     for (var page = 1; ; page++) {

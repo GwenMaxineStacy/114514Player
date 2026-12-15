@@ -10,7 +10,7 @@ import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/tv.dart';
 import 'package:PiliPlus/utils/tv_update.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -431,18 +431,18 @@ void main() {
     final progress = TvUpdate.instance.progress;
     addTearDown(() => progress.value = null);
     await tester.pumpWidget(
-      const MaterialApp(home: Scaffold(body: TvUpdateButton())),
+      const ui.MaterialApp(home: ui.Scaffold(body: TvUpdateButton())),
     );
-    expect(find.byType(TextButton), findsNothing);
+    expect(find.byType(ui.TextButton), findsNothing);
     progress.value = 99;
     await tester.pump();
     expect(find.text('99%'), findsOneWidget);
-    expect(find.byType(TextButton), findsNothing);
+    expect(find.byType(ui.TextButton), findsNothing);
     progress.value = 100;
     await tester.pump();
-    expect(find.widgetWithText(TextButton, '安装'), findsOneWidget);
+    expect(find.widgetWithText(ui.TextButton, '安装'), findsOneWidget);
     TvUpdate.instance.disable();
     await tester.pump();
-    expect(find.byType(TextButton), findsNothing);
+    expect(find.byType(ui.TextButton), findsNothing);
   });
 }
