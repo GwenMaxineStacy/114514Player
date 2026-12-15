@@ -25,6 +25,7 @@ class TvMedia3 extends PlaybackPublisher with TvAudioSettings implements Playbac
   double _gain = 0.125;
   double get gain => _gain;
   bool _leveling = false;
+  double? _measuredGain;
   int _multichannelDb = 0;
   Map<String, Object?> _options = {};
   List<int>? _underlayBounds;
@@ -108,6 +109,7 @@ class TvMedia3 extends PlaybackPublisher with TvAudioSettings implements Playbac
       'passthrough': isTelevision && Pref.tvPassthrough,
       'leveling': _leveling,
       'multichannelDb': _multichannelDb,
+      'measuredGain': _measuredGain,
       'bounds': ?_underlayBounds,
     });
   }
@@ -182,16 +184,18 @@ class TvMedia3 extends PlaybackPublisher with TvAudioSettings implements Playbac
   }
 
   @override
-  void updateTvAudio(double gain, {required bool leveling}) {
+  void updateTvAudio(double gain, {required bool leveling, double? measuredGain}) {
     if (!active) return;
     final multichannelDb = isTelevision ? Pref.tvMultichannelDb : 0;
     if (_gain == gain &&
         _leveling == leveling &&
+        _measuredGain == measuredGain &&
         _multichannelDb == multichannelDb) {
       return;
     }
     _gain = gain;
     _leveling = leveling;
+    _measuredGain = measuredGain;
     _multichannelDb = multichannelDb;
     if (_options.isEmpty) return;
     _channel.invokeMethod<void>('volume', {
@@ -199,6 +203,7 @@ class TvMedia3 extends PlaybackPublisher with TvAudioSettings implements Playbac
       'value': gain,
       'leveling': leveling,
       'multichannelDb': _multichannelDb,
+      'measuredGain': _measuredGain,
     });
   }
 

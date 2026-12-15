@@ -61,7 +61,7 @@ List<SettingsModel> get playSettings => [
       title: '多声道补偿',
       leading: const Icon(Icons.equalizer),
       getSubtitle: () =>
-          '${TvVolumeDialog.dbLabel(Pref.tvMultichannelDb)} · 仅多声道 PCM 动态均衡时生效',
+          '${TvVolumeDialog.dbLabel(Pref.tvMultichannelDb)} · 仅多声道 PCM 自动均衡时生效',
       onTap: (context, refresh) => _editTvSetting<int>(
         context,
         refresh,

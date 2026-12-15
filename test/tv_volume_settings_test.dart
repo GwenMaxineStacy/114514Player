@@ -218,7 +218,12 @@ void main() {
       expect(commands.last.arguments['multichannelDb'], expected);
       expect(commands.last.arguments['value'], 0.125);
     }
-    // Automatic leveling operates on the decoded track, even with metadata.
+    // The PCM processor receives a fixed +5 dB correction separately from master volume.
+    expect(commands.first.arguments['measuredGain'], closeTo(1.77828, 0.00001));
+    expect(commands.last.arguments['measuredGain'], closeTo(1.77828, 0.00001));
+    audio.audioFilterExtras(null);
+    expect(commands.last.arguments['measuredGain'], isNull);
+    audio.audioFilterExtras(Volume.fromJson(measured));
     expect(commands.first.arguments['volume'], 0.125);
     expect(commands.last.arguments['leveling'], isTrue);
     await GStorage.setting.put(SettingBoxKey.audioNormalization, '2');

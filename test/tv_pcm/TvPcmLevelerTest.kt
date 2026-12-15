@@ -46,11 +46,11 @@ private fun checkStereo(export: File?) {
     val input = tone(intArrayOf(7000, -7000))
     var energy = 0.0
     val second = ByteBuffer.allocate(RATE * 4).order(ByteOrder.LITTLE_ENDIAN)
-    repeat(600) { block ->
+    repeat(1300) { block ->
         val out = stereo.process(input)
         check(out.contentEquals(trimmed.process(input)))
         for (i in out.indices step 2) check(abs(out[i] + out[i + 1]) <= 1)
-        if (block >= 500) {
+        if (block >= 1200) {
             for (sample in out) second.putShort(sample.toShort())
             energy += out.sumOf { (it / 32768.0) * (it / 32768.0) }
         }
@@ -69,7 +69,7 @@ private fun checkLinked(channels: Int) {
     val boosted = processor(channels, 15)
     var base = 0
     var peak = 0
-    repeat(900) {
+    repeat(1200) {
         base = normal.process(input).peak()
         val out = boosted.process(input)
         peak = out.peak()
@@ -90,52 +90,44 @@ private fun checkLinked(channels: Int) {
     impulse[4] = 32767
     val limited = boosted.process(impulse)
     println("channels=$channels LFE=${limited[3]} positive=${limited[4]} peak=${limited.peak()}")
-    check(limited.peak() in 31999..32001 && limited[3] < 0 && limited[4] > 0)
+    check(limited.peak() in 32766..32767 && limited[3] < 0 && limited[4] > 0)
     val silence = IntArray(input.size)
     repeat(400) { check(boosted.process(silence).peak() == 0) }
     println("channels=$channels silence 4s peak=0")
 }
 
-private fun checkTransitions(channels: Int) {
+private fun checkLockedGain(channels: Int) {
     val processor = processor(channels)
-    fun slice(amplitude: Int): List<Int> {
-        val input = tone(IntArray(channels) { amplitude })
-        val peaks = List(600) { processor.process(input).peak() }
-        val checkpoints = listOf(9, 39, 99, 299).map { peaks[it] }
-        println("channels=$channels slice=$amplitude first=${peaks.first()} max=${peaks.max()} " +
-            "last=${peaks.last()} peaks at 100/400/1000/3000ms=$checkpoints")
-        check(peaks.max() <= 32001 && peaks.min() > 0)
-        return peaks
+    val music = tone(IntArray(channels) { 1800 })
+    repeat(1200) { processor.process(music) }
+    val reference = processor.process(music)
+    val pulse = music.copyOf()
+    pulse[12 * channels] = 32767
+    val limited = processor.process(pulse)
+    for (i in limited.indices) {
+        if (i / channels != 12) check(limited[i] == reference[i])
     }
-    val reference = slice(2400).last()
-    val loud = slice(30000)
-    check(loud.last() < loud.first())
-    val recovery = slice(2400)
-    check(recovery[99] >= reference * 0.5) { "1s peak=${recovery[99]} reference=$reference" }
-    check(recovery[299] >= reference * 0.9) { "3s peak=${recovery[299]} reference=$reference" }
-    check(recovery.max() <= reference * 1.01)
-    check(recovery.zipWithNext().all { (a, b) -> abs(a - b) <= reference * 0.05 })
+    val loud = tone(IntArray(channels) { 5400 })
+    repeat(600) {
+        check(abs(processor.process(loud).peak() - 3 * reference.peak()) <= 2)
+    }
+    check(processor.process(music).contentEquals(reference))
+    processor.flush(StreamMetadata.DEFAULT)
+    check(processor.process(music).contentEquals(reference))
+    println("channels=$channels isolated peak, 3x dynamics and seek OK")
 }
 
-private fun checkBriefDip() {
-    val processor = processor(2)
-    val loud = tone(intArrayOf(30000, 30000))
-    val quiet = tone(intArrayOf(2400, 2400))
-    repeat(400) { processor.process(loud) }
-    val dip = List(30) { processor.process(quiet).peak() }
-    val resumed = processor.process(loud).peak()
-    println("300ms dip peaks=${dip.min()}..${dip.max()} resumed=$resumed")
-    check(dip.max() <= 601 && resumed <= 7501)
-    val silence = IntArray(loud.size)
-    repeat(100) { check(processor.process(silence).peak() == 0) }
-    val afterSilence = processor.process(loud).peak()
-    println("1s silence resumed=$afterSilence")
-    check(afterSilence <= 7501)
-    // Start the next quiet passage halfway through a meter bucket.
-    repeat(33) { processor.process(loud) }
-    val recovery = List(100) { processor.process(quiet).peak() }
-    println("unaligned transition 300ms=${recovery[29]} 1s=${recovery.last()}")
-    check(recovery[29] <= 601 && recovery.last() >= 2100)
+private fun checkMetadata() {
+    val processor = processor(8)
+    processor.settings = TvPcmLeveler.Settings(true, 0.125f, 15, 2f)
+    val input = tone(IntArray(8) { 10000 })
+    val expected = (10000 * 0.125 * 5.623413 * 2).roundToInt()
+    repeat(1200) { check(processor.process(input).peak() == expected) }
+    processor.settings = TvPcmLeveler.Settings(true, 0f, 15, 2f)
+    check(processor.process(input).peak() == 0)
+    processor.settings = TvPcmLeveler.Settings(false, 1f)
+    check(processor.process(input).contentEquals(input))
+    println("metadata, master volume before trim, mute and bypass OK")
 }
 
 fun main(args: Array<String>) {
@@ -148,6 +140,6 @@ fun main(args: Array<String>) {
     checkStereo(args.singleOrNull()?.let { File(it) })
     checkLinked(6)
     checkLinked(8)
-    checkBriefDip()
-    for (channels in listOf(2, 6, 8)) checkTransitions(channels)
+    checkMetadata()
+    for (channels in listOf(2, 6, 8)) checkLockedGain(channels)
 }

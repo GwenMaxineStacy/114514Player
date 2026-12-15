@@ -97,8 +97,12 @@ mixin TvAudioSettings on PlaybackPublisher implements Playback {
     final mode = Pref.audioNormalization;
     final measurement = measurements;
     var leveling = false;
+    double? measuredGain;
     if (mode == '1') {
       leveling = true;
+      if (measurement != null && AudioNormalization.validMeasurements(measurement)) {
+        measuredGain = math.pow(10, (-18 - measurement.measuredI) / 20).toDouble();
+      }
     } else if (mode != '0') {
       if (measurement != null &&
           AudioNormalization.validMeasurements(measurement)) {
@@ -112,10 +116,10 @@ mixin TvAudioSettings on PlaybackPublisher implements Playback {
         leveling = Pref.fallbackNormalization != '0';
       }
     }
-    updateTvAudio(gain, leveling: leveling);
+    updateTvAudio(gain, leveling: leveling, measuredGain: measuredGain);
   }
 
-  void updateTvAudio(double gain, {required bool leveling});
+  void updateTvAudio(double gain, {required bool leveling, double? measuredGain});
 }
 
 mixin AudioNormalizationMixin {

@@ -70,7 +70,7 @@ class _TvVolumeDialogState extends State<TvVolumeDialog> {
             ),
           ),
           if (widget.multichannel)
-            const Text('仅多声道 PCM 动态均衡时生效。所有声道等比例调整，手动补偿最高 +24 dB，受峰值保护限制。'),
+            const Text('仅多声道 PCM 自动均衡时生效。所有声道等比例调整，手动补偿最高 +24 dB，仅在溢出时限制峰值。'),
           const Text('左右调节，确认保存，返回取消'),
         ],
       ),
@@ -109,7 +109,7 @@ class TvNormalizationDialog extends StatelessWidget {
             selected: mode == value,
             title: Text(label(mode)),
             subtitle: mode == '1'
-                ? const Text('实时调节 PCM 响度，直通时由功放控制')
+                ? const Text('优先按整片响度调整。缺少数据时采样 10 秒有效声音后锁定，直通时由功放控制')
                 : null,
             trailing: mode == value ? const Icon(Icons.check) : null,
             onTap: () => Navigator.pop(context, mode),

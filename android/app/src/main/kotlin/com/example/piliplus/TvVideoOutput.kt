@@ -118,7 +118,8 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
                 "seek" -> session?.seek(value().toLong().coerceAtLeast(0))
                 "rate" -> session?.setRate(value().toFloat())
                 "volume" -> session?.updateAudio(
-                    value().toFloat(), call.argument("leveling"), call.argument("multichannelDb")
+                    value().toFloat(), call.argument("leveling"), call.argument("multichannelDb"),
+                    call.argument<Number>("measuredGain")?.toFloat()
                 )
                 "rotate" -> session?.rotate(value().toInt())
                 "screenshot" -> if (session != null) return session.screenshot(result)
@@ -282,6 +283,7 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
         private val initialPosition = call.argument<Number>("position")?.toLong()?.coerceAtLeast(0) ?: 0L
         private var volume = call.argument<Number>("volume")?.toFloat() ?: 1f
         private var leveling = call.argument<Boolean>("leveling") == true
+        private var measuredGain = call.argument<Number>("measuredGain")?.toFloat()
         private var multichannelDb = call.argument<Int>("multichannelDb") ?: 0
         private var passthrough = call.argument<Boolean>("passthrough") == true
         private var audioOutput: String? = null
@@ -408,13 +410,18 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
             player?.setPlaybackSpeed(rate)
         }
 
-        fun updateAudio(gain: Float, enabled: Boolean?, trimDb: Int? = null) {
+        fun updateAudio(
+            gain: Float, enabled: Boolean?, trimDb: Int? = null, correction: Float? = measuredGain
+        ) {
+            measuredGain = correction
             volume = if (gain.isFinite()) gain.coerceAtLeast(0f) else 0f
             if (enabled != null) leveling = enabled
             if (trimDb != null) multichannelDb = trimDb
             if (volume > 1f) disableTunnel()
-            leveler?.settings = TvPcmLeveler.Settings(leveling, volume.coerceAtLeast(1f), multichannelDb)
-            player?.volume = volume.coerceAtMost(1f)
+            // Include attenuation before peak protection on the forced 16-bit PCM path.
+            val pcmVolume = if (passthrough) volume.coerceAtLeast(1f) else volume
+            leveler?.settings = TvPcmLeveler.Settings(leveling, pcmVolume, multichannelDb, measuredGain)
+            player?.volume = if (passthrough) volume.coerceAtMost(1f) else 1f
         }
 
         // Media3 prefixes each merged group id with its child source index.
