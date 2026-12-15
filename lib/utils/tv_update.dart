@@ -13,6 +13,7 @@ import 'package:dio/io.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
+import 'package:html/parser.dart' as html;
 import 'package:path_provider/path_provider.dart';
 import 'package:socks5_proxy/socks_client.dart';
 
@@ -78,6 +79,15 @@ enum TvUpdateSource {
 class TvUpdateProxy {
   static bool official(String url) {
     const releases = '${Constants.sourceCodeUrl}/releases';
+    if (url == releases) return true;
+    const assets = '$releases/expanded_assets/';
+    if (url.startsWith(assets)) {
+      return TvUpdate._stableTag.hasMatch(url.substring(assets.length));
+    }
+    const pages = '$releases?page=';
+    if (url.startsWith(pages)) {
+      return RegExp(r'^[1-9][0-9]*$').hasMatch(url.substring(pages.length));
+    }
     const pagePrefix = '${Api.latestApp}?per_page=100&page=';
     if (url.startsWith(pagePrefix) &&
         RegExp(r'^[1-9][0-9]*$').hasMatch(url.substring(pagePrefix.length))) {
@@ -255,6 +265,87 @@ class TvUpdate {
       BuildConfig.versionName,
       history: history,
     );
+  }
+
+  // The public release pages remain accessible when the REST quota runs out.
+  // Construct every URL locally and never forward API credentials to HTML.
+  static Future<List<String>> _publicVersions(
+    Dio client,
+    CancelToken token,
+    Abi abi,
+    bool history,
+  ) async {
+    const releases = '${Constants.sourceCodeUrl}/releases';
+    const path = '/${Constants.repository}/releases';
+    const current = BuildConfig.versionName;
+    final entries = <Map<String, Object>>[];
+    final seen = <String>{};
+    Future<String> read(String url) async {
+      final response = await client.get<String>(
+        url,
+        options: Options(
+          responseType: ResponseType.plain,
+          followRedirects: false,
+        ),
+        cancelToken: token,
+      );
+      return response.data ?? '';
+    }
+
+    for (var page = 1; ; page++) {
+      final document = html.parse(
+        await read(page == 1 ? releases : '$releases?page=$page'),
+      );
+      final sections = document.querySelectorAll(
+        'section[data-release-anchor]',
+      );
+      if (sections.isEmpty) throw const FormatException('Missing releases');
+      var found = false;
+      for (final section in sections) {
+        final anchor = section.attributes['data-release-anchor']!;
+        if (!seen.add(anchor)) continue;
+        found = true;
+        if (!anchor.startsWith('release-')) continue;
+        final tag = anchor.substring('release-'.length);
+        if (!(history ? newer(current, tag) : newer(tag, current))) continue;
+        if (section
+            .querySelectorAll('.Label')
+            .any(
+              (label) => const {
+                'pre-release',
+                'draft',
+              }.contains(label.text.trim().toLowerCase()),
+            )) {
+          continue;
+        }
+        final url = '$releases/expanded_assets/$tag';
+        if (section.querySelector('include-fragment[src="$url"]') == null) {
+          throw const FormatException('Missing release assets');
+        }
+        final assets = html.parseFragment(await read(url));
+        final prefix = '$path/download/$tag/';
+        final links = assets.querySelectorAll('a[href]');
+        if (links.isEmpty) throw const FormatException('Missing asset links');
+        entries.add({
+          'tag_name': tag,
+          'draft': false,
+          'prerelease': false,
+          'assets': [
+            for (final link in links)
+              if (link.attributes['href']!.startsWith(prefix))
+                {'name': link.attributes['href']!.substring(prefix.length)},
+          ],
+        });
+      }
+      if (!found) throw const FormatException('Repeated release page');
+      if (document.querySelector(
+            'a[rel="next"], a.next_page, a[href="$path?page=${page + 1}"]',
+          ) ==
+          null) {
+        break;
+      }
+    }
+    return compatibleTags(entries, abi, current, history: history);
   }
 
   @visibleForTesting
@@ -455,6 +546,21 @@ class TvUpdate {
       const releases = '${Constants.sourceCodeUrl}/releases';
       final automatic = TvUpdateSource.fallback;
       final proxy = TvUpdateProxy.parse(TvUpdateProxy.saved);
+      Future<List<String>> discover() async {
+        try {
+          return await _versions(proxied ?? direct, token, abi, history);
+        } catch (_) {
+          if (token.isCancelled) rethrow;
+        }
+        try {
+          return await _publicVersions(proxied ?? direct, token, abi, history);
+        } catch (_) {
+          if (token.isCancelled || history) rethrow;
+          final latest = await latestTag(proxied ?? direct, token, startup);
+          return newer(latest, BuildConfig.versionName) ? [latest] : [];
+        }
+      }
+
       List<String> tags;
       try {
         if (proxy != null) {
@@ -464,18 +570,14 @@ class TvUpdate {
               createHttpClient: () => http,
             );
         }
-        tags = await _versions(proxied ?? direct, token, abi, history);
+        tags = automatic && proxied != null
+            ? await _versions(proxied, token, abi, history)
+            : await discover();
       } catch (_) {
-        if (token.isCancelled) rethrow;
-        if (automatic && proxy != null) {
-          proxied?.close(force: true);
-          proxied = null;
-          tags = await _versions(direct, token, abi, history);
-        } else {
-          if (history) rethrow;
-          final latest = await latestTag(proxied ?? direct, token, startup);
-          tags = newer(latest, BuildConfig.versionName) ? [latest] : [];
-        }
+        if (token.isCancelled || !automatic || proxy == null) rethrow;
+        proxied?.close(force: true);
+        proxied = null;
+        tags = await discover();
       }
       if (token.isCancelled) return;
       if (tags.isEmpty) {

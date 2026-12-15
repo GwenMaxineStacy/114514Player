@@ -117,6 +117,10 @@ class _Fixture {
   bool needsPermission = false;
   Completer<bool>? firstInstallReply;
   bool retrySecondPage = false;
+  bool rateLimited = false;
+  static const releases = '${Constants.sourceCodeUrl}/releases';
+  static const firstPage = '${Api.latestApp}?per_page=100&page=1';
+  String get expanded => '$releases/expanded_assets/v$version';
   String version = '1.1.0';
   final verification = <Map>[];
   final installation = <Map>[];
@@ -153,6 +157,31 @@ class _Fixture {
     final proxy = client.findProxy!(uri);
     routes.add(client.connectionFactory == null ? proxy : 'factory:$proxy');
     authorized.add(request.headers.values.containsKey('authorization'));
+    if (rateLimited) {
+      if (request.method != 'GET') throw StateError('Expected GET');
+      if (uri.toString() == firstPage) {
+        return _Response(
+          '{"message":"API rate limit exceeded"}',
+          statusCode: 403,
+          type: 'application/json',
+        )..headers.set('x-ratelimit-remaining', '0');
+      }
+      if (uri.toString() == releases) {
+        return _Response(
+          '<section data-release-anchor="release-v$version">'
+          '<include-fragment src="$expanded"></include-fragment></section>',
+          type: 'text/html',
+        );
+      }
+      if (uri.toString() == expanded) {
+        final path = '/GwenMaxineStacy/114514Player/releases/download/v$version';
+        return _Response(
+          '<a href="$path/$name">$name</a>'
+          '<a href="$path/SHA256SUMS">SHA256SUMS</a>',
+          type: 'text/html',
+        );
+      }
+    }
     const page = '${Api.latestApp}?per_page=100&page=';
     if (uri.toString() == '${page}1' && retrySecondPage) {
       return _Response(
@@ -359,8 +388,63 @@ void main() {
     print('late resume cancelled askPermission=${requests.toList()}');
   });
 
-  for (final action in ['取消', '拒绝校验', '允许安装']) {
+  Future<void> configure403(bool proxy) async {
+    fixture.rateLimited = true;
+    await settings.putAll({
+      SettingBoxKey.tvUpdateSource: TvUpdateSource.direct.name,
+      SettingBoxKey.tvUpdateFallback: proxy,
+      SettingBoxKey.tvUpdateProxy: proxy ? '127.0.0.1:7890' : '',
+    });
+  }
+
+  void expect403Download(bool proxy) {
+    final base = '${_Fixture.releases}/download/v${fixture.version}';
+    expect(fixture.requests, [
+      if (proxy) _Fixture.firstPage,
+      _Fixture.firstPage,
+      _Fixture.releases,
+      fixture.expanded,
+      '$base/SHA256SUMS',
+      '$base/${fixture.name}',
+    ]);
+    expect(fixture.routes.take(proxy ? 2 : 1), [
+      if (proxy) 'PROXY 127.0.0.1:7890',
+      'DIRECT',
+    ]);
+    expect(fixture.authorized.first, isTrue);
+    expect(fixture.authorized.skip(proxy ? 2 : 1), List.filled(4, false));
+    expect(fixture.partial.existsSync(), isFalse);
+  }
+
+  for (final proxy in [false, true]) {
+    test('403 update via release HTML and relative assets, proxy=$proxy', () async {
+      await configure403(proxy);
+      await fixture.check(update);
+      expect403Download(proxy);
+      expect(fixture.verification, [{'version': '1.1.0', 'rollback': false}]);
+      expect(await fixture.ready.readAsString(), _Fixture.payload);
+      expect(update.progress.value, 100);
+      expect(fixture.installation, isEmpty);
+    });
+  }
+
+  test('403 HTML fallback rejects a corrupt APK before native verification', () async {
+    await configure403(false);
+    fixture.corruptHosts.add('github.com');
+    await fixture.check(update);
+    expect403Download(false);
+    expect(fixture.ready.existsSync(), isFalse);
+    expect(fixture.verification, isEmpty);
+    expect(fixture.installation, isEmpty);
+    expect(update.progress.value, isNull);
+    expect(settings.get(SettingBoxKey.tvUpdateFailures), 1);
+  });
+
+  for (final action in ['取消', '拒绝校验', '允许安装', '403 直连', '403 代理再直连']) {
     testWidgets('rollback confirmation and permission return: $action', (tester) async {
+      final proxy = action == '403 代理再直连';
+      if (action.startsWith('403')) await configure403(proxy);
+      final discoveryRequests = fixture.rateLimited ? (proxy ? 4 : 3) : 1;
       fixture.version = '0.9.8';
       fixture.valid = action != '拒绝校验';
       fixture.needsPermission = true;
@@ -373,7 +457,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('v0.9.8'));
       await tester.pumpAndSettle();
-      expect(fixture.requests, hasLength(1));
+      expect(fixture.requests, hasLength(discoveryRequests));
       expect(Pref.autoUpdate, isTrue);
       await tester.tap(find.text(action == '取消' ? '取消' : '下载并回滚'));
       await tester.pumpAndSettle();
@@ -395,7 +479,12 @@ void main() {
       }
       const target = {'version': '0.9.8', 'rollback': true};
       expect(fixture.verification, [target]);
-      expect(fixture.authorized, [true, false, false]);
+      if (fixture.rateLimited) {
+        expect403Download(proxy);
+        expect(fixture.ready.readAsStringSync(), _Fixture.payload);
+      } else {
+        expect(fixture.authorized, [true, false, false]);
+      }
       if (!fixture.valid) {
         expect(fixture.installation, isEmpty);
         expect(fixture.ready.existsSync(), isFalse);
@@ -414,7 +503,7 @@ void main() {
       ]);
       await fixture.check(TvUpdate());
       expect(fixture.installation, hasLength(2));
-      expect(fixture.requests, hasLength(3));
+      expect(fixture.requests, hasLength(discoveryRequests + 2));
     });
   }
 
