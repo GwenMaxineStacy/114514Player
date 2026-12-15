@@ -24,7 +24,9 @@ import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/pages/video/controller.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/controller.dart';
 import 'package:PiliPlus/pages/video/member/controller.dart';
+import 'package:PiliPlus/plugin/pl_player/player_label.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
@@ -188,7 +190,7 @@ class _HorizontalMemberPageState extends State<HorizontalMemberPage> {
     final count = _controller.count;
     if (count != null) {
       return Text(
-        '共$count视频',
+        trUi('共$count视频', '$count videos'),
         style: const TextStyle(fontSize: 13),
       );
     }
@@ -207,7 +209,7 @@ class _HorizontalMemberPageState extends State<HorizontalMemberPage> {
         color: colorScheme.secondary,
       ),
       label: Text(
-        _controller.order.label,
+        playerLabel(_controller.order.label),
         style: TextStyle(
           fontSize: 13,
           color: colorScheme.secondary,
@@ -359,7 +361,7 @@ class _HorizontalMemberPageState extends State<HorizontalMemberPage> {
                   Get.toNamed('/editProfile');
                 } else {
                   if (!account.isLogin) {
-                    SmartDialog.showToast('账号未登录');
+                    SmartDialog.showToast(trUi('账号未登录', 'Sign in first'));
                     return;
                   }
                   RequestUtils.actionRelationMod(
@@ -376,10 +378,10 @@ class _HorizontalMemberPageState extends State<HorizontalMemberPage> {
               },
               child: Text(
                 widget.mid == account.mid
-                    ? '编辑资料'
+                    ? trUi('编辑资料', 'Edit profile')
                     : memberInfoModel.isFollowed == true
-                    ? '已关注'
-                    : '关注',
+                    ? trUi('已关注', 'Following')
+                    : trUi('关注', 'Follow'),
                 maxLines: 1,
                 style: const TextStyle(fontSize: 14),
               ),
@@ -393,10 +395,10 @@ class _HorizontalMemberPageState extends State<HorizontalMemberPage> {
                 visualDensity: const VisualDensity(vertical: -2),
               ),
               onPressed: () => Get.toNamed('/member?mid=${widget.mid}'),
-              child: const Text(
-                '查看主页',
+              child: Text(
+                trUi('查看主页', 'View profile'),
                 maxLines: 1,
-                style: TextStyle(fontSize: 14),
+                style: const TextStyle(fontSize: 14),
               ),
             ),
           ),

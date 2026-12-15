@@ -3,6 +3,7 @@ import 'package:PiliPlus/http/msg.dart';
 import 'package:PiliPlus/models_new/msg/msg_at/data.dart';
 import 'package:PiliPlus/models_new/msg/msg_at/item.dart';
 import 'package:PiliPlus/pages/common/common_list_controller.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 
 class AtMeController extends CommonListController<MsgAtData, MsgAtItem> {
@@ -44,7 +45,7 @@ class AtMeController extends CommonListController<MsgAtData, MsgAtItem> {
         loadingState
           ..value.data!.removeAt(index)
           ..refresh();
-        SmartDialog.showToast('删除成功');
+        SmartDialog.showToast(trUi('删除成功', 'Deleted'));
       } else {
         res.toast();
       }

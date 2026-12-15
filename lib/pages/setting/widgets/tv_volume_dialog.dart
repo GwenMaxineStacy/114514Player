@@ -1,3 +1,4 @@
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 
@@ -34,13 +35,17 @@ class _TvVolumeDialogState extends State<TvVolumeDialog> {
 
   String _label(double value) {
     if (widget.multichannel) return TvVolumeDialog.dbLabel(value.round());
-    return value == 0 ? '静音' : '${value.round()}%';
+    return value == 0 ? trUi('静音', 'Muted') : '${value.round()}%';
   }
 
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(widget.multichannel ? '多声道补偿' : '整体音量'),
+      title: Text(
+        widget.multichannel
+            ? trUi('多声道补偿', 'Multichannel gain')
+            : trUi('整体音量', 'Master volume'),
+      ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -63,23 +68,35 @@ class _TvVolumeDialogState extends State<TvVolumeDialog> {
               value: _volume,
               min: _min,
               max: widget.max,
-              divisions: widget.multichannel ? (widget.max - _min).round() : widget.max ~/ 5,
+              divisions: widget.multichannel
+                  ? (widget.max - _min).round()
+                  : widget.max ~/ 5,
               semanticFormatterCallback: _label,
               onChanged: (value) =>
                   setState(() => _volume = value.roundToDouble()),
             ),
           ),
           if (widget.multichannel)
-            const Text('仅多声道 PCM 自动均衡时生效。所有声道等比例调整，手动补偿最高 +24 dB，仅在溢出时限制峰值。'),
-          const Text('左右调节，确认保存，返回取消'),
+            Text(
+              trUi(
+                '仅多声道 PCM 自动均衡时生效。所有声道等比例调整，手动补偿最高 +24 dB，仅在溢出时限制峰值。',
+                'For auto leveling on multichannel PCM only. Adds up to +24 dB equally to all channels. Only peaks that would clip are limited.',
+              ),
+            ),
+          Text(
+            trUi(
+              '左右调节，确认保存，返回取消',
+              'Left/right to adjust · OK to save · Back to cancel',
+            ),
+          ),
         ],
       ),
       actions: [
         TextButton(
           onPressed: Navigator.of(context).pop,
-          child: const Text('取消'),
+          child: Text(trUi('取消', 'Cancel')),
         ),
-        TextButton(onPressed: _save, child: const Text('保存')),
+        TextButton(onPressed: _save, child: Text(trUi('保存', 'Save'))),
       ],
     );
   }
@@ -90,18 +107,18 @@ class TvNormalizationDialog extends StatelessWidget {
 
   final String value;
 
-  static const _modes = {
-    '0': '关闭',
-    '1': '自动均衡',
-    '2': '按视频响度信息均衡',
+  static Map<String, String> get _modes => {
+    '0': trUi('关闭', 'Off'),
+    '1': trUi('自动均衡', 'Auto'),
+    '2': trUi('按视频响度信息均衡', 'Use video loudness metadata'),
   };
 
-  static String label(String value) => _modes[value] ?? '自定义';
+  static String label(String value) => _modes[value] ?? trUi('自定义', 'Custom');
 
   @override
   Widget build(BuildContext context) {
     return SimpleDialog(
-      title: const Text('响度均衡'),
+      title: Text(trUi('响度均衡', 'Loudness normalization')),
       children: [
         for (final mode in {..._modes.keys, value})
           ListTile(
@@ -109,7 +126,12 @@ class TvNormalizationDialog extends StatelessWidget {
             selected: mode == value,
             title: Text(label(mode)),
             subtitle: mode == '1'
-                ? const Text('优先按整片响度调整。缺少数据时采样 10 秒有效声音后锁定，直通时由功放控制')
+                ? Text(
+                    trUi(
+                      '优先按整片响度调整。缺少数据时采样 10 秒有效声音后锁定，直通时由功放控制',
+                      'Uses overall loudness or sets gain after 10 seconds of active audio. Your receiver controls passthrough audio.',
+                    ),
+                  )
                 : null,
             trailing: mode == value ? const Icon(Icons.check) : null,
             onTap: () => Navigator.pop(context, mode),

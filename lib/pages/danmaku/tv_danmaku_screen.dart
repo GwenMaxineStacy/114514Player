@@ -4,6 +4,7 @@ import 'dart:ui' show FlutterView, FramePhase, FrameTiming;
 
 import 'package:PiliPlus/pages/danmaku/danmaku_model.dart';
 import 'package:PiliPlus/pages/danmaku/tv_danmaku.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:canvas_danmaku/canvas_danmaku.dart';
 import 'package:canvas_danmaku/scroll_danmaku_painter.dart';
 import 'package:canvas_danmaku/special_danmaku_painter.dart';
@@ -164,7 +165,7 @@ class _TvDanmakuScreenState extends State<TvDanmakuScreen>
     DmUtils.updateSelfSendPaint(_option.strokeWidth);
     final text = TextPainter(
       text: TextSpan(
-        text: '弹幕',
+        text: trUi('弹幕', 'Danmaku'),
         style: TextStyle(
           fontSize: _option.fontSize,
           height: _option.lineHeight,

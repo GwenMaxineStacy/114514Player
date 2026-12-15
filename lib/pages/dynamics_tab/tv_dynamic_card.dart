@@ -2,6 +2,7 @@ import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/models/dynamics/result.dart' show DynamicItemModel;
 import 'package:PiliPlus/pages/dynamics/widgets/author_panel.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:material_ui/material_ui.dart';
@@ -76,19 +77,25 @@ class TvDynamicCard extends StatelessWidget {
       major?.none?.tips,
     }.whereType<String>().where((text) => text.trim().isNotEmpty).join('  ');
     final type = switch (item.type) {
-      _ when item.orig != null => (Icons.repeat_rounded, '转发'),
-      _ when major?.pgc?.epid != null => (Icons.movie_outlined, '番剧'),
-      _ when playable && video != null => (Icons.play_arrow_rounded, '视频'),
-      _ when playable => (Icons.live_tv_rounded, '直播'),
-      'DYNAMIC_TYPE_ARTICLE' => (Icons.article_outlined, '专栏'),
-      _ when picture != null => (Icons.photo_outlined, '图文'),
-      _ => (Icons.chat_bubble_outline_rounded, '动态'),
+      _ when item.orig != null => (Icons.repeat_rounded, trUi('转发', 'Repost')),
+      _ when major?.pgc?.epid != null => (
+        Icons.movie_outlined,
+        trUi('番剧', 'Anime'),
+      ),
+      _ when playable && video != null => (
+        Icons.play_arrow_rounded,
+        trUi('视频', 'Video'),
+      ),
+      _ when playable => (Icons.live_tv_rounded, trUi('直播', 'Live')),
+      'DYNAMIC_TYPE_ARTICLE' => (Icons.article_outlined, trUi('专栏', 'Article')),
+      _ when picture != null => (Icons.photo_outlined, trUi('图文', 'Photos')),
+      _ => (Icons.chat_bubble_outline_rounded, trUi('动态', 'Post')),
     };
     final detail = item.orig != null
         ? item.orig?.modules.moduleAuthor?.name
         : video?.durationText ??
               (pictures != null && pictures.length > 1
-                  ? '${pictures.length} 张'
+                  ? trUi('${pictures.length} 张', '${pictures.length} photos')
                   : null);
     final folded = item.modules.moduleFold != null;
     final stamp = author?.pubTs;
@@ -103,7 +110,7 @@ class TvDynamicCard extends StatelessWidget {
           showDetail: playable,
         );
     final caption = Text(
-      title.isEmpty ? author?.pubAction ?? '查看动态' : title,
+      title.isEmpty ? author?.pubAction ?? trUi('查看动态', 'View post') : title,
       style: TextStyle(
         fontSize: cover == null ? 16 : 15,
         height: cover == null ? 1.48 : 1.35,
@@ -119,7 +126,7 @@ class TvDynamicCard extends StatelessWidget {
         Text(type.$2),
         const Spacer(),
         if (folded)
-          const Text('菜单展开')
+          Text(trUi('菜单展开', 'Expand via menu'))
         else if (detail != null && detail.isNotEmpty)
           Flexible(child: Text(detail, overflow: .ellipsis)),
       ],
@@ -151,7 +158,7 @@ class TvDynamicCard extends StatelessWidget {
                     ),
                     Expanded(
                       child: Text(
-                        author?.name ?? '动态',
+                        author?.name ?? trUi('动态', 'Post'),
                         maxLines: 1,
                         overflow: .ellipsis,
                         style: const TextStyle(fontWeight: .w600, fontSize: 15),

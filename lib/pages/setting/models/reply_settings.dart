@@ -6,6 +6,7 @@ import 'package:PiliPlus/models/common/reply/reply_sort_type.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
 import 'package:PiliPlus/pages/setting/widgets/slider_dialog.dart';
 import 'package:PiliPlus/pages/video/reply/widgets/reply_item_grpc.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -17,46 +18,52 @@ import 'package:material_design_icons_flutter/material_design_icons_flutter.dart
 import 'package:material_ui/material_ui.dart' hide RefreshIndicator;
 
 List<SettingsModel> get replySettings => [
-  const SwitchModel(
-    title: '显示视频评论',
-    leading: Icon(MdiIcons.commentTextOutline),
+  SwitchModel(
+    title: trUi('显示视频评论', 'Show video comments'),
+    leading: const Icon(MdiIcons.commentTextOutline),
     setKey: SettingBoxKey.showVideoReply,
     defaultVal: true,
   ),
-  const SwitchModel(
-    title: '显示番剧评论',
-    leading: Icon(MdiIcons.commentTextOutline),
+  SwitchModel(
+    title: trUi('显示番剧评论', 'Show anime comments'),
+    leading: const Icon(MdiIcons.commentTextOutline),
     setKey: SettingBoxKey.showBangumiReply,
     defaultVal: true,
   ),
   NormalModel(
-    title: '评论折叠行数',
-    subtitle: '0行为不折叠',
+    title: trUi('评论折叠行数', 'Collapse comments after this many lines'),
+    subtitle: trUi('0行为不折叠', 'Set to 0 to show full comments'),
     leading: const Icon(Icons.compress),
     getTrailing: (theme) => Text(
-      '${ReplyItemGrpc.replyLengthLimit}行',
+      trUi(
+        '${ReplyItemGrpc.replyLengthLimit}行',
+        '${ReplyItemGrpc.replyLengthLimit} lines',
+      ),
       style: theme.textTheme.titleSmall,
     ),
     onTap: _showReplyLengthDialog,
   ),
-  const SwitchModel(
-    title: '记录评论',
-    leading: Icon(Icons.message_outlined),
+  SwitchModel(
+    title: trUi('记录评论', 'Save comment history'),
+    leading: const Icon(Icons.message_outlined),
     setKey: SettingBoxKey.saveReply,
     defaultVal: true,
     needReboot: true,
   ),
-  const SwitchModel(
-    title: '发评反诈',
-    subtitle: '发送评论后检查评论是否可见',
-    leading: Icon(CustomIcons.shield_reply),
+  SwitchModel(
+    title: trUi('发评反诈', 'Verify comment visibility'),
+    subtitle: trUi(
+      '发送评论后检查评论是否可见',
+      'Check whether others can see your comment after posting',
+    ),
+    leading: const Icon(CustomIcons.shield_reply),
     setKey: SettingBoxKey.enableCommAntifraud,
     defaultVal: false,
   ),
   if (Platform.isAndroid)
-    const SwitchModel(
-      title: '使用「哔哩发评反诈」检查评论',
-      leading: Icon(
+    SwitchModel(
+      title: trUi('使用「哔哩发评反诈」检查评论', 'Check comments with Bili Comment Checker'),
+      leading: const Icon(
         FontAwesomeIcons.b,
         size: 22,
       ),
@@ -64,32 +71,32 @@ List<SettingsModel> get replySettings => [
       defaultVal: false,
     ),
   SwitchModel(
-    title: '屏蔽带货评论',
+    title: trUi('屏蔽带货评论', 'Hide shopping comments'),
     leading: const Icon(CustomIcons.shopping_bag_not_interested),
     setKey: SettingBoxKey.antiGoodsReply,
     defaultVal: false,
     onChanged: (value) => ReplyGrpc.antiGoodsReply = value,
   ),
-  const NormalModel(
-    title: '屏蔽评论@数量',
+  NormalModel(
+    title: trUi('屏蔽评论@数量', 'Filter by mention count'),
     getSubtitle: _replyAtBlockSubtitle,
-    leading: Icon(Icons.pin_outlined),
+    leading: const Icon(Icons.pin_outlined),
     onTap: _showReplyAtBlockDialog,
   ),
-  const SwitchModel(
-    title: '屏蔽只包含@的评论',
-    leading: Icon(Icons.alternate_email),
+  SwitchModel(
+    title: trUi('屏蔽只包含@的评论', 'Hide comments containing only mentions'),
+    leading: const Icon(Icons.alternate_email),
     setKey: SettingBoxKey.blockAtOnlyReply,
     onChanged: _onBlockAtOnlyReplyChanged,
   ),
-  const SwitchModel(
-    title: '屏蔽复制简介评论',
-    leading: Icon(Icons.summarize),
+  SwitchModel(
+    title: trUi('屏蔽复制简介评论', 'Hide comments copied from the description'),
+    leading: const Icon(Icons.summarize),
     setKey: SettingBoxKey.filterIntro,
     defaultVal: false,
   ),
   getBanWordModel(
-    title: '评论关键词过滤',
+    title: trUi('评论关键词过滤', 'Filter comments by keyword'),
     key: SettingBoxKey.banWordForReply,
     onChanged: (value) {
       ReplyGrpc.replyRegExp = value;
@@ -97,28 +104,34 @@ List<SettingsModel> get replySettings => [
     },
   ),
   NormalModel(
-    title: '线程式评论折叠阈值',
-    getSubtitle: () => '当前：「${Pref.foldDepth}」，0为不折叠',
+    title: trUi('线程式评论折叠阈值', 'Collapse threads at this depth'),
+    getSubtitle: () => trUi(
+      '当前：「${Pref.foldDepth}」，0为不折叠',
+      'Current: ${Pref.foldDepth}. Set to 0 to keep threads expanded.',
+    ),
     leading: const Icon(Icons.compress),
     onTap: _showReplyDepthDialog,
   ),
   SwitchModel(
-    title: '评论区搜索关键词',
-    subtitle: '展示评论区搜索关键词',
+    title: trUi('评论区搜索关键词', 'Comment search keywords'),
+    subtitle: trUi('展示评论区搜索关键词', 'Show search keywords in comments'),
     leading: const Icon(Icons.search_outlined),
     setKey: SettingBoxKey.enableWordRe,
     defaultVal: false,
     onChanged: (value) => ReplyItemGrpc.enableWordRe = value,
   ),
-  const SwitchModel(
-    title: '默认展示评论区',
-    subtitle: '在视频详情页默认切换至评论区页（仅Tab型布局）',
-    leading: Icon(Icons.mode_comment_outlined),
+  SwitchModel(
+    title: trUi('默认展示评论区', 'Open comments by default'),
+    subtitle: trUi(
+      '在视频详情页默认切换至评论区页（仅Tab型布局）',
+      'Open the comments tab on video details pages with a tabbed layout',
+    ),
+    leading: const Icon(Icons.mode_comment_outlined),
     setKey: SettingBoxKey.defaultShowComment,
     defaultVal: false,
   ),
   PopupModel(
-    title: '评论展示',
+    title: trUi('评论展示', 'Comment order'),
     leading: const Icon(Icons.whatshot_outlined),
     value: () => Pref.replySortType,
     items: ReplySortType.values.take(2),
@@ -127,7 +140,7 @@ List<SettingsModel> get replySettings => [
         .whenComplete(setState),
   ),
   PopupModel(
-    title: '楼中楼评论展示',
+    title: trUi('楼中楼评论展示', 'Reply order'),
     leading: const Icon(Icons.subdirectory_arrow_right_outlined),
     value: () => Pref.reply2SortType,
     items: ReplySortType.values.take(2),
@@ -142,20 +155,20 @@ void _showReplyLengthDialog(BuildContext context, VoidCallback setState) {
   showDialog(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text('评论折叠行数'),
+      title: Text(trUi('评论折叠行数', 'Collapse comments after this many lines')),
       content: TextFormField(
         autofocus: true,
         initialValue: replyLengthLimit,
         keyboardType: TextInputType.number,
         onChanged: (value) => replyLengthLimit = value,
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        decoration: const InputDecoration(suffixText: '行'),
+        decoration: InputDecoration(suffixText: trUi('行', 'lines')),
       ),
       actions: [
         TextButton(
           onPressed: Get.back,
           child: Text(
-            '取消',
+            trUi('取消', 'Cancel'),
             style: TextStyle(color: ColorScheme.of(context).outline),
           ),
         ),
@@ -171,7 +184,7 @@ void _showReplyLengthDialog(BuildContext context, VoidCallback setState) {
               SmartDialog.showToast(e.toString());
             }
           },
-          child: const Text('确定'),
+          child: Text(trUi('确定', 'OK')),
         ),
       ],
     ),
@@ -181,9 +194,12 @@ void _showReplyLengthDialog(BuildContext context, VoidCallback setState) {
 String _replyAtBlockSubtitle() {
   final blockReplyAtCount = Pref.blockReplyAtCount;
   if (blockReplyAtCount == null) {
-    return '禁用';
+    return trUi('禁用', 'Disabled');
   }
-  return '屏蔽$blockReplyAtCount个@及以上的评论';
+  return trUi(
+    '屏蔽$blockReplyAtCount个@及以上的评论',
+    'Hide comments with $blockReplyAtCount or more mentions',
+  );
 }
 
 Future<void> _showReplyAtBlockDialog(
@@ -202,7 +218,7 @@ Future<void> _showReplyAtBlockDialog(
   await showDialog<String>(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text('屏蔽@的数量'),
+      title: Text(trUi('屏蔽@的数量', 'Mention threshold')),
       content: TextFormField(
         autofocus: true,
         keyboardType: .number,
@@ -213,12 +229,12 @@ Future<void> _showReplyAtBlockDialog(
       actions: [
         TextButton(
           onPressed: onChanged,
-          child: const Text('禁用'),
+          child: Text(trUi('禁用', 'Disabled')),
         ),
         TextButton(
           onPressed: Get.back,
           child: Text(
-            '取消',
+            trUi('取消', 'Cancel'),
             style: TextStyle(color: ColorScheme.of(context).outline),
           ),
         ),
@@ -231,7 +247,7 @@ Future<void> _showReplyAtBlockDialog(
               SmartDialog.showToast(e.toString());
             }
           },
-          child: const Text('确认'),
+          child: Text(trUi('确认', 'Confirm')),
         ),
       ],
     ),
@@ -248,7 +264,7 @@ Future<void> _showReplyDepthDialog(
   final res = await showDialog<double>(
     context: context,
     builder: (context) => SliderDialog(
-      title: const Text('线程式评论折叠阈值'),
+      title: Text(trUi('线程式评论折叠阈值', 'Collapse threads at this depth')),
       min: 0,
       max: 18,
       divisions: 19,

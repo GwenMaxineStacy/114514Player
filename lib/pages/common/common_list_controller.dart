@@ -20,6 +20,8 @@ abstract class CommonListController<R, T> extends CommonController<R, T> {
 
   void checkIsEnd(int length) {}
 
+  void onLoadMoreError() {}
+
   @override
   Future<void> queryData([bool isRefresh = true]) async {
     if (isLoading || (!isRefresh && isEnd)) return;
@@ -50,7 +52,9 @@ abstract class CommonListController<R, T> extends CommonController<R, T> {
       }
       page++;
     } else {
-      if (isRefresh && !handleError(res is Error ? res.errMsg : null)) {
+      if (!isRefresh) {
+        onLoadMoreError();
+      } else if (!handleError(res is Error ? res.errMsg : null)) {
         loadingState.value = res as Error;
       }
     }

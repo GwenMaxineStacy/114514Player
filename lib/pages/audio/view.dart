@@ -1,4 +1,5 @@
 import 'package:PiliPlus/plugin/pl_player/legacy_playback.dart';
+
 import 'dart:math' show min;
 
 import 'package:PiliPlus/common/assets.dart';
@@ -28,6 +29,7 @@ import 'package:PiliPlus/pages/video/widgets/header_control.dart'
 import 'package:PiliPlus/plugin/pl_player/models/play_repeat.dart';
 import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/services/shutdown_timer_service.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
@@ -80,7 +82,12 @@ class AudioPage extends StatefulWidget {
 }
 
 extension _ListOrderExt on ListOrder {
-  String get title => const ['无序', '正序', '倒序', '随机'][value];
+  String get title => [
+    trUi('无序', 'Unsorted'),
+    trUi('正序', 'Ascending'),
+    trUi('倒序', 'Descending'),
+    trUi('随机', 'Random'),
+  ][value];
 }
 
 class _AudioPageState extends State<AudioPage> {
@@ -110,7 +117,7 @@ class _AudioPageState extends State<AudioPage> {
             Obx(() {
               if (_controller.segmentProgressList.isNotEmpty) {
                 return IconButton(
-                  tooltip: '片段信息',
+                  tooltip: trUi('片段信息', 'Segments'),
                   onPressed: _controller.showSBDetail,
                   icon: const Icon(MdiIcons.advertisements, size: 22),
                 );
@@ -120,7 +127,7 @@ class _AudioPageState extends State<AudioPage> {
           Builder(
             builder: (context) {
               return PopupMenuButton<ListOrder>(
-                tooltip: '排序',
+                tooltip: trUi('排序', 'Sort'),
                 icon: const Icon(Icons.sort, size: 22),
                 initialValue: _controller.order,
                 onSelected: (value) {
@@ -141,7 +148,7 @@ class _AudioPageState extends State<AudioPage> {
             },
           ),
           IconButton(
-            tooltip: '定时关闭',
+            tooltip: trUi('定时关闭', 'Sleep timer'),
             onPressed: () => shutdownTimerService
               ..onPause ??= _controller.onPause
               ..isPlaying ??= _controller.isPlaying
@@ -153,7 +160,7 @@ class _AudioPageState extends State<AudioPage> {
           ),
           if (_controller.isUgc && !isTelevision)
             IconButton(
-              tooltip: '更多',
+              tooltip: trUi('更多', 'More'),
               onPressed: _showMore,
               icon: const Icon(Icons.more_vert, size: 22),
             ),
@@ -449,7 +456,7 @@ class _AudioPageState extends State<AudioPage> {
                       height: 45,
                       child: Center(
                         child: Text(
-                          '关闭',
+                          trUi('关闭', 'Close'),
                           style: TextStyle(color: colorScheme.outline),
                         ),
                       ),
@@ -514,7 +521,12 @@ class _AudioPageState extends State<AudioPage> {
                       spacing: 12,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('播放倍速(${_controller.speed})'),
+                        Text(
+                          trUi(
+                            '播放倍速(${_controller.speed})',
+                            'Playback speed (${_controller.speed}×)',
+                          ),
+                        ),
                         Slider(
                           autofocus: isTelevision,
                           padding: EdgeInsets.zero,
@@ -532,7 +544,7 @@ class _AudioPageState extends State<AudioPage> {
                       ],
                     ),
                   ),
-                  const Text('播放模式'),
+                  Text(trUi('播放模式', 'Playback mode')),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: PlayRepeat.values
@@ -640,7 +652,10 @@ class _AudioPageState extends State<AudioPage> {
                 autofocus: isTelevision,
                 dense: true,
                 leading: const Icon(Icons.warning_amber_rounded, size: 20),
-                title: const Text('举报', style: TextStyle(fontSize: 14)),
+                title: Text(
+                  trUi('举报', 'Report'),
+                  style: const TextStyle(fontSize: 14),
+                ),
                 onTap: () {
                   Navigator.of(sheetContext).pop();
                   PageUtils.reportVideo(_controller.oid.toInt());
@@ -650,7 +665,10 @@ class _AudioPageState extends State<AudioPage> {
                 ListTile(
                   dense: true,
                   leading: const Icon(Icons.info_outline, size: 20),
-                  title: const Text('播放信息', style: TextStyle(fontSize: 14)),
+                  title: Text(
+                    trUi('播放信息', 'Playback info'),
+                    style: const TextStyle(fontSize: 14),
+                  ),
                   onTap: () {
                     Navigator.of(sheetContext).pop();
                     if (_controller.player case final currentPlayer?) {
@@ -661,12 +679,14 @@ class _AudioPageState extends State<AudioPage> {
                     }
                   },
                 ),
-                if (PlatformUtils.isMobile && !isTelevision && player is LegacyPlayback)
+                if (PlatformUtils.isMobile &&
+                    !isTelevision &&
+                    player is LegacyPlayback)
                   ListTile(
                     dense: true,
                     leading: const Icon(Icons.volume_up, size: 20),
                     title: Text(
-                      '播放器音量: ${player.native.getProperty('volume').subLength(3)}%',
+                      '${trUi('播放器音量', 'Player volume')}: ${player.native.getProperty('volume').subLength(3)}%',
                       style: const TextStyle(fontSize: 14),
                     ),
                     onTap: () {
@@ -701,7 +721,7 @@ class _AudioPageState extends State<AudioPage> {
             FontAwesomeIcons.solidThumbsUp,
           ),
           selectStatus: _controller.hasLike.value,
-          semanticsLabel: '点赞',
+          semanticsLabel: trUi('点赞', 'Like'),
           text: NumUtils.numFormat(audioItem.stat.like),
           onStartTriple: _controller.onStartTriple,
           onCancelTriple: _controller.onCancelTriple,
@@ -714,7 +734,7 @@ class _AudioPageState extends State<AudioPage> {
           selectIcon: const Icon(FontAwesomeIcons.b),
           onTap: _controller.actionCoinVideo,
           selectStatus: _controller.hasCoin,
-          semanticsLabel: '投币',
+          semanticsLabel: trUi('投币', 'Send coin'),
           text: NumUtils.numFormat(
             audioItem.stat.coin,
           ),
@@ -733,7 +753,7 @@ class _AudioPageState extends State<AudioPage> {
             isLongPress: true,
           ),
           selectStatus: _controller.hasFav.value,
-          semanticsLabel: '收藏',
+          semanticsLabel: trUi('收藏', 'Save'),
           text: NumUtils.numFormat(
             audioItem.stat.favourite,
           ),
@@ -742,7 +762,7 @@ class _AudioPageState extends State<AudioPage> {
       ActionItem(
         icon: const Icon(FontAwesomeIcons.comment),
         onTap: _controller.showReply,
-        semanticsLabel: '评论',
+        semanticsLabel: trUi('评论', 'Comments'),
         text: NumUtils.numFormat(
           audioItem.stat.reply,
         ),
@@ -753,7 +773,7 @@ class _AudioPageState extends State<AudioPage> {
         ),
         onTap: () => _controller.actionShareVideo(context),
         selectStatus: false,
-        semanticsLabel: '分享',
+        semanticsLabel: trUi('分享', 'Share'),
         text: NumUtils.numFormat(
           audioItem.stat.share,
         ),
@@ -770,8 +790,8 @@ class _AudioPageState extends State<AudioPage> {
             );
           },
           selectStatus: false,
-          semanticsLabel: '看MV',
-          text: '看MV',
+          semanticsLabel: trUi('看MV', 'Watch MV'),
+          text: trUi('看MV', 'Watch MV'),
         ),
     ];
     if (isTelevision) {

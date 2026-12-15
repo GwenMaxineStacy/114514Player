@@ -55,6 +55,7 @@ import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/models/fullscreen_mode.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_repeat.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_status.dart';
+import 'package:PiliPlus/plugin/pl_player/player_label.dart';
 import 'package:PiliPlus/plugin/pl_player/tv_media3.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
 import 'package:PiliPlus/plugin/pl_player/view/view.dart';
@@ -67,6 +68,7 @@ import 'package:PiliPlus/services/shutdown_timer_service.dart'
     show shutdownTimerService;
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
@@ -344,8 +346,12 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
       if (exitFlag) {
         final media = player.nativeVideo.value;
-        if (isTelevision && mounted && isShowing &&
-            media != null && media.state.completed && !media.state.playing) {
+        if (isTelevision &&
+            mounted &&
+            isShowing &&
+            media != null &&
+            media.state.completed &&
+            !media.state.playing) {
           _showTvEnd(media);
         }
         if (exitFullscreen) {
@@ -546,7 +552,8 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       videoDetailController.playerInit(autoplay: false, restoreEndScreen: true);
       return;
     }
-    if (isTelevision && !videoDetailController.isFileSource &&
+    if (isTelevision &&
+        !videoDetailController.isFileSource &&
         videoDetailController.videoUrl == null) {
       return;
     }
@@ -726,13 +733,13 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     final String playStat;
     if (videoDetailController.playedTime == null) {
       icon = Icons.play_arrow_rounded;
-      playStat = '立即';
+      playStat = trUi('立即播放', 'Play now');
     } else if (plPlayerController!.isCompleted) {
       icon = CustomIcons.replay_rounded;
-      playStat = '重新';
+      playStat = trUi('重新播放', 'Replay');
     } else {
       icon = Icons.play_arrow_rounded;
-      playStat = '继续';
+      playStat = trUi('继续播放', 'Resume');
     }
     final playBtn = Row(
       spacing: 2,
@@ -740,7 +747,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       children: [
         Icon(icon, color: colorScheme.primary),
         Text(
-          '$playStat播放',
+          playStat,
           style: TextStyle(color: colorScheme.primary),
         ),
       ],
@@ -764,7 +771,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                       width: 42,
                       height: 34,
                       child: IconButton(
-                        tooltip: '返回',
+                        tooltip: trUi('返回', 'Back'),
                         icon: Icon(
                           FontAwesomeIcons.arrowLeft,
                           size: 15,
@@ -777,7 +784,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                       width: 42,
                       height: 34,
                       child: IconButton(
-                        tooltip: '返回主页',
+                        tooltip: trUi('返回主页', 'Home'),
                         icon: Icon(
                           FontAwesomeIcons.house,
                           size: 15,
@@ -800,7 +807,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                           width: 42,
                           height: 34,
                           child: IconButton(
-                            tooltip: "更多设置",
+                            tooltip: trUi("更多设置", 'More settings'),
                             style: const ButtonStyle(
                               padding: WidgetStatePropertyAll(EdgeInsets.zero),
                             ),
@@ -1202,7 +1209,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                   width: 42,
                   height: 34,
                   child: IconButton(
-                    tooltip: '返回',
+                    tooltip: trUi('返回', 'Back'),
                     icon: const Icon(
                       FontAwesomeIcons.arrowLeft,
                       size: 15,
@@ -1221,7 +1228,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                   width: 42,
                   height: 34,
                   child: IconButton(
-                    tooltip: '返回主页',
+                    tooltip: trUi('返回主页', 'Home'),
                     icon: const Icon(
                       FontAwesomeIcons.house,
                       size: 15,
@@ -1302,38 +1309,38 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       <PopupMenuEntry>[
         PopupMenuItem(
           onTap: introController.viewLater,
-          child: const Text('稍后再看'),
+          child: Text(trUi('稍后再看', 'Watch later')),
         ),
         if (videoDetailController.epId == null)
           PopupMenuItem(
             onTap: () => videoDetailController.showNoteList(context),
-            child: const Text('查看笔记'),
+            child: Text(trUi('查看笔记', 'View notes')),
           ),
         if (!videoDetailController.isFileSource)
           PopupMenuItem(
             onTap: () => videoDetailController.onDownload(this.context),
-            child: const Text('缓存视频'),
+            child: Text(trUi('缓存视频', 'Download video')),
           ),
         if (videoDetailController.cover.value.isNotEmpty)
           PopupMenuItem(
             onTap: () =>
                 ImageUtils.downloadImg([videoDetailController.cover.value]),
-            child: const Text('保存封面'),
+            child: Text(trUi('保存封面', 'Save cover')),
           ),
         if (!videoDetailController.isFileSource && videoDetailController.isUgc)
           PopupMenuItem(
             onTap: videoDetailController.toAudioPage,
-            child: const Text('听音频'),
+            child: Text(trUi('听音频', 'Audio only')),
           ),
         PopupMenuItem(
           onTap: () {
             if (!Accounts.main.isLogin) {
-              SmartDialog.showToast('账号未登录');
+              SmartDialog.showToast(trUi('账号未登录', 'Sign in first'));
             } else {
               PageUtils.reportVideo(videoDetailController.aid);
             }
           },
-          child: const Text('举报'),
+          child: Text(trUi('举报', 'Report')),
         ),
       ];
 
@@ -1354,8 +1361,8 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
               !videoDetailController.autoPlay ||
               plPlayerController?.videoPlayerController == null
           ? isTelevision && videoDetailController.autoPlay
-              ? const Center(child: TvPlaybackMark.loading())
-              : const SizedBox.shrink()
+                ? const Center(child: TvPlaybackMark.loading())
+                : const SizedBox.shrink()
           : PLVideoPlayer(
               maxWidth: width,
               maxHeight: height,
@@ -1446,10 +1453,12 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     final player = detail.plPlayerController;
     final fullScreen = isFullScreen;
     final end = _tvEnd.value;
-    final ended = end != null &&
+    final ended =
+        end != null &&
         end.cid == detail.cid.value &&
         (_coveredEndFullScreen != null ||
-            (end.media == player.nativeVideo.value && end.media.state.completed));
+            (end.media == player.nativeVideo.value &&
+                end.media.state.completed));
     final panelWidth = min(
       maxWidth * 0.48,
       clampDouble(maxWidth * 0.38, 340, 512),
@@ -1468,6 +1477,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         ),
       );
     }
+
     final hasRelated = detail.isUgc && detail.showRelatedVideo;
     final intro = videoIntro(
       width: panelWidth - TvVideoDetailTabs.railWidth,
@@ -1509,7 +1519,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
           if (itemMenu != null)
             ListTile(
               dense: true,
-              title: const Text('当前项操作'),
+              title: Text(trUi('当前项操作', 'Item actions')),
               onTap: () {
                 Get.back();
                 itemMenu();
@@ -1597,13 +1607,28 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
   Widget _detailTab(String text) {
     if (text != '评论') {
-      return Tab(child: Text(text, softWrap: false, overflow: .visible));
+      return Tab(
+        child: Text(
+          switch (text) {
+            '相关视频' => trUi(text, 'Related'),
+            '简介' => trUi(text, 'About'),
+            '离线视频' => trUi(text, 'Downloads'),
+            '播放列表' => trUi(text, 'Playlist'),
+            _ => text,
+          },
+          softWrap: false,
+          overflow: .visible,
+        ),
+      );
     }
     return Obx(() {
       final count = _videoReplyController.count.value;
       return Tab(
         child: Text(
-          '评论${count == -1 ? '' : ' ${NumUtils.numFormat(count)}'}',
+          trUi(
+            '评论${count == -1 ? '' : ' ${NumUtils.numFormat(count)}'}',
+            'Comments${count == -1 ? '' : ' ${NumUtils.numFormat(count)}'}',
+          ),
           softWrap: false,
           overflow: isTelevision ? .ellipsis : .visible,
         ),
@@ -1696,7 +1721,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                 ),
                 onPressed: videoDetailController.showShootDanmakuSheet,
                 child: Text(
-                  '发弹幕',
+                  trUi('发弹幕', 'Send danmaku'),
                   style: TextStyle(
                     fontSize: 12,
                     color: colorScheme.onSurfaceVariant,
@@ -1908,23 +1933,29 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
           externalBack: true,
           openSegments: isFullScreen ? _openTvSegments : null,
           startPlayback: videoDetailController.autoPlay ? null : handlePlay,
-          child: Stack(fit: StackFit.expand, children: [
-            child,
-            Positioned(
-              bottom: 24,
-              left: 24,
-              child: ValueListenableBuilder(
-                valueListenable: videoDetailController.tvSkipNotice,
-                builder: (_, notice, _) => notice == null
-                    ? const SizedBox.shrink()
-                    : TvSkipHint(
-                        title: notice.item.segmentType.shortTitle,
-                        state: notice.state,
-                        redo: () => videoDetailController.toggleTvSkip(undo: false),
-                      ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              child,
+              Positioned(
+                bottom: 24,
+                left: 24,
+                child: ValueListenableBuilder(
+                  valueListenable: videoDetailController.tvSkipNotice,
+                  builder: (_, notice, _) => notice == null
+                      ? const SizedBox.shrink()
+                      : TvSkipHint(
+                          title: playerLabel(
+                            notice.item.segmentType.shortTitle,
+                          ),
+                          state: notice.state,
+                          redo: () =>
+                              videoDetailController.toggleTvSkip(undo: false),
+                        ),
+                ),
               ),
-            ),
-          ]),
+            ],
+          ),
         ),
       ),
     );
@@ -1940,7 +1971,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       player.durationInMilliseconds,
     );
     if (items.isEmpty) {
-      SmartDialog.showToast('当前视频暂无分段');
+      SmartDialog.showToast(trUi('当前视频暂无分段', 'No segments available'));
       return;
     }
     final selection = await showDialog<({int ms, int index})>(
@@ -2235,7 +2266,9 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
   void onReversePlay({required bool isSeason}) {
     if (isSeason && videoDetailController.isPlayAll) {
-      SmartDialog.showToast('当前为播放全部，合集不支持倒序');
+      SmartDialog.showToast(
+        trUi('当前为播放全部，合集不支持倒序', 'Cannot reverse a collection in Play All mode'),
+      );
       return;
     }
 

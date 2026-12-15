@@ -19,6 +19,7 @@ import 'package:PiliPlus/pages/fav_detail/widget/fav_video_card.dart';
 import 'package:PiliPlus/pages/main/tv_browse_focus.dart';
 import 'package:PiliPlus/pages/member/widget/tv_page_columns.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/request_utils.dart';
@@ -100,7 +101,7 @@ class _FavDetailPageState extends State<FavDetailPage>
                                       controller.setIsPlayAll(true);
                                     }
                                   },
-                                  label: const Text('播放全部'),
+                                  label: Text(trUi('播放全部', 'Play all')),
                                   icon: const Icon(Icons.playlist_play),
                                 ),
                               ),
@@ -160,11 +161,18 @@ class _FavDetailPageState extends State<FavDetailPage>
         if (selecting) ...[
           IconButton(
             autofocus: true,
-            tooltip: '取消',
+            tooltip: trUi('取消', 'Cancel'),
             onPressed: controller.handleSelect,
             icon: const Icon(Icons.close_outlined),
           ),
-          Obx(() => Text('已选 ${controller.checkedCount}')),
+          Obx(
+            () => Text(
+              trUi(
+                '已选 ${controller.checkedCount}',
+                'Selected: ${controller.checkedCount}',
+              ),
+            ),
+          ),
           ..._selectActions(theme),
         ] else
           ..._actions(theme),
@@ -172,14 +180,17 @@ class _FavDetailPageState extends State<FavDetailPage>
           TextButton.icon(
             onPressed: controller.toViewPlayAll,
             icon: const Icon(Icons.playlist_play),
-            label: const Text('播放全部'),
+            label: Text(trUi('播放全部', 'Play all')),
           ),
         Center(child: _cover(theme, folder)),
         Text(folder.title, style: theme.textTheme.titleMedium),
         if (folder.intro?.isNotEmpty == true)
           Text(folder.intro!, maxLines: 2, overflow: .ellipsis),
         Text(
-          '共${folder.mediaCount}条视频 · ${BiliUtils.isPublicFavText(folder.attr)}',
+          trUi(
+            '共${folder.mediaCount}条视频 · ${BiliUtils.isPublicFavText(folder.attr)}',
+            'Videos: ${folder.mediaCount} · ${BiliUtils.isPublicFavText(folder.attr)}',
+          ),
         ),
         if (folder.upper case final upper?)
           TextButton(
@@ -200,14 +211,17 @@ class _FavDetailPageState extends State<FavDetailPage>
               children: [
                 IconButton(
                   autofocus: isTelevision,
-                  tooltip: '取消',
+                  tooltip: trUi('取消', 'Cancel'),
                   onPressed: controller.handleSelect,
                   icon: const Icon(Icons.close_outlined),
                 ),
                 Obx(
                   () {
                     return Text(
-                      '已选: ${controller.checkedCount}',
+                      trUi(
+                        '已选: ${controller.checkedCount}',
+                        'Selected: ${controller.checkedCount}',
+                      ),
                       style: const TextStyle(fontSize: 15),
                     );
                   },
@@ -227,7 +241,10 @@ class _FavDetailPageState extends State<FavDetailPage>
                   style: theme.textTheme.titleMedium,
                 ),
                 Text(
-                  '共${controller.folderInfo.value.mediaCount}条视频',
+                  trUi(
+                    '共${controller.folderInfo.value.mediaCount}条视频',
+                    'Videos: ${controller.folderInfo.value.mediaCount}',
+                  ),
                   style: theme.textTheme.labelMedium,
                 ),
               ],
@@ -241,7 +258,7 @@ class _FavDetailPageState extends State<FavDetailPage>
     return [
       IconButton(
         autofocus: isTelevision,
-        tooltip: '搜索',
+        tooltip: trUi('搜索', 'Search'),
         onPressed: () {
           final folderInfo = controller.folderInfo.value;
           Get.toNamed(
@@ -263,7 +280,7 @@ class _FavDetailPageState extends State<FavDetailPage>
             ? const SizedBox.shrink()
             : IconButton(
                 iconSize: 22,
-                tooltip: '分享',
+                tooltip: trUi('分享', 'Share'),
                 onPressed: () => ShareUtils.shareText(
                   'https://www.bilibili.com/medialist/detail/ml${controller.mediaId}',
                 ),
@@ -276,7 +293,7 @@ class _FavDetailPageState extends State<FavDetailPage>
           return PopupMenuButton<FavOrderType>(
             icon: const Icon(Icons.sort),
             initialValue: controller.order.value,
-            tooltip: '排序方式',
+            tooltip: trUi('排序方式', 'Sort by'),
             onSelected: (value) => controller
               ..order.value = value
               ..onReload(),
@@ -285,8 +302,8 @@ class _FavDetailPageState extends State<FavDetailPage>
                   (e) => PopupMenuItem(
                     value: e,
                     child: e == controller.order.value
-                        ? tvMenuAutofocus(Text(e.label))
-                        : Text(e.label),
+                        ? tvMenuAutofocus(Text(e.displayLabel))
+                        : Text(e.displayLabel),
                   ),
                 )
                 .toList(),
@@ -309,7 +326,7 @@ class _FavDetailPageState extends State<FavDetailPage>
       if (isOwner) ...[
         PopupMenuItem(
           onTap: controller.onSort,
-          child: tvMenuAutofocus(const Text('排序')),
+          child: tvMenuAutofocus(Text(trUi('排序', 'Sort'))),
         ),
         PopupMenuItem(
           onTap: () =>
@@ -321,13 +338,20 @@ class _FavDetailPageState extends State<FavDetailPage>
                   controller.folderInfo.value = res;
                 }
               }),
-          child: const Text('编辑信息'),
+          child: Text(trUi('编辑信息', 'Edit details')),
         ),
       ] else
         PopupMenuItem(
           onTap: () => controller.onFav(folderInfo.favState == 1),
           child: tvMenuAutofocus(
-            Text('${folderInfo.favState == 1 ? '取消' : ''}收藏'),
+            Text(
+              trUi(
+                '${folderInfo.favState == 1 ? '取消' : ''}收藏',
+                folderInfo.favState == 1
+                    ? 'Remove from favorites'
+                    : 'Add to favorites',
+              ),
+            ),
           ),
         ),
       if (BiliUtils.isPublicFav(folderInfo.attr))
@@ -344,23 +368,23 @@ class _FavDetailPageState extends State<FavDetailPage>
               uname: folderInfo.upper?.name,
             ),
           ),
-          child: const Text('分享至动态'),
+          child: Text(trUi('分享至动态', 'Share to feed')),
         ),
       if (isOwner) ...<PopupMenuEntry>[
         PopupMenuItem(
           onTap: controller.cleanFav,
-          child: const Text('清除失效内容'),
+          child: Text(trUi('清除失效内容', 'Remove unavailable items')),
         ),
         if (!BiliUtils.isDefaultFav(folderInfo.attr)) ...[
           const PopupMenuDivider(height: 12),
           PopupMenuItem(
             onTap: () => showConfirmDialog(
               context: context,
-              title: const Text('确定删除该收藏夹?'),
+              title: Text(trUi('确定删除该收藏夹?', 'Delete this folder?')),
               onConfirm: () =>
                   FavHttp.deleteFolder(mediaIds: mediaId).then((res) {
                     if (res.isSuccess) {
-                      SmartDialog.showToast('删除成功');
+                      SmartDialog.showToast(trUi('删除成功', 'Deleted'));
                       Get.back(result: true);
                     } else {
                       res.toast();
@@ -368,7 +392,7 @@ class _FavDetailPageState extends State<FavDetailPage>
                   }),
             ),
             child: Text(
-              '删除',
+              trUi('删除', 'Delete'),
               style: TextStyle(
                 color: theme.colorScheme.error,
               ),
@@ -386,7 +410,7 @@ class _FavDetailPageState extends State<FavDetailPage>
       TextButton(
         style: btnStyle,
         onPressed: () => controller.handleSelect(checked: true),
-        child: const Text('全选'),
+        child: Text(trUi('全选', 'Select all')),
       ),
       TextButton(
         style: btnStyle,
@@ -397,7 +421,7 @@ class _FavDetailPageState extends State<FavDetailPage>
           mediaId: controller.mediaId,
           mid: controller.account.mid,
         ),
-        child: Text('复制', style: textStyle),
+        child: Text(trUi('复制', 'Copy'), style: textStyle),
       ),
       TextButton(
         style: btnStyle,
@@ -408,13 +432,13 @@ class _FavDetailPageState extends State<FavDetailPage>
           mediaId: controller.mediaId,
           mid: controller.account.mid,
         ),
-        child: Text('移动', style: textStyle),
+        child: Text(trUi('移动', 'Move'), style: textStyle),
       ),
       TextButton(
         style: btnStyle,
         onPressed: controller.onRemove,
         child: Text(
-          '删除',
+          trUi('删除', 'Delete'),
           style: TextStyle(color: theme.colorScheme.error),
         ),
       ),
@@ -444,7 +468,10 @@ class _FavDetailPageState extends State<FavDetailPage>
           return iconButton(
             size: 28,
             iconSize: 18,
-            tooltip: '${isFav ? '取消' : ''}收藏',
+            tooltip: trUi(
+              '${isFav ? '取消' : ''}收藏',
+              isFav ? 'Remove from favorites' : 'Add to favorites',
+            ),
             onPressed: () => controller.onFav(isFav),
             icon: isFav
                 ? const Icon(Icons.favorite)
@@ -523,8 +550,10 @@ class _FavDetailPageState extends State<FavDetailPage>
                             const SizedBox(height: 4),
                           ],
                           Text(
-                            '共${folderInfo.mediaCount}条视频 · '
-                            '${BiliUtils.isPublicFavText(folderInfo.attr)}',
+                            trUi(
+                              '共${folderInfo.mediaCount}条视频 · ${BiliUtils.isPublicFavText(folderInfo.attr)}',
+                              'Videos: ${folderInfo.mediaCount} · ${BiliUtils.isPublicFavText(folderInfo.attr)}',
+                            ),
                             style: style,
                           ),
                         ],
@@ -557,7 +586,9 @@ class _FavDetailPageState extends State<FavDetailPage>
                       height: 60,
                       alignment: Alignment.center,
                       child: Text(
-                        controller.isEnd ? '没有更多了' : '加载中...',
+                        controller.isEnd
+                            ? trUi('没有更多了', 'No more items')
+                            : trUi('加载中...', 'Loading…'),
                         style: TextStyle(
                           color: theme.colorScheme.outline,
                           fontSize: 13,

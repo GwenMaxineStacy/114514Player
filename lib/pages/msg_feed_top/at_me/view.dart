@@ -12,9 +12,11 @@ import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/image_type.dart';
 import 'package:PiliPlus/models_new/msg/msg_at/item.dart';
 import 'package:PiliPlus/pages/msg_feed_top/at_me/controller.dart';
+import 'package:PiliPlus/pages/msg_feed_top/notification_labels.dart';
 import 'package:PiliPlus/pages/msg_feed_top/tv_notification_menu.dart';
 import 'package:PiliPlus/pages/whisper/widgets/tv_message_columns.dart';
 import 'package:PiliPlus/pages/whisper_settings/view.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
@@ -37,10 +39,10 @@ class _AtMePageState extends State<AtMePage> {
     final theme = Theme.of(context);
     return SimpleScaffold(
       appBar: AppBar(
-        title: const Text('@我的'),
+        title: Text(trUi('@我的', 'Mentions')),
         actions: [
           IconButton(
-            tooltip: '设置',
+            tooltip: trUi('设置', 'Settings'),
             onPressed: () => Get.to(
               const WhisperSettingsPage(
                 imSettingType: IMSettingType.SETTING_TYPE_OLD_AT_ME,
@@ -106,7 +108,7 @@ class _AtMePageState extends State<AtMePage> {
               final item = response[index];
               void onLongPress() => showConfirmDialog(
                 context: context,
-                title: const Text('确定删除该通知?'),
+                title: Text(trUi('确定删除该通知?', 'Delete this notification?')),
                 onConfirm: () => _atMeController.onRemove(item.id!, index),
               );
               return ListTile(
@@ -142,7 +144,10 @@ class _AtMePageState extends State<AtMePage> {
                         ),
                       ),
                       TextSpan(
-                        text: " 在${item.item?.business}中@了我",
+                        text: trUi(
+                          ' 在${item.item?.business}中@了我',
+                          ' mentioned you (${notificationContentType(item.item?.business)})',
+                        ),
                         style: theme.textTheme.titleSmall!.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),

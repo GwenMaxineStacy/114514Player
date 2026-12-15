@@ -4,6 +4,7 @@ import 'package:PiliPlus/models/common/search/user_search_type.dart';
 import 'package:PiliPlus/models/search/result.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
 import 'package:PiliPlus/pages/search_panel/controller.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -45,7 +46,10 @@ class SearchUserController
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: 10),
-              const Text('用户粉丝数及等级排序顺序', style: TextStyle(fontSize: 16)),
+              Text(
+                trUi('用户粉丝数及等级排序顺序', 'Sort by followers or level'),
+                style: const TextStyle(fontSize: 16),
+              ),
               const SizedBox(height: 10),
               Wrap(
                 spacing: 8,
@@ -55,11 +59,11 @@ class SearchUserController
                     final isCurr = e == userOrderType!.value;
                     return SearchText(
                       autofocus: isTelevision && isCurr,
-                      text: e.label,
+                      text: e.uiLabel,
                       onTap: (_) {
                         userOrderType!.value = e;
                         order = e.order;
-                        onSortSearch(label: e.label);
+                        onSortSearch(label: e.uiLabel);
                       },
                       bgColor: isCurr
                           ? theme.colorScheme.secondaryContainer
@@ -72,7 +76,10 @@ class SearchUserController
                 ).toList(),
               ),
               const SizedBox(height: 20),
-              const Text('用户分类', style: TextStyle(fontSize: 16)),
+              Text(
+                trUi('用户分类', 'User type'),
+                style: const TextStyle(fontSize: 16),
+              ),
               const SizedBox(height: 10),
               Wrap(
                 spacing: 8,
@@ -81,10 +88,10 @@ class SearchUserController
                   (e) {
                     final isCurr = e == userType!.value;
                     return SearchText(
-                      text: e.label,
+                      text: e.uiLabel,
                       onTap: (_) {
                         userType!.value = e;
-                        onSortSearch(label: e.label);
+                        onSortSearch(label: e.uiLabel);
                       },
                       bgColor: isCurr
                           ? theme.colorScheme.secondaryContainer
@@ -102,4 +109,23 @@ class SearchUserController
       },
     );
   }
+}
+
+extension UserOrderTypeLabels on UserOrderType {
+  String get uiLabel => trUi(label, switch (this) {
+    UserOrderType.def => 'Default',
+    UserOrderType.fansDesc => 'Most followers',
+    UserOrderType.fansAsc => 'Fewest followers',
+    UserOrderType.levelDesc => 'Highest level',
+    UserOrderType.levelAsc => 'Lowest level',
+  });
+}
+
+extension UserTypeLabels on UserType {
+  String get uiLabel => trUi(label, switch (this) {
+    UserType.all => 'All users',
+    UserType.up => 'Creators',
+    UserType.common => 'Regular users',
+    UserType.verified => 'Verified users',
+  });
 }

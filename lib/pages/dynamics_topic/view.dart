@@ -19,6 +19,7 @@ import 'package:PiliPlus/pages/dynamics/widgets/dynamic_panel.dart';
 import 'package:PiliPlus/pages/dynamics_create/view.dart';
 import 'package:PiliPlus/pages/dynamics_topic/controller.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/global_data.dart';
@@ -159,11 +160,11 @@ class _DynTopicPageState extends State<DynTopicPage>
                   ),
                 );
               } else {
-                SmartDialog.showToast('账号未登录');
+                SmartDialog.showToast(trUi('账号未登录', 'Please sign in'));
               }
             },
             icon: const Icon(CustomIcons.topic_tag, size: 20),
-            label: const Text('参与话题'),
+            label: Text(trUi('参与话题', 'Join discussion')),
           ),
         ),
       ),
@@ -227,7 +228,7 @@ class _DynTopicPageState extends State<DynTopicPage>
                         ),
                       ),
                       Text(
-                        ' 发起',
+                        trUi(' 发起', ' started this topic'),
                         style: TextStyle(color: colorScheme.outline),
                       ),
                     ],
@@ -250,7 +251,10 @@ class _DynTopicPageState extends State<DynTopicPage>
               Row(
                 children: [
                   Text(
-                    '${NumUtils.numFormat(response.topicItem!.view)}浏览 · ${NumUtils.numFormat(response.topicItem!.discuss)}讨论',
+                    trUi(
+                      '${NumUtils.numFormat(response.topicItem!.view)}浏览 · ${NumUtils.numFormat(response.topicItem!.discuss)}讨论',
+                      '${NumUtils.numFormat(response.topicItem!.view)} views · ${NumUtils.numFormat(response.topicItem!.discuss)} discussions',
+                    ),
                     style: TextStyle(
                       fontSize: 13,
                       color: colorScheme.outline,
@@ -327,14 +331,16 @@ class _DynTopicPageState extends State<DynTopicPage>
                 PopupMenuItem(
                   onTap: _controller.onFav,
                   child: Text(
-                    '${_controller.isFav.value ? '取消' : ''}收藏',
+                    _controller.isFav.value
+                        ? trUi('取消收藏', 'Remove from favorites')
+                        : trUi('收藏', 'Add to favorites'),
                   ),
                 ),
                 PopupMenuItem(
-                  child: const Text('举报'),
+                  child: Text(trUi('举报', 'Report')),
                   onTap: () {
                     if (!_controller.isLogin) {
-                      SmartDialog.showToast('账号未登录');
+                      SmartDialog.showToast(trUi('账号未登录', 'Please sign in'));
                       return;
                     }
                     PageUtils.inAppWebview(

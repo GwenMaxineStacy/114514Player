@@ -14,6 +14,7 @@ import 'package:PiliPlus/pages/audio/view.dart';
 import 'package:PiliPlus/pages/fav/tv_item_menu.dart';
 import 'package:PiliPlus/pages/fav_detail/controller.dart';
 import 'package:PiliPlus/pages/main/tv_browse_focus.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
@@ -91,8 +92,9 @@ class FavVideoCardH extends StatelessWidget {
     VoidCallback? menu = onLongPress;
     if (isOwner && onLongPress != null) {
       menu = () => showItemActions(context, {
-        '多选': onLongPress,
-        '取消收藏': () => _confirmRemoval(context, colorScheme),
+        trUi('多选', 'Select multiple'): onLongPress,
+        trUi('取消收藏', 'Remove from favorites'): () =>
+            _confirmRemoval(context, colorScheme),
       });
     } else if (!hasCoverActions(item.cover, item.bvid)) {
       menu = null;
@@ -137,8 +139,8 @@ class FavVideoCardH extends StatelessWidget {
                           type: PBadgeType.gray,
                         ),
                         if (item.type == 12)
-                          const PBadge(
-                            text: '音频',
+                          PBadge(
+                            text: trUi('音频', 'Audio'),
                             top: 6.0,
                             right: 6.0,
                             type: PBadgeType.gray,
@@ -176,13 +178,13 @@ class FavVideoCardH extends StatelessWidget {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('提示'),
-        content: const Text('要取消收藏吗?'),
+        title: Text(trUi('提示', 'Confirm')),
+        content: Text(trUi('要取消收藏吗?', 'Remove from favorites?')),
         actions: [
           TextButton(
             onPressed: Get.back,
             child: Text(
-              '取消',
+              trUi('取消', 'Cancel'),
               style: TextStyle(color: colorScheme.outline),
             ),
           ),
@@ -191,7 +193,7 @@ class FavVideoCardH extends StatelessWidget {
               Get.back();
               ctr!.onCancelFav(index!, item.id!, item.type!);
             },
-            child: const Text('确定取消'),
+            child: Text(trUi('确定取消', 'Remove')),
           ),
         ],
       ),
@@ -259,7 +261,7 @@ class FavVideoCardH extends StatelessWidget {
               bottom: -8,
               child: iconButton(
                 icon: const Icon(Icons.clear),
-                tooltip: '取消收藏',
+                tooltip: trUi('取消收藏', 'Remove from favorites'),
                 iconColor: colorScheme.outline,
                 onPressed: () => _confirmRemoval(context, colorScheme),
               ),

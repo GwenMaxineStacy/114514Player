@@ -11,6 +11,7 @@ import 'package:PiliPlus/pages/common/multi_select/base.dart';
 import 'package:PiliPlus/pages/common/multi_select/multi_select_controller.dart';
 import 'package:PiliPlus/pages/later/base_controller.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -28,11 +29,13 @@ mixin BaseLaterController
   void onRemove() {
     showConfirmDialog(
       context: Get.context!,
-      title: const Text('提示'),
-      content: const Text('确认删除所选稍后再看吗？'),
+      title: Text(trUi('提示', 'Confirm')),
+      content: Text(
+        trUi('确认删除所选稍后再看吗？', 'Remove selected videos from Watch later?'),
+      ),
       onConfirm: () async {
         final removeList = allChecked.toSet();
-        SmartDialog.showLoading(msg: '请求中');
+        SmartDialog.showLoading(msg: trUi('请求中', 'Processing…'));
         final res = await UserHttp.toViewDel(
           aids: removeList.map((item) => item.aid).join(','),
         );
@@ -50,13 +53,15 @@ mixin BaseLaterController
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('提示'),
-        content: const Text('即将移除该视频，确定是否移除'),
+        title: Text(trUi('提示', 'Confirm')),
+        content: Text(
+          trUi('即将移除该视频，确定是否移除', 'Remove this video from Watch later?'),
+        ),
         actions: [
           TextButton(
             onPressed: Get.back,
             child: Text(
-              '取消',
+              trUi('取消', 'Cancel'),
               style: TextStyle(color: Theme.of(context).colorScheme.outline),
             ),
           ),
@@ -71,7 +76,7 @@ mixin BaseLaterController
                 updateCount?.call(1);
               }
             },
-            child: const Text('确认移除'),
+            child: Text(trUi('确认移除', 'Remove')),
           ),
         ],
       ),
@@ -125,13 +130,13 @@ class LaterController extends MultiSelectController<LaterData, LaterItemModel>
   // 一键清空
   void toViewClear(BuildContext context, [int? cleanType]) {
     String content = switch (cleanType) {
-      1 => '确定清空已失效视频吗？',
-      2 => '确定清空已看完视频吗？',
-      _ => '确定清空稍后再看列表吗？',
+      1 => trUi('确定清空已失效视频吗？', 'Remove all unavailable videos?'),
+      2 => trUi('确定清空已看完视频吗？', 'Remove all completed videos?'),
+      _ => trUi('确定清空稍后再看列表吗？', 'Clear Watch later?'),
     };
     showConfirmDialog(
       context: context,
-      title: const Text('确认'),
+      title: Text(trUi('确认', 'Confirm')),
       content: Text(content),
       onConfirm: () async {
         final res = await UserHttp.toViewClear(cleanType);
@@ -144,7 +149,7 @@ class LaterController extends MultiSelectController<LaterData, LaterItemModel>
               Get.find<LaterController>(tag: item.type.toString()).onReload();
             } catch (_) {}
           }
-          SmartDialog.showToast('已清空');
+          SmartDialog.showToast(trUi('已清空', 'Cleared'));
         } else {
           res.toast();
         }
@@ -170,7 +175,7 @@ class LaterController extends MultiSelectController<LaterData, LaterItemModel>
             extraArguments: {
               'sourceType': SourceType.watchLater,
               'count': baseCtr.counts[LaterViewType.all.index],
-              'favTitle': '稍后再看',
+              'favTitle': trUi('稍后再看', 'Watch later'),
               'mediaId': mid,
               'desc': asc.value,
             },

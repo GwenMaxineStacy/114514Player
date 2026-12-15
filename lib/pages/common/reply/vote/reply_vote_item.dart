@@ -1,6 +1,7 @@
 import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
     show VoteCard;
 import 'package:PiliPlus/pages/dynamics/widgets/vote.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -34,7 +35,10 @@ Widget buildVoteCard(
               children: [
                 Text(voteCard.title, maxLines: 1, overflow: .ellipsis),
                 Text(
-                  '${NumUtils.numFormat(voteCard.count.toInt())}人参与',
+                  trUi(
+                    '${NumUtils.numFormat(voteCard.count.toInt())}人参与',
+                    'Voters: ${NumUtils.numFormat(voteCard.count.toInt())}',
+                  ),
                   maxLines: 1,
                   overflow: .ellipsis,
                   style: TextStyle(fontSize: 13, color: colorScheme.outline),

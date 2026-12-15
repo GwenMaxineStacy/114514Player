@@ -6,7 +6,9 @@ import 'package:PiliPlus/models_new/pgc/pgc_info_model/new_ep.dart';
 import 'package:PiliPlus/models_new/video/video_detail/episode.dart'
     hide EpisodeItem;
 import 'package:PiliPlus/pages/video/introduction/pgc/controller.dart';
+import 'package:PiliPlus/plugin/pl_player/player_label.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/scroll_offset_helper.dart';
@@ -122,7 +124,10 @@ class _EpisodePanelState extends State<EpisodePanel> {
   Widget _currEpisodeTitle() {
     final currEpisode = _episodes[_index];
     return Text(
-      ' 正在播放：${currEpisode.longTitle ?? currEpisode.title}',
+      trUi(
+        ' 正在播放：${currEpisode.longTitle ?? currEpisode.title}',
+        ' Now playing: ${currEpisode.longTitle ?? currEpisode.title}',
+      ),
       overflow: .ellipsis,
       style: TextStyle(fontSize: 12, color: colorScheme.outline),
     );
@@ -137,7 +142,7 @@ class _EpisodePanelState extends State<EpisodePanel> {
           child: Row(
             mainAxisAlignment: .spaceBetween,
             children: [
-              const Text('合集 '),
+              Text(trUi('合集 ', 'Episodes ')),
               if (_isEpisode && _index != -1)
                 Expanded(child: _currEpisodeTitle()),
               const SizedBox(width: 10),
@@ -151,8 +156,11 @@ class _EpisodePanelState extends State<EpisodePanel> {
                       widget.showEpisodes(type: .pgc, episodeType: .episode),
                   child: Text(
                     _newEp?.desc?.contains('连载') == true
-                        ? '连载中，更新至${Utils.isStringNumeric(_newEp!.title!) ? '第${_newEp!.title}话' : '${_newEp!.title}'}'
-                        : _newEp?.desc ?? '查看全部',
+                        ? trUi(
+                            '连载中，更新至${Utils.isStringNumeric(_newEp!.title!) ? '第${_newEp!.title}话' : '${_newEp!.title}'}',
+                            'Ongoing · Latest: ${Utils.isStringNumeric(_newEp!.title!) ? 'Ep. ${_newEp!.title}' : _newEp!.title}',
+                          )
+                        : _newEp?.desc ?? trUi('查看全部', 'View all'),
                     style: const TextStyle(fontSize: 13),
                   ),
                 ),
@@ -193,7 +201,9 @@ class _EpisodePanelState extends State<EpisodePanel> {
           onTap: () {
             if (isCurr) return;
             if (item.badge == '会员' && !_isVip) {
-              SmartDialog.showToast('需要大会员');
+              SmartDialog.showToast(
+                trUi('需要大会员', 'Premium membership required'),
+              );
             }
             widget.onChangeEpisode(item, episodeType: .episode);
           },
@@ -220,12 +230,17 @@ class _EpisodePanelState extends State<EpisodePanel> {
                                     color: colorScheme.primary,
                                     height: 12,
                                     cacheHeight: 12.cacheSize(context),
-                                    semanticLabel: "正在播放：",
+                                    semanticLabel: trUi(
+                                      "正在播放：",
+                                      'Now playing: ',
+                                    ),
                                   ),
                                 ),
                               ),
                             TextSpan(
-                              text: item.title ?? '第${index + 1}话',
+                              text:
+                                  item.title ??
+                                  trUi('第${index + 1}话', 'Ep. ${index + 1}'),
                               style: TextStyle(
                                 fontSize: 13,
                                 color: color,
@@ -241,11 +256,11 @@ class _EpisodePanelState extends State<EpisodePanel> {
                         SvgPicture.asset(
                           Assets.vipIcon,
                           height: 16,
-                          semanticsLabel: "大会员",
+                          semanticsLabel: trUi("大会员", 'Premium'),
                         )
                       else
                         Text(
-                          item.badge!,
+                          playerLabel(item.badge!),
                           style: TextStyle(
                             fontSize: 11,
                             color: switch (item.badge) {

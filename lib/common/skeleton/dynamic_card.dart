@@ -1,3 +1,4 @@
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/common/skeleton/skeleton.dart';
 import 'package:PiliPlus/utils/global_data.dart';
 import 'package:material_ui/material_ui.dart';
@@ -87,19 +88,24 @@ class DynamicCardSkeleton extends StatelessWidget {
             if (GlobalData().dynamicsWaterfallFlow) const Spacer(),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: const ['转发', '评论', '点赞']
-                  .map(
-                    (e) => TextButton.icon(
-                      onPressed: () {},
-                      icon: const Icon(
-                        Icons.radio_button_unchecked_outlined,
-                        size: 20,
-                      ),
-                      style: buttonStyle,
-                      label: Text(e),
-                    ),
-                  )
-                  .toList(),
+              children:
+                  [
+                        trUi('转发', 'Repost'),
+                        trUi('评论', 'Comments'),
+                        trUi('点赞', 'Like'),
+                      ]
+                      .map(
+                        (e) => TextButton.icon(
+                          onPressed: () {},
+                          icon: const Icon(
+                            Icons.radio_button_unchecked_outlined,
+                            size: 20,
+                          ),
+                          style: buttonStyle,
+                          label: Text(e),
+                        ),
+                      )
+                      .toList(),
             ),
           ],
         ),

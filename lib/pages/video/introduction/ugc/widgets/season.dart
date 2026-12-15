@@ -2,6 +2,7 @@ import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/models_new/video/video_detail/episode.dart';
 import 'package:PiliPlus/models_new/video/video_detail/ugc_season.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/controller.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -79,7 +80,10 @@ class _SeasonPanelState extends State<SeasonPanel> {
               children: [
                 Expanded(
                   child: Text(
-                    '合集：${_ugcSeason.title}',
+                    trUi(
+                      '合集：${_ugcSeason.title}',
+                      'Collection: ${_ugcSeason.title}',
+                    ),
                     style: const TextStyle(fontSize: 12),
                     maxLines: 1,
                     overflow: .ellipsis,
@@ -91,7 +95,7 @@ class _SeasonPanelState extends State<SeasonPanel> {
                   color: colorScheme.primary,
                   height: 12,
                   cacheHeight: 12.cacheSize(context),
-                  semanticLabel: "正在播放：",
+                  semanticLabel: trUi("正在播放：", 'Now playing: '),
                 ),
                 const SizedBox(width: 10),
                 Text(
@@ -99,10 +103,10 @@ class _SeasonPanelState extends State<SeasonPanel> {
                   style: const TextStyle(fontSize: 12),
                 ),
                 const SizedBox(width: 6),
-                const Icon(
+                Icon(
                   Icons.arrow_forward_ios_outlined,
                   size: 13,
-                  semanticLabel: '查看',
+                  semanticLabel: trUi('查看', 'View'),
                 ),
               ],
             ),

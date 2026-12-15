@@ -15,6 +15,7 @@ import 'package:PiliPlus/pages/search/controller.dart';
 import 'package:PiliPlus/pages/search/widgets/hot_keyword.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
 import 'package:PiliPlus/pages/search/widgets/tv_search_controls.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/em.dart' show Em;
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
@@ -117,11 +118,14 @@ class _SearchPageState extends State<SearchPage> {
             minimumSize: const Size(0, 42),
           ),
           onPressed: search.submit,
-          child: const Text('搜索'),
+          child: Text(trUi('搜索', 'Search')),
         ),
         Obx(
           () => search.showUidBtn.value
-              ? TextButton(onPressed: _openUid, child: const Text('UID搜索用户'))
+              ? TextButton(
+                  onPressed: _openUid,
+                  child: Text(trUi('UID搜索用户', 'Find user by UID')),
+                )
               : const SizedBox.shrink(),
         ),
         ValueListenableBuilder(
@@ -130,42 +134,46 @@ class _SearchPageState extends State<SearchPage> {
               ? const SizedBox.shrink()
               : TextButton(
                   onPressed: search.onClear,
-                  child: const Text('清空输入'),
+                  child: Text(trUi('清空输入', 'Clear input')),
                 ),
         ),
         if (search.enableTrending || search.enableSearchRcmd) const Divider(),
         if (search.enableTrending) ...[
           TextButton(
             onPressed: () => Get.toNamed('/searchTrending'),
-            child: const Text('完整榜单'),
+            child: Text(trUi('完整榜单', 'Full list')),
           ),
           TextButton(
             onPressed: search.queryTrendingList,
-            child: const Text('刷新热搜'),
+            child: Text(trUi('刷新热搜', 'Refresh trending searches')),
           ),
         ],
         if (search.enableSearchRcmd)
           TextButton(
             onPressed: search.queryRecommendList,
-            child: const Text('刷新搜索发现'),
+            child: Text(trUi('刷新搜索发现', 'Refresh suggestions')),
           ),
         const Divider(),
         Obx(
           () => TextButton(
             onPressed: _toggleRecording,
-            child: Text(search.recordSearchHistory.value ? '记录搜索：开' : '记录搜索：关'),
+            child: Text(
+              search.recordSearchHistory.value
+                  ? trUi('记录搜索：开', 'Search history: On')
+                  : trUi('记录搜索：关', 'Search history: Off'),
+            ),
           ),
         ),
         TextButton(
           onPressed: _importExportHistory,
-          child: const Text('导入/导出历史记录'),
+          child: Text(trUi('导入/导出历史记录', 'Import/export history')),
         ),
         Obx(
           () => TextButton(
             onPressed: search.historyList.isEmpty
                 ? null
                 : search.onClearHistory,
-            child: const Text('清空搜索历史'),
+            child: Text(trUi('清空搜索历史', 'Clear search history')),
           ),
         ),
       ],
@@ -186,11 +194,11 @@ class _SearchPageState extends State<SearchPage> {
                 if (suggestions || history.isNotEmpty)
                   _tvColumn('history', [
                     if (suggestions) ...[
-                      _tvHeading('搜索建议'),
+                      _tvHeading(trUi('搜索建议', 'Suggestions')),
                       _buildSearchSuggest(),
                     ],
                     if (history.isNotEmpty) ...[
-                      _tvHeading('搜索历史'),
+                      _tvHeading(trUi('搜索历史', 'Search history')),
                       SliverList.builder(
                         itemCount: history.length,
                         itemBuilder: (_, index) =>
@@ -200,12 +208,12 @@ class _SearchPageState extends State<SearchPage> {
                   ]),
                 if (search.enableTrending)
                   _tvColumn('trending', [
-                    _tvHeading('大家都在搜'),
+                    _tvHeading(trUi('大家都在搜', 'Trending searches')),
                     _buildHotKey(search.trendingState.value, true),
                   ]),
                 if (search.enableSearchRcmd)
                   _tvColumn('discovery', [
-                    _tvHeading('搜索发现'),
+                    _tvHeading(trUi('搜索发现', 'Discover')),
                     _buildHotKey(search.recommendData.value, false),
                   ]),
               ],
@@ -256,7 +264,10 @@ class _SearchPageState extends State<SearchPage> {
             TextButton(
               autofocus: true,
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('删除这条搜索历史', style: TextStyle(fontSize: 16)),
+              child: Text(
+                trUi('删除这条搜索历史', 'Remove from search history'),
+                style: const TextStyle(fontSize: 16),
+              ),
             ),
           ],
         ),
@@ -330,19 +341,19 @@ class _SearchPageState extends State<SearchPage> {
       Obx(
         () => _searchController.showUidBtn.value
             ? IconButton(
-                tooltip: 'UID搜索用户',
+                tooltip: trUi('UID搜索用户', 'Find user by UID'),
                 icon: const Icon(Icons.person_outline, size: 22),
                 onPressed: _openUid,
               )
             : const SizedBox.shrink(),
       ),
       IconButton(
-        tooltip: '清空',
+        tooltip: trUi('清空', 'Clear'),
         icon: const Icon(Icons.clear, size: 22),
         onPressed: _searchController.onClear,
       ),
       IconButton(
-        tooltip: '搜索',
+        tooltip: trUi('搜索', 'Search'),
         onPressed: _searchController.submit,
         icon: const Icon(Icons.search, size: 22),
       ),
@@ -360,7 +371,7 @@ class _SearchPageState extends State<SearchPage> {
     onChanged: _searchController.onChange,
     decoration: InputDecoration(
       visualDensity: .standard,
-      hintText: _searchController.hintText ?? '搜索',
+      hintText: _searchController.hintText ?? trUi('搜索', 'Search'),
       border: InputBorder.none,
     ),
     onSubmitted: (_) {
@@ -378,16 +389,16 @@ class _SearchPageState extends State<SearchPage> {
       builder: (dialogContext) => AlertDialog(
         shape: const RoundedRectangleBorder(borderRadius: .all(.circular(12))),
         titleTextStyle: theme.textTheme.titleMedium?.copyWith(fontSize: 17),
-        title: const Text('搜索'),
+        title: Text(trUi('搜索', 'Search')),
         content: _queryField(dialogContext: dialogContext),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('完成输入'),
+            child: Text(trUi('完成输入', 'Done')),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('搜索'),
+            child: Text(trUi('搜索', 'Search')),
           ),
         ],
       ),
@@ -449,7 +460,9 @@ class _SearchPageState extends State<SearchPage> {
     bool isTrending = true,
   }) {
     final text = Text(
-      isTrending ? '大家都在搜' : '搜索发现',
+      isTrending
+          ? trUi('大家都在搜', 'Trending searches')
+          : trUi('搜索发现', 'Discover'),
       strutStyle: const StrutStyle(leading: 0, height: 1),
       style: theme.textTheme.titleMedium!.copyWith(
         height: 1,
@@ -498,7 +511,7 @@ class _SearchPageState extends State<SearchPage> {
                               child: Row(
                                 children: [
                                   Text(
-                                    '完整榜单',
+                                    trUi('完整榜单', 'Full list'),
                                     strutStyle: const StrutStyle(
                                       leading: 0,
                                       height: 1,
@@ -533,7 +546,7 @@ class _SearchPageState extends State<SearchPage> {
                       color: secondary,
                     ),
                     label: Text(
-                      '刷新',
+                      trUi('刷新', 'Refresh'),
                       strutStyle: const StrutStyle(leading: 0, height: 1),
                       style: TextStyle(height: 1, color: secondary),
                     ),
@@ -583,7 +596,7 @@ class _SearchPageState extends State<SearchPage> {
                   child: Row(
                     children: [
                       Text(
-                        '搜索历史',
+                        trUi('搜索历史', 'Search history'),
                         strutStyle: const StrutStyle(leading: 0, height: 1),
                         style: theme.textTheme.titleMedium!.copyWith(
                           height: 1,
@@ -609,7 +622,7 @@ class _SearchPageState extends State<SearchPage> {
                           color: secondary,
                         ),
                         label: Text(
-                          '清空',
+                          trUi('清空', 'Clear'),
                           style: TextStyle(height: 1, color: secondary),
                         ),
                       ),
@@ -655,7 +668,9 @@ class _SearchPageState extends State<SearchPage> {
       final enable = _searchController.recordSearchHistory.value;
       return IconButton(
         iconSize: 22,
-        tooltip: enable ? '记录搜索' : '无痕搜索',
+        tooltip: enable
+            ? trUi('记录搜索', 'Save searches')
+            : trUi('无痕搜索', 'Private search'),
         icon: DisabledIcon(
           disable: !enable,
           child: Icon(
@@ -675,7 +690,7 @@ class _SearchPageState extends State<SearchPage> {
 
   Widget get _exportBtn => IconButton(
     iconSize: 22,
-    tooltip: '导入/导出历史记录',
+    tooltip: trUi('导入/导出历史记录', 'Import/export history'),
     icon: Icon(
       Icons.import_export_outlined,
       color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
@@ -690,7 +705,7 @@ class _SearchPageState extends State<SearchPage> {
 
   void _importExportHistory() => showImportExportDialog<List>(
     context,
-    title: '历史记录',
+    title: trUi('历史记录', 'History'),
     localFileName: () => 'search',
     onExport: () => jsonEncode(_searchController.historyList),
     onImport: (json) {

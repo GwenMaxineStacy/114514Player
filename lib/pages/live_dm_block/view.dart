@@ -6,6 +6,7 @@ import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
 import 'package:PiliPlus/models_new/live/live_info_by_user/shield_user_list.dart';
 import 'package:PiliPlus/pages/live_dm_block/controller.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
@@ -31,9 +32,9 @@ class _LiveDmBlockPageState extends State<LiveDmBlockPage> {
     padding = MediaQuery.viewPaddingOf(context);
     Widget tabBar = TabBar(
       controller: _controller.tabController,
-      tabs: const [
-        Tab(text: '关键词'),
-        Tab(text: '用户'),
+      tabs: [
+        Tab(text: trUi('关键词', 'Keywords')),
+        Tab(text: trUi('用户', 'Users')),
       ],
     );
 
@@ -51,7 +52,7 @@ class _LiveDmBlockPageState extends State<LiveDmBlockPage> {
     );
 
     return SimpleScaffold(
-      appBar: AppBar(title: const Text('弹幕屏蔽')),
+      appBar: AppBar(title: Text(trUi('弹幕屏蔽', 'Danmaku filters'))),
       body: Padding(
         padding: .only(left: padding.left, right: padding.right),
         child: Column(
@@ -67,7 +68,7 @@ class _LiveDmBlockPageState extends State<LiveDmBlockPage> {
           bottom: kFloatingActionButtonMargin + padding.bottom,
         ),
         child: FloatingActionButton(
-          tooltip: '添加',
+          tooltip: trUi('添加', 'Add'),
           onPressed: _addShieldKeyword,
           child: const Icon(Icons.add),
         ),
@@ -95,7 +96,7 @@ class _LiveDmBlockPageState extends State<LiveDmBlockPage> {
               text: e is ShieldUserList ? e.uname : e as String,
               onTap: (value) => showConfirmDialog(
                 context: context,
-                title: const Text('确定删除该规则？'),
+                title: Text(trUi('确定删除该规则？', 'Delete this rule?')),
                 onConfirm: () => _controller.onRemove(i, e),
               ),
             );
@@ -110,7 +111,12 @@ class _LiveDmBlockPageState extends State<LiveDmBlockPage> {
     String value = '';
     showConfirmDialog(
       context: context,
-      title: Text('${isKeyword ? '关键词' : '用户'}屏蔽'),
+      title: Text(
+        trUi(
+          '${isKeyword ? '关键词' : '用户'}屏蔽',
+          isKeyword ? 'Block keyword' : 'Block user',
+        ),
+      ),
       content: TextFormField(
         autofocus: true,
         initialValue: value,

@@ -28,6 +28,7 @@ import 'package:PiliPlus/pages/dynamics_select_topic/view.dart';
 import 'package:PiliPlus/pages/emote/controller.dart';
 import 'package:PiliPlus/pages/emote/view.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/grid.dart';
@@ -197,7 +198,7 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
                                 TextSpan(
                                   text: hasTopic
                                       ? _topic.value!.second
-                                      : '选择话题',
+                                      : trUi('选择话题', 'Choose topic'),
                                   style: TextStyle(
                                     color: hasTopic
                                         ? null
@@ -232,7 +233,10 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
                       : null,
                   style: const TextStyle(fontWeight: FontWeight.bold),
                   decoration: InputDecoration(
-                    hintText: '标题，选填20字',
+                    hintText: trUi(
+                      '标题，选填20字',
+                      'Optional title (up to 20 characters)',
+                    ),
                     isDense: true,
                     visualDensity: .standard,
                     contentPadding: EdgeInsets.zero,
@@ -337,7 +341,7 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
             width: 34,
             height: 34,
             child: IconButton(
-              tooltip: '返回',
+              tooltip: trUi('返回', 'Back'),
               style: ButtonStyle(
                 padding: const WidgetStatePropertyAll(EdgeInsets.zero),
                 backgroundColor: WidgetStatePropertyAll(
@@ -355,7 +359,7 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
         ),
         Center(
           child: Text(
-            _isEdit ? '编辑动态' : '发布动态',
+            _isEdit ? trUi('编辑动态', 'Edit post') : trUi('发布动态', 'Create post'),
             style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
           ),
         ),
@@ -372,13 +376,24 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
                 ),
                 visualDensity: VisualDensity.compact,
               ),
-              child: Text(_publishTime.value == null ? '发布' : '定时发布'),
+              child: Text(
+                _publishTime.value == null
+                    ? trUi('发布', 'Post')
+                    : trUi('定时发布', 'Schedule'),
+              ),
             ),
           ),
         ),
       ],
     ),
   );
+
+  String _liveTimeLabel(int timestamp) {
+    final time = DateFormatUtils.longFormatD.format(
+      DateTime.fromMillisecondsSinceEpoch(timestamp * 1000),
+    );
+    return trUi('$time 直播', 'Live at $time');
+  }
 
   Widget _buildPrivateWidget() {
     final color = _isPrivate.value
@@ -402,7 +417,9 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
                 index == 0 ? Icons.visibility : Icons.visibility_off,
               ),
               const SizedBox(width: 4),
-              Text(index == 0 ? '所有人可见' : '仅自己可见'),
+              Text(
+                index == 0 ? trUi('所有人可见', 'Public') : trUi('仅自己可见', 'Only me'),
+              ),
             ],
           ),
         ),
@@ -419,7 +436,9 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
             ),
             const SizedBox(width: 4),
             Text(
-              _isPrivate.value ? '仅自己可见' : '所有人可见',
+              _isPrivate.value
+                  ? trUi('仅自己可见', 'Only me')
+                  : trUi('所有人可见', 'Public'),
               style: TextStyle(
                 height: 1,
                 color: color,
@@ -458,7 +477,7 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
                     item.iconData,
                   ),
                   const SizedBox(width: 4),
-                  Text(item.title),
+                  Text(item.uiTitle),
                 ],
               ),
             ),
@@ -476,7 +495,7 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
             ),
             const SizedBox(width: 4),
             Text(
-              _replyOption.value.title,
+              _replyOption.value.uiTitle,
               style: TextStyle(
                 height: 1,
                 color: color,
@@ -531,12 +550,22 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
                     if (selectedTime != null) {
                       if (selectedDate.day == nowDate.day) {
                         if (selectedTime.hour < nowTime.hour) {
-                          SmartDialog.showToast('时间设置错误，至少选择6分钟之后');
+                          SmartDialog.showToast(
+                            trUi(
+                              '时间设置错误，至少选择6分钟之后',
+                              'Choose a time at least 6 minutes from now',
+                            ),
+                          );
                           return;
                         } else if (selectedTime.hour == nowTime.hour) {
                           if (selectedTime.minute < nowTime.minute + 6) {
                             if (selectedDate.day == nowDate.day) {
-                              SmartDialog.showToast('时间设置错误，至少选择6分钟之后');
+                              SmartDialog.showToast(
+                                trUi(
+                                  '时间设置错误，至少选择6分钟之后',
+                                  'Choose a time at least 6 minutes from now',
+                                ),
+                              );
                             }
                             return;
                           }
@@ -552,7 +581,7 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
                     }
                   }
                 },
-          child: const Text('定时发布'),
+          child: Text(trUi('定时发布', 'Schedule')),
         )
       : OutlinedButton.icon(
           style: OutlinedButton.styleFrom(
@@ -646,7 +675,7 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
           item(
             onTap: _onReserve,
             icon: Icon(CustomIcons.live_reserve, size: 28, color: color),
-            title: '直播预约',
+            title: trUi('直播预约', 'Live plan'),
           ),
         ],
       ),
@@ -701,7 +730,7 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
       }
     },
     icon: const Icon(Icons.bar_chart_rounded, size: 24),
-    tooltip: '投票',
+    tooltip: trUi('投票', 'Poll'),
     selected: false,
   );
 
@@ -747,7 +776,7 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
         : null,
     onSubmitted: isTelevision ? null : onSubmitted,
     decoration: InputDecoration(
-      hintText: '说点什么吧',
+      hintText: trUi('说点什么吧', 'Write something…'),
       visualDensity: .standard,
       hintStyle: TextStyle(color: theme.colorScheme.outline),
       border: const OutlineInputBorder(
@@ -764,7 +793,7 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
 
   @override
   Future<void> onCustomPublish({List? pictures}) async {
-    SmartDialog.showLoading(msg: '正在发布');
+    SmartDialog.showLoading(msg: trUi('正在发布', 'Posting…'));
     List<Map<String, dynamic>>? extraContent = getRichContent();
     final hasRichText = extraContent != null;
 
@@ -785,7 +814,7 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
       if (res.isSuccess) {
         hasPub = true;
         Get.back();
-        SmartDialog.showToast('发布成功');
+        SmartDialog.showToast(trUi('发布成功', 'Posted'));
         widget.onSuccess?.call();
       } else {
         res.toast();
@@ -821,7 +850,7 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
     if (res case Success(:final response)) {
       hasPub = true;
       Get.back();
-      SmartDialog.showToast('发布成功');
+      SmartDialog.showToast(trUi('发布成功', 'Posted'));
       final id = response?['dyn_id'];
       RequestUtils.insertCreatedDyn(id);
       if (!_isPrivate.value && _publishTime.value == null) {
@@ -874,12 +903,13 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
                   spacing: 3,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text('直播预约: ${reserveCard.title}'),
                     Text(
-                      '${DateFormatUtils.longFormatD.format(
-                        DateTime.fromMillisecondsSinceEpoch(reserveCard.livePlanStartTime! * 1000),
-                      )} 直播',
+                      trUi(
+                        '直播预约: ${reserveCard.title}',
+                        'Live stream: ${reserveCard.title}',
+                      ),
                     ),
+                    Text(_liveTimeLabel(reserveCard.livePlanStartTime!)),
                   ],
                 ),
               ),
@@ -911,4 +941,12 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
       _reserveCard.value = reserveInfo;
     }
   }
+}
+
+extension on ReplyOptionType {
+  String get uiTitle => trUi(title, switch (this) {
+    ReplyOptionType.allow => 'Allow comments',
+    ReplyOptionType.close => 'Disable comments',
+    ReplyOptionType.choose => 'Curate comments',
+  });
 }

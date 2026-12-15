@@ -7,6 +7,7 @@ import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/models_new/live/live_superchat/item.dart';
 import 'package:PiliPlus/pages/live_room/superchat/superchat_card.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
@@ -105,7 +106,7 @@ class _FullScreenScState extends State<FullScreenSc> {
       appBar: AppBar(
         title: Row(
           children: [
-            const Text('全屏 SuperChat 设置'),
+            Text(trUi('全屏 SuperChat 设置', 'Full-screen Super Chat')),
             Transform.scale(
               scale: 0.8,
               alignment: .centerRight,
@@ -116,7 +117,9 @@ class _FullScreenScState extends State<FullScreenSc> {
             ),
           ],
         ),
-        actions: [TextButton(onPressed: _onReset, child: const Text('重置'))],
+        actions: [
+          TextButton(onPressed: _onReset, child: Text(trUi('重置', 'Reset'))),
+        ],
       ),
       body: SafeArea(
         top: false,
@@ -154,16 +157,23 @@ class _FullScreenScState extends State<FullScreenSc> {
                         if (isTelevision && _enable)
                           Row(
                             children: [
-                              Expanded(child: Text('宽度: ${_width.round()}')),
+                              Expanded(
+                                child: Text(
+                                  trUi(
+                                    '宽度: ${_width.round()}',
+                                    'Width: ${_width.round()}',
+                                  ),
+                                ),
+                              ),
                               IconButton(
-                                tooltip: '减小宽度',
+                                tooltip: trUi('减小宽度', 'Decrease width'),
                                 onPressed: _width > 25
                                     ? () => _stepWidth(-10)
                                     : null,
                                 icon: const Icon(Icons.remove),
                               ),
                               IconButton(
-                                tooltip: '增大宽度',
+                                tooltip: trUi('增大宽度', 'Increase width'),
                                 onPressed: () => _stepWidth(10),
                                 icon: const Icon(Icons.add),
                               ),
@@ -174,7 +184,10 @@ class _FullScreenScState extends State<FullScreenSc> {
                             Expanded(
                               flex: 3,
                               child: Text(
-                                '不透明度: ${_opacity.toStringAsFixed(2)}',
+                                trUi(
+                                  '不透明度: ${_opacity.toStringAsFixed(2)}',
+                                  'Opacity: ${_opacity.toStringAsFixed(2)}',
+                                ),
                               ),
                             ),
                             Expanded(
@@ -194,7 +207,12 @@ class _FullScreenScState extends State<FullScreenSc> {
                           children: [
                             Expanded(
                               flex: 3,
-                              child: Text('缩放: ${_scale.toStringAsFixed(2)}'),
+                              child: Text(
+                                trUi(
+                                  '缩放: ${_scale.toStringAsFixed(2)}',
+                                  'Scale: ${_scale.toStringAsFixed(2)}',
+                                ),
+                              ),
                             ),
                             Expanded(
                               flex: 7,

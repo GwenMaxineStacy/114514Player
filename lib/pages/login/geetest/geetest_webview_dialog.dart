@@ -5,6 +5,7 @@ import 'package:PiliPlus/http/browser_ua.dart';
 import 'package:PiliPlus/main.dart';
 import 'package:PiliPlus/pages/webview/tv_webview_controls.dart';
 import 'package:PiliPlus/plugin/linux_webview.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:get/get.dart';
@@ -42,7 +43,7 @@ class _GeetestWebviewDialogState extends State<GeetestWebviewDialog> {
         'C=Object.assign({gt:"$gt",challenge:"$challenge",offline:false,new_captcha:true,product:"bind",width:"100%",https:true,protocol:"https://"},d.data);T()'
         '};'
         'G=()=>{S=1;T()};'
-        'E=()=>{document.getElementById("E").textContent="验证码加载失败";R("error","geetest script load failed")}';
+        'E=()=>{document.getElementById("E").textContent="${trUi('验证码加载失败', 'Could not load verification')}";R("error","geetest script load failed")}';
 
     return '<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width"></head>'
         '<style>#E{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:red}</style>'
@@ -61,7 +62,7 @@ class _GeetestWebviewDialogState extends State<GeetestWebviewDialog> {
 
     if (Platform.isLinux) {
       return AlertDialog(
-        title: const Text('验证码'),
+        title: Text(trUi('验证码', 'Verification code')),
         content: SizedBox(
           width: 300,
           height: 400,
@@ -159,7 +160,7 @@ class _GeetestWebviewDialogState extends State<GeetestWebviewDialog> {
           child: IconButton(
             icon: const Icon(Icons.close),
             onPressed: Get.back,
-            tooltip: '关闭',
+            tooltip: trUi('关闭', 'Close'),
           ),
         ),
       ],

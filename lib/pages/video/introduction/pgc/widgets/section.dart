@@ -9,7 +9,9 @@ import 'package:PiliPlus/models_new/video/video_detail/episode.dart'
     hide EpisodeItem;
 import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/pages/video/introduction/pgc/controller.dart';
+import 'package:PiliPlus/plugin/pl_player/player_label.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
@@ -238,7 +240,7 @@ class _SectionPanelState extends State<SectionPanel> {
           return;
         }
         if (item.badge == '会员' && !_isVip) {
-          SmartDialog.showToast('需要大会员');
+          SmartDialog.showToast(trUi('需要大会员', 'Premium membership required'));
         }
         widget.onChangeEpisode(item, episodeType: .section);
       },
@@ -266,7 +268,7 @@ class _SectionPanelState extends State<SectionPanel> {
                 ),
               if (item.badge?.isNotEmpty ?? false)
                 PBadge(
-                  text: item.badge,
+                  text: item.badge == null ? null : playerLabel(item.badge!),
                   top: 4,
                   right: 4,
                   size: .small,

@@ -1,5 +1,6 @@
 import 'dart:io' show Platform;
 
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/build_config.dart';
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/http/api.dart';
@@ -44,7 +45,7 @@ abstract final class Update {
           DateTime.parse(data['created_at']).millisecondsSinceEpoch ~/ 1000;
       if (BuildConfig.buildTime >= latest) {
         if (!isAuto) {
-          SmartDialog.showToast('已是最新版本');
+          SmartDialog.showToast(trUi('已是最新版本', 'Up to date'));
         }
       } else {
         SmartDialog.show(
@@ -97,7 +98,7 @@ abstract final class Update {
                 TextButton(
                   onPressed: SmartDialog.dismiss,
                   child: Text(
-                    '取消',
+                    trUi('取消', 'Cancel'),
                     style: TextStyle(color: colorScheme.outline),
                   ),
                 ),

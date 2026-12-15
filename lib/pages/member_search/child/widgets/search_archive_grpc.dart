@@ -10,6 +10,7 @@ import 'package:PiliPlus/grpc/bilibili/app/interfaces/v1.pb.dart' show Arc;
 import 'package:PiliPlus/http/user.dart';
 import 'package:PiliPlus/models/common/badge_type.dart';
 import 'package:PiliPlus/models/common/stat_type.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/em.dart';
@@ -49,7 +50,7 @@ class SearchArchiveGrpc extends StatelessWidget {
         () => Utils.copyText(bvid),
       ),
       VideoCardAction(
-        '稍后再看',
+        trUi('稍后再看', 'Watch later'),
         const Icon(MdiIcons.clockTimeEightOutline, size: 16),
         () => UserHttp.toViewLater(bvid: bvid),
       ),
@@ -103,8 +104,8 @@ class SearchArchiveGrpc extends StatelessWidget {
                               height: maxHeight,
                             ),
                             if (item.isPugv)
-                              const PBadge(
-                                text: '课堂',
+                              PBadge(
+                                text: trUi('课堂', 'Course'),
                                 top: 6.0,
                                 right: 6.0,
                               ),

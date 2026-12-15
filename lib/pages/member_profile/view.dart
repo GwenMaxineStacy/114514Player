@@ -14,6 +14,7 @@ import 'package:PiliPlus/models_new/account_myinfo/data.dart';
 import 'package:PiliPlus/pages/mine/controller.dart';
 import 'package:PiliPlus/services/account_service.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/app_sign.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/extension/file_ext.dart';
@@ -70,7 +71,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
   @override
   Widget build(BuildContext context) {
     return SimpleScaffold(
-      appBar: AppBar(title: const Text('账号资料')),
+      appBar: AppBar(title: Text(trUi('账号资料', 'Account details'))),
       body: _buildBody(),
     );
   }
@@ -157,15 +158,15 @@ class _EditProfilePageState extends State<EditProfilePage> {
           ),
           divider,
           _item(
-            title: '昵称',
+            title: trUi('昵称', 'Display name'),
             text: response.name,
             onTap: () {
               if (response.coins! < 6) {
-                SmartDialog.showToast('硬币不足');
+                SmartDialog.showToast(trUi('硬币不足', 'Not enough coins'));
               } else {
                 _editDialog(
                   type: ProfileType.uname,
-                  title: '昵称',
+                  title: trUi('昵称', 'Display name'),
                   text: response.name!,
                 );
               }
@@ -173,7 +174,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
           ),
           divider,
           _item(
-            title: '性别',
+            title: trUi('性别', 'Gender'),
             text: _sex(response.sex!),
             onTap: () => showDialog(
               context: context,
@@ -182,7 +183,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
           ),
           divider,
           _item(
-            title: '出生年月',
+            title: trUi('出生年月', 'Date of birth'),
             text: response.birthday,
             onTap: () =>
                 showDatePicker(
@@ -201,17 +202,17 @@ class _EditProfilePageState extends State<EditProfilePage> {
           ),
           divider,
           _item(
-            title: '个性签名',
+            title: trUi('个性签名', 'Bio'),
             text: response.sign,
             onTap: () => _editDialog(
               type: ProfileType.sign,
-              title: '个性签名',
+              title: trUi('个性签名', 'Bio'),
               text: response.sign ?? '',
             ),
           ),
           divider1,
           _item(
-            title: '头像挂件',
+            title: trUi('头像挂件', 'Avatar frame'),
             onTap: () => PageUtils.inAppWebview(
               'https://www.bilibili.com/h5/mall/pendant/home',
             ),
@@ -225,7 +226,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
           ),
           divider1,
           _item(
-            title: '哔哩哔哩认证',
+            title: trUi('哔哩哔哩认证', 'Bilibili verification'),
             onTap: () => PageUtils.inAppWebview(
               'https://account.bilibili.com/official/mobile/home',
             ),
@@ -245,9 +246,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
       clipBehavior: Clip.hardEdge,
       contentPadding: const EdgeInsets.symmetric(vertical: 12),
       children: [
-        _sexDialogItem(1, current, '男'),
-        _sexDialogItem(0, current, '保密'),
-        _sexDialogItem(2, current, '女'),
+        _sexDialogItem(1, current, trUi('男', 'Male')),
+        _sexDialogItem(0, current, trUi('保密', 'Private')),
+        _sexDialogItem(2, current, trUi('女', 'Female')),
       ],
     );
   }
@@ -287,7 +288,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
       builder: (BuildContext context) {
         final theme = Theme.of(context);
         return AlertDialog(
-          title: Text('修改$title'),
+          title: Text(trUi('修改$title', 'Edit $title')),
           content: TextField(
             controller: _textController,
             minLines: lines,
@@ -314,19 +315,21 @@ class _EditProfilePageState extends State<EditProfilePage> {
             TextButton(
               onPressed: Get.back,
               child: Text(
-                '取消',
+                trUi('取消', 'Cancel'),
                 style: TextStyle(color: theme.colorScheme.outline),
               ),
             ),
             TextButton(
               onPressed: () {
                 if (_textController.text == text) {
-                  SmartDialog.showToast('与原$title相同');
+                  SmartDialog.showToast(
+                    trUi('与原$title相同', '$title is unchanged'),
+                  );
                 } else {
                   _update(type: type);
                 }
               },
-              child: const Text('确定'),
+              child: Text(trUi('确定', 'OK')),
             ),
           ],
         );
@@ -340,7 +343,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
   }) async {
     final accessKey = Accounts.main.accessKey;
     if (accessKey == null || accessKey.isEmpty) {
-      SmartDialog.showToast('请退出账号后重新登录');
+      SmartDialog.showToast(trUi('请退出账号后重新登录', 'Sign out and sign in again'));
       return;
     }
     final data = <String, String>{
@@ -394,7 +397,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
             } else if (type == ProfileType.sex) {
               data.sex = datum;
             }
-            SmartDialog.showToast('修改成功');
+            SmartDialog.showToast(trUi('修改成功', 'Changes saved'));
             if (mounted) {
               setState(() {});
             }
@@ -409,10 +412,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
   String _sex(int sex) {
     return switch (sex) {
-      0 => '保密',
-      1 => '男',
-      2 => '女',
-      _ => '未知',
+      0 => trUi('保密', 'Private'),
+      1 => trUi('男', 'Male'),
+      2 => trUi('女', 'Female'),
+      _ => trUi('未知', 'Unknown'),
     };
   }
 
@@ -427,7 +430,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
       onTap: onTap,
       dense: title != '头像',
       leading: Text(
-        title,
+        title == '头像' ? trUi('头像', 'Avatar') : title,
         style: const TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.normal,
@@ -476,7 +479,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
             ?.split('/')
             .elementAtOrNull(1);
         if (mimeType == 'gif') {
-          SmartDialog.showToast('不能选GIF');
+          SmartDialog.showToast(trUi('不能选GIF', 'GIF images are unsupported'));
           return;
         }
         if (PlatformUtils.isMobile) {
@@ -484,7 +487,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
             sourcePath: imagePath,
             uiSettings: [
               AndroidUiSettings(
-                toolbarTitle: '裁剪',
+                toolbarTitle: trUi('裁剪', 'Crop'),
                 toolbarColor: theme.colorScheme.secondaryContainer,
                 toolbarWidgetColor: theme.colorScheme.onSecondaryContainer,
                 statusBarLight: theme.isLight,
@@ -495,7 +498,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 initAspectRatio: const CropAspectRatioPresetCustom(),
               ),
               IOSUiSettings(
-                title: '裁剪',
+                title: trUi('裁剪', 'Crop'),
                 aspectRatioPresets: const [CropAspectRatioPresetCustom()],
                 cropStyle: CropStyle.circle,
                 aspectRatioLockEnabled: true,
@@ -522,7 +525,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
               )
               .then((res) {
                 if (res.data['code'] == 0) {
-                  SmartDialog.showToast('修改成功');
+                  SmartDialog.showToast(trUi('修改成功', 'Changes saved'));
                   Timer(const Duration(milliseconds: 500), () {
                     if (mounted) {
                       _getInfo();

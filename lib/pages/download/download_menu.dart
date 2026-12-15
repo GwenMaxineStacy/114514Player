@@ -2,6 +2,7 @@ import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/models_new/download/bili_download_entry_info.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/tv.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,7 +13,7 @@ class DownloadInkWell extends StatelessWidget {
     this.entry,
     required this.autofocus,
     required this.onDelete,
-    this.deleteTitle = '确定删除？',
+    this.deleteTitle,
     required this.managementOptions,
     required this.onTap,
     required this.child,
@@ -21,7 +22,7 @@ class DownloadInkWell extends StatelessWidget {
   final BiliDownloadEntryInfo? entry;
   final bool autofocus;
   final VoidCallback? onDelete;
-  final String deleteTitle;
+  final String? deleteTitle;
   final Map<String, VoidCallback> Function() managementOptions;
   final VoidCallback onTap;
   final Widget child;
@@ -29,16 +30,16 @@ class DownloadInkWell extends StatelessWidget {
   void _showMenu(BuildContext context) {
     void confirmDelete() => showConfirmDialog(
       context: context,
-      title: Text(deleteTitle),
+      title: Text(deleteTitle ?? trUi('确定删除？', 'Delete this item?')),
       onConfirm: onDelete,
     );
 
     final actions = {
       if (isTelevision) ...?entry?.moreActions,
       if (onDelete != null) ...{
-        if (!isTelevision) '删除': confirmDelete,
+        if (!isTelevision) trUi('删除', 'Delete'): confirmDelete,
         ...managementOptions(),
-        if (isTelevision) '删除': confirmDelete,
+        if (isTelevision) trUi('删除', 'Delete'): confirmDelete,
       },
     };
     if (actions.isEmpty) return;

@@ -1,3 +1,4 @@
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/models/common/video/tv_codec.dart';
 import 'package:PiliPlus/models/common/video/video_decode_type.dart';
 import 'package:PiliPlus/plugin/pl_player/tv_media3.dart';
@@ -10,8 +11,14 @@ class TvCodecDialog extends StatefulWidget {
   final TvCodecPreferences value;
 
   static String summary(TvCodecPreferences value) => value.isEmpty
-      ? '自动检测 · 同等条件优先 AVC、HEVC、AV1'
-      : '已自定义 ${value.length} 个档位 · 其余自动检测';
+      ? trUi(
+          '自动检测 · 同等条件优先 AVC、HEVC、AV1',
+          'Auto · Ties favor AVC, then HEVC, then AV1',
+        )
+      : trUi(
+          '已自定义 ${value.length} 个档位 · 其余自动检测',
+          'Custom profiles: ${value.length} · Auto for others',
+        );
 
   @override
   State<TvCodecDialog> createState() => _TvCodecDialogState();
@@ -53,7 +60,10 @@ class _TvCodecDialogState extends State<TvCodecDialog> {
             children: [
               Row(
                 children: [
-                  Text('分辨率与编码', style: theme.textTheme.titleLarge),
+                  Text(
+                    trUi('分辨率与编码', 'Resolution and codec'),
+                    style: theme.textTheme.titleLarge,
+                  ),
                   const Spacer(),
                   FutureBuilder(
                     future: _output,
@@ -62,12 +72,16 @@ class _TvCodecDialogState extends State<TvCodecDialog> {
                       final modes = [
                         'SDR',
                         if (support?.hdr == true) 'HDR10',
-                        if (support?.dolbyVision == true) '杜比视界',
+                        if (support?.dolbyVision == true)
+                          trUi('杜比视界', 'Dolby Vision'),
                       ];
                       return Text(
                         support == null
-                            ? '检测显示设备…'
-                            : '当前输出可用  ${modes.join(' · ')}',
+                            ? trUi('检测显示设备…', 'Checking display…')
+                            : trUi(
+                                '当前输出可用  ${modes.join(' · ')}',
+                                'Output  ${modes.join(' · ')}',
+                              ),
                         style: theme.textTheme.bodySmall,
                       );
                     },
@@ -75,19 +89,25 @@ class _TvCodecDialogState extends State<TvCodecDialog> {
                 ],
               ),
               const SizedBox(height: 10),
-              _row('分辨率', _tier.label, (step) {
+              _row(trUi('分辨率', 'Resolution'), _tier.label, (step) {
                 const tiers = TvResolution.values;
                 _tier = tiers[(_tier.index + step) % tiers.length];
               }, autofocus: true),
-              _row('动态范围', _range.label, (step) {
-                const ranges = TvDynamicRange.values;
-                _range = ranges[(_range.index + step) % ranges.length];
-              }),
+              _row(
+                trUi('动态范围', 'Dynamic range'),
+                _range == TvDynamicRange.vision
+                    ? trUi(_range.label, 'Dolby Vision')
+                    : _range.label,
+                (step) {
+                  const ranges = TvDynamicRange.values;
+                  _range = ranges[(_range.index + step) % ranges.length];
+                },
+              ),
               const Divider(height: 12),
               _columns(
-                const Text('帧率'),
-                const Center(child: Text('默认编码')),
-                const Text('硬解参考', textAlign: TextAlign.end),
+                Text(trUi('帧率', 'Frame rate')),
+                Center(child: Text(trUi('默认编码', 'Default codec'))),
+                Text(trUi('硬解参考', 'Hardware'), textAlign: TextAlign.end),
               ),
               const SizedBox(height: 4),
               Flexible(
@@ -110,7 +130,10 @@ class _TvCodecDialogState extends State<TvCodecDialog> {
               ),
               const SizedBox(height: 8),
               Text(
-                '上下选项目，左右调整，确定保存，返回取消',
+                trUi(
+                  '上下选项目，左右调整，确定保存，返回取消',
+                  'Up/down to select · Left/right to adjust · OK to save · Back to cancel',
+                ),
                 style: theme.textTheme.bodySmall,
               ),
             ],
@@ -132,13 +155,13 @@ class _TvCodecDialogState extends State<TvCodecDialog> {
             return speed != null && speed > 0 && speed >= fps * 0.9;
           }).firstOrNull;
     return _row(
-      fps == 0 ? '其他帧率' : '$fps 帧',
-      _values[profile]?.name ?? '自动检测',
+      fps == 0 ? trUi('其他帧率', 'Other rates') : trUi('$fps 帧', '$fps fps'),
+      _values[profile]?.name ?? trUi('自动检测', 'Auto'),
       (step) => _change(profile, step),
       hint: rates == null
           ? '…'
           : fps == 0
-          ? '按片源'
+          ? trUi('按片源', 'Source')
           : recommendation?.description ?? '—',
     );
   }

@@ -5,6 +5,7 @@ import 'package:PiliPlus/common/widgets/image/image_save.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/models_new/space/space_cheese/item.dart';
 import 'package:PiliPlus/pages/member/widget/member_menu.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
@@ -45,7 +46,10 @@ class MemberCheeseItem extends StatelessWidget {
         if (item.ctime != null) ...[
           const Spacer(),
           Text(
-            '收藏于${DateFormatUtils.dateFormat(int.parse(item.ctime!))}',
+            trUi(
+              '收藏于${DateFormatUtils.dateFormat(int.parse(item.ctime!))}',
+              'Saved on ${DateFormatUtils.dateFormat(int.parse(item.ctime!))}',
+            ),
             style: TextStyle(
               fontSize: 12,
               color: theme.colorScheme.outline,
@@ -63,7 +67,7 @@ class MemberCheeseItem extends StatelessWidget {
             right: 0,
             bottom: -8,
             child: iconButton(
-              tooltip: '移除',
+              tooltip: trUi('移除', 'Remove'),
               onPressed: onRemove,
               icon: const Icon(Icons.clear),
               iconColor: theme.colorScheme.outline,

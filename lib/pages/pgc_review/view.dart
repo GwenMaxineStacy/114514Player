@@ -4,6 +4,8 @@ import 'package:PiliPlus/models/common/pgc_review_type.dart';
 import 'package:PiliPlus/pages/pgc_review/child/controller.dart';
 import 'package:PiliPlus/pages/pgc_review/child/view.dart';
 import 'package:PiliPlus/pages/pgc_review/post/view.dart';
+import 'package:PiliPlus/plugin/pl_player/player_label.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:get/get.dart';
@@ -76,7 +78,9 @@ class _PgcReviewPageState extends State<PgcReviewPage>
                 ).labelStyle?.copyWith(fontSize: 13) ??
                 const TextStyle(fontSize: 13),
             dividerColor: Colors.transparent,
-            tabs: PgcReviewType.values.map((e) => Tab(text: e.label)).toList(),
+            tabs: PgcReviewType.values
+                .map((e) => Tab(text: playerLabel(e.label)))
+                .toList(),
             onTap: (index) {
               try {
                 if (!_tabController.indexIsChanging) {
@@ -120,7 +124,10 @@ class _PgcReviewPageState extends State<PgcReviewPage>
               contentPadding: const EdgeInsets.symmetric(vertical: 12),
               children: [
                 DialogOption(
-                  child: const Text('写短评', style: TextStyle(fontSize: 14)),
+                  child: Text(
+                    trUi('写短评', 'Write a short review'),
+                    style: const TextStyle(fontSize: 14),
+                  ),
                   onPressed: () {
                     Get.back();
                     showModalBottomSheet(
@@ -137,7 +144,10 @@ class _PgcReviewPageState extends State<PgcReviewPage>
                   },
                 ),
                 DialogOption(
-                  child: const Text('写长评', style: TextStyle(fontSize: 14)),
+                  child: Text(
+                    trUi('写长评', 'Write a long review'),
+                    style: const TextStyle(fontSize: 14),
+                  ),
                   onPressed: () => Get
                     ..back()
                     ..toNamed(

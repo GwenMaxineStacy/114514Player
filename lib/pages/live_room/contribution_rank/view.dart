@@ -9,6 +9,7 @@ import 'package:PiliPlus/models/common/live/live_contribution_rank_type.dart';
 import 'package:PiliPlus/models_new/live/live_contribution_rank/item.dart';
 import 'package:PiliPlus/pages/live_room/contribution_rank/controller.dart';
 import 'package:PiliPlus/pages/member/widget/medal_widget.dart';
+import 'package:PiliPlus/plugin/pl_player/player_label.dart';
 import 'package:PiliPlus/utils/color_utils.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
 import 'package:PiliPlus/utils/utils.dart';
@@ -58,7 +59,7 @@ class _ContributionRankPanelState extends State<ContributionRankPanel>
           child: TabBar(
             controller: _tabController,
             tabs: LiveContributionRankType.values
-                .map((e) => Tab(text: e.title))
+                .map((e) => Tab(text: playerLabel(e.title)))
                 .toList(),
             dividerColor: Theme.of(
               context,

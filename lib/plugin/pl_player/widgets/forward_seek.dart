@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ForwardSeekIndicator extends StatefulWidget {
@@ -76,7 +77,10 @@ class ForwardSeekIndicatorState extends State<ForwardSeekIndicator> {
               ),
               const SizedBox(height: 8.0),
               Text(
-                '快进${duration.inSeconds}秒',
+                trUi(
+                  '快进${duration.inSeconds}秒',
+                  'Forward ${duration.inSeconds} s',
+                ),
                 style: const TextStyle(
                   fontSize: 12.0,
                   color: Colors.white,

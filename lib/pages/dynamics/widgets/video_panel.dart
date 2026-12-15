@@ -5,6 +5,7 @@ import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/svg/play_icon.dart';
 import 'package:PiliPlus/models/common/badge_type.dart';
 import 'package:PiliPlus/models/dynamics/result.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -59,7 +60,9 @@ Widget videoSeasonWidget(
               ),
               if (video.badge?.text case final badge?)
                 PBadge(
-                  text: badge,
+                  text: badge == '充电专属'
+                      ? trUi(badge, 'Supporters only')
+                      : badge,
                   top: 8.0,
                   right: 10.0,
                   bottom: null,
@@ -107,9 +110,19 @@ Widget videoSeasonWidget(
                           const SizedBox(width: 6),
                         ],
                         if (video.stat case final stat?) ...[
-                          Text('${NumUtils.numFormat(stat.play)}播放'),
+                          Text(
+                            trUi(
+                              '${NumUtils.numFormat(stat.play)}播放',
+                              '${NumUtils.numFormat(stat.play)} views',
+                            ),
+                          ),
                           const SizedBox(width: 6),
-                          Text('${NumUtils.numFormat(stat.danmu)}弹幕'),
+                          Text(
+                            trUi(
+                              '${NumUtils.numFormat(stat.danmu)}弹幕',
+                              '${NumUtils.numFormat(stat.danmu)} danmaku',
+                            ),
+                          ),
                         ],
                         const Spacer(),
                         const PlayIcon(size: 50),

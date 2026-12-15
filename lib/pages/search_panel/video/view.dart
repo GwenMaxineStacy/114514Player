@@ -5,6 +5,7 @@ import 'package:PiliPlus/models/search/result.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
 import 'package:PiliPlus/pages/search_panel/video/controller.dart';
 import 'package:PiliPlus/pages/search_panel/view.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -77,7 +78,7 @@ mixin SearchVideoPanelMixin<S extends SearchVideoPanel>
                   )
                 : null,
             onPressed: () => _sort(type),
-            child: Text(type.desc),
+            child: Text(type.uiLabel),
           ),
         );
       }),
@@ -100,7 +101,7 @@ mixin SearchVideoPanelMixin<S extends SearchVideoPanel>
                       Obx(
                         () => SearchText(
                           fontSize: 13,
-                          text: e.desc,
+                          text: e.uiLabel,
                           bgColor: Colors.transparent,
                           textColor: controller.selectedType.value == e
                               ? colorScheme.primary
@@ -118,7 +119,7 @@ mixin SearchVideoPanelMixin<S extends SearchVideoPanel>
               width: 32,
               height: 32,
               child: IconButton(
-                tooltip: '筛选',
+                tooltip: trUi('筛选', 'Filters'),
                 style: const ButtonStyle(
                   padding: WidgetStatePropertyAll(EdgeInsets.zero),
                 ),
@@ -157,4 +158,15 @@ mixin SearchVideoPanelMixin<S extends SearchVideoPanel>
 
   @override
   Widget get buildLoading => gridSkeleton;
+}
+
+extension on ArchiveFilterType {
+  String get uiLabel => trUi(desc, switch (this) {
+    ArchiveFilterType.totalrank => 'Default',
+    ArchiveFilterType.click => 'Most viewed',
+    ArchiveFilterType.pubdate => 'Newest',
+    ArchiveFilterType.dm => 'Most danmaku',
+    ArchiveFilterType.stow => 'Most saved',
+    ArchiveFilterType.scores => 'Most comments',
+  });
 }

@@ -7,6 +7,7 @@ import 'package:PiliPlus/models/common/badge_type.dart';
 import 'package:PiliPlus/models_new/fav/fav_pgc/list.dart';
 import 'package:PiliPlus/pages/common/multi_select/base.dart';
 import 'package:PiliPlus/pages/fav/tv_item_menu.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/tv.dart' show isTelevision;
@@ -137,21 +138,22 @@ class FavPgcItem extends StatelessWidget {
           ),
           if (!isTelevision)
             Positioned(
-            right: 12,
-            bottom: 0,
-            child: iconButton(
-              iconSize: 18,
-              onPressed: onUpdateStatus,
-              icon: const Icon(Icons.more_vert),
-              iconColor: colorScheme.outline,
+              right: 12,
+              bottom: 0,
+              child: iconButton(
+                iconSize: 18,
+                onPressed: onUpdateStatus,
+                icon: const Icon(Icons.more_vert),
+                iconColor: colorScheme.outline,
+              ),
             ),
-          ),
         ],
       ),
     ).withItemMenu(
       () => showItemActions(context, {
-        if (!ctr.enableMultiSelect.value) '多选': onLongPress,
-        '修改追看状态': onUpdateStatus,
+        if (!ctr.enableMultiSelect.value)
+          trUi('多选', 'Select multiple'): onLongPress,
+        trUi('修改追看状态', 'Change watch status'): onUpdateStatus,
       }),
     );
   }

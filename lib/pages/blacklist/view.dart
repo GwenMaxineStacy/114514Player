@@ -16,6 +16,7 @@ import 'package:PiliPlus/models_new/blacklist/list.dart';
 import 'package:PiliPlus/pages/blacklist/controller.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
 import 'package:PiliPlus/common/widgets/tv_focus.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:PiliPlus/utils/utils.dart';
@@ -25,14 +26,13 @@ import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
 enum _BlockType implements EnumWithLabel {
-  local('本地'),
-  online('在线'),
+  local,
+  online,
   ;
 
   @override
-  final String label;
-
-  _BlockType(this.label);
+  String get label =>
+      this == local ? trUi('本地', 'Local') : trUi('在线', 'Online');
 }
 
 class BlackListPage extends StatefulWidget {
@@ -72,7 +72,7 @@ class _BlackListPageState extends State<BlackListPage>
   @override
   Widget build(BuildContext context) {
     return SimpleScaffold(
-      appBar: AppBar(title: const Text('黑名单管理')),
+      appBar: AppBar(title: Text(trUi('黑名单管理', 'Manage blocklist'))),
       body: PageTabs(
         children: [
           TabBar(
@@ -124,7 +124,7 @@ class _BlackListPageState extends State<BlackListPage>
       return;
     }
     _blackListController.blackMids.add(intMid);
-    SmartDialog.showToast('屏蔽成功');
+    SmartDialog.showToast(trUi('屏蔽成功', 'Blocked'));
     setState(() {});
   }
 
@@ -132,7 +132,7 @@ class _BlackListPageState extends State<BlackListPage>
     var text = '';
     showConfirmDialog(
       context: context,
-      title: const Text('屏蔽用户'),
+      title: Text(trUi('屏蔽用户', 'Block user')),
       content: TextField(
         autofocus: true,
         textInputAction: .done,
@@ -155,7 +155,7 @@ class _BlackListPageState extends State<BlackListPage>
   void _showImportExportDialog() {
     showImportExportDialog<List>(
       context,
-      title: '黑名单',
+      title: trUi('黑名单', 'Blocklist'),
       localFileName: () => 'blackMids',
       onExport: () =>
           Utils.jsonEncoder.convert(_blackListController.blackMids.toList()),
@@ -179,12 +179,12 @@ class _BlackListPageState extends State<BlackListPage>
           mainAxisSize: .min,
           children: [
             FloatingActionButton(
-              tooltip: '导入/导出',
+              tooltip: trUi('导入/导出', 'Import / Export'),
               onPressed: _showImportExportDialog,
               child: const Icon(Icons.swap_vert, size: 26),
             ),
             FloatingActionButton(
-              tooltip: '添加',
+              tooltip: trUi('添加', 'Add'),
               onPressed: _showAddMidDialog,
               child: const Icon(Icons.add),
             ),
@@ -211,7 +211,7 @@ class _BlackListPageState extends State<BlackListPage>
                     final mid = _blackListController.blackMids.elementAt(index);
                     void confirmRemoval() => showConfirmDialog(
                       context: context,
-                      title: Text('确定移除用户 $mid？'),
+                      title: Text(trUi('确定移除用户 $mid？', 'Remove user $mid?')),
                       onConfirm: () {
                         _blackListController.blackMids.remove(mid);
                         setState(() {});
@@ -275,7 +275,10 @@ class _BlackListPageState extends State<BlackListPage>
                       style: const TextStyle(fontSize: 14),
                     ),
                     subtitle: Text(
-                      '添加时间: ${DateFormatUtils.format(item.mtime, format: DateFormatUtils.longFormatDs)}',
+                      trUi(
+                        '添加时间: ${DateFormatUtils.format(item.mtime, format: DateFormatUtils.longFormatDs)}',
+                        'Added on ${DateFormatUtils.format(item.mtime, format: DateFormatUtils.longFormatDs)}',
+                      ),
                       maxLines: 1,
                       style: style,
                       overflow: TextOverflow.ellipsis,
@@ -295,7 +298,7 @@ class _BlackListPageState extends State<BlackListPage>
                           }
                         }
                       },
-                      child: const Text('移除'),
+                      child: Text(trUi('移除', 'Remove')),
                     ),
                   );
                 },

@@ -12,6 +12,7 @@ import 'package:PiliPlus/models/common/enum_with_label.dart';
 import 'package:PiliPlus/models/horizontal_video_model.dart';
 import 'package:PiliPlus/pages/member_video_web/base/controller.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -49,12 +50,26 @@ abstract class BaseVideoWebState<
             () {
               final order = controller.order.value;
               return PopupMenuButton<V>(
-                tooltip: '排序',
+                tooltip: trUi('排序', 'Sort'),
                 icon: const Icon(Icons.sort),
                 initialValue: order,
                 onSelected: controller.queryBySort,
                 itemBuilder: (_) => values
-                    .map((e) => PopupMenuItem(value: e, child: Text(e.label)))
+                    .map(
+                      (e) => PopupMenuItem(
+                        value: e,
+                        child: Text(
+                          trUi(e.label, switch (e.label) {
+                            '最新发布' => 'Newest',
+                            '最多播放' => 'Most viewed',
+                            '最多收藏' => 'Most saved',
+                            '默认' => 'Default',
+                            '倒序' => 'Reverse',
+                            _ => e.label,
+                          }),
+                        ),
+                      ),
+                    )
                     .toList(),
               );
             },
@@ -137,7 +152,7 @@ abstract class BaseVideoWebState<
     final count = controller.count;
     if (count == null) return null;
     return Text(
-      '共 $count 视频',
+      trUi('共 $count 视频', 'Videos: $count'),
       style: const TextStyle(height: 1),
       strutStyle: const StrutStyle(leading: 0, height: 1),
     );
@@ -155,7 +170,7 @@ abstract class BaseVideoWebState<
     final backwardBtn = iconButton(
       size: size,
       iconSize: iconSize,
-      tooltip: canBackward ? '上一页' : null,
+      tooltip: canBackward ? trUi('上一页', 'Previous page') : null,
       icon: const Icon(Icons.keyboard_arrow_left),
       onPressed: canBackward ? () => controller.jumpToPage(page - 1) : null,
     );
@@ -163,7 +178,7 @@ abstract class BaseVideoWebState<
     final forwardBtn = iconButton(
       size: size,
       iconSize: iconSize,
-      tooltip: canForward ? '下一页' : null,
+      tooltip: canForward ? trUi('下一页', 'Next page') : null,
       icon: const Icon(Icons.keyboard_arrow_right),
       onPressed: canForward ? () => controller.jumpToPage(page + 1) : null,
     );
@@ -202,14 +217,14 @@ abstract class BaseVideoWebState<
 
     showConfirmDialog(
       context: context,
-      title: const Text('跳至: '),
+      title: Text(trUi('跳至: ', 'Go to page')),
       content: TextFormField(
         autofocus: true,
         initialValue: pageStr,
         onChanged: (value) => pageStr = value,
-        decoration: const InputDecoration(
-          labelText: '页数',
-          border: OutlineInputBorder(),
+        decoration: InputDecoration(
+          labelText: trUi('页数', 'Page number'),
+          border: const OutlineInputBorder(),
         ),
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
         onFieldSubmitted: (_) {

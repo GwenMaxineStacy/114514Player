@@ -11,6 +11,7 @@ import 'package:PiliPlus/pages/common/reply/fold/reply_fold_mixin.dart';
 import 'package:PiliPlus/pages/common/reply/reply_footer_mixin.dart';
 import 'package:PiliPlus/pages/setting/models/play_settings.dart';
 import 'package:PiliPlus/pages/video/reply/widgets/reply_item_grpc.dart';
+import 'package:PiliPlus/pages/video/reply_reply/controller.dart';
 import 'package:PiliPlus/pages/video/reply_reply/view.dart';
 import 'package:PiliPlus/pages/whisper/controller.dart';
 import 'package:PiliPlus/pages/whisper/view.dart';
@@ -121,6 +122,34 @@ void _expectInstant(WidgetTester tester, Finder dialog) {
 Future<void> _back(WidgetTester tester) async {
   expect(await tester.binding.handlePopRoute(), isTrue);
   await tester.pumpAndSettle();
+}
+
+class _OfflineThread extends VideoReplyReplyPanel {
+  _OfflineThread(this.source)
+    : super(
+        oid: 1,
+        rpid: 2,
+        replyType: 1,
+        isVideoDetail: true,
+        enableSlide: false,
+      );
+  final _ThreadController source;
+  @override
+  VideoReplyReplyController createController() => source;
+}
+
+class _ThreadController extends VideoReplyReplyController {
+  _ThreadController()
+    : super(
+        hasRoot: false,
+        id: null,
+        oid: 1,
+        rpid: 2,
+        dialog: null,
+        replyType: 1,
+      );
+  @override
+  Future<void> queryData([bool isRefresh = true]) async {}
 }
 
 class _EmptyInbox extends WhisperController {
@@ -422,6 +451,64 @@ void main() {
       await _back(tester);
       expect(sheet, findsNothing);
       expect(primaryFocus, same(original));
+    },
+  );
+
+  testWidgets(
+    'real thread claims delayed cards and restores the covered card',
+    (tester) async {
+      final source = _ThreadController();
+      final scaffold = GlobalKey<MiniScaffoldState>();
+      await _show(
+        tester,
+        Scaffold(
+          body: MiniScaffold(
+            key: scaffold,
+            body: ListView(
+              children: [
+                ReplyItemGrpc(
+                  replyItem: _comment(2),
+                  replyLevel: 1,
+                  replyReply: (_, _) {
+                    scaffold.currentState!.showBottomSheet(
+                      (_) => _OfflineThread(source),
+                      constraints: const BoxConstraints(),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      final origin = _cardFocus(tester, find.byType(ReplyItemGrpc))
+        ..requestFocus();
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(.select);
+      await tester.pump();
+      await tester.pump();
+      expect(primaryFocus, isNot(same(origin)));
+      source.firstFloor.value = _comment(2);
+      source.isEnd = true;
+      source.loadingState.value = Success([_comment(3), _comment(4)]);
+      await tester.pumpAndSettle();
+      expect(find.text('评论详情'), findsOneWidget);
+      expect(find.byTooltip('前往'), findsNothing);
+      final cards = find.descendant(
+        of: find.byType(TvReplyReader),
+        matching: find.byType(ReplyItemGrpc),
+      );
+      expect(cards, findsNWidgets(3));
+      expect(primaryFocus, same(_cardFocus(tester, cards.first)));
+      await _press(tester, .arrowDown);
+      expect(primaryFocus, same(_cardFocus(tester, cards.at(1))));
+      await _press(tester, .arrowLeft);
+      expect(primaryFocus, same(_cardFocus(tester, cards.at(1))));
+      await _press(tester, .select);
+      await _back(tester);
+      expect(primaryFocus, same(_cardFocus(tester, cards.at(1))));
+      await _back(tester);
+      expect(primaryFocus, same(origin));
     },
   );
 

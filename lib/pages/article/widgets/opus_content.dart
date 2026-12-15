@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/emote_tooltip.dart';
@@ -624,7 +625,9 @@ class OpusContent extends StatelessWidget {
                           PBadge(
                             top: 6,
                             right: 6,
-                            text: liveState ? '直播中' : '直播结束',
+                            text: liveState
+                                ? trUi('直播中', 'Live')
+                                : trUi('直播结束', 'Stream ended'),
                             type: liveState ? .primary : .gray,
                           ),
                         ],
@@ -688,7 +691,10 @@ class OpusContent extends StatelessWidget {
                               ),
                             ),
                             Text(
-                              '${opus.authorName} · ${opus.statView ?? 0}阅读',
+                              trUi(
+                                '${opus.authorName} · ${opus.statView ?? 0}阅读',
+                                '${opus.authorName} · ${opus.statView ?? 0} reads',
+                              ),
                               maxLines: 1,
                               overflow: .ellipsis,
                               style: TextStyle(
@@ -731,7 +737,10 @@ class OpusContent extends StatelessWidget {
                               ),
                             ),
                             Text(
-                              '${vote.joinNum}人参与',
+                              trUi(
+                                '${vote.joinNum}人参与',
+                                '${vote.joinNum} participants',
+                              ),
                               maxLines: 1,
                               overflow: .ellipsis,
                               style: TextStyle(
@@ -820,7 +829,7 @@ class OpusContent extends StatelessWidget {
                                     ),
                                   if (e.price?.isNotEmpty == true)
                                     Text(
-                                      '${e.price!}起',
+                                      trUi('${e.price!}起', 'From ${e.price!}'),
                                       maxLines: 1,
                                       overflow: .ellipsis,
                                       style: TextStyle(
@@ -1088,7 +1097,10 @@ class OpusContent extends StatelessWidget {
                               overflow: .ellipsis,
                             ),
                             Text(
-                              '${NumUtils.numFormat(info.joinNum)}人参与',
+                              trUi(
+                                '${NumUtils.numFormat(info.joinNum)}人参与',
+                                '${NumUtils.numFormat(info.joinNum)} participants',
+                              ),
                               maxLines: 1,
                               overflow: .ellipsis,
                               style: TextStyle(
@@ -1229,7 +1241,10 @@ class OpusContent extends StatelessWidget {
               }
 
               return Text(
-                '不支持的类型 (${element.paraType})',
+                trUi(
+                  '不支持的类型 (${element.paraType})',
+                  'Unsupported type (${element.paraType})',
+                ),
                 style: const TextStyle(
                   fontWeight: .bold,
                   color: Colors.red,

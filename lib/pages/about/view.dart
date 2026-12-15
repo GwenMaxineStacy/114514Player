@@ -14,6 +14,7 @@ import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/services/logger.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/cache_manager.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
@@ -94,7 +95,7 @@ class _AboutPageState extends State<AboutPage> {
     final showAppBar = widget.showAppBar;
     final padding = MediaQuery.viewPaddingOf(context);
     return SimpleScaffold(
-      appBar: showAppBar ? AppBar(title: const Text('关于')) : null,
+      appBar: showAppBar ? AppBar(title: Text(trUi('关于', 'About'))) : null,
       body: ListView(
         padding: EdgeInsets.only(
           left: showAppBar ? padding.left : 0,
@@ -126,14 +127,23 @@ class _AboutPageState extends State<AboutPage> {
             subtitle: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(
-                  '使用Flutter开发的B站第三方客户端',
-                  style: TextStyle(color: outline),
-                  semanticsLabel: '与你一起，发现不一样的世界',
+                Flexible(
+                  child: Text(
+                    trUi(
+                      '使用Flutter开发的B站第三方客户端',
+                      'A third-party Bilibili client built with Flutter',
+                    ),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: outline),
+                    semanticsLabel: trUi(
+                      '与你一起，发现不一样的世界',
+                      'Discover a different world together',
+                    ),
+                  ),
                 ),
-                const Icon(
+                Icon(
                   Icons.accessibility_new,
-                  semanticLabel: "无障碍适配",
+                  semanticLabel: trUi("无障碍适配", 'Accessibility support'),
                   size: 18,
                 ),
               ],
@@ -145,7 +155,7 @@ class _AboutPageState extends State<AboutPage> {
             onSecondaryTap: PlatformUtils.isMobile
                 ? null
                 : () => Utils.copyText(currentVersion),
-            title: const Text('当前版本'),
+            title: Text(trUi('当前版本', 'Current version')),
             leading: const Icon(Icons.commit_outlined),
             trailing: Text(
               currentVersion,
@@ -182,21 +192,21 @@ Commit Hash: ${BuildConfig.commitHash}''',
           ListTile(
             onTap: () => Get.to(() => const OpenSourceLicensesPage()),
             leading: const Icon(Icons.description_outlined),
-            title: const Text('开源许可'),
+            title: Text(trUi('开源许可', 'Open-source licenses')),
             trailing: Icon(Icons.arrow_forward, size: 16, color: outline),
           ),
           if (Platform.isAndroid)
             ListTile(
               onTap: AndroidHelper.openLinkVerifySettings,
               leading: const Icon(MdiIcons.linkBoxOutline),
-              title: const Text('打开受支持的链接'),
+              title: Text(trUi('打开受支持的链接', 'Open supported links')),
               trailing: Icon(Icons.arrow_forward, size: 16, color: outline),
             ),
           ListTile(
             onTap: () =>
                 PageUtils.launchURL('${Constants.sourceCodeUrl}/issues'),
             leading: const Icon(Icons.feedback_outlined),
-            title: const Text('问题反馈'),
+            title: Text(trUi('问题反馈', 'Send feedback')),
             trailing: Icon(Icons.arrow_forward, size: 16, color: outline),
           ),
           ListTile(
@@ -206,8 +216,11 @@ Commit Hash: ${BuildConfig.commitHash}''',
                 ? null
                 : LoggerUtils.clearLogs,
             leading: const Icon(Icons.bug_report_outlined),
-            title: const Text('错误日志'),
-            subtitle: Text('长按清除日志', style: subTitleStyle),
+            title: Text(trUi('错误日志', 'Error logs')),
+            subtitle: Text(
+              trUi('长按清除日志', 'Long-press to clear logs'),
+              style: subTitleStyle,
+            ),
             trailing: Icon(Icons.arrow_forward, size: 16, color: outline),
           ),
           ListTile(
@@ -215,13 +228,18 @@ Commit Hash: ${BuildConfig.commitHash}''',
               if (cacheSize.value.isNotEmpty) {
                 showConfirmDialog(
                   context: context,
-                  title: const Text('提示'),
-                  content: const Text('该操作将清除图片及网络请求缓存数据，确认清除？'),
+                  title: Text(trUi('提示', 'Clear cache?')),
+                  content: Text(
+                    trUi(
+                      '该操作将清除图片及网络请求缓存数据，确认清除？',
+                      'Clear cached images and network requests?',
+                    ),
+                  ),
                   onConfirm: () async {
-                    SmartDialog.showLoading(msg: '正在清除...');
+                    SmartDialog.showLoading(msg: trUi('正在清除...', 'Clearing…'));
                     try {
                       await CacheManager.clearLibraryCache();
-                      SmartDialog.showToast('清除成功');
+                      SmartDialog.showToast(trUi('清除成功', 'Cache cleared'));
                     } catch (err) {
                       SmartDialog.showToast(err.toString());
                     } finally {
@@ -233,20 +251,23 @@ Commit Hash: ${BuildConfig.commitHash}''',
               }
             },
             leading: const Icon(Icons.delete_outline),
-            title: const Text('清除缓存'),
+            title: Text(trUi('清除缓存', 'Clear cache')),
             subtitle: Obx(
               () => Text(
-                '图片及网络缓存 ${cacheSize.value}',
+                trUi(
+                  '图片及网络缓存 ${cacheSize.value}',
+                  'Image and network cache: ${cacheSize.value}',
+                ),
                 style: subTitleStyle,
               ),
             ),
           ),
           ListTile(
-            title: const Text('导入/导出登录信息'),
+            title: Text(trUi('导入/导出登录信息', 'Import/export sign-in data')),
             leading: const Icon(Icons.import_export_outlined),
             onTap: () => showImportExportDialog<Map<String, dynamic>>(
               context,
-              title: '登录信息',
+              title: trUi('登录信息', 'Sign-in data'),
               localFileName: () => 'account',
               onExport: () =>
                   Utils.jsonEncoder.convert(Accounts.account.toMap()),
@@ -254,32 +275,32 @@ Commit Hash: ${BuildConfig.commitHash}''',
             ),
           ),
           ListTile(
-            title: const Text('导入/导出设置'),
+            title: Text(trUi('导入/导出设置', 'Import/export settings')),
             dense: false,
             leading: const Icon(Icons.import_export_outlined),
             onTap: () => showImportExportDialog<Map<String, dynamic>>(
               context,
-              title: '设置',
+              title: trUi('设置', 'Settings'),
               localFileName: () => 'setting_${DeviceUtils.platformName}',
               onExport: GStorage.exportAllSettings,
               onImport: GStorage.importAllJsonSettings,
             ),
           ),
           ListTile(
-            title: const Text('导入/导出所有数据'),
+            title: Text(trUi('导入/导出所有数据', 'Import/export all data')),
             dense: false,
             leading: const Icon(Icons.archive_outlined),
             onTap: () => showDataImportExportDialog(context),
           ),
           ListTile(
-            title: const Text('重置所有设置'),
+            title: Text(trUi('重置所有设置', 'Reset all settings')),
             leading: const Icon(Icons.settings_backup_restore_outlined),
             onTap: () => showDialog(
               context: context,
               builder: (context) {
                 return SimpleDialog(
                   clipBehavior: Clip.hardEdge,
-                  title: const Text('是否重置所有设置？'),
+                  title: Text(trUi('是否重置所有设置？', 'Reset all settings?')),
                   children: [
                     DialogOption(
                       onPressed: () async {
@@ -288,17 +309,26 @@ Commit Hash: ${BuildConfig.commitHash}''',
                           GStorage.setting.clear(),
                           GStorage.video.clear(),
                         ]);
-                        SmartDialog.showToast('重置成功');
+                        SmartDialog.showToast(trUi('重置成功', 'Reset complete'));
                       },
-                      child: const Text('重置可导出的设置', style: style),
+                      child: Text(
+                        trUi('重置可导出的设置', 'Reset exportable settings'),
+                        style: style,
+                      ),
                     ),
                     DialogOption(
                       onPressed: () async {
                         Get.back();
                         await GStorage.clear();
-                        SmartDialog.showToast('重置成功');
+                        SmartDialog.showToast(trUi('重置成功', 'Reset complete'));
                       },
-                      child: const Text('重置所有数据（含登录信息）', style: style),
+                      child: Text(
+                        trUi(
+                          '重置所有数据（含登录信息）',
+                          'Reset all data, including sign-in information',
+                        ),
+                        style: style,
+                      ),
                     ),
                   ],
                 );
@@ -338,12 +368,19 @@ class _LicensesPageState extends State<OpenSourceLicensesPage> {
 
   @override
   Widget build(BuildContext context) => SimpleScaffold(
-    appBar: AppBar(title: const Text('开源许可')),
+    appBar: AppBar(title: Text(trUi('开源许可', 'Open-source licenses'))),
     body: FutureBuilder(
       future: _licenses,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return const Center(child: Text('许可加载失败，请返回后重试'));
+          return Center(
+            child: Text(
+              trUi(
+                '许可加载失败，请返回后重试',
+                'Could not load licenses. Go back and try again.',
+              ),
+            ),
+          );
         }
         final packages = snapshot.data;
         if (packages == null) {

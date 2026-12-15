@@ -1,3 +1,4 @@
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/image/image_save.dart';
@@ -80,7 +81,9 @@ class VideoCardH extends StatelessWidget {
                             ),
                             if (videoItem.badge case final badge?)
                               PBadge(
-                                text: badge,
+                                text: badge == '充电专属'
+                                    ? trUi('充电专属', 'Supporters only')
+                                    : badge,
                                 top: 6.0,
                                 right: 6.0,
                                 type: switch (badge) {
@@ -91,7 +94,7 @@ class VideoCardH extends StatelessWidget {
                             if (progress != null && progress != 0) ...[
                               PBadge(
                                 text: progress == -1
-                                    ? '已看完'
+                                    ? trUi('已看完', 'Finished')
                                     : '${DurationUtils.formatDuration(progress)}/${DurationUtils.formatDuration(videoItem.duration)}',
                                 right: 6,
                                 bottom: 8,

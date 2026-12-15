@@ -5,6 +5,7 @@ import 'package:PiliPlus/models/common/reply/reply_search_type.dart';
 import 'package:PiliPlus/pages/episode_panel/tv_panel_focus.dart';
 import 'package:PiliPlus/pages/video/reply_search_item/child/view.dart';
 import 'package:PiliPlus/pages/video/reply_search_item/controller.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
@@ -46,11 +47,11 @@ class _ReplySearchPageState extends State<ReplySearchPage> {
       textInputAction: TextInputAction.search,
       textAlignVertical: TextAlignVertical.center,
       decoration: InputDecoration(
-        hintText: '搜索',
+        hintText: trUi('搜索', 'Search'),
         visualDensity: .standard,
         border: InputBorder.none,
         suffixIcon: IconButton(
-          tooltip: '清空',
+          tooltip: trUi('清空', 'Clear'),
           icon: const Icon(Icons.clear, size: 22),
           onPressed: _controller.onClear,
         ),
@@ -61,7 +62,7 @@ class _ReplySearchPageState extends State<ReplySearchPage> {
       appBar: AppBar(
         actions: [
           IconButton(
-            tooltip: '搜索',
+            tooltip: trUi('搜索', 'Search'),
             onPressed: _controller.submit,
             icon: const Icon(Icons.search, size: 22),
           ),
@@ -82,9 +83,9 @@ class _ReplySearchPageState extends State<ReplySearchPage> {
           children: [
             TabBar(
               controller: _controller.tabController,
-              tabs: const [
-                Tab(text: '视频'),
-                Tab(text: '专栏'),
+              tabs: [
+                Tab(text: trUi('视频', 'Video')),
+                Tab(text: trUi('专栏', 'Article')),
               ],
               onTap: (index) {
                 if (!_controller.tabController.indexIsChanging) {

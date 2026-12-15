@@ -10,6 +10,7 @@ import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/mine_tab_type.dart';
 import 'package:PiliPlus/models/common/nav_bar_config.dart';
+import 'package:PiliPlus/models/common/theme/theme_type.dart';
 import 'package:PiliPlus/pages/common/common_page.dart';
 import 'package:PiliPlus/pages/home/view.dart';
 import 'package:PiliPlus/pages/login/controller.dart';
@@ -22,6 +23,7 @@ import 'package:PiliPlus/pages/mine/widgets/sub_item.dart';
 import 'package:PiliPlus/pages/mine/widgets/tv_mine_columns.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
@@ -109,7 +111,7 @@ class _MediaPageState extends CommonPageState<MinePage>
                 const Divider(height: 20),
                 _buildHeaderActions,
                 _tvAction(
-                  '刷新全部',
+                  trUi('刷新全部', 'Refresh all'),
                   const Icon(Icons.refresh),
                   controller.onRefresh,
                 ),
@@ -222,14 +224,17 @@ class _MediaPageState extends CommonPageState<MinePage>
               if (widget.showBackBtn)
                 const Align(alignment: .centerLeft, child: BackButton()),
               Text(
-                '登录哔哩哔哩',
+                trUi('登录哔哩哔哩', 'Sign in to Bilibili'),
                 style: theme.textTheme.headlineSmall?.copyWith(
                   fontWeight: .bold,
                 ),
               ),
               const SizedBox(height: 10),
               Text(
-                '同步收藏、观看记录、稍后再看和订阅',
+                trUi(
+                  '同步收藏、观看记录、稍后再看和订阅',
+                  'Sync favorites, history, Watch later and subscriptions',
+                ),
                 style: theme.textTheme.bodyLarge,
               ),
               const SizedBox(height: 28),
@@ -243,12 +248,15 @@ class _MediaPageState extends CommonPageState<MinePage>
                   ),
                   onPressed: controller.onLogin,
                   icon: const Icon(Icons.qr_code_scanner_rounded, size: 26),
-                  label: const Text('扫码登录'),
+                  label: Text(trUi('扫码登录', 'Sign in with QR code')),
                 ),
               ),
               const SizedBox(height: 10),
               Text(
-                '用哔哩哔哩 App 扫描下一页的二维码\n也可选择密码、短信或 Cookie 登录',
+                trUi(
+                  '用哔哩哔哩 App 扫描下一页的二维码\n也可选择密码、短信或 Cookie 登录',
+                  'Scan the QR code on the next screen with the Bilibili app.\nYou can also use a password, SMS or cookie.',
+                ),
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: colors.onSurfaceVariant,
                   height: 1.6,
@@ -258,7 +266,10 @@ class _MediaPageState extends CommonPageState<MinePage>
             localActions: panel(colors.surfaceContainer, [
               Padding(
                 padding: const EdgeInsets.only(left: 10, bottom: 12),
-                child: Text('本机功能', style: theme.textTheme.titleLarge),
+                child: Text(
+                  trUi('本机功能', 'On this device'),
+                  style: theme.textTheme.titleLarge,
+                ),
               ),
               _tvAction(offline.title, Icon(offline.icon), offline.onTap),
               _buildHeaderActions,
@@ -306,7 +317,7 @@ class _MediaPageState extends CommonPageState<MinePage>
     final buttons = [
       if (!_mainController.hasHome) ...[
         action(
-          tooltip: '搜索',
+          tooltip: trUi('搜索', 'Search'),
           onPressed: () => Get.toNamed('/search'),
           icon: const Icon(Icons.search),
         ),
@@ -314,7 +325,7 @@ class _MediaPageState extends CommonPageState<MinePage>
       ],
       if (GStorage.reply != null)
         action(
-          tooltip: '评论记录',
+          tooltip: trUi('评论记录', 'Comment history'),
           onPressed: () => Get.toNamed('/myReply'),
           icon: const Icon(Icons.message_outlined),
         ),
@@ -323,7 +334,10 @@ class _MediaPageState extends CommonPageState<MinePage>
           () {
             final anonymity = MineController.anonymity.value;
             return action(
-              tooltip: "${anonymity ? '退出' : '进入'}无痕模式",
+              tooltip: trUi(
+                "${anonymity ? '退出' : '进入'}无痕模式",
+                "${anonymity ? 'Exit' : 'Enter'} incognito mode",
+              ),
               onPressed: MineController.onChangeAnonymity,
               icon: anonymity
                   ? const Icon(MdiIcons.incognito)
@@ -332,19 +346,26 @@ class _MediaPageState extends CommonPageState<MinePage>
           },
         ),
       action(
-        tooltip: '切换账号',
+        tooltip: trUi('切换账号', 'Switch accounts'),
         onPressed: () => LoginPageController.switchAccountDialog(context),
         icon: const Icon(Icons.switch_account_outlined),
       ),
       Obx(
         () => action(
-          tooltip: '切换至${controller.nextThemeType.label}主题',
+          tooltip: trUi(
+            '切换至${controller.nextThemeType.label}主题',
+            switch (controller.nextThemeType) {
+              ThemeType.light => 'Switch to light mode',
+              ThemeType.dark => 'Switch to dark mode',
+              ThemeType.system => 'Use system theme',
+            },
+          ),
           onPressed: controller.onChangeTheme,
           icon: controller.themeType.value.icon,
         ),
       ),
       action(
-        tooltip: '设置',
+        tooltip: trUi('设置', 'Settings'),
         onPressed: () => Get.toNamed('/setting', preventDuplicates: false),
         icon: const Icon(Icons.settings_outlined),
       ),
@@ -391,7 +412,8 @@ class _MediaPageState extends CommonPageState<MinePage>
       final isVip = userInfo.vipStatus != null && userInfo.vipStatus! > 0;
       final userStat = controller.userStat.value;
       final name = Text(
-        userInfo.uname ?? (isTelevision ? '个人主页' : '点击登录'),
+        userInfo.uname ??
+            (isTelevision ? trUi('个人主页', 'Profile') : trUi('点击登录', 'Sign in')),
         style: theme.textTheme.titleMedium!.copyWith(
           height: isTelevision ? 1.3 : 1,
           color: isVip && userInfo.vipType == 2
@@ -428,7 +450,7 @@ class _MediaPageState extends CommonPageState<MinePage>
                         child: SvgPicture.asset(
                           Assets.vipIcon,
                           height: 19,
-                          semanticsLabel: "大会员",
+                          semanticsLabel: trUi("大会员", "Premium"),
                         ),
                       ),
                   ],
@@ -439,7 +461,7 @@ class _MediaPageState extends CommonPageState<MinePage>
                     height: avatarSize,
                     cacheHeight: avatarSize.cacheSize(context),
                     Assets.avatarPlaceHolder,
-                    semanticLabel: "默认头像",
+                    semanticLabel: trUi("默认头像", "Default avatar"),
                   ),
                 ),
           SizedBox(width: isTelevision ? 8 : 16),
@@ -466,7 +488,7 @@ class _MediaPageState extends CommonPageState<MinePage>
                     TextSpan(
                       children: [
                         TextSpan(
-                          text: '硬币 ',
+                          text: trUi('硬币 ', 'Coins '),
                           style: coinLabelStyle,
                         ),
                         TextSpan(
@@ -474,7 +496,7 @@ class _MediaPageState extends CommonPageState<MinePage>
                           style: coinValStyle,
                         ),
                         TextSpan(
-                          text: "      经验 ",
+                          text: trUi("      经验 ", "      XP "),
                           style: coinLabelStyle,
                         ),
                         TextSpan(
@@ -532,12 +554,15 @@ class _MediaPageState extends CommonPageState<MinePage>
                   spacing: 6,
                   children: [
                     identity,
-                    if (userInfo.money != null) Text('硬币 ${userInfo.money}'),
+                    if (userInfo.money != null)
+                      Text(
+                        trUi('硬币 ${userInfo.money}', 'Coins ${userInfo.money}'),
+                      ),
                     if (levelInfo?.currentExp case final int current)
                       if (levelInfo?.nextExp case final int next
                           when next > 0) ...[
                         Text(
-                          '经验 $current / $next',
+                          trUi('经验 $current / $next', 'XP $current / $next'),
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
@@ -556,21 +581,21 @@ class _MediaPageState extends CommonPageState<MinePage>
         _btn(
           count: userStat.dynamicCount,
           countStyle: style,
-          name: '动态',
+          name: trUi('动态', 'Posts'),
           labelStyle: labelStyle,
           onTap: () => controller.push('memberDynamics'),
         ),
         _btn(
           count: userStat.following,
           countStyle: style,
-          name: '关注',
+          name: trUi('关注', 'Following'),
           labelStyle: labelStyle,
           onTap: () => controller.push('follow'),
         ),
         _btn(
           count: userStat.follower,
           countStyle: style,
-          name: '粉丝',
+          name: trUi('粉丝', 'Followers'),
           labelStyle: labelStyle,
           onTap: () => controller.push('fan'),
         ),
@@ -758,7 +783,7 @@ class _MediaPageState extends CommonPageState<MinePage>
                   children: [
                     Expanded(
                       child: Text(
-                        tab.label,
+                        tab.uiLabel,
                         maxLines: 1,
                         overflow: .ellipsis,
                         style: const TextStyle(fontSize: 16, fontWeight: .bold),
@@ -795,9 +820,10 @@ class _MediaPageState extends CommonPageState<MinePage>
                   : Center(
                       child: Text(
                         switch (state) {
-                          Loading() => '加载中…',
-                          Error(:final errMsg) => errMsg ?? '加载失败',
-                          Success() => '暂无内容',
+                          Loading() => trUi('加载中…', 'Loading…'),
+                          Error(:final errMsg) =>
+                            errMsg ?? trUi('加载失败', 'Could not load content'),
+                          Success() => trUi('暂无内容', 'No content yet'),
                         },
                         textAlign: .center,
                         maxLines: 5,
@@ -860,7 +886,7 @@ class _MediaPageState extends CommonPageState<MinePage>
               TextSpan(
                 children: [
                   TextSpan(
-                    text: '${tab.label}  ',
+                    text: '${tab.uiLabel}  ',
                     style: const TextStyle(fontSize: 16, fontWeight: .bold),
                   ),
                   if (tabCtr.count != null)
@@ -880,7 +906,7 @@ class _MediaPageState extends CommonPageState<MinePage>
             ),
           ),
           trailing: IconButton(
-            tooltip: '刷新',
+            tooltip: trUi('刷新', 'Refresh'),
             onPressed: tabCtr.onRefresh,
             icon: const Icon(Icons.refresh, size: 20),
           ),
@@ -889,4 +915,13 @@ class _MediaPageState extends CommonPageState<MinePage>
       ],
     );
   }
+}
+
+extension on MineTabType {
+  String get uiLabel => trUi(label, switch (this) {
+    MineTabType.favorite => 'Favorites',
+    MineTabType.history => 'History',
+    MineTabType.later => 'Watch later',
+    MineTabType.sub => 'Subscriptions',
+  });
 }

@@ -9,6 +9,7 @@ import 'package:PiliPlus/models_new/live/live_feed_index/card_data_list_item.dar
 import 'package:PiliPlus/pages/live/widgets/live_item_app.dart';
 import 'package:PiliPlus/pages/live_area_detail/child/controller.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
+import 'package:PiliPlus/plugin/pl_player/player_label.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -132,7 +133,7 @@ class _LiveAreaChildPageState extends State<LiveAreaChildPage>
                           height: 1,
                           fontSize: 14,
                           padding: const .symmetric(horizontal: 8, vertical: 5),
-                          text: item.name!,
+                          text: mediaFilterLabel(item.name!),
                           bgColor: isCurr
                               ? colorScheme.secondaryContainer
                               : Colors.transparent,

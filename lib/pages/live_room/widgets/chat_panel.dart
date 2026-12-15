@@ -13,6 +13,7 @@ import 'package:PiliPlus/pages/live_room/superchat/superchat_card.dart';
 import 'package:PiliPlus/pages/member/widget/medal_widget.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/pages/video/widgets/header_control.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
@@ -94,11 +95,11 @@ class LiveRoomChatPanel extends StatelessWidget {
                           TextSpan(
                             children: [
                               if (item.extra.mid == liveRoomController.ruid)
-                                const WidgetSpan(
+                                WidgetSpan(
                                   child: Padding(
-                                    padding: .only(right: 4),
+                                    padding: const .only(right: 4),
                                     child: PBadge(
-                                      text: '主播',
+                                      text: trUi('主播', 'Host'),
                                       isStack: false,
                                       type: .line_primary,
                                     ),
@@ -236,7 +237,7 @@ class LiveRoomChatPanel extends StatelessWidget {
                   child: ElevatedButton.icon(
                     style: const ButtonStyle(visualDensity: .comfortable),
                     icon: const Icon(Icons.arrow_downward_rounded, size: 20),
-                    label: const Text('回到底部'),
+                    label: Text(trUi('回到底部', 'Jump to bottom')),
                     onPressed: liveRoomController.handleJumpToBottom,
                   ),
                 )
@@ -343,12 +344,18 @@ class LiveRoomChatPanel extends StatelessWidget {
         PopupMenuItem(
           height: 38,
           onTap: () => Utils.copyText(Utils.jsonEncoder.convert(item.toJson())),
-          child: const Text('复制弹幕信息', style: TextStyle(fontSize: 13)),
+          child: Text(
+            trUi('复制弹幕信息', 'Copy message'),
+            style: const TextStyle(fontSize: 13),
+          ),
         ),
         PopupMenuItem(
           height: 38,
           onTap: () => Get.toNamed('/member?mid=${item.extra.mid}'),
-          child: const Text('去TA的个人空间', style: TextStyle(fontSize: 13)),
+          child: Text(
+            trUi('去TA的个人空间', 'View profile'),
+            style: const TextStyle(fontSize: 13),
+          ),
         ),
         if (liveRoomController.isMainLogin) ...[
           PopupMenuItem(
@@ -365,12 +372,15 @@ class LiveRoomChatPanel extends StatelessWidget {
                 type: 1,
               );
               if (res.isSuccess) {
-                SmartDialog.showToast('屏蔽成功');
+                SmartDialog.showToast(trUi('屏蔽成功', 'Blocked'));
               } else {
                 res.toast();
               }
             },
-            child: const Text('屏蔽发送者', style: TextStyle(fontSize: 13)),
+            child: Text(
+              trUi('屏蔽发送者', 'Block sender'),
+              style: const TextStyle(fontSize: 13),
+            ),
           ),
           PopupMenuItem(
             height: 38,
@@ -380,7 +390,10 @@ class LiveRoomChatPanel extends StatelessWidget {
               msg: item.text,
               extra: item.extra,
             ),
-            child: const Text('举报选中弹幕', style: TextStyle(fontSize: 13)),
+            child: Text(
+              trUi('举报选中弹幕', 'Report message'),
+              style: const TextStyle(fontSize: 13),
+            ),
           ),
         ],
       ],

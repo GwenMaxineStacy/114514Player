@@ -5,6 +5,7 @@ import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/dynamics/result.dart';
 import 'package:PiliPlus/pages/dynamics/widgets/dynamic_panel.dart';
 import 'package:PiliPlus/pages/member_dynamics/controller.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/global_data.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:PiliPlus/utils/waterfall.dart';
@@ -46,7 +47,7 @@ class _MemberDynamicsPageState extends State<MemberDynamicsPage>
     final padding = MediaQuery.viewPaddingOf(context);
     return widget.mid == null
         ? SimpleScaffold(
-            appBar: AppBar(title: const Text('我的动态')),
+            appBar: AppBar(title: Text(trUi('我的动态', 'My posts'))),
             body: Padding(
               padding: EdgeInsets.only(
                 left: padding.left,

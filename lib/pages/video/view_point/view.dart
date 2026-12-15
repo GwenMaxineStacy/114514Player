@@ -8,6 +8,7 @@ import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/pages/common/slide/common_slide_page.dart';
 import 'package:PiliPlus/pages/video/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/scroll_offset_helper.dart';
 import 'package:get/get.dart';
@@ -84,8 +85,16 @@ class _ViewPointsPageState extends State<ViewPointsPage>
         child: Row(
           children: [
             const SizedBox(width: 16),
-            const Expanded(child: Text('分段信息', style: TextStyle(fontSize: 16))),
-            const Text('分段进度条 ', style: TextStyle(fontSize: 16)),
+            Expanded(
+              child: Text(
+                trUi('分段信息', 'Segments'),
+                style: const TextStyle(fontSize: 16),
+              ),
+            ),
+            Text(
+              trUi('分段进度条 ', 'Show segments '),
+              style: const TextStyle(fontSize: 16),
+            ),
             Obx(
               () => Transform.scale(
                 alignment: .centerLeft,
@@ -100,7 +109,7 @@ class _ViewPointsPageState extends State<ViewPointsPage>
               context: context,
               size: 30,
               icon: const Icon(Icons.clear),
-              tooltip: '关闭',
+              tooltip: trUi('关闭', 'Close'),
               onPressed: Get.back,
             ),
             const SizedBox(width: 16),

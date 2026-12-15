@@ -1,6 +1,7 @@
 import 'dart:ffi' show Abi;
 import 'dart:io';
 
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/build_config.dart';
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/http/api.dart';
@@ -25,8 +26,13 @@ enum TvUpdateSource {
   net('ghproxy.net'),
   custom('自定义');
 
-  const TvUpdateSource(this.label);
-  final String label;
+  const TvUpdateSource(this._label);
+  final String _label;
+  String get label => switch (this) {
+    direct => trUi(_label, 'GitHub direct'),
+    custom => trUi(_label, 'Custom'),
+    _ => _label,
+  };
 
   static TvUpdateSource get selected {
     final saved = GStorage.setting.get(SettingBoxKey.tvUpdateSource);
@@ -231,7 +237,12 @@ class TvUpdate {
     try {
       secret = await _channel.invokeMethod<String>('updateToken');
     } on PlatformException {
-      SmartDialog.showToast('无法读取令牌，已改用公开发布页');
+      SmartDialog.showToast(
+        trUi(
+          '无法读取令牌，已改用公开发布页',
+          'Token unavailable. Using the public releases page.',
+        ),
+      );
     }
     final releases = <dynamic>[];
     for (var page = 1; ; page++) {
@@ -256,7 +267,12 @@ class TvUpdate {
         if (error.response?.statusCode != 401 || secret == null) rethrow;
         secret = null;
         page--;
-        SmartDialog.showToast('GitHub 令牌无效，已改用公开发布页');
+        SmartDialog.showToast(
+          trUi(
+            'GitHub 令牌无效，已改用公开发布页',
+            'Invalid GitHub token. Using the public releases page.',
+          ),
+        );
       }
     }
     return compatibleTags(
@@ -293,7 +309,9 @@ class TvUpdate {
           );
           return response.data ?? '';
         } on DioException catch (error) {
-          if (attempt > 0 || token.isCancelled || error.error is! HandshakeException) {
+          if (attempt > 0 ||
+              token.isCancelled ||
+              error.error is! HandshakeException) {
             rethrow;
           }
         }
@@ -381,10 +399,21 @@ class TvUpdate {
     } on DioException catch (error) {
       if (token.isCancelled) rethrow;
       if (!startup && error.response?.statusCode == 401) {
-        SmartDialog.showToast('GitHub 令牌无效，已改用公开发布页');
+        SmartDialog.showToast(
+          trUi(
+            'GitHub 令牌无效，已改用公开发布页',
+            'Invalid GitHub token. Using the public releases page.',
+          ),
+        );
       }
     } on PlatformException {
-      if (!startup) SmartDialog.showToast('无法读取令牌，已改用公开发布页');
+      if (!startup)
+        SmartDialog.showToast(
+          trUi(
+            '无法读取令牌，已改用公开发布页',
+            'Token unavailable. Using the public releases page.',
+          ),
+        );
     }
     const releases = '${Constants.sourceCodeUrl}/releases';
     final response = await client.head<void>(
@@ -415,8 +444,11 @@ class TvUpdate {
     await GStorage.setting.put(SettingBoxKey.tvUpdateFailures, count + 1);
     SmartDialog.showToast(
       count >= 2
-          ? '$reason，已连续失败 ${count + 1} 次，请在「其它设置」切换更新包下载源'
-          : '$reason，请在「关于」中重试',
+          ? trUi(
+              '$reason，已连续失败 ${count + 1} 次，请在「其它设置」切换更新包下载源',
+              '$reason. ${count + 1} attempts failed. Change the download source in Other settings.',
+            )
+          : trUi('$reason，请在「关于」中重试', '$reason. Retry from About.'),
     );
   }
 
@@ -509,11 +541,17 @@ class TvUpdate {
     final history = historyContext != null;
     final abi = Abi.current();
     if (!Pref.autoUpdate) {
-      if (!startup) SmartDialog.showToast('请在设置中开启「检查更新」');
+      if (!startup)
+        SmartDialog.showToast(
+          trUi('请在设置中开启「检查更新」', 'Enable Check for updates in Settings.'),
+        );
       return;
     }
     if (_request != null || _installing) {
-      if (!startup) SmartDialog.showToast('正在检查或下载，请稍后重试');
+      if (!startup)
+        SmartDialog.showToast(
+          trUi('正在检查或下载，请稍后重试', 'Update in progress. Try again later.'),
+        );
       return;
     }
     final token = _request = CancelToken();
@@ -589,7 +627,12 @@ class TvUpdate {
       }
       if (token.isCancelled) return;
       if (tags.isEmpty) {
-        if (!startup) SmartDialog.showToast(history ? '暂无可回滚版本' : '已是最新版本');
+        if (!startup)
+          SmartDialog.showToast(
+            history
+                ? trUi('暂无可回滚版本', 'No compatible older versions')
+                : trUi('已是最新版本', 'Up to date'),
+          );
         return;
       }
       var tag = tags.first;
@@ -598,7 +641,12 @@ class TvUpdate {
         final choice = await showDialog<String>(
           context: historyContext,
           builder: (dialog) => SimpleDialog(
-            title: const Text('历史版本 · 当前 ${BuildConfig.versionName}'),
+            title: Text(
+              trUi(
+                '历史版本 · 当前 ${BuildConfig.versionName}',
+                'Previous versions · Current ${BuildConfig.versionName}',
+              ),
+            ),
             children: [
               for (final option in tags)
                 ListTile(
@@ -615,19 +663,22 @@ class TvUpdate {
         final approved = await showDialog<bool>(
           context: historyContext,
           builder: (dialog) => AlertDialog(
-            title: Text('回滚到 $choice？'),
-            content: const Text(
-              '仅建议在新版出现问题时回滚。旧版可能无法读取现有数据，或缺少安全修复。请先备份设置。校验通过后会关闭自动更新并打开系统安装器，之后可手动重新开启更新。',
+            title: Text(trUi('回滚到 $choice？', 'Roll back to $choice?')),
+            content: Text(
+              trUi(
+                '仅建议在新版出现问题时回滚。旧版可能无法读取现有数据，或缺少安全修复。请先备份设置。校验通过后会关闭自动更新并打开系统安装器，之后可手动重新开启更新。',
+                'Only roll back if the new version causes problems. Older versions may lack security fixes or fail to read current data. Back up settings first. After verification, automatic updates will turn off and the system installer will open. You can turn updates back on later.',
+              ),
             ),
             actions: [
               TextButton(
                 autofocus: true,
                 onPressed: () => Navigator.pop(dialog, false),
-                child: const Text('取消'),
+                child: Text(trUi('取消', 'Cancel')),
               ),
               TextButton(
                 onPressed: () => Navigator.pop(dialog, true),
-                child: const Text('下载并回滚'),
+                child: Text(trUi('下载并回滚', 'Download and roll back')),
               ),
             ],
           ),
@@ -692,16 +743,28 @@ class TvUpdate {
     } catch (error) {
       final downloading = progress.value != null && progress.value != 100;
       if (history && progress.value == 100 && !token.isCancelled) {
-        SmartDialog.showToast('获取历史版本失败，请稍后重试');
+        SmartDialog.showToast(
+          trUi(
+            '获取历史版本失败，请稍后重试',
+            'Could not load previous versions. Try again later.',
+          ),
+        );
         return;
       }
       progress.value = null;
       if (!token.isCancelled && downloading) {
         await _downloadFailed(
-          error is FormatException ? '更新包完整性或签名校验失败，已阻止安装' : '更新包下载失败',
+          error is FormatException
+              ? trUi(
+                  '更新包完整性或签名校验失败，已阻止安装',
+                  'Installation blocked. Integrity or signature check failed.',
+                )
+              : trUi('更新包下载失败', 'Update download failed'),
         );
       } else if (!token.isCancelled && !startup) {
-        SmartDialog.showToast('检查更新失败，请稍后重试');
+        SmartDialog.showToast(
+          trUi('检查更新失败，请稍后重试', 'Update check failed. Try again later.'),
+        );
       }
     } finally {
       direct.close(force: true);
@@ -752,10 +815,20 @@ class TvUpdate {
     } on PlatformException catch (error) {
       if (error.code == 'invalid_apk') {
         progress.value = null;
-        await _downloadFailed('更新包校验失败，已阻止安装');
+        await _downloadFailed(
+          trUi(
+            '更新包校验失败，已阻止安装',
+            'Installation blocked. Update verification failed.',
+          ),
+        );
         return;
       }
-      SmartDialog.showToast('无法启动安装，请检查电视的应用安装权限');
+      SmartDialog.showToast(
+        trUi(
+          '无法启动安装，请检查电视的应用安装权限',
+          'Could not open installer. Check app installation permissions on your TV.',
+        ),
+      );
     } finally {
       permissionReturn?.dispose();
       _installing = false;
@@ -784,9 +857,12 @@ class TvUpdateButton extends StatelessWidget {
       if (percent == 100) {
         return TextButton(
           onPressed: TvUpdate.instance.install,
-          child: const Column(
+          child: Column(
             mainAxisSize: MainAxisSize.min,
-            children: [Icon(Icons.system_update_alt), Text('安装')],
+            children: [
+              const Icon(Icons.system_update_alt),
+              Text(trUi('安装', 'Install')),
+            ],
           ),
         );
       }
@@ -803,10 +879,10 @@ class TvUpdateButton extends StatelessWidget {
                   strokeWidth: 2,
                 ),
               ),
-              const Icon(
+              Icon(
                 Icons.arrow_downward_rounded,
                 size: 18,
-                semanticLabel: '正在下载更新',
+                semanticLabel: trUi('正在下载更新', 'Downloading update'),
               ),
             ],
           ),

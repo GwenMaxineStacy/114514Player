@@ -11,6 +11,7 @@ import 'package:PiliPlus/models_new/msg/im_user_infos/datum.dart';
 import 'package:PiliPlus/models_new/msg/msg_dnd/uid_setting.dart';
 import 'package:PiliPlus/models_new/msg/session_ss/data.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/widgets.dart' show Text;
 import 'package:get/get.dart';
@@ -65,8 +66,13 @@ class WhisperLinkSettingController extends GetxController {
     if (isPush) {
       showConfirmDialog(
         context: Get.context!,
-        title: const Text('确认关闭内容推送吗？'),
-        content: const Text('若关闭此开关，你将不再收到该账号的图文消息与稿件推送，但通知类消息不受影响'),
+        title: Text(trUi('确认关闭内容推送吗？', 'Turn off content updates?')),
+        content: Text(
+          trUi(
+            '若关闭此开关，你将不再收到该账号的图文消息与稿件推送，但通知类消息不受影响',
+            'You will stop receiving posts and uploads from this account. Other notifications will continue.',
+          ),
+        ),
         onConfirm: () => _setPush(isPush),
       );
       return;
@@ -133,8 +139,13 @@ class WhisperLinkSettingController extends GetxController {
     } else {
       showConfirmDialog(
         context: Get.context!,
-        title: const Text('确认拉黑该用户'),
-        content: const Text('加入黑名单后，将自动解除关注关系和对该用户的合集订阅关系，禁止该用户与我互动或查看我的空间'),
+        title: Text(trUi('确认拉黑该用户', 'Block this user?')),
+        content: Text(
+          trUi(
+            '加入黑名单后，将自动解除关注关系和对该用户的合集订阅关系，禁止该用户与我互动或查看我的空间',
+            'Blocking removes follows and collection subscriptions. This user will no longer be able to interact with you or view your profile.',
+          ),
+        ),
         onConfirm: () async {
           final res = await VideoHttp.relationMod(
             mid: talkerUid,

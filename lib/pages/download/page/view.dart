@@ -14,6 +14,7 @@ import 'package:PiliPlus/pages/download/download/controller.dart';
 import 'package:PiliPlus/pages/download/download/widgets/page.dart';
 import 'package:PiliPlus/pages/download/download_action_mixin.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/storage.dart';
@@ -158,7 +159,7 @@ class _DownloadPagePageState extends State<DownloadPagePage>
               title: Text(widget.seasonInfo.title),
               actions: [
                 IconButton(
-                  tooltip: '多选',
+                  tooltip: trUi('多选', 'Select multiple'),
                   onPressed: () {
                     if (enableMultiSelect) {
                       handleSelect();
@@ -235,7 +236,7 @@ class _DownloadPagePageState extends State<DownloadPagePage>
   void onRemove() {
     showConfirmDialog(
       context: context,
-      title: const Text('确定删除选中视频？'),
+      title: Text(trUi('确定删除选中视频？', 'Delete selected videos?')),
       onConfirm: () async {
         SmartDialog.showLoading();
         final watchProgress = GStorage.watchProgress;

@@ -1,4 +1,6 @@
 // dart format width=120
+import 'package:PiliPlus/utils/app_language.dart';
+
 import 'dart:ui';
 
 import 'package:flutter/semantics.dart';
@@ -91,7 +93,7 @@ class RenderLevel extends RenderBox {
     super.describeSemanticsConfiguration(config);
     config
       ..textDirection = .ltr
-      ..label = '${_flash ? "硬核" : ""}$_level级';
+      ..label = (isEnglish ? '${_flash ? "Hardcore " : ""}Level $_level' : '${_flash ? "硬核" : ""}$_level级');
   }
 
   static Color lookupBackgroundColor(int level) {

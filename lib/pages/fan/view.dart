@@ -5,6 +5,7 @@ import 'package:PiliPlus/pages/follow_type/view.dart';
 import 'package:PiliPlus/pages/follow_type/widgets/item.dart';
 import 'package:PiliPlus/pages/share/view.dart' show UserModel;
 import 'package:PiliPlus/common/widgets/tv_focus.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/parse_int.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/tv.dart' show isTelevision;
@@ -57,10 +58,12 @@ class _FansPageState extends FollowTypePageState<FansPage> {
   PreferredSizeWidget? get appBar => widget.showName
       ? AppBar(
           title: controller.isOwner
-              ? const Text('我的粉丝')
+              ? Text(trUi('我的粉丝', 'My followers'))
               : Obx(() {
                   final name = controller.name.value;
-                  if (name != null) return Text('$name的粉丝');
+                  if (name != null) {
+                    return Text(trUi('$name的粉丝', 'Followers of $name'));
+                  }
                   return const SizedBox.shrink();
                 }),
         )
@@ -70,7 +73,12 @@ class _FansPageState extends FollowTypePageState<FansPage> {
   Widget buildItem(int index, FollowItemModel item) {
     void onRemove() => showConfirmDialog(
       context: context,
-      title: Text('确定移除 ${item.uname} ？'),
+      title: Text(
+        trUi(
+          '确定移除 ${item.uname} ？',
+          'Remove ${item.uname} from your followers?',
+        ),
+      ),
       onConfirm: () => controller.onRemoveFan(index, item.mid),
     );
 

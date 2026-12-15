@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/common/widgets/route_aware_mixin.dart'
     show routeObserver;
 import 'package:PiliPlus/common/widgets/selection_text.dart';
@@ -167,11 +168,14 @@ class _WebviewPageState extends State<WebviewPage> with RouteAware {
           if (_useLinuxWebView) {
             await LinuxCookieManager.clearAllWebsiteData();
             _linuxController?.reload();
-            SmartDialog.showToast('已清理缓存并刷新', alignment: Alignment.topCenter);
+            SmartDialog.showToast(
+              trUi('已清理缓存并刷新', 'Cache cleared. Page reloaded.'),
+              alignment: Alignment.topCenter,
+            );
           } else {
             await InAppWebViewController.clearAllCache();
             await _webViewController?.clearHistory();
-            SmartDialog.showToast('已清理');
+            SmartDialog.showToast(trUi('已清理', 'Cleared'));
           }
         } catch (e) {
           SmartDialog.showToast(e.toString());
@@ -198,10 +202,15 @@ class _WebviewPageState extends State<WebviewPage> with RouteAware {
             }
           }
           _linuxController?.reload();
-          SmartDialog.showToast('设置成功，正在刷新网页', alignment: Alignment.topCenter);
+          SmartDialog.showToast(
+            trUi('设置成功，正在刷新网页', 'Saved. Reloading page…'),
+            alignment: Alignment.topCenter,
+          );
         } else {
           await LoginUtils.setWebCookie();
-          SmartDialog.showToast('设置成功，刷新或重新打开网页');
+          SmartDialog.showToast(
+            trUi('设置成功，刷新或重新打开网页', 'Saved. Refresh or reopen the page.'),
+          );
         }
         break;
     }
@@ -481,7 +490,10 @@ document.styleSheets[0].insertRule('#app__display-area > div.control-panel {disp
                             final url = request.url.toString();
                             return AlertDialog(
                               title: Text(
-                                '下载文件: $suggestedFilename ?',
+                                trUi(
+                                  '下载文件: $suggestedFilename ?',
+                                  'Download $suggestedFilename?',
+                                ),
                                 style: const TextStyle(fontSize: 18),
                               ),
                               content: SelectionText(url),
@@ -489,7 +501,7 @@ document.styleSheets[0].insertRule('#app__display-area > div.control-panel {disp
                                 TextButton(
                                   onPressed: Get.back,
                                   child: Text(
-                                    '取消',
+                                    trUi('取消', 'Cancel'),
                                     style: TextStyle(
                                       color: Theme.of(context)
                                           .colorScheme
@@ -502,7 +514,12 @@ document.styleSheets[0].insertRule('#app__display-area > div.control-panel {disp
                                     Get.back();
                                     PageUtils.launchURL(url);
                                   },
-                                  child: Text('确定 ($fileSize)'),
+                                  child: Text(
+                                    trUi(
+                                      '确定 ($fileSize)',
+                                      'Confirm ($fileSize)',
+                                    ),
+                                  ),
                                 ),
                               ],
                             );
@@ -552,9 +569,11 @@ document.styleSheets[0].insertRule('#app__display-area > div.control-panel {disp
                       final snackBar = SnackBar(
                         persist: false,
                         showCloseIcon: true,
-                        content: const Text('当前网页将要打开外部链接，是否打开'),
+                        content: Text(
+                          trUi('当前网页将要打开外部链接，是否打开', 'Open this external link?'),
+                        ),
                         action: SnackBarAction(
-                          label: '打开',
+                          label: trUi('打开', 'Open'),
                           onPressed: () => PageUtils.launchURL(url),
                         ),
                       );

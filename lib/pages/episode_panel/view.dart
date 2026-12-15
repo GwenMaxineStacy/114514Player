@@ -27,7 +27,9 @@ import 'package:PiliPlus/pages/episode_panel/tv_panel_focus.dart';
 import 'package:PiliPlus/pages/video/introduction/pgc/controller.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/controller.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/widgets/page.dart';
+import 'package:PiliPlus/plugin/pl_player/player_label.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
@@ -485,7 +487,7 @@ class _EpisodePanelState extends State<EpisodePanel>
     }
 
     if (episode.badge == "会员" && !_isVip) {
-      SmartDialog.showToast('需要大会员');
+      SmartDialog.showToast(trUi('需要大会员', 'Premium membership required'));
       // return;
     }
 
@@ -628,15 +630,17 @@ class _EpisodePanelState extends State<EpisodePanel>
                             ),
                           )
                         else if (isCharging == true)
-                          const PBadge(
-                            text: '充电专属',
+                          PBadge(
+                            text: trUi('充电专属', 'Supporters only'),
                             top: 6,
                             right: 6,
                             type: .error,
                           )
                         else if (episode.badge != null)
                           PBadge(
-                            text: episode.badge,
+                            text: episode.badge == null
+                                ? null
+                                : playerLabel(episode.badge!),
                             top: 6,
                             right: 6,
                             type: episode.badgeType,
@@ -717,7 +721,9 @@ class _EpisodePanelState extends State<EpisodePanel>
     if (res.isSuccess) {
       _favState!.toggle();
       _ugcController.seasonFavState[_seasonId] = !isFav;
-      SmartDialog.showToast('${isFav ? '取消' : ''}订阅成功');
+      SmartDialog.showToast(
+        trUi('${isFav ? '取消' : ''}订阅成功', isFav ? 'Unsubscribed' : 'Subscribed'),
+      );
     } else {
       res.toast();
     }
@@ -727,7 +733,7 @@ class _EpisodePanelState extends State<EpisodePanel>
     if (isFav == null) return const SizedBox.shrink();
     return iconButton(
       iconSize: 22,
-      tooltip: isFav ? '取消订阅' : '订阅',
+      tooltip: isFav ? trUi('取消订阅', 'Unsubscribe') : trUi('订阅', 'Subscribe'),
       icon: isFav
           ? const Icon(Icons.notifications_off_outlined)
           : const Icon(Icons.notifications_active_outlined),
@@ -745,7 +751,9 @@ class _EpisodePanelState extends State<EpisodePanel>
     };
     return iconButton(
       iconSize: 22,
-      tooltip: isReversed ? '正序播放' : '倒序播放',
+      tooltip: isReversed
+          ? trUi('正序播放', 'Play in order')
+          : trUi('倒序播放', 'Play in reverse'),
       icon: isReversed
           ? const Icon(MdiIcons.sortDescending)
           : const Icon(MdiIcons.sortAscending),
@@ -759,7 +767,7 @@ class _EpisodePanelState extends State<EpisodePanel>
       final reversed = _isReversed(tabIndex);
       return iconButton(
         iconSize: 22,
-        tooltip: reversed ? '顺序' : '倒序',
+        tooltip: reversed ? trUi('顺序', 'In order') : trUi('倒序', 'Descending'),
         icon: reversed
             ? const Icon(MdiIcons.sortNumericDescending)
             : const Icon(MdiIcons.sortNumericAscending),
@@ -780,25 +788,25 @@ class _EpisodePanelState extends State<EpisodePanel>
       children: [
         if (!_isSidePanel)
           Text(
-            _type.title,
+            playerLabel(_type.title),
             style: const TextStyle(fontSize: 16),
           ),
         if (_favState != null) Obx(() => _buildFavBtn(_favState!.value)),
         iconButton(
           iconSize: 22,
-          tooltip: '跳至顶部',
+          tooltip: trUi('跳至顶部', 'Jump to top'),
           icon: const Icon(Icons.vertical_align_top),
           onPressed: _jumpToTop,
         ),
         iconButton(
           iconSize: 22,
-          tooltip: '跳至底部',
+          tooltip: trUi('跳至底部', 'Jump to bottom'),
           icon: const Icon(Icons.vertical_align_bottom),
           onPressed: _jumpToBottom,
         ),
         iconButton(
           iconSize: 22,
-          tooltip: '跳至当前',
+          tooltip: trUi('跳至当前', 'Jump to current'),
           icon: const Icon(Icons.my_location),
           onPressed: _jumpToCurrent,
         ),
@@ -812,7 +820,7 @@ class _EpisodePanelState extends State<EpisodePanel>
               autofocus: isTelevision,
               iconSize: 22,
               padding: EdgeInsets.zero,
-              tooltip: '关闭',
+              tooltip: trUi('关闭', 'Close'),
               icon: const Icon(Icons.close),
               onPressed: Get.back,
             ),

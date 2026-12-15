@@ -1,7 +1,9 @@
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
     show FoldCard;
+import 'package:PiliPlus/models/common/reply/reply_sort_type.dart';
 import 'package:PiliPlus/pages/common/reply/fold/reply_fold_mixin.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ReplyFoldButton extends StatelessWidget {
@@ -48,6 +50,14 @@ mixin ReplyFooterMixin<T extends StatefulWidget, R> on State<T> {
     final fold = controller.foldCard;
     if (fold != null) return _buildFoldItem(fold);
 
+    if (controller.isEnd) return buildEndItem();
+    if (controller.loadMoreFailed) {
+      return ReplyFoldButton(
+        label: trUi('加载失败，点击重试', 'Could not load. Try again'),
+        color: colorScheme.primary,
+        onTap: controller.onLoadMore,
+      );
+    }
     controller.onLoadMore();
     return buildEndItem();
   }
@@ -60,7 +70,7 @@ mixin ReplyFooterMixin<T extends StatefulWidget, R> on State<T> {
       child: Material(
         type: .transparency,
         child: ReplyFoldButton(
-          label: fold.bottomText,
+          label: trUi(fold.bottomText, 'Show hidden comments'),
           color: colorScheme.outline,
           onTap: controller.loadFoldList,
         ),
@@ -74,7 +84,9 @@ mixin ReplyFooterMixin<T extends StatefulWidget, R> on State<T> {
       alignment: .center,
       margin: .only(bottom: padding.bottom),
       child: Text(
-        controller.isEnd ? '没有更多了' : '加载中...',
+        controller.isEnd
+            ? trUi('没有更多了', 'No more items')
+            : trUi('加载中...', 'Loading…'),
         textAlign: TextAlign.center,
         style: TextStyle(fontSize: 12, color: colorScheme.outline),
       ),
@@ -83,8 +95,16 @@ mixin ReplyFooterMixin<T extends StatefulWidget, R> on State<T> {
 
   Widget emptyWidget() {
     return HttpError(
-      errMsg: '还没有评论',
+      errMsg: trUi('还没有评论', 'No comments yet'),
       onReload: controller.onReload,
     );
   }
+}
+
+extension ReplySortTitle on ReplySortType {
+  String get localizedTitle => trUi(desc, switch (this) {
+    ReplySortType.time => 'Newest',
+    ReplySortType.hot => 'Most popular',
+    ReplySortType.select => 'Featured',
+  });
 }

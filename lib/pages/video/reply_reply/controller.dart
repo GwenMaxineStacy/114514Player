@@ -20,6 +20,8 @@ import 'package:flutter/scheduler.dart';
 import 'package:get/get.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
 
+enum ParentJumpResult { found, unavailable, failed, cancelled }
+
 class VideoReplyReplyController extends ReplyController
     with
         GetSingleTickerProviderStateMixin,
@@ -103,19 +105,39 @@ class VideoReplyReplyController extends ReplyController
 
   Iterable<ReplyInfo> getParentChain(int index, ReplyInfo? firstFloor) {
     final data = loadingState.value.data!;
-    final item = data[index];
-    final replies = [item];
-    for (var i = index - 1, parent = item.parent; i >= 0; i--) {
-      final item = data[i];
-      if (item.id == parent) {
-        replies.add(item);
-        parent = item.parent;
-      }
+    final byId = {for (final reply in data) reply.id: reply};
+    final replies = [data[index]];
+    final seen = {replies.first.id};
+    while (true) {
+      final parent = byId[replies.last.parent];
+      if (parent == null || !seen.add(parent.id)) break;
+      replies.add(parent);
     }
-    if (firstFloor != null && firstFloor.id != replies.last.id) {
+    if (firstFloor != null && seen.add(firstFloor.id)) {
       replies.add(firstFloor);
     }
     return replies.reversed;
+  }
+
+  int _lookupVersion = 0;
+  Future<void>? _activePage;
+
+  Future<ParentJumpResult> jumpToParent(Int64 parent) async {
+    final version = ++_lookupVersion;
+    while (!isClosed && version == _lookupVersion) {
+      final replies = loadingState.rawValue.dataOrNull;
+      if (replies != null && setIndexById(parent, replies)) {
+        return ParentJumpResult.found;
+      }
+      if (isEnd) return ParentJumpResult.unavailable;
+      final active = _activePage;
+      if (active == null && (isLoading || replies == null)) {
+        return ParentJumpResult.failed;
+      }
+      await (active ?? onLoadMore());
+      if (loadMoreFailed) return ParentJumpResult.failed;
+    }
+    return ParentJumpResult.cancelled;
   }
 
   bool setIndexById(Int64 id64, [List<ReplyInfo>? replies]) {
@@ -135,6 +157,7 @@ class VideoReplyReplyController extends ReplyController
   @pragma('vm:notify-debugger-on-exception')
   void jumpToItem(int index) {
     SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (isClosed) return;
       colorAnimController.forward(from: 0);
       try {
         // ignore: invalid_use_of_visible_for_testing_member
@@ -210,7 +233,7 @@ class VideoReplyReplyController extends ReplyController
 
     if (replyInfo != null) {
       savedReplies.remove(key);
-      count.value += 1;
+      if (count.rawValue != -1) count.value += 1;
       if (enableCommAntifraud) {
         onCheckReply(replyInfo, isManual: false);
       }
@@ -247,7 +270,8 @@ class VideoReplyReplyController extends ReplyController
   }
 
   void nextReplyRound() {
-    _replyTimer = null;
+    if (isClosed || _inflightReply != null) return;
+    _cancelReplyTimer();
     _inflightReply = _fetchNextReply();
   }
 
@@ -259,8 +283,10 @@ class VideoReplyReplyController extends ReplyController
     try {
       if (isEnd && foldCard != null) {
         await loadFoldList(toast: false);
+        if (foldCard != null) return;
       } else {
-        await queryData(false);
+        await (_activePage ?? queryData(false));
+        if (loadMoreFailed || !loadingState.rawValue.isSuccess) return;
       }
     } finally {
       _inflightReply = null;
@@ -275,7 +301,13 @@ class VideoReplyReplyController extends ReplyController
   }
 
   @override
-  Future<void> queryData([bool isRefresh = true]) async {
+  Future<void> queryData([bool isRefresh = true]) {
+    return _activePage ??= _loadPage(isRefresh).whenComplete(() {
+      _activePage = null;
+    });
+  }
+
+  Future<void> _loadPage(bool isRefresh) async {
     await super.queryData(isRefresh);
     if (isEnd) {
       progress.value = 1;
@@ -306,8 +338,11 @@ class VideoReplyReplyController extends ReplyController
   @override
   Future<void> onRefresh() async {
     if (replyTree.rawValue != null) return Future.syncValue(null);
-    if (_inflightReply != null) await _inflightReply;
+    _lookupVersion++;
+    final pending = _inflightReply ?? _activePage;
+    if (pending != null) await pending;
     _cancelReplyTimer();
+    if (isClosed) return;
     return super.onRefresh();
   }
 
@@ -368,14 +403,11 @@ class VideoReplyReplyController extends ReplyController
   }
 
   void onRemoveByTreeNode(int index, ReplyInfo replyItem) {
-    replyTree
-      ..rawValue!.remove(index)
-      ..refresh();
-
-    final data = loadingState.rawValue.dataOrNull;
-    if (data != null) {
-      final index = data.reverseIdentityIndexOf(replyItem);
-      onRemove(index, replyItem, null);
-    }
+    final tree = replyTree.rawValue;
+    if (tree == null || index < 0 || index >= tree.length) return;
+    if (tree[index].reply.id != replyItem.id) return;
+    tree.remove(index);
+    replyTree.refresh();
+    removeById(replyItem);
   }
 }

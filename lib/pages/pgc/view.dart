@@ -21,6 +21,7 @@ import 'package:PiliPlus/pages/pgc_index/controller.dart';
 import 'package:PiliPlus/pages/pgc_index/view.dart';
 import 'package:PiliPlus/pages/pgc_index/widgets/pgc_card_v_pgc_index.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -103,7 +104,7 @@ class _PgcPageState extends State<PgcPage> with AutomaticKeepAliveClientMixin {
                         children: [
                           const SizedBox(width: 16),
                           Text(
-                            '追番时间表',
+                            trUi('追番时间表', 'Release schedule'),
                             style: theme.textTheme.titleMedium,
                           ),
                           const SizedBox(width: 16),
@@ -140,15 +141,7 @@ class _PgcPageState extends State<PgcPage> with AutomaticKeepAliveClientMixin {
                                 (item) {
                                   return Tab(
                                     text:
-                                        '${item.date} ${item.isToday == 1 ? '今天' : '周${const [
-                                                '一',
-                                                '二',
-                                                '三',
-                                                '四',
-                                                '五',
-                                                '六',
-                                                '日',
-                                              ][item.dayOfWeek! - 1]}'}',
+                                        '${item.date} ${item.isToday == 1 ? trUi('今天', 'Today') : trUi(const ['周一', '周二', '周三', '周四', '周五', '周六', '周日'][item.dayOfWeek! - 1], const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][item.dayOfWeek! - 1])}',
                                   );
                                 },
                               ).toList(),
@@ -233,7 +226,7 @@ class _PgcPageState extends State<PgcPage> with AutomaticKeepAliveClientMixin {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
-            '推荐',
+            trUi('推荐', 'Recommended'),
             style: theme.textTheme.titleMedium,
           ),
           moreTextButton(
@@ -242,17 +235,17 @@ class _PgcPageState extends State<PgcPage> with AutomaticKeepAliveClientMixin {
               if (widget.tabType == HomeTabType.bangumi) {
                 Get.to(const PgcIndexPage());
               } else {
-                List<String> titles = const [
-                  '全部',
-                  '电影',
-                  '电视剧',
-                  '纪录片',
-                  '综艺',
+                List<String> titles = [
+                  trUi('全部', 'All'),
+                  trUi('电影', 'Movies'),
+                  trUi('电视剧', 'TV series'),
+                  trUi('纪录片', 'Documentaries'),
+                  trUi('综艺', 'Variety shows'),
                 ];
                 List<int> types = const [102, 2, 5, 3, 7];
                 Get.to(
                   SimpleScaffold(
-                    appBar: AppBar(title: const Text('索引')),
+                    appBar: AppBar(title: Text(trUi('索引', 'Browse'))),
                     body: DefaultTabController(
                       length: types.length,
                       child: Builder(
@@ -359,13 +352,16 @@ class _PgcPageState extends State<PgcPage> with AutomaticKeepAliveClientMixin {
       children: [
         Obx(
           () => Text(
-            '最近${widget.tabType == HomeTabType.bangumi ? '追番' : '追剧'}${controller.followCount.value == -1 ? '' : ' ${controller.followCount.value}'}',
+            trUi(
+              '最近${widget.tabType == HomeTabType.bangumi ? '追番' : '追剧'}${controller.followCount.value == -1 ? '' : ' ${controller.followCount.value}'}',
+              '${widget.tabType == HomeTabType.bangumi ? 'Recently followed anime' : 'Recently followed series'}${controller.followCount.value == -1 ? '' : ' ${controller.followCount.value}'}',
+            ),
             style: theme.textTheme.titleMedium,
           ),
         ),
         const Spacer(),
         IconButton(
-          tooltip: '刷新',
+          tooltip: trUi('刷新', 'Refresh'),
           onPressed: () => controller
             ..followPage = 1
             ..followEnd = false
@@ -380,7 +376,7 @@ class _PgcPageState extends State<PgcPage> with AutomaticKeepAliveClientMixin {
               ? Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: moreTextButton(
-                    text: '查看全部',
+                    text: trUi('查看全部', 'View all'),
                     onTap: () => Get.toNamed(
                       '/fav',
                       arguments: widget.tabType == HomeTabType.bangumi
@@ -423,7 +419,12 @@ class _PgcPageState extends State<PgcPage> with AutomaticKeepAliveClientMixin {
               )
             : Center(
                 child: Text(
-                  '还没有${widget.tabType == HomeTabType.bangumi ? '追番' : '追剧'}',
+                  trUi(
+                    '还没有${widget.tabType == HomeTabType.bangumi ? '追番' : '追剧'}',
+                    widget.tabType == HomeTabType.bangumi
+                        ? 'No anime followed yet'
+                        : 'No series followed yet',
+                  ),
                 ),
               ),
       Error(:final errMsg) => Container(

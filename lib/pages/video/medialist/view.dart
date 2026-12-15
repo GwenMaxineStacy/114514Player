@@ -13,6 +13,8 @@ import 'package:PiliPlus/models_new/media_list/media_list.dart';
 import 'package:PiliPlus/models_new/video/video_detail/episode.dart';
 import 'package:PiliPlus/pages/common/slide/common_slide_page.dart';
 import 'package:PiliPlus/pages/episode_panel/tv_panel_focus.dart';
+import 'package:PiliPlus/plugin/pl_player/player_label.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/scroll_offset_helper.dart';
@@ -102,20 +104,22 @@ class _MediaListPanelState extends State<MediaListPanel>
                 const SizedBox(width: 16),
                 Expanded(
                   child: Text(
-                    widget.panelTitle ?? '稍后再看',
+                    widget.panelTitle ?? trUi('稍后再看', 'Watch later'),
                     style: const TextStyle(fontSize: 16),
                   ),
                 ),
                 if (isTelevision && widget.loadPrevious != null)
                   iconButton(
                     iconSize: 20,
-                    tooltip: '加载上一页',
+                    tooltip: trUi('加载上一页', 'Load previous page'),
                     icon: const Icon(Icons.expand_less),
                     onPressed: () => _refreshKey.currentState?.show(),
                   ),
                 iconButton(
                   iconSize: 20,
-                  tooltip: widget.desc ? '顺序播放' : '倒序播放',
+                  tooltip: widget.desc
+                      ? trUi('顺序播放', 'Play in order')
+                      : trUi('倒序播放', 'Reverse order'),
                   icon: widget.desc
                       ? const Icon(MdiIcons.sortAscending)
                       : const Icon(MdiIcons.sortDescending),
@@ -130,7 +134,7 @@ class _MediaListPanelState extends State<MediaListPanel>
                     autofocus: isTelevision,
                     iconSize: 20,
                     padding: EdgeInsets.zero,
-                    tooltip: '关闭',
+                    tooltip: trUi('关闭', 'Close'),
                     icon: const Icon(Icons.close),
                     onPressed: Get.back,
                   ),
@@ -203,7 +207,7 @@ class _MediaListPanelState extends State<MediaListPanel>
 
     void confirmRemoval() => showConfirmDialog(
       context: context,
-      title: const Text('确定移除该视频？'),
+      title: Text(trUi('确定移除该视频？', 'Remove this video?')),
       onConfirm: () => widget.onDelete!(item, index),
     );
 
@@ -216,7 +220,9 @@ class _MediaListPanelState extends State<MediaListPanel>
           child: InkWell(
             onTap: () {
               if (item.type != 2) {
-                SmartDialog.showToast('不支持播放该类型视频');
+                SmartDialog.showToast(
+                  trUi('不支持播放该类型视频', 'Unsupported video type'),
+                );
                 return;
               }
               Get.back();
@@ -245,7 +251,9 @@ class _MediaListPanelState extends State<MediaListPanel>
                           ),
                           if (item.badge?.isNotEmpty == true)
                             PBadge(
-                              text: item.badge,
+                              text: item.badge == null
+                                  ? null
+                                  : playerLabel(item.badge!),
                               right: 6.0,
                               top: 6.0,
                               type: switch (item.badge) {

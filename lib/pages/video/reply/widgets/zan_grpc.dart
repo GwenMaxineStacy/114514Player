@@ -2,6 +2,7 @@ import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
     show ReplyInfo;
 import 'package:PiliPlus/http/reply.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
 import 'package:fixnum/fixnum.dart' as $fixnum;
@@ -34,7 +35,9 @@ class ZanButtonGrpc extends StatelessWidget {
     );
     // SmartDialog.dismiss();
     if (res.isSuccess) {
-      SmartDialog.showToast(isDislike ? '取消踩' : '点踩成功');
+      SmartDialog.showToast(
+        isDislike ? trUi('取消踩', 'Dislike removed') : trUi('点踩成功', 'Disliked'),
+      );
       if (isDislike) {
         replyItem.replyControl.action = $fixnum.Int64.ZERO;
       } else {
@@ -67,7 +70,9 @@ class ZanButtonGrpc extends StatelessWidget {
       action: action,
     );
     if (res.isSuccess) {
-      SmartDialog.showToast(isLike ? '取消赞' : '点赞成功');
+      SmartDialog.showToast(
+        isLike ? trUi('取消赞', 'Like removed') : trUi('点赞成功', 'Liked'),
+      );
       if (isLike) {
         replyItem
           ..like -= $fixnum.Int64.ONE
@@ -86,7 +91,7 @@ class ZanButtonGrpc extends StatelessWidget {
   }
 
   static void _toastNotLogin() {
-    SmartDialog.showToast('账号未登录');
+    SmartDialog.showToast(trUi('账号未登录', 'Sign in first'));
   }
 
   @override
@@ -141,7 +146,9 @@ class ZanButtonGrpc extends StatelessWidget {
                   : FontAwesomeIcons.thumbsDown,
               size: 16,
               color: isDislike ? primary : outline,
-              semanticLabel: isDislike ? '已踩' : '点踩',
+              semanticLabel: isDislike
+                  ? trUi('已踩', 'Disliked')
+                  : trUi('点踩', 'Dislike'),
             ),
           ),
         ),
@@ -161,7 +168,9 @@ class ZanButtonGrpc extends StatelessWidget {
                       : FontAwesomeIcons.thumbsUp,
                   size: 16,
                   color: isLike ? primary : outline,
-                  semanticLabel: isLike ? '已赞' : '点赞',
+                  semanticLabel: isLike
+                      ? trUi('已赞', 'Liked')
+                      : trUi('点赞', 'Like'),
                 ),
                 Text(
                   NumUtils.numFormat(replyItem.like.toInt()),

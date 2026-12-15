@@ -15,6 +15,7 @@ import 'package:PiliPlus/services/account_service.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
 import 'package:PiliPlus/services/logger.dart';
 import 'package:PiliPlus/services/service_locator.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/cache_manager.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/desktop/calc_window_position.dart';
@@ -32,7 +33,8 @@ import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/theme_utils.dart';
-import 'package:PiliPlus/common/widgets/dialog/dialog.dart' show showConfirmDialog;
+import 'package:PiliPlus/common/widgets/dialog/dialog.dart'
+    show showConfirmDialog;
 import 'package:PiliPlus/utils/tv.dart';
 import 'package:PiliPlus/utils/tv_focus_outline.dart';
 import 'package:PiliPlus/utils/utils.dart';
@@ -96,7 +98,7 @@ Future<void> _initAppPath() async {
 
 void registerFontLicenses() {
   LicenseRegistry.addLicense(() async* {
-    for (final family in ['digital_id_num', 'custom_icon']) {
+    for (final family in ['digital_id_num', 'custom_icon', 'Roboto']) {
       final text = await rootBundle.loadString('assets/fonts/$family.OFL.txt');
       yield LicenseEntryWithLineBreaks(['114514Player / $family'], text);
     }
@@ -110,6 +112,7 @@ void main() async {
   await _initAppPath();
   try {
     await GStorage.init();
+    AppLanguage.restore(GStorage.setting.get(SettingBoxKey.appLanguage));
   } catch (e) {
     await Utils.copyText(e.toString(), needToast: false);
     if (kDebugMode) debugPrint('GStorage init error: $e');
@@ -199,8 +202,9 @@ void main() async {
         format: DateFormatUtils.longFormatDs,
       ),
       'Commit Hash': BuildConfig.commitHash,
-      if (!tvBuild) 'MPV Api Version':
-          '${NativePlayer.apiVersion >> 16}.${NativePlayer.apiVersion & 0xFFFF}',
+      if (!tvBuild)
+        'MPV Api Version':
+            '${NativePlayer.apiVersion >> 16}.${NativePlayer.apiVersion & 0xFFFF}',
     };
     final fileHandler = await JsonFileHandler.init();
 
@@ -257,14 +261,24 @@ bool _confirmingReturn = false;
 Future<void> _confirmReturnToRoot() async {
   final navigator = Get.key.currentState;
   final context = navigator?.overlay?.context;
-  if (_confirmingReturn || navigator == null || context == null || !navigator.canPop()) return;
+  if (_confirmingReturn ||
+      navigator == null ||
+      context == null ||
+      !navigator.canPop()) {
+    return;
+  }
   _confirmingReturn = true;
   try {
     final confirmed = await showConfirmDialog(
       context: context,
-      title: const Text('返回一级页面？'),
+      title: Text(trUi('返回一级页面？', 'Return to the main screen?')),
       autofocusConfirm: true,
-      content: const Text('将关闭当前页面和沿途打开的所有页面。'),
+      content: Text(
+        trUi(
+          '将关闭当前页面和沿途打开的所有页面。',
+          'This closes all pages opened since you left the main screen.',
+        ),
+      ),
     );
     if (confirmed && navigator.mounted) {
       navigator.popUntil((route) => route.isFirst);
@@ -339,12 +353,14 @@ class MyApp extends StatelessWidget {
       darkTheme: dark,
       themeMode: ThemeUtils.themeMode = Pref.themeMode,
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      locale: const Locale("zh", "CN"),
+      locale: AppLanguage.current.locale,
       fallbackLocale: const Locale("zh", "CN"),
       supportedLocales: const [Locale("zh", "CN"), Locale("en", "US")],
       initialRoute: '/',
       getPages: Routes.getPages,
-      defaultTransition: isTelevision ? Transition.noTransition : Pref.pageTransition,
+      defaultTransition: isTelevision
+          ? Transition.noTransition
+          : Pref.pageTransition,
       builder: FlutterSmartDialog.init(
         toastBuilder: CustomToast.new,
         loadingBuilder: LoadingWidget.new,

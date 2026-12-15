@@ -8,6 +8,7 @@ import 'package:PiliPlus/common/widgets/view_insets_safe_area.dart';
 import 'package:PiliPlus/http/fav.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/msg.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/extension/file_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
@@ -82,12 +83,14 @@ class _CreateFavPageState extends State<CreateFavPage> {
   Widget build(BuildContext context) {
     return SimpleScaffold(
       appBar: AppBar(
-        title: Text(_mediaId != null ? '编辑' : '创建'),
+        title: Text(
+          _mediaId != null ? trUi('编辑', 'Edit') : trUi('创建', 'Create'),
+        ),
         actions: [
           TextButton(
             onPressed: () {
               if (_titleController.text.isEmpty) {
-                SmartDialog.showToast('名称不能为空');
+                SmartDialog.showToast(trUi('名称不能为空', 'Enter a name'));
                 return;
               }
               FavHttp.addOrEditFolder(
@@ -99,7 +102,12 @@ class _CreateFavPageState extends State<CreateFavPage> {
                 intro: _introController.text,
               ).then((res) {
                 if (res case Success(:final response)) {
-                  SmartDialog.showToast('${_mediaId != null ? '编辑' : '创建'}成功');
+                  SmartDialog.showToast(
+                    trUi(
+                      '${_mediaId != null ? '编辑' : '创建'}成功',
+                      _mediaId != null ? 'Folder updated' : 'Folder created',
+                    ),
+                  );
                   if (mounted) {
                     Get.back(result: response);
                   }
@@ -108,7 +116,7 @@ class _CreateFavPageState extends State<CreateFavPage> {
                 }
               });
             },
-            child: const Text('完成'),
+            child: Text(trUi('完成', 'Done')),
           ),
           const SizedBox(width: 16),
         ],
@@ -137,7 +145,7 @@ class _CreateFavPageState extends State<CreateFavPage> {
             sourcePath: imgPath,
             uiSettings: [
               AndroidUiSettings(
-                toolbarTitle: '裁剪',
+                toolbarTitle: trUi('裁剪', 'Crop'),
                 toolbarColor: theme.colorScheme.secondaryContainer,
                 toolbarWidgetColor: theme.colorScheme.onSecondaryContainer,
                 statusBarLight: theme.isLight,
@@ -147,7 +155,7 @@ class _CreateFavPageState extends State<CreateFavPage> {
                 initAspectRatio: CropAspectRatioPreset.ratio16x9,
               ),
               IOSUiSettings(
-                title: '裁剪',
+                title: trUi('裁剪', 'Crop'),
                 // aspectRatioPresets: [CropAspectRatioPreset.ratio16x9],
                 // aspectRatioLockEnabled: false,
                 // resetAspectRatioEnabled: false,
@@ -198,9 +206,9 @@ class _CreateFavPageState extends State<CreateFavPage> {
                 Get.back();
                 _pickImg(context);
               },
-              child: const Text(
-                '替换封面',
-                style: TextStyle(fontSize: 14),
+              child: Text(
+                trUi('替换封面', 'Replace cover'),
+                style: const TextStyle(fontSize: 14),
               ),
             ),
             DialogOption(
@@ -209,9 +217,9 @@ class _CreateFavPageState extends State<CreateFavPage> {
                 _cover = null;
                 (context as Element).markNeedsBuild();
               },
-              child: const Text(
-                '移除封面',
-                style: TextStyle(fontSize: 14),
+              child: Text(
+                trUi('移除封面', 'Remove cover'),
+                style: const TextStyle(fontSize: 14),
               ),
             ),
           ],
@@ -241,7 +249,7 @@ class _CreateFavPageState extends State<CreateFavPage> {
                       () => _onEditCover(context),
                     );
                   },
-                  leading: Text('封面', style: leadingStyle),
+                  leading: Text(trUi('封面', 'Cover'), style: leadingStyle),
                   trailing: Row(
                     spacing: 10,
                     mainAxisSize: MainAxisSize.min,
@@ -283,9 +291,9 @@ class _CreateFavPageState extends State<CreateFavPage> {
                             color: theme.colorScheme.error,
                           ),
                         ),
-                        const TextSpan(
-                          text: '名称',
-                          style: TextStyle(fontSize: 14),
+                        TextSpan(
+                          text: trUi('名称', 'Name'),
+                          style: const TextStyle(fontSize: 14),
                         ),
                       ],
                     ),
@@ -307,7 +315,7 @@ class _CreateFavPageState extends State<CreateFavPage> {
                     ],
                     decoration: InputDecoration(
                       isDense: true,
-                      hintText: '名称',
+                      hintText: trUi('名称', 'Name'),
                       hintStyle: TextStyle(
                         fontSize: 14,
                         color: theme.colorScheme.outline,
@@ -332,7 +340,7 @@ class _CreateFavPageState extends State<CreateFavPage> {
                   SizedBox(
                     width: 55,
                     child: Text(
-                      '简介',
+                      trUi('简介', 'Description'),
                       style: TextStyle(
                         fontSize: 14,
                         color: theme.colorScheme.onSurfaceVariant,
@@ -350,7 +358,7 @@ class _CreateFavPageState extends State<CreateFavPage> {
                       ],
                       decoration: InputDecoration(
                         isDense: true,
-                        hintText: '可填写简介',
+                        hintText: trUi('可填写简介', 'Optional description'),
                         hintStyle: TextStyle(
                           fontSize: 14,
                           color: theme.colorScheme.outline,
@@ -377,7 +385,7 @@ class _CreateFavPageState extends State<CreateFavPage> {
                 onTap: onTap,
                 tileColor: theme.colorScheme.onInverseSurface,
                 leading: Text(
-                  '公开',
+                  trUi('公开', 'Public'),
                   style: leadingStyle,
                 ),
                 trailing: Transform.scale(

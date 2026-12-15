@@ -1,5 +1,6 @@
 import 'dart:io' show File, HttpException;
 
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/button/toolbar_icon_button.dart';
@@ -205,12 +206,12 @@ abstract class CommonRichTextPubPageState<T extends CommonRichTextPubPage>
       sourcePath: path,
       uiSettings: [
         AndroidUiSettings(
-          toolbarTitle: '裁剪',
+          toolbarTitle: trUi('裁剪', 'Crop'),
           toolbarColor: colorScheme.secondaryContainer,
           toolbarWidgetColor: colorScheme.onSecondaryContainer,
           statusBarLight: colorScheme.isLight,
         ),
-        IOSUiSettings(title: '裁剪'),
+        IOSUiSettings(title: trUi('裁剪', 'Crop')),
       ],
     );
     if (croppedFile != null) {
@@ -239,7 +240,9 @@ abstract class CommonRichTextPubPageState<T extends CommonRichTextPubPage>
       if (pickedFiles.isNotEmpty) {
         for (int i = 0; i < pickedFiles.length; i++) {
           if (imageList.length == limit) {
-            SmartDialog.showToast('最多选择$limit张图片');
+            SmartDialog.showToast(
+              trUi('最多选择$limit张图片', 'Select up to $limit images'),
+            );
             break;
           } else {
             imageList.add(FilePicModel(path: pickedFiles[i].path));
@@ -431,7 +434,7 @@ abstract class CommonRichTextPubPageState<T extends CommonRichTextPubPage>
     () {
       final isEmoji = panelType.value == PanelType.emoji;
       return ToolbarIconButton(
-        tooltip: isEmoji ? '输入' : '表情',
+        tooltip: isEmoji ? trUi('输入', 'Type') : trUi('表情', 'Emoji'),
         onPressed: () => updatePanelType(isEmoji ? .keyboard : .emoji),
         icon: isEmoji
             ? const Icon(Icons.keyboard, size: 22)
@@ -452,7 +455,7 @@ abstract class CommonRichTextPubPageState<T extends CommonRichTextPubPage>
     () {
       final isMore = panelType.value == PanelType.more;
       return ToolbarIconButton(
-        tooltip: isMore ? '输入' : '更多',
+        tooltip: isMore ? trUi('输入', 'Type') : trUi('更多', 'More'),
         onPressed: () => updatePanelType(isMore ? .keyboard : .more),
         icon: isMore
             ? const Icon(Icons.keyboard, size: 22)
@@ -467,7 +470,7 @@ abstract class CommonRichTextPubPageState<T extends CommonRichTextPubPage>
     feedBack();
     List<Map<String, dynamic>>? pictures;
     if (imageList.isNotEmpty) {
-      SmartDialog.showLoading(msg: '正在上传图片...');
+      SmartDialog.showLoading(msg: trUi('正在上传图片...', 'Uploading images…'));
       final cancelToken = CancelToken();
       try {
         pictures = await Future.wait<Map<String, dynamic>>(

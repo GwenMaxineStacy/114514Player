@@ -1,5 +1,6 @@
 import 'package:PiliPlus/http/user.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -19,30 +20,30 @@ class HistoryBaseController extends GetxController {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('提示'),
-        content: const Text('啊叻？你要清空历史记录功能吗？'),
+        title: Text(trUi('提示', 'Confirm')),
+        content: Text(trUi('啊叻？你要清空历史记录功能吗？', 'Clear your watch history?')),
         actions: [
           TextButton(
             onPressed: Get.back,
             child: Text(
-              '取消',
+              trUi('取消', 'Cancel'),
               style: TextStyle(color: Theme.of(context).colorScheme.outline),
             ),
           ),
           TextButton(
             onPressed: () async {
               Get.back();
-              SmartDialog.showLoading(msg: '请求中');
+              SmartDialog.showLoading(msg: trUi('请求中', 'Processing…'));
               final res = await UserHttp.clearHistory(account: account);
               SmartDialog.dismiss();
               if (res.isSuccess) {
-                SmartDialog.showToast('清空观看历史');
+                SmartDialog.showToast(trUi('清空观看历史', 'Watch history cleared'));
                 onSuccess();
               } else {
                 res.toast();
               }
             },
-            child: const Text('确认清空'),
+            child: Text(trUi('确认清空', 'Clear history')),
           ),
         ],
       ),
@@ -55,26 +56,34 @@ class HistoryBaseController extends GetxController {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('提示'),
-        content: Text(pauseStatus ? '啊叻？你要暂停历史记录功能吗？' : '啊叻？要恢复历史记录功能吗？'),
+        title: Text(trUi('提示', 'Confirm')),
+        content: Text(
+          pauseStatus
+              ? trUi('啊叻？你要暂停历史记录功能吗？', 'Pause watch history?')
+              : trUi('啊叻？要恢复历史记录功能吗？', 'Resume watch history?'),
+        ),
         actions: [
           TextButton(
             onPressed: Get.back,
             child: Text(
-              '取消',
+              trUi('取消', 'Cancel'),
               style: TextStyle(color: Theme.of(context).colorScheme.outline),
             ),
           ),
           TextButton(
             onPressed: () async {
-              SmartDialog.showLoading(msg: '请求中');
+              SmartDialog.showLoading(msg: trUi('请求中', 'Processing…'));
               final res = await UserHttp.pauseHistory(
                 pauseStatus,
                 account: account,
               );
               SmartDialog.dismiss();
               if (res.isSuccess) {
-                SmartDialog.showToast(pauseStatus ? '暂停观看历史' : '恢复观看历史');
+                SmartDialog.showToast(
+                  pauseStatus
+                      ? trUi('暂停观看历史', 'Watch history paused')
+                      : trUi('恢复观看历史', 'Watch history resumed'),
+                );
                 this.pauseStatus.value = pauseStatus;
                 GStorage.localCache.put(
                   LocalCacheKey.historyPause,
@@ -85,7 +94,9 @@ class HistoryBaseController extends GetxController {
               }
               Get.back();
             },
-            child: Text(pauseStatus ? '确认暂停' : '确认恢复'),
+            child: Text(
+              pauseStatus ? trUi('确认暂停', 'Pause') : trUi('确认恢复', 'Resume'),
+            ),
           ),
         ],
       ),

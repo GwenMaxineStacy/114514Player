@@ -5,6 +5,7 @@ import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/member/tags.dart';
 import 'package:PiliPlus/pages/follow/controller.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/tv.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -41,7 +42,7 @@ class _FollowTagSortPageState extends State<FollowTagSortPage>
   Widget build(BuildContext context) {
     return SimpleScaffold(
       appBar: AppBar(
-        title: const Text('关注分组排序'),
+        title: Text(trUi('关注分组排序', 'Reorder following groups')),
         actions: _customTags.isNotEmpty
             ? [
                 TextButton(
@@ -50,7 +51,7 @@ class _FollowTagSortPageState extends State<FollowTagSortPage>
                       tagids: _customTags.map((e) => e.tagid).join(','),
                     );
                     if (res.isSuccess) {
-                      SmartDialog.showToast('排序完成');
+                      SmartDialog.showToast(trUi('排序完成', 'Order saved'));
                       final tabs = _defTags + _customTags;
                       widget.controller
                         ..tabs.value = tabs
@@ -63,7 +64,7 @@ class _FollowTagSortPageState extends State<FollowTagSortPage>
                       res.toast();
                     }
                   },
-                  child: const Text('完成'),
+                  child: Text(trUi('完成', 'Done')),
                 ),
                 const SizedBox(width: 16),
               ]
@@ -120,7 +121,7 @@ class _FollowTagSortPageState extends State<FollowTagSortPage>
             )
           : null,
       minLeadingWidth: 0,
-      title: Text('${item.name} (${item.count})'),
+      title: Text('${item.displayName} (${item.count})'),
       subtitle: item.tip?.isNotEmpty == true ? Text(item.tip!) : null,
     );
   }

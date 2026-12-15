@@ -1,5 +1,6 @@
 import 'package:PiliPlus/plugin/pl_player/legacy_playback.dart';
 import 'package:PiliPlus/plugin/pl_player/playback.dart';
+
 import 'dart:async';
 import 'dart:io' show Platform;
 
@@ -35,6 +36,7 @@ import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/services/shutdown_timer_service.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/android/android_helper.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/connectivity_utils.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
@@ -387,12 +389,12 @@ class AudioController extends GetxController
       audioFilterExtras(volume);
       await native.openUrl(url, startAt: _start, play: false);
     } else if (!tvBuild) {
-      final legacy = (player! as LegacyPlayback).native;
-      legacy.setMediaHeader(
-        userAgent: ua,
-        // mpv cannot clear referer option
-        headers: {'Referer': ?referer},
-      );
+      final legacy = (player! as LegacyPlayback).native
+        ..setMediaHeader(
+          userAgent: ua,
+          // mpv cannot clear referer option
+          headers: {'Referer': ?referer},
+        );
       await legacy.open(
         Media(url, start: _start, extras: audioFilterExtras(volume)),
         play: false,
@@ -418,14 +420,18 @@ class AudioController extends GetxController
     if (_hasInit) return;
     _hasInit = true;
     assert(player == null, _subscriptions = null);
-    player = tvBuild || isTelevision ? TvMedia3(audioOnly: true) : LegacyPlayback(await Player.create(
-      configuration: PlayerConfiguration(
-        options: {
-          if (Platform.isAndroid) 'ao': Pref.audioOutput,
-          ...Pref.initBuffer(),
-        },
-      ),
-    ));
+    player = tvBuild || isTelevision
+        ? TvMedia3(audioOnly: true)
+        : LegacyPlayback(
+            await Player.create(
+              configuration: PlayerConfiguration(
+                options: {
+                  if (Platform.isAndroid) 'ao': Pref.audioOutput,
+                  ...Pref.initBuffer(),
+                },
+              ),
+            ),
+          );
     if (isClosed) {
       player!.dispose();
       player = null;
@@ -508,7 +514,7 @@ class AudioController extends GetxController
   @override
   Future<void> actionLikeVideo() async {
     if (!isLogin) {
-      SmartDialog.showToast('账号未登录');
+      SmartDialog.showToast(trUi('账号未登录', 'Sign in first'));
       return;
     }
     final newVal = !hasLike.value;
@@ -537,7 +543,7 @@ class AudioController extends GetxController
   @override
   Future<void> actionTriple() async {
     if (!isLogin) {
-      SmartDialog.showToast('账号未登录');
+      SmartDialog.showToast(trUi('账号未登录', 'Sign in first'));
       return;
     }
     final res = await AudioGrpc.audioTripleLike(
@@ -559,9 +565,9 @@ class AudioController extends GetxController
       }
       hasFav.value = true;
       if (!hasCoin) {
-        SmartDialog.showToast('投币失败');
+        SmartDialog.showToast(trUi('投币失败', 'Could not send coin'));
       } else {
-        SmartDialog.showToast('三连成功');
+        SmartDialog.showToast(trUi('三连成功', 'Liked, sent coins and saved'));
       }
     } else {
       res.toast();
@@ -606,7 +612,7 @@ class AudioController extends GetxController
   @override
   void showFavBottomSheet(BuildContext context, {bool isLongPress = false}) {
     if (!isLogin) {
-      SmartDialog.showToast('账号未登录');
+      SmartDialog.showToast(trUi('账号未登录', 'Sign in first'));
       return;
     }
     if (enableQuickFav) {
@@ -638,14 +644,20 @@ class AudioController extends GetxController
         contentPadding: const EdgeInsets.symmetric(vertical: 12),
         children: [
           DialogOption(
-            child: const Text('复制链接', style: TextStyle(fontSize: 14)),
+            child: Text(
+              trUi('复制链接', 'Copy link'),
+              style: const TextStyle(fontSize: 14),
+            ),
             onPressed: () {
               Get.back();
               Utils.copyText(audioUrl);
             },
           ),
           DialogOption(
-            child: const Text('其它app打开', style: TextStyle(fontSize: 14)),
+            child: Text(
+              trUi('其它app打开', 'Open in another app'),
+              style: const TextStyle(fontSize: 14),
+            ),
             onPressed: () {
               Get.back();
               PiliAndroidHelper.openUrl(audioUrl);
@@ -653,7 +665,10 @@ class AudioController extends GetxController
           ),
           if (PlatformUtils.isMobile)
             DialogOption(
-              child: const Text('分享视频', style: TextStyle(fontSize: 14)),
+              child: Text(
+                trUi('分享视频', 'Share video'),
+                style: const TextStyle(fontSize: 14),
+              ),
               onPressed: () {
                 Get.back();
                 if (audioItem.value case DetailItem(
@@ -670,7 +685,10 @@ class AudioController extends GetxController
             ),
           if (isLogin)
             DialogOption(
-              child: const Text('分享至动态', style: TextStyle(fontSize: 14)),
+              child: Text(
+                trUi('分享至动态', 'Share to feed'),
+                style: const TextStyle(fontSize: 14),
+              ),
               onPressed: () {
                 Get.back();
                 if (audioItem.value case DetailItem(
@@ -694,7 +712,10 @@ class AudioController extends GetxController
             ),
           if (isUgc && isLogin)
             DialogOption(
-              child: const Text('分享至消息', style: TextStyle(fontSize: 14)),
+              child: Text(
+                trUi('分享至消息', 'Send in a message'),
+                style: const TextStyle(fontSize: 14),
+              ),
               onPressed: () {
                 Get.back();
                 if (audioItem.value case DetailItem(

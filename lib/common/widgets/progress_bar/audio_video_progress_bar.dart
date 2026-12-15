@@ -1,3 +1,5 @@
+import 'package:PiliPlus/utils/app_language.dart';
+
 import 'dart:math';
 
 import 'package:flutter/foundation.dart'
@@ -826,7 +828,7 @@ class RenderProgressBar extends RenderBox implements MouseTrackerAnnotation {
     config
       ..textDirection = TextDirection.ltr
       ..label =
-          '进度条' //'Progress bar';
+          trUi('进度条', 'Progress bar') //'Progress bar';
       ..value = '${(_thumbValue * 100).round()}%'
       // increase action
       ..onIncrease = increaseAction;

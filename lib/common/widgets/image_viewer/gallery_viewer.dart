@@ -1,3 +1,4 @@
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/plugin/pl_player/legacy_playback.dart';
 import 'package:PiliPlus/plugin/pl_player/playback.dart';
 /*
@@ -127,8 +128,12 @@ class _GalleryViewerState extends State<GalleryViewer>
 
   Future<void> _initPlayer() async {
     assert(_player == null);
-    final Playback player = tvBuild || isTelevision ? TvMedia3() : LegacyPlayback(await Player.create());
-    if (!tvBuild && player is LegacyPlayback) _videoController = await VideoController.create(player.native);
+    final Playback player = tvBuild || isTelevision
+        ? TvMedia3()
+        : LegacyPlayback(await Player.create());
+    if (!tvBuild && player is LegacyPlayback) {
+      _videoController = await VideoController.create(player.native);
+    }
     if (!mounted) {
       player.dispose();
       _videoController = null;
@@ -377,7 +382,9 @@ class _GalleryViewerState extends State<GalleryViewer>
                   shape: const CircleBorder(),
                   child: Obx(
                     () => IconButton(
-                      tooltip: step < 0 ? '上一张' : '下一张',
+                      tooltip: step < 0
+                          ? trUi('上一张', 'Previous')
+                          : trUi('下一张', 'Next'),
                       color: Colors.white,
                       onPressed:
                           (_currIndex.value + step >= 0 &&
@@ -599,21 +606,30 @@ class _GalleryViewerState extends State<GalleryViewer>
                 Get.back();
                 ImageUtils.onShareImg(item.url);
               },
-              child: const Text('分享', style: TextStyle(fontSize: 14)),
+              child: Text(
+                trUi('分享', 'Share'),
+                style: const TextStyle(fontSize: 14),
+              ),
             ),
           DialogOption(
             onPressed: () {
               Get.back();
               Utils.copyText(item.url);
             },
-            child: const Text('复制链接', style: TextStyle(fontSize: 14)),
+            child: Text(
+              trUi('复制链接', 'Copy link'),
+              style: const TextStyle(fontSize: 14),
+            ),
           ),
           DialogOption(
             onPressed: () {
               Get.back();
               ImageUtils.downloadImg([item.url]);
             },
-            child: const Text('保存图片', style: TextStyle(fontSize: 14)),
+            child: Text(
+              trUi('保存图片', 'Save image'),
+              style: const TextStyle(fontSize: 14),
+            ),
           ),
           if (PlatformUtils.isDesktop)
             DialogOption(
@@ -621,7 +637,10 @@ class _GalleryViewerState extends State<GalleryViewer>
                 Get.back();
                 PageUtils.launchURL(item.url);
               },
-              child: const Text('网页打开', style: TextStyle(fontSize: 14)),
+              child: Text(
+                trUi('网页打开', 'Open in browser'),
+                style: const TextStyle(fontSize: 14),
+              ),
             ),
           if (widget.sources.length > 1)
             DialogOption(
@@ -631,7 +650,10 @@ class _GalleryViewerState extends State<GalleryViewer>
                   widget.sources.map((item) => item.url).toList(),
                 );
               },
-              child: const Text('保存全部图片', style: TextStyle(fontSize: 14)),
+              child: Text(
+                trUi('保存全部图片', 'Save all images'),
+                style: const TextStyle(fontSize: 14),
+              ),
             ),
           if (item.sourceType == SourceType.livePhoto)
             DialogOption(
@@ -645,7 +667,9 @@ class _GalleryViewerState extends State<GalleryViewer>
                 );
               },
               child: Text(
-                '保存${Platform.isIOS ? ' Live Photo' : '视频'}',
+                (isEnglish
+                    ? (Platform.isIOS ? 'Save Live Photo' : 'Save video')
+                    : '保存${Platform.isIOS ? ' Live Photo' : '视频'}'),
                 style: const TextStyle(fontSize: 14),
               ),
             ),
@@ -664,17 +688,26 @@ class _GalleryViewerState extends State<GalleryViewer>
         PopupMenuItem(
           height: 42,
           onTap: () => ImageUtils.downloadImg([item.url]),
-          child: const Text('保存图片', style: TextStyle(fontSize: 14)),
+          child: Text(
+            trUi('保存图片', 'Save image'),
+            style: const TextStyle(fontSize: 14),
+          ),
         ),
         PopupMenuItem(
           height: 42,
           onTap: () => Utils.copyText(item.url),
-          child: const Text('复制链接', style: TextStyle(fontSize: 14)),
+          child: Text(
+            trUi('复制链接', 'Copy link'),
+            style: const TextStyle(fontSize: 14),
+          ),
         ),
         PopupMenuItem(
           height: 42,
           onTap: () => PageUtils.launchURL(item.url),
-          child: const Text('网页打开', style: TextStyle(fontSize: 14)),
+          child: Text(
+            trUi('网页打开', 'Open in browser'),
+            style: const TextStyle(fontSize: 14),
+          ),
         ),
         if (widget.sources.length > 1)
           PopupMenuItem(
@@ -682,7 +715,10 @@ class _GalleryViewerState extends State<GalleryViewer>
             onTap: () => ImageUtils.downloadImg(
               widget.sources.map((item) => item.url).toList(),
             ),
-            child: const Text('保存全部图片', style: TextStyle(fontSize: 14)),
+            child: Text(
+              trUi('保存全部图片', 'Save all images'),
+              style: const TextStyle(fontSize: 14),
+            ),
           ),
         if (item.sourceType == SourceType.livePhoto)
           PopupMenuItem(
@@ -693,7 +729,10 @@ class _GalleryViewerState extends State<GalleryViewer>
               width: item.width!,
               height: item.height!,
             ),
-            child: const Text('保存视频', style: TextStyle(fontSize: 14)),
+            child: Text(
+              trUi('保存视频', 'Save video'),
+              style: const TextStyle(fontSize: 14),
+            ),
           ),
       ],
     );

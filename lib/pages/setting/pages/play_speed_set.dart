@@ -5,6 +5,7 @@ import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/pages/setting/pages/tv_settings_controls.dart';
 import 'package:PiliPlus/pages/setting/widgets/switch_item.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/filtering_text.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
@@ -27,10 +28,10 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
   late double longPressSpeedDefault = Pref.longPressSpeedDefault;
   late List<double> speedList = Pref.speedList;
   late bool enableAutoLongPressSpeed = Pref.enableAutoLongPressSpeed;
-  List<({int id, String title, Icon icon})> sheetMenu = [
+  List<({int id, String title, Icon icon})> get sheetMenu => [
     (
       id: 1,
-      title: '设置为默认倍速',
+      title: trUi('设置为默认倍速', 'Set as default speed'),
       icon: const Icon(
         Icons.speed,
         size: 21,
@@ -38,7 +39,7 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
     ),
     (
       id: 2,
-      title: '设置为默认长按倍速',
+      title: trUi('设置为默认长按倍速', 'Set as default hold speed'),
       icon: const Icon(
         Icons.speed_sharp,
         size: 21,
@@ -46,7 +47,7 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
     ),
     (
       id: -1,
-      title: '删除该项',
+      title: trUi('删除该项', 'Remove this speed'),
       icon: const Icon(
         Icons.delete_outline,
         size: 21,
@@ -63,7 +64,7 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
       context: context,
       builder: (context) => AlertDialog(
         scrollable: isTelevision,
-        title: const Text('添加倍速'),
+        title: Text(trUi('添加倍速', 'Add speed')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -72,9 +73,11 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
               autofocus: true,
               initialValue: initialValue,
               keyboardType: const .numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: '自定义倍速',
-                border: OutlineInputBorder(borderRadius: .all(.circular(6))),
+              decoration: InputDecoration(
+                labelText: trUi('自定义倍速', 'Custom speed'),
+                border: const OutlineInputBorder(
+                  borderRadius: .all(.circular(6)),
+                ),
               ),
               onChanged: (value) => initialValue = value,
               onEditingComplete: isTelevision
@@ -88,7 +91,7 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
           TextButton(
             onPressed: Get.back,
             child: Text(
-              '取消',
+              trUi('取消', 'Cancel'),
               style: TextStyle(color: Theme.of(context).colorScheme.outline),
             ),
           ),
@@ -97,9 +100,13 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
               try {
                 final val = double.parse(initialValue);
                 if (!val.isFinite || val <= 0) {
-                  SmartDialog.showToast('请输入大于零的倍速');
+                  SmartDialog.showToast(
+                    trUi('请输入大于零的倍速', 'Enter a speed greater than zero'),
+                  );
                 } else if (speedList.contains(val)) {
-                  SmartDialog.showToast('该倍速已存在');
+                  SmartDialog.showToast(
+                    trUi('该倍速已存在', 'This speed already exists'),
+                  );
                 } else {
                   Get.back();
                   speedList
@@ -112,7 +119,7 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
                 SmartDialog.showToast(e.toString());
               }
             },
-            child: const Text('确认'),
+            child: Text(trUi('确认', 'Confirm')),
           ),
         ],
       ),
@@ -179,7 +186,9 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
       _setDefault(speed, longPress: id == 2);
     } else if (id == -1) {
       if (!_canRemove(speed)) {
-        SmartDialog.showToast('不支持删除默认倍速');
+        SmartDialog.showToast(
+          trUi('不支持删除默认倍速', 'The default speed cannot be removed'),
+        );
         return;
       }
       speedList.removeAt(index);
@@ -219,7 +228,9 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
   }
 
   Widget _tvSpeedRow({required bool longPress}) {
-    final title = longPress ? '长按确认键倍速' : '默认播放倍速';
+    final title = longPress
+        ? trUi('长按确认键倍速', 'Speed while holding OK')
+        : trUi('默认播放倍速', 'Default playback speed');
     final current = longPress ? longPressSpeedDefault : playSpeedDefault;
     return ListTile(
       autofocus: longPress || enableAutoLongPressSpeed,
@@ -239,7 +250,7 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
   Widget _tvSpeeds() {
     final removable = speedList.where(_canRemove).toList();
     return SimpleScaffold(
-      appBar: AppBar(title: const Text('倍速设置')),
+      appBar: AppBar(title: Text(trUi('倍速设置', 'Playback speed'))),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
@@ -250,7 +261,10 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
               _tvSpeedRow(longPress: false),
               if (Pref.showMobileFeatures)
                 SetSwitchItem(
-                  title: '长按时使用当前播放速度的两倍',
+                  title: trUi(
+                    '长按时使用当前播放速度的两倍',
+                    'Double the current speed while holding',
+                  ),
                   setKey: SettingBoxKey.enableAutoLongPressSpeed,
                   defaultVal: enableAutoLongPressSpeed,
                   onChanged: (value) =>
@@ -259,15 +273,15 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
               const Divider(),
               ListTile(
                 leading: const Icon(Icons.add),
-                title: const Text('添加倍速'),
+                title: Text(trUi('添加倍速', 'Add speed')),
                 onTap: onAddSpeed,
               ),
               if (removable.isNotEmpty)
                 ListTile(
                   leading: const Icon(Icons.remove_circle_outline),
-                  title: const Text('删除倍速'),
+                  title: Text(trUi('删除倍速', 'Remove speed')),
                   onTap: () => _chooseTvSpeed(
-                    '删除倍速',
+                    trUi('删除倍速', 'Remove speed'),
                     removable,
                     onSelected: (value) =>
                         menuAction(speedList.indexOf(value), -1),
@@ -275,7 +289,7 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
                 ),
               ListTile(
                 leading: const Icon(Icons.restore),
-                title: const Text('重置倍速列表'),
+                title: Text(trUi('重置倍速列表', 'Reset speed list')),
                 onTap: _resetSpeeds,
               ),
             ],
@@ -291,11 +305,11 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
     final theme = Theme.of(context);
     return SimpleScaffold(
       appBar: AppBar(
-        title: const Text('倍速设置'),
+        title: Text(trUi('倍速设置', 'Playback speed')),
         actions: [
           TextButton(
             onPressed: _resetSpeeds,
-            child: const Text('重置'),
+            child: Text(trUi('重置', 'Reset')),
           ),
           const SizedBox(width: 16),
         ],
@@ -314,17 +328,23 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
                 bottom: 0,
               ),
               child: Text(
-                '点击下方按钮设置默认（长按）倍速',
+                trUi(
+                  '点击下方按钮设置默认（长按）倍速',
+                  'Use the buttons below to set the default playback and hold speeds',
+                ),
                 style: TextStyle(color: theme.colorScheme.outline),
               ),
             ),
             ListTile(
-              title: const Text('默认倍速'),
+              title: Text(trUi('默认倍速', 'Default speed')),
               subtitle: Text(playSpeedDefault.toString()),
             ),
             SetSwitchItem(
-              title: '动态长按倍速',
-              subtitle: '根据默认倍速长按时自动双倍',
+              title: trUi('动态长按倍速', 'Dynamic hold speed'),
+              subtitle: trUi(
+                '根据默认倍速长按时自动双倍',
+                'Double the default speed while holding',
+              ),
               setKey: SettingBoxKey.enableAutoLongPressSpeed,
               defaultVal: enableAutoLongPressSpeed,
               onChanged: (val) =>
@@ -332,7 +352,7 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
             ),
             if (!enableAutoLongPressSpeed)
               ListTile(
-                title: const Text('默认长按倍速'),
+                title: Text(trUi('默认长按倍速', 'Default hold speed')),
                 subtitle: Text(longPressSpeedDefault.toString()),
               ),
             Padding(
@@ -345,13 +365,13 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
               child: Row(
                 children: [
                   Text(
-                    '倍速列表',
+                    trUi('倍速列表', 'Available speeds'),
                     style: theme.textTheme.titleMedium,
                   ),
                   const SizedBox(width: 12),
                   TextButton(
                     onPressed: onAddSpeed,
-                    child: const Text('添加'),
+                    child: Text(trUi('添加', 'Add')),
                   ),
                 ],
               ),

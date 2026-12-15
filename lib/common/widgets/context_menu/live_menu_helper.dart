@@ -10,7 +10,9 @@ Widget scMenuBuilder(
       ..insertOrAdd(
         3,
         ContextMenuButtonItem(
-          label: '视频',
+          label: Localizations.localeOf(context).languageCode == 'en'
+              ? 'Video'
+              : '视频',
           onPressed: () {
             state.onMenuPressed(
               (text) => PiliScheme.videoPush(null, text),
@@ -21,7 +23,9 @@ Widget scMenuBuilder(
       ..insertOrAdd(
         4,
         ContextMenuButtonItem(
-          label: '搜索',
+          label: Localizations.localeOf(context).languageCode == 'en'
+              ? 'Search'
+              : '搜索',
           onPressed: () {
             state.onMenuPressed(
               (text) => Get.toNamed(

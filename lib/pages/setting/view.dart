@@ -10,10 +10,12 @@ import 'package:PiliPlus/models/common/setting_type.dart';
 import 'package:PiliPlus/pages/about/view.dart';
 import 'package:PiliPlus/pages/login/controller.dart';
 import 'package:PiliPlus/pages/setting/common_setting.dart';
+import 'package:PiliPlus/pages/setting/language_dialog.dart';
 import 'package:PiliPlus/pages/setting/widgets/multi_select_dialog.dart';
 import 'package:PiliPlus/pages/webdav/view.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -26,7 +28,7 @@ import 'package:material_ui/material_ui.dart' hide ListTile;
 
 class _SettingsModel {
   final SettingType type;
-  final String? subtitle;
+  final (String, String)? subtitle;
   final Icon icon;
 
   const _SettingsModel({
@@ -52,47 +54,68 @@ class _SettingPageState extends State<SettingPage> {
   static const List<_SettingsModel> _items = [
     _SettingsModel(
       type: .privacySetting,
-      subtitle: '账号、黑名单',
+      subtitle: ('账号、黑名单', 'Accounts and blocklist'),
       icon: Icon(Icons.privacy_tip_outlined),
     ),
     _SettingsModel(
       type: .recommendSetting,
-      subtitle: '推荐来源（web/app）、刷新保留内容、过滤器',
+      subtitle: (
+        '推荐来源（web/app）、刷新保留内容、过滤器',
+        'Web or app recommendations, items kept on refresh, filters',
+      ),
       icon: Icon(Icons.explore_outlined),
     ),
     _SettingsModel(
       type: .videoSetting,
-      subtitle: '画质、音质、解码、缓冲、音频输出等',
+      subtitle: (
+        '画质、音质、解码、缓冲、音频输出等',
+        'Video and audio quality, decoding, buffering, audio output',
+      ),
       icon: Icon(Icons.video_settings_outlined),
     ),
     _SettingsModel(
       type: .playSetting,
-      subtitle: '整体音量、响度均衡、全屏、后台播放、弹幕、字幕等',
+      subtitle: (
+        '整体音量、响度均衡、全屏、后台播放、弹幕、字幕等',
+        'Volume, loudness normalization, full screen, background playback, danmaku, subtitles',
+      ),
       icon: Icon(Icons.touch_app_outlined),
     ),
     _SettingsModel(
       type: .dmSetting,
-      subtitle: '点击弹幕、弹幕行高、彩色弹幕、合并弹幕',
+      subtitle: (
+        '点击弹幕、弹幕行高、彩色弹幕、合并弹幕',
+        'Tap actions, line height, colors, duplicate merging',
+      ),
       icon: Icon(CustomIcons.dm_settings),
     ),
     _SettingsModel(
       type: .replySetting,
-      subtitle: '过滤、屏蔽、记录、默认展示等',
+      subtitle: (
+        '过滤、屏蔽、记录、默认展示等',
+        'Filters, blocking, history, default display',
+      ),
       icon: Icon(Icons.comment_outlined),
     ),
     _SettingsModel(
       type: .dynSetting,
-      subtitle: '过滤、屏蔽、默认展示等',
+      subtitle: ('过滤、屏蔽、默认展示等', 'Filters, blocking, default display'),
       icon: Icon(CustomIcons.motion_photos_on_outlined),
     ),
     _SettingsModel(
       type: .styleSetting,
-      subtitle: '横屏适配（平板）、侧栏、列宽、首页、动态红点、主题、字号、图片、帧率等',
+      subtitle: (
+        '横屏适配（平板）、侧栏、列宽、首页、动态红点、主题、字号、图片、帧率等',
+        'Tablet layout, sidebar, column width, home screen, feed badges, theme, font size, images, frame rate',
+      ),
       icon: Icon(Icons.style_outlined),
     ),
     _SettingsModel(
       type: .extraSetting,
-      subtitle: '震动、搜索、收藏、ai、评论、动态、代理、更新检查等',
+      subtitle: (
+        '震动、搜索、收藏、ai、评论、动态、代理、更新检查等',
+        'Vibration, search, favorites, AI, comments, feed, proxy, updates',
+      ),
       icon: Icon(Icons.extension_outlined),
     ),
     _SettingsModel(
@@ -120,7 +143,10 @@ class _SettingPageState extends State<SettingPage> {
           child: Row(
             children: [
               SizedBox(
-                width: (MediaQuery.sizeOf(context).width * .24).clamp(174.0, 260.0),
+                width: (MediaQuery.sizeOf(context).width * .24).clamp(
+                  174.0,
+                  260.0,
+                ),
                 child: _buildTvRail(),
               ),
               const VerticalDivider(width: 1),
@@ -132,7 +158,7 @@ class _SettingPageState extends State<SettingPage> {
     }
     return SimpleScaffold(
       appBar: AppBar(
-        title: _isPortrait ? const Text('设置') : Text(_type.title),
+        title: _isPortrait ? Text(trUi('设置', 'Settings')) : Text(_type.title),
       ),
       body: ViewSafeArea(
         child: _isPortrait
@@ -216,7 +242,7 @@ class _SettingPageState extends State<SettingPage> {
               children: [
                 ListTile(
                   leading: const Icon(Icons.search),
-                  title: const Text('搜索设置'),
+                  title: Text(trUi('搜索设置', 'Search settings')),
                   onTap: () => Get.toNamed('/settingsSearch'),
                 ),
                 const Divider(),
@@ -225,9 +251,9 @@ class _SettingPageState extends State<SettingPage> {
                 for (final item in _items)
                   if (!playback.contains(item.type)) category(item),
                 const Divider(),
-                const ListTile(
-                  leading: Icon(Icons.mouse_outlined),
-                  title: Text('遥控器指针'),
+                ListTile(
+                  leading: const Icon(Icons.mouse_outlined),
+                  title: Text(trUi('遥控器指针', 'Remote pointer')),
                   onTap: enableTvPointer,
                 ),
                 ListTile(
@@ -236,18 +262,23 @@ class _SettingPageState extends State<SettingPage> {
                         ? Icons.visibility_outlined
                         : Icons.visibility_off_outlined,
                   ),
-                  title: const Text('显示隐藏功能'),
-                  trailing: Text(Pref.showMobileFeatures ? '开' : '关'),
+                  title: Text(trUi('显示隐藏功能', 'Show hidden features')),
+                  trailing: Text(
+                    Pref.showMobileFeatures
+                        ? trUi('开', 'On')
+                        : trUi('关', 'Off'),
+                  ),
                   onTap: () => _showMobileFeatures(!Pref.showMobileFeatures),
                 ),
                 if (Platform.isAndroid && !isSystemTelevision)
                   _televisionOverrideTile(),
                 ListTile(
                   leading: const Icon(Icons.switch_account_outlined),
-                  title: const Text('切换账号'),
+                  title: Text(trUi('切换账号', 'Switch account')),
                   onTap: () => LoginPageController.switchAccountDialog(context),
                 ),
                 _logoutTile(),
+                const LanguageTile(),
               ],
             ),
           ),
@@ -258,10 +289,18 @@ class _SettingPageState extends State<SettingPage> {
 
   Widget _televisionOverrideTile() => SwitchListTile(
     value: televisionOverride,
-    title: Text('电视遥控模式', style: theme.textTheme.titleMedium),
+    title: Text(
+      trUi('电视遥控模式', 'TV remote mode'),
+      style: theme.textTheme.titleMedium,
+    ),
     subtitle: Text(
-      '适用于未自动识别的安卓盒子，重启应用后生效',
-      style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.outline),
+      trUi(
+        '适用于未自动识别的安卓盒子，重启应用后生效',
+        'For Android TV boxes that were not detected automatically. Restart the app to apply.',
+      ),
+      style: theme.textTheme.labelMedium?.copyWith(
+        color: theme.colorScheme.outline,
+      ),
     ),
     onChanged: (value) async {
       await setTelevisionOverride(value);
@@ -275,7 +314,10 @@ class _SettingPageState extends State<SettingPage> {
         : ListTile(
             leading: const Icon(Icons.logout_outlined),
             onTap: () => _logoutDialog(context),
-            title: Text('退出登录', style: theme.textTheme.titleMedium),
+            title: Text(
+              trUi('退出登录', 'Sign out'),
+              style: theme.textTheme.titleMedium,
+            ),
           ),
   );
 
@@ -321,8 +363,17 @@ class _SettingPageState extends State<SettingPage> {
         if (isTelevision)
           SwitchListTile(
             value: Pref.showMobileFeatures,
-            title: Text('显示隐藏功能', style: titleStyle),
-            subtitle: Text('画中画、后台播放、触屏手势等', style: subTitleStyle),
+            title: Text(
+              trUi('显示隐藏功能', 'Show hidden features'),
+              style: titleStyle,
+            ),
+            subtitle: Text(
+              trUi(
+                '画中画、后台播放、触屏手势等',
+                'Picture-in-picture, background playback, touch gestures',
+              ),
+              style: subTitleStyle,
+            ),
             onChanged: _showMobileFeatures,
           ),
         if (Platform.isAndroid && !isSystemTelevision)
@@ -331,8 +382,11 @@ class _SettingPageState extends State<SettingPage> {
           ListTile(
             onTap: enableTvPointer,
             leading: const Icon(Icons.mouse_outlined),
-            title: Text('遥控器指针', style: titleStyle),
-            subtitle: Text('支持点击、长按和拖动', style: subTitleStyle),
+            title: Text(trUi('遥控器指针', 'Remote pointer'), style: titleStyle),
+            subtitle: Text(
+              trUi('支持点击、长按和拖动', 'Click, press and hold, or drag'),
+              style: subTitleStyle,
+            ),
           ),
         ..._items
             .take(_items.length - 1)
@@ -344,13 +398,16 @@ class _SettingPageState extends State<SettingPage> {
                 title: Text(item.type.title, style: titleStyle),
                 subtitle: item.subtitle == null
                     ? null
-                    : Text(item.subtitle!, style: subTitleStyle),
+                    : Text(
+                        trUi(item.subtitle!.$1, item.subtitle!.$2),
+                        style: subTitleStyle,
+                      ),
               ),
             ),
         ListTile(
           onTap: () => LoginPageController.switchAccountDialog(context),
           leading: const Icon(Icons.switch_account_outlined),
-          title: Text('切换账号', style: titleStyle),
+          title: Text(trUi('切换账号', 'Switch account'), style: titleStyle),
         ),
         _logoutTile(),
         ListTile(
@@ -359,6 +416,7 @@ class _SettingPageState extends State<SettingPage> {
           leading: _items.last.icon,
           title: Text(_items.last.type.title, style: titleStyle),
         ),
+        const LanguageTile(),
       ],
     );
   }
@@ -382,7 +440,7 @@ class _SettingPageState extends State<SettingPage> {
     final result = await showDialog<Set<LoginAccount>>(
       context: context,
       builder: (context) => MultiSelectDialog<LoginAccount>(
-        title: '选择要登出的账号uid',
+        title: trUi('选择要登出的账号uid', 'Select account IDs to sign out'),
         initValues: const Iterable.empty(),
         values: {
           for (final i in Accounts.account.values) i: i.mid.toString(),
@@ -395,15 +453,15 @@ class _SettingPageState extends State<SettingPage> {
       context: context,
       builder: (context) {
         return AlertDialog(
-          title: const Text('提示'),
+          title: Text(trUi('提示', 'Sign out')),
           content: Text(
-            "确认要退出以下账号登录吗\n\n${result.map((i) => i.mid).join('\n')}",
+            "${trUi('确认要退出以下账号登录吗', 'Sign out of these accounts?')}\n\n${result.map((i) => i.mid).join('\n')}",
           ),
           actions: [
             TextButton(
               onPressed: Get.back,
               child: Text(
-                '点错了',
+                trUi('点错了', 'Cancel'),
                 style: TextStyle(color: theme.colorScheme.outline),
               ),
             ),
@@ -413,7 +471,7 @@ class _SettingPageState extends State<SettingPage> {
                 _removeAccounts(result);
               },
               child: Text(
-                '仅登出',
+                trUi('仅登出', 'Sign out locally'),
                 style: TextStyle(color: theme.colorScheme.error),
               ),
             ),
@@ -424,19 +482,26 @@ class _SettingPageState extends State<SettingPage> {
                 SmartDialog.dismiss();
                 final logoutAccounts = res.nonNulls.toSet();
                 if (logoutAccounts.isEmpty) {
-                  SmartDialog.showToast('所选账号均退出登录失败');
+                  SmartDialog.showToast(
+                    trUi(
+                      '所选账号均退出登录失败',
+                      'Could not sign out of any selected account',
+                    ),
+                  );
                 } else {
                   Get.back();
                   _removeAccounts(logoutAccounts);
                   if (logoutAccounts.length != result.length) {
                     result.removeWhere(logoutAccounts.contains);
                     SmartDialog.showToast(
-                      '账号 ${result.map((i) => i.mid).join(",")} 退出登录失败',
+                      isEnglish
+                          ? 'Could not sign out of accounts ${result.map((i) => i.mid).join(", ")}'
+                          : '账号 ${result.map((i) => i.mid).join(",")} 退出登录失败',
                     );
                   }
                 }
               },
-              child: const Text('确认'),
+              child: Text(trUi('确认', 'Confirm')),
             ),
           ],
         );
@@ -457,21 +522,21 @@ class _SettingPageState extends State<SettingPage> {
         autofocus: isTelevision,
         onTap: () => Get.toNamed('/settingsSearch'),
         borderRadius: const BorderRadius.all(Radius.circular(50)),
-        child: const Padding(
-          padding: EdgeInsets.symmetric(vertical: 8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
           child: Center(
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
+                const Icon(
                   size: 18,
                   applyTextScaling: true,
                   Icons.search,
                 ),
                 Text(
-                  ' 搜索',
-                  style: TextStyle(height: 1),
-                  strutStyle: StrutStyle(height: 1, leading: 0),
+                  trUi(' 搜索', ' Search'),
+                  style: const TextStyle(height: 1),
+                  strutStyle: const StrutStyle(height: 1, leading: 0),
                 ),
               ],
             ),

@@ -1,5 +1,6 @@
 import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/pages/video/reply/widgets/reply_item_grpc.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/tv_focus_outline.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -25,7 +26,9 @@ class TvVideoDetailFocus extends StatefulWidget {
     dense: true,
     autofocus: true,
     leading: const Icon(Icons.view_sidebar_outlined),
-    title: Text(fullScreen ? '侧边栏' : '收起侧边栏'),
+    title: Text(
+      fullScreen ? trUi('侧边栏', 'Show sidebar') : trUi('收起侧边栏', 'Hide sidebar'),
+    ),
     onTap: onTap,
   );
 

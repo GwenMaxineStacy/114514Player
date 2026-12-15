@@ -15,6 +15,8 @@ import 'package:PiliPlus/pages/common/slide/common_slide_page.dart';
 import 'package:PiliPlus/pages/video/controller.dart';
 import 'package:PiliPlus/pages/video/post_panel/popup_menu_text.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
+import 'package:PiliPlus/plugin/pl_player/player_label.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
@@ -69,12 +71,15 @@ class PostPanel extends CommonSlidePage {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              '${isFirst ? '开始' : '结束'}: $value',
+              trUi(
+                '${isFirst ? '开始' : '结束'}: $value',
+                '${isFirst ? 'Start' : 'End'}: $value',
+              ),
             ),
             iconButton(
               context: context,
               size: 26,
-              tooltip: '设为当前',
+              tooltip: trUi('设为当前', 'Use current time'),
               icon: const Icon(Icons.my_location),
               onPressed: () {
                 updateSegment(
@@ -88,7 +93,9 @@ class PostPanel extends CommonSlidePage {
             iconButton(
               context: context,
               size: 26,
-              tooltip: isFirst ? '视频开头' : '视频结尾',
+              tooltip: isFirst
+                  ? trUi('视频开头', 'Start of video')
+                  : trUi('视频结尾', 'End of video'),
               icon: isFirst
                   ? const Icon(Icons.first_page)
                   : const Icon(Icons.last_page),
@@ -104,7 +111,7 @@ class PostPanel extends CommonSlidePage {
             iconButton(
               context: context,
               size: 26,
-              tooltip: '编辑',
+              tooltip: trUi('编辑', 'Edit'),
               icon: const Icon(Icons.edit),
               onPressed: () async {
                 String initV = value;
@@ -132,7 +139,10 @@ class PostPanel extends CommonSlidePage {
                     builder: (context) => AlertDialog(
                       content: textField,
                       title: Text(
-                        '${isFirst ? '开始' : '结束'}: ',
+                        trUi(
+                          '${isFirst ? '开始' : '结束'}: ',
+                          '${isFirst ? 'Start' : 'End'}: ',
+                        ),
                         style: const TextStyle(fontSize: 16),
                       ),
                       contentPadding: const .fromLTRB(24, 6, 24, 16),
@@ -140,13 +150,13 @@ class PostPanel extends CommonSlidePage {
                         TextButton(
                           onPressed: Get.back,
                           child: Text(
-                            '取消',
+                            trUi('取消', 'Cancel'),
                             style: TextStyle(color: theme.colorScheme.outline),
                           ),
                         ),
                         TextButton(
                           onPressed: () => Get.back(result: initV),
-                          child: const Text('确定'),
+                          child: Text(trUi('确定', 'OK')),
                         ),
                       ],
                     ),
@@ -168,12 +178,17 @@ class PostPanel extends CommonSlidePage {
                               spacing: 10,
                               mainAxisSize: .min,
                               children: [
-                                Text('${isFirst ? '开始' : '结束'}: '),
+                                Text(
+                                  trUi(
+                                    '${isFirst ? '开始' : '结束'}: ',
+                                    '${isFirst ? 'Start' : 'End'}: ',
+                                  ),
+                                ),
                                 Expanded(child: textField),
                                 iconButton(
                                   size: 34,
                                   iconSize: 19,
-                                  tooltip: '取消',
+                                  tooltip: trUi('取消', 'Cancel'),
                                   onPressed: Get.back,
                                   iconColor: colorScheme.outline,
                                   bgColor: colorScheme.onInverseSurface,
@@ -182,7 +197,7 @@ class PostPanel extends CommonSlidePage {
                                 iconButton(
                                   size: 34,
                                   iconSize: 19,
-                                  tooltip: '确定',
+                                  tooltip: trUi('确定', 'OK'),
                                   onPressed: () => Get.back(result: initV),
                                   iconColor: colorScheme.onSecondaryContainer,
                                   bgColor: colorScheme.secondaryContainer,
@@ -258,11 +273,16 @@ class _PostPanelState extends State<PostPanel>
         child: Row(
           children: [
             const SizedBox(width: 16),
-            const Expanded(child: Text('提交片段', style: TextStyle(fontSize: 16))),
+            Expanded(
+              child: Text(
+                trUi('提交片段', 'Submit segment'),
+                style: const TextStyle(fontSize: 16),
+              ),
+            ),
             iconButton(
               size: 32,
               context: context,
-              tooltip: '添加片段',
+              tooltip: trUi('添加片段', 'Add segment'),
               onPressed: () {
                 setState(() {
                   list.insert(
@@ -284,7 +304,7 @@ class _PostPanelState extends State<PostPanel>
             iconButton(
               size: 32,
               context: context,
-              tooltip: '关闭',
+              tooltip: trUi('关闭', 'Close'),
               onPressed: Get.back,
               icon: const Icon(Icons.close),
             ),
@@ -301,22 +321,24 @@ class _PostPanelState extends State<PostPanel>
                 bottom: kFloatingActionButtonMargin + bottom,
               ),
               child: FloatingActionButton(
-                tooltip: '提交',
+                tooltip: trUi('提交', 'Submit'),
                 onPressed: () => showDialog(
                   context: context,
                   builder: (context) => AlertDialog(
-                    title: const Text('确定无误再提交'),
+                    title: Text(
+                      trUi('确定无误再提交', 'Check the details before submitting'),
+                    ),
                     actions: [
                       TextButton(
                         onPressed: Get.back,
                         child: Text(
-                          '取消',
+                          trUi('取消', 'Cancel'),
                           style: TextStyle(color: theme.colorScheme.outline),
                         ),
                       ),
                       TextButton(
                         onPressed: _onPost,
-                        child: const Text('确定提交'),
+                        child: Text(trUi('确定提交', 'Confirm submission')),
                       ),
                     ],
                   ),
@@ -364,14 +386,14 @@ class _PostPanelState extends State<PostPanel>
 
     if (res case Success(:final response)) {
       Get.back();
-      SmartDialog.showToast('提交成功');
+      SmartDialog.showToast(trUi('提交成功', 'Submitted'));
       list.clear();
       videoDetailController.handleSBData(response);
       if (videoDetailController.blockListener == null) {
         videoDetailController.initSkip();
       }
     } else {
-      SmartDialog.showToast('提交失败: $res');
+      SmartDialog.showToast(trUi('提交失败: $res', 'Submission failed: $res'));
     }
   }
 
@@ -408,7 +430,7 @@ class _PostPanelState extends State<PostPanel>
                   spacing: 16,
                   children: [
                     PopupMenuText(
-                      title: '分类',
+                      title: trUi('分类', 'Category'),
                       value: () => item.category,
                       onSelected: (e) {
                         bool flag = false;
@@ -446,14 +468,16 @@ class _PostPanelState extends State<PostPanel>
                       },
                       itemBuilder: (context) => SegmentType.values
                           .map(
-                            (e) =>
-                                PopupMenuItem(value: e, child: Text(e.title)),
+                            (e) => PopupMenuItem(
+                              value: e,
+                              child: Text(playerLabel(e.title)),
+                            ),
                           )
                           .toList(),
-                      getSelectTitle: (category) => category.title,
+                      getSelectTitle: (category) => playerLabel(category.title),
                     ),
                     PopupMenuText(
-                      title: '行为类别',
+                      title: trUi('行为类别', 'Action'),
                       value: () => item.actionType,
                       onSelected: (e) {
                         bool flag = false;
@@ -479,11 +503,11 @@ class _PostPanelState extends State<PostPanel>
                             (e) => PopupMenuItem(
                               enabled: item.category.toActionType.contains(e),
                               value: e,
-                              child: Text(e.title),
+                              child: Text(playerLabel(e.title)),
                             ),
                           )
                           .toList(),
-                      getSelectTitle: (i) => i.title,
+                      getSelectTitle: (i) => playerLabel(i.title),
                     ),
                   ],
                 ),
@@ -497,7 +521,7 @@ class _PostPanelState extends State<PostPanel>
           child: iconButton(
             context: context,
             size: 26,
-            tooltip: '移除',
+            tooltip: trUi('移除', 'Remove'),
             icon: const Icon(Icons.clear),
             onPressed: () {
               setState(() {
@@ -512,7 +536,7 @@ class _PostPanelState extends State<PostPanel>
           child: iconButton(
             context: context,
             size: 26,
-            tooltip: '预览',
+            tooltip: trUi('预览', 'Preview'),
             icon: const Icon(Icons.preview_outlined),
             onPressed: () async {
               final player = plPlayerController.videoPlayerController;

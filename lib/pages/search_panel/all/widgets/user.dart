@@ -9,6 +9,7 @@ import 'package:PiliPlus/common/widgets/video_card/video_card_h.dart'
     show pushVideoH;
 import 'package:PiliPlus/models/search/result.dart';
 import 'package:PiliPlus/pages/search_panel/tv_cover_menu.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
@@ -77,8 +78,10 @@ class SearchAllUserItem extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text.rich(
                           TextSpan(
-                            text:
-                                '${NumUtils.numFormat(item.fans)}粉丝 · ${NumUtils.numFormat(item.videos)}个视频',
+                            text: trUi(
+                              '${NumUtils.numFormat(item.fans)}粉丝 · ${NumUtils.numFormat(item.videos)}个视频',
+                              '${NumUtils.numFormat(item.fans)} followers · ${NumUtils.numFormat(item.videos)} videos',
+                            ),
                             children: item.officialVerify?.desc != null
                                 ? [
                                     TextSpan(

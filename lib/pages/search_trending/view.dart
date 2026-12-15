@@ -11,6 +11,7 @@ import 'package:PiliPlus/models_new/search/search_trending/list.dart';
 import 'package:PiliPlus/pages/main/tv_browse_focus.dart';
 import 'package:PiliPlus/pages/member/widget/tv_page_columns.dart';
 import 'package:PiliPlus/pages/search_trending/controller.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/color_utils.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
@@ -45,7 +46,7 @@ class _SearchTrendingPageState extends State<SearchTrendingPage> {
           TextButton.icon(
             onPressed: _controller.onRefresh,
             icon: const Icon(Icons.refresh),
-            label: const Text('刷新热搜'),
+            label: Text(trUi('刷新热搜', 'Refresh trending searches')),
           ),
         ],
         body: CustomScrollView(
@@ -124,7 +125,7 @@ class _SearchTrendingPageState extends State<SearchTrendingPage> {
                   title: Opacity(
                     opacity: scrollRatio,
                     child: Text(
-                      'bilibili热搜',
+                      trUi('bilibili热搜', 'Trending on Bilibili'),
                       style: TextStyle(
                         color: flag ? null : Colors.white,
                       ),

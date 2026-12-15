@@ -18,6 +18,8 @@ import 'package:PiliPlus/pages/live_area/view.dart';
 import 'package:PiliPlus/pages/live_follow/view.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
+import 'package:PiliPlus/plugin/pl_player/player_label.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
@@ -123,7 +125,9 @@ class _LivePageState extends State<LivePage>
                       height: 1,
                       fontSize: 14,
                       padding: const .symmetric(horizontal: 8, vertical: 5),
-                      text: isFirst ? '推荐' : item.title!,
+                      text: isFirst
+                          ? trUi('推荐', 'Recommended')
+                          : mediaFilterLabel(item.title!),
                       bgColor: isCurr
                           ? colorScheme.secondaryContainer
                           : Colors.transparent,
@@ -145,7 +149,10 @@ class _LivePageState extends State<LivePage>
             size: 26,
             iconSize: 18,
             context: context,
-            tooltip: '切换${controller.showFirstFrame ? '封面' : '首帧'}',
+            tooltip: trUi(
+              '切换${controller.showFirstFrame ? '封面' : '首帧'}',
+              controller.showFirstFrame ? 'Show cover' : 'Show first frame',
+            ),
             icon: controller.showFirstFrame
                 ? const Icon(MdiIcons.alphaFBox)
                 : const Icon(MdiIcons.image),
@@ -159,7 +166,7 @@ class _LivePageState extends State<LivePage>
             size: 26,
             iconSize: 16,
             context: context,
-            tooltip: '游戏赛事',
+            tooltip: trUi('游戏赛事', 'Esports'),
             icon: const Icon(Icons.gamepad),
             onPressed: () => Get.toNamed(
               '/webview',
@@ -175,7 +182,7 @@ class _LivePageState extends State<LivePage>
             size: 26,
             iconSize: 16,
             context: context,
-            tooltip: '全部标签',
+            tooltip: trUi('全部标签', 'All tags'),
             icon: const Icon(Icons.widgets),
             onPressed: () => Get.to(const LiveAreaPage()),
           ),
@@ -226,7 +233,7 @@ class _LivePageState extends State<LivePage>
                         height: 1,
                         fontSize: 13,
                         padding: const .symmetric(horizontal: 8, vertical: 5),
-                        text: item.name!,
+                        text: mediaFilterLabel(item.name!),
                         bgColor: isCurr
                             ? colorScheme.secondaryContainer
                             : Colors.transparent,
@@ -287,7 +294,7 @@ class _LivePageState extends State<LivePage>
           Text.rich(
             TextSpan(
               children: [
-                const TextSpan(text: '我的关注  '),
+                TextSpan(text: trUi('我的关注  ', 'Following  ')),
                 TextSpan(
                   text: totalCount.toString(),
                   style: TextStyle(
@@ -296,7 +303,7 @@ class _LivePageState extends State<LivePage>
                   ),
                 ),
                 TextSpan(
-                  text: '人正在直播',
+                  text: trUi('人正在直播', ' live now'),
                   style: TextStyle(
                     fontSize: 13,
                     color: colorScheme.outline,

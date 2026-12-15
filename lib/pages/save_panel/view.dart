@@ -14,6 +14,7 @@ import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/pages/video/introduction/pgc/controller.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/controller.dart';
 import 'package:PiliPlus/pages/video/reply/widgets/reply_item_grpc.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
@@ -228,6 +229,18 @@ class _SavePanelState extends State<SavePanel> {
 
     if (kDebugMode) debugPrint(uri);
   }
+
+  String get _qrCaption => trUi('识别二维码，$viewType$itemType', switch (itemType) {
+    '评论' => 'Scan to view the comment',
+    '视频' => 'Scan to watch the video',
+    '专栏' => 'Scan to read the article',
+    '直播' => 'Scan to watch live',
+    '合集' => 'Scan to view the collection',
+    '收藏夹' => 'Scan to open the folder',
+    '动态' => 'Scan to view the post',
+    '番剧' => 'Scan to watch the anime',
+    _ => 'Scan to open in Bilibili',
+  });
 
   String _parseDyn(DynamicItemModel item) {
     String uri = '';
@@ -491,7 +504,7 @@ class _SavePanelState extends State<SavePanel> {
                                                   ),
                                                 ),
                                               Text(
-                                                '识别二维码，$viewType$itemType',
+                                                _qrCaption,
                                                 textAlign: .end,
                                                 style: TextStyle(
                                                   color: colorScheme
@@ -579,7 +592,7 @@ class _SavePanelState extends State<SavePanel> {
                 children: [
                   iconButton(
                     size: 42,
-                    tooltip: '关闭',
+                    tooltip: trUi('关闭', 'Close'),
                     icon: const Icon(Icons.clear),
                     onPressed: Get.back,
                     bgColor: colorScheme.onInverseSurface,
@@ -587,7 +600,9 @@ class _SavePanelState extends State<SavePanel> {
                   ),
                   iconButton(
                     size: 42,
-                    tooltip: showBottom ? '隐藏' : '显示',
+                    tooltip: showBottom
+                        ? trUi('隐藏', 'Hide')
+                        : trUi('显示', 'Show'),
                     context: context,
                     icon: showBottom
                         ? const Icon(Icons.visibility_off)
@@ -599,14 +614,14 @@ class _SavePanelState extends State<SavePanel> {
                   if (PlatformUtils.isMobile)
                     iconButton(
                       size: 42,
-                      tooltip: '分享',
+                      tooltip: trUi('分享', 'Share'),
                       context: context,
                       icon: const Icon(Icons.share),
                       onPressed: () => _onSaveOrSharePic(true),
                     ),
                   iconButton(
                     size: 42,
-                    tooltip: '保存',
+                    tooltip: trUi('保存', 'Save'),
                     context: context,
                     icon: const Icon(Icons.save_alt),
                     onPressed: _onSaveOrSharePic,

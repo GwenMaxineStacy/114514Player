@@ -12,6 +12,7 @@ import 'package:PiliPlus/pages/follow/controller.dart';
 import 'package:PiliPlus/pages/follow/widgets/follow_item.dart';
 import 'package:PiliPlus/pages/follow_type/follow_same/view.dart';
 import 'package:PiliPlus/pages/share/view.dart' show UserModel;
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -161,7 +162,7 @@ class _FollowChildPageState extends State<FollowChildPage>
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            '我们的共同关注',
+                            trUi('我们的共同关注', 'Accounts we both follow'),
                             style: TextStyle(
                               color: colorScheme.onSurfaceVariant,
                             ),
@@ -190,7 +191,7 @@ class _FollowChildPageState extends State<FollowChildPage>
                         bottom: 6,
                       ),
                       child: Text(
-                        '全部关注',
+                        trUi('全部关注', 'All following'),
                         style: TextStyle(
                           color: colorScheme.onSurfaceVariant,
                         ),

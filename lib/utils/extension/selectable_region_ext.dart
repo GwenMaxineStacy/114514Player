@@ -1,3 +1,4 @@
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
@@ -16,7 +17,9 @@ extension SelectableRegionStateExt on SelectableRegionState {
       buttonItems.insertOrAdd(
         index,
         ContextMenuButtonItem(
-          label: isScheme ? '打开' : '站内搜索',
+          label: isScheme
+              ? trUi('打开', 'Open')
+              : trUi('站内搜索', 'Search Bilibili'),
           onPressed: () => onMenuPressed(
             isScheme
                 ? PageUtils.handleWebview

@@ -8,6 +8,7 @@ import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models_new/live/live_follow/item.dart';
 import 'package:PiliPlus/pages/live_follow/controller.dart';
 import 'package:PiliPlus/pages/live_follow/widgets/live_item_follow.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:get/get.dart';
@@ -31,14 +32,18 @@ class _LiveFollowPageState extends State<LiveFollowPage> {
         title: Obx(
           () {
             final count = _controller.count.value;
-            return Text(count != null ? '$count人正在直播' : '关注直播');
+            return Text(
+              count != null
+                  ? trUi('$count人正在直播', '$count live now')
+                  : trUi('关注直播', 'Live channels I follow'),
+            );
           },
         ),
         actions: [
           if (isTelevision)
             IconButton(
               autofocus: true,
-              tooltip: '刷新关注直播',
+              tooltip: trUi('刷新关注直播', 'Refresh followed channels'),
               icon: const Icon(Icons.refresh),
               onPressed: _controller.showRefresh,
             ),

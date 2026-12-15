@@ -3,6 +3,7 @@ import 'package:PiliPlus/common/widgets/image/image_save.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/models_new/live/live_follow/item.dart';
 import 'package:PiliPlus/common/widgets/tv_focus.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/tv.dart' show isTelevision;
@@ -125,7 +126,7 @@ class LiveCardVFollow extends StatelessWidget {
           ),
           if (liveItem.textSmall case final textSmall?)
             Text(
-              '$textSmall围观',
+              trUi('$textSmall围观', '$textSmall watching'),
               style: const TextStyle(fontSize: 11, color: Colors.white),
             ),
         ],

@@ -7,6 +7,7 @@ import 'package:PiliPlus/models_new/later/list.dart';
 import 'package:PiliPlus/pages/later/base_controller.dart';
 import 'package:PiliPlus/pages/later/controller.dart';
 import 'package:PiliPlus/pages/later/widgets/video_card_h_later.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
@@ -91,7 +92,7 @@ class _LaterViewChildPageState extends State<LaterViewChildPage>
                               'count': _laterController
                                   .baseCtr
                                   .counts[LaterViewType.all.index],
-                              'favTitle': '稍后再看',
+                              'favTitle': trUi('稍后再看', 'Watch later'),
                               'mediaId': _laterController.mid,
                               'desc': _laterController.asc.value,
                               'isContinuePlaying': index != 0,

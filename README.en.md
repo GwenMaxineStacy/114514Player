@@ -8,113 +8,71 @@
 </p>
 <p align="center"><a href="README.md">中文</a> · English · <a href="#download-and-install">Download and install</a> · <a href="#remote-controls">Remote controls</a> · <a href="https://github.com/GwenMaxineStacy/114514Player/releases">All releases</a></p>
 
-![Five columns of recommendations beside the home navigation rail](docs/tv/home.jpg)
+![Browse recommendations with the remote](docs/tv/home.jpg)
 
-Pick up last night's video with **Resume** (续播) on the home screen. Press Up to jump straight to the next step in a tutorial. Curious about a joke in the scrolling comments? Open the discussion on the right while the video keeps playing on the left.
-
-## Download and install
-
-Check your TV's Android version and whether the operating system is 32-bit or 64-bit. You'll need **Android 7.0 (API 24) or later**. Open the [latest GitHub release](https://github.com/GwenMaxineStacy/114514Player/releases/latest), expand **Assets** and match the end of the filename to your system.
-
-| Operating system on your TV or box | APK filename ending |
-| --- | --- |
-| 32-bit Android, including TVs with a 64-bit processor running a 32-bit OS | `-arm32.apk` |
-| 64-bit Android | `-arm64.apk` |
-
-Transfer the APK to your TV, open it in a file manager and follow the installation prompts. The release includes `SHA256SUMS` for file verification. If you're switching from PiliTV, sign in again.
-
-**First visit** — Start with a public video or open My Profile → Scan to sign in (我的 → 扫码登录). Scan the code with the Bilibili app on your phone to access your subscriptions and watch history. Available quality options depend on your account and the video.
-
-**Want larger thumbnails across the room?** Choose fewer columns under Settings → Recommendation feed → Video feed columns (设置 → 推荐流设置 → 视频信息流列数). A fresh install shows four columns. The screenshot above shows five. Choose two to six columns or let the app fit cards to the available width.
-
-Under Recommendation feed, filter videos by views, like ratio and duration. The current TV source defaults to 1,000 views, 4% likes and 2 minutes. Each setting lists the feeds it covers. Set any threshold to zero to disable that filter.
-
-| Sign in from My Profile | Choose how many cards fit in a row |
-| --- | --- |
-| ![Scan to sign in on the profile screen](docs/tv/login.jpg) | ![Feed settings with four columns selected](docs/tv/columns.jpg) |
-
-## Browse while you watch
-
-Move left and right between navigation, tabs and content. Move up and down within a column. Return to the tabs to pick up at the selected tab, or move into the content area to focus the first visible card. Press OK in the search field to open the system keyboard. Press Menu on a video card for available actions.
-
-Landscape videos start full screen. Portrait videos open with details on the right. During full-screen playback, press **Menu**, then **OK** on Sidebar (侧边栏) to read comments, check the description or pick a related video. Press **Back** to close the sidebar and return to full screen.
-
-| Search from your TV | Choose what to watch next |
-| --- | --- |
-| ![TV search screen](docs/tv/search.jpg) | ![Video on the left with related videos, comments and description tabs on the right](docs/tv/detail.jpg) |
+Pick **Resume** (续播) at the bottom left of the home screen to finish last night’s video. Want to start over? Press **Back** before the resume notice disappears.
 
 ## Remote controls
 
-These controls apply to full-screen on-demand playback in the current source tree. **In v1.0.3, the first press of Back still opens the details panel.**
+On the home screen, move left or right to switch between the sidebar and videos, and up or down to browse. Press **OK** to play a video or **Menu** for more options.
 
-| Key | Action |
+During full-screen playback, use these shortcuts.
+
+| Button | Action |
 | --- | --- |
-| OK | Play or pause. Hold during playback to speed up temporarily. Release to restore the previous speed. |
-| Left / Right | Seek backward or forward. Hold to keep seeking. Adjust the seek interval and hold speed in Player settings. |
-| Down | Preview a position. Move left or right and press OK to jump. Press Up or Back, or wait four seconds, to cancel. |
-| Up | Open the segment timeline. Move left or right, press OK to jump or Back to cancel. |
-| Menu | Open the playback menu. Sidebar (侧边栏) has focus, so press OK to open it. You can also choose quality, audio, subtitles, scrolling comments or what happens after playback. |
-| Back | With the sidebar open, press once to close it. In full screen, press once for an exit prompt, then **press again within two seconds to return to the previous page**. |
+| OK | Play or pause. Hold during playback to speed up, then release to return to normal speed. |
+| Left / Right | Skip backward or forward. |
+| Down | Open the seek bar. Move left or right to preview, press OK to jump, or press Back to cancel. |
+| Up | Open the timeline. Move left or right to a chapter or highlight, then press OK to jump. |
+| Menu | Open the sidebar, or adjust quality, speed, subtitles and scrolling comments. |
+| Back | In version 1.0.3, a single press opens video details. In later versions, pressing Back shows an exit prompt, and pressing again within two seconds returns to the previous page. |
 
-Back handles the active action first. It cancels a seek preview or restarts the video during the five-second resume prompt. To keep your place, wait for that prompt to clear. Hold Back and confirm to return to the top level. On Home, Activity or My Profile, press Back twice within two seconds to exit the app.
-
-| Find the moment you missed | Change quality or subtitles |
+| Replay a moment you missed | Adjust quality and subtitles anytime |
 | --- | --- |
-| ![Seek bar showing elapsed time and duration](docs/tv/seek.jpg) | ![Three columns of video, playback and interaction options](docs/tv/menu.jpg) |
+| ![Preview a position on the seek bar](docs/tv/seek.jpg) | ![Playback menu](docs/tv/menu.jpg) |
 
-During live streams, Up and Down move focus to the player controls. Menu shortcuts require a remote that sends the Menu key to the app. For touch-only web pages, select the pointer in the web toolbar and press OK.
+## Read comments without pausing
 
-## Jump to the step you need
+Press **Menu → Sidebar (侧边栏) → OK** to browse comments, read the description or pick a related video on the right. Playback keeps running while you browse, and pressing **Back** closes the sidebar.
 
-Press **Up** to see official chapters, highlights and community-marked SponsorBlock segments in chronological order. A chapter takes you to its beginning. A highlight jumps to a single moment. For an intro or sponsor segment, choose Watch from here (从这里看) or Skip this segment (跳过这段).
-
-![Timeline over the video with intro and sponsor segments](docs/tv/segments.jpg)
-
-Press OK on a manual skip prompt. After a manual or automatic skip, **press Back within five seconds to undo it**. Press OK to skip again. Each action restarts the timer. The app refreshes its [community server list](https://github.com/BilibiliSponsorBlock/server_list) and retries queries on other servers. Votes and submissions go only to your selected server.
-
-For a lesson in another language, pick a track under Subtitles (字幕), then add a second under Bilingual subtitles (双语字幕). Each line follows its own timing. If the video offers alternate dubbing, use AI dubbing (AI 配音) to choose a language or restore the original audio.
-
-## Play lessons in order, loop a concert or stop on the last frame
-
-Open **Menu → After playback** (播完后) to save a separate preference for each type of video.
-
-| When you're watching… | Choose this category | Try this setting |
-| --- | --- | --- |
-| A course split into parts | Parts (分 P) | Play in order. After the last part, the enclosing playlist or collection takes over. |
-| A collection of concert tracks | Playlists, collections and series (播放列表、合集与剧集) | Loop the list. |
-| A recipe with ingredients on the final frame | Recommendations and standalone videos (推荐视频与单条视频) | Pause and keep the current view. |
-
-When end cards appear, press OK to play the highlighted video. To watch the same video again, move left to the replay icon and press OK. Replay is selected automatically when there are no cards.
-
-| Set three independent playback preferences | Check what the player is sending to your TV |
+| Search for a video | Browse related videos while watching |
 | --- | --- |
-| ![Separate end actions for parts, lists and recommendations](docs/tv/after.jpg) | ![Dolby Vision video with an E-AC-3 JOC track and PCM output](docs/tv/info.jpg) |
+| ![Search screen](docs/tv/search.jpg) | ![Related videos, comments and description beside the video](docs/tv/detail.jpg) |
 
-## Tune the picture and sound for your living room
+## Jump straight to the step you need
 
-Open **Menu → Playback information** (播放信息) and compare Audio (音频) with Player output (播放器输出). In the screenshot above, the selected track is E-AC-3 JOC and the player outputs PCM. If playback stutters, the same screen shows buffered time, the decoder, frames output and frames dropped.
+Press **Up** to view chapters, highlights and SponsorBlock segments on one timeline. Pick **Skip this segment** (跳过这段) to bypass an intro. Skipped too far? Press **Back within five seconds** to undo, or press OK to skip again.
 
-Under Settings → Player settings (设置 → 播放器设置), you can adjust these options.
+![Pick a chapter or segment over the playing video](docs/tv/segments.jpg)
 
-- **Picture** — With HDR and Dolby Vision enabled, format selection depends on the source, display and decoder. Turn the switch off for SDR. Set codec preferences by resolution, frame rate and dynamic range under Resolution and codec (分辨率与编码).
-- **Audio tracks** — Dolby Atmos takes priority by default. Turn off Prefer surround (多声道优先) to favor Hi-Res lossless audio on the next video. You can also select a track during playback.
-- **Loudness leveling** — When you switch from an interview to a concert, the player adjusts gain per track. Peak protection acts only on samples that would overflow, so a drum hit won’t turn down the music that follows. Multichannel PCM compensation preserves the balance between channels.
-- **Receiver** — Audio passthrough (音频直通) is off by default. Enable it for the next video. During passthrough, use the TV or receiver volume controls. The app suspends loudness leveling and falls back to PCM if the device is incompatible.
-- **Scrolling comments** — Smart masking (智能防挡弹幕) keeps comments clear of the subject on videos with an official mask. Changes take effect the next time you open a video. Comments follow the display refresh rate up to 60 fps, with fewer on screen during sustained slowdowns.
+For foreign-language videos, pick a track under **Subtitles** (字幕) and add a second under **Bilingual subtitles** (双语字幕). When available, **AI dubbing** (AI 配音) lets you switch languages or return to the original audio.
 
-## Updates and rollback
+## Decide what happens next
 
-Settings → Other settings → Check for updates (设置 → 其它设置 → 检查更新) controls automatic checks and downloads at startup. This defaults to off for recognized app store installs and on for sideloaded apps or unknown sources. Your saved choice takes priority. Once the download finishes, select the update at the lower left of the home screen and press OK to open the system installer.
+Open **Menu → After playback (播完后)** to set separate rules for multipart videos, playlists and recommendations. Play lessons in order, loop a playlist or stop after a standalone video. To replay, move left on the end card to the replay icon and press OK.
 
-On Android 9 or later, enable update checks and open Version history (历史版本) on the same page. GitHub releases share build number `114514` and use version names to determine release order. Rollback requires a matching package ID, build number and architecture. **Back up your settings first** because older versions may have trouble reading newer data. After the rollback package passes verification, automatic updates turn off. Re-enable them manually when ready.
+| Set playback rules per video type | Check current quality and audio |
+| --- | --- |
+| ![Playback choices for parts, lists and recommendations](docs/tv/after.jpg) | ![Playback information](docs/tv/info.jpg) |
 
-Enable download fallback to try another source if a download fails or its checksum differs. The update proxy applies only to GitHub. The app checks the SHA-256 digest and signing certificate before installation and blocks packages that fail verification.
+If a concert sounds much louder than an interview, turn on **Loudness leveling** (响度均衡) under **Settings → Player settings** (设置 → 播放器设置). To keep scrolling comments clear of faces, enable **Smart masking** (智能防挡弹幕), which takes effect the next time you play a supported video.
 
-## Development and upstream
+## Download and install
 
-The TV edition uses Flutter and AndroidX Media3 on `main`. The release package ID is `io.github.gwenmaxinestacy.player114514.tv`. The reserved mobile ID is `io.github.gwenmaxinestacy.player114514.mobile`.
+1. Open **Assets** on the [release page](https://github.com/GwenMaxineStacy/114514Player/releases/latest). For Android 7.0 or later, choose the `arm32.apk` or `arm64.apk` file that matches your TV.
+2. Transfer the file to your TV, open it in a file manager and follow the installation prompts.
+3. Open **My → QR login** (我的 → 扫码登录) and scan the code with the Bilibili app on your phone to sync your feed and watch history.
 
-- To [build preview APKs](https://github.com/GwenMaxineStacy/114514Player/actions/workflows/pilitv.yml), choose `main`, select **Run workflow** and leave the version blank. Extract `pilitv-arm32.apk`, `pilitv-arm64.apk` and `SHA256SUMS` from `pilitv-preview-<commit>`. See the [build configuration](.github/workflows/pilitv.yml) and [remote navigation checklist](test/tv_route_audit.md).
-- Run [upstream sync](https://github.com/GwenMaxineStacy/114514Player/actions/workflows/sync-upstream.yml) manually from `main` to bring upstream commits into `sync/upstream` for review.
+| Sign in with your phone | Adjust thumbnail size |
+| --- | --- |
+| ![QR login on the My screen](docs/tv/login.jpg) | ![Choose the number of columns](docs/tv/columns.jpg) |
 
-114514Player builds on [PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus). Thanks to [PiliPalaX](https://github.com/orz12/PiliPalaX), [PiliPala](https://github.com/guozhigq/pilipala) and [BilibiliSponsorBlock](https://github.com/BilibiliSponsorBlock). For study and testing under [GPL-3.0](LICENSE). Find font and dependency licenses under Settings → About → Open source licenses (设置 → 关于 → 开源许可).
+**Want larger thumbnails**? Choose fewer columns under **Settings → Feed settings → Video columns** (设置 → 推荐流设置 → 视频信息流列数). You can also filter recommendations there by views, like ratio and duration.
+
+**Updates** — Turn on **Check for updates** under **Settings → Other settings** (设置 → 其它设置 → 检查更新). When the download finishes, select the update icon at the bottom left of the home screen and press OK to install. On Android 9 or later, you can roll back through **Version history** (历史版本) if an update causes issues. Back up your settings first since older versions may not read newer data, and re-enable automatic updates afterward if desired.
+
+## Upstream and credits
+
+114514Player builds on [PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus). Thanks to [PiliPalaX](https://github.com/orz12/PiliPalaX), [PiliPala](https://github.com/guozhigq/pilipala) and [BilibiliSponsorBlock](https://github.com/BilibiliSponsorBlock). Licensed under [GPL-3.0](LICENSE).
+
+> **Please do not promote this project or share its installers or download links in public online communities in mainland China**. Thank you for understanding.

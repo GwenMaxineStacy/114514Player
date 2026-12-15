@@ -1,4 +1,5 @@
 import 'package:PiliPlus/plugin/pl_player/playback.dart';
+
 import 'dart:async' show StreamSubscription, Timer;
 import 'dart:math' as math;
 
@@ -10,6 +11,8 @@ import 'package:PiliPlus/models/common/sponsor_block/segment_model.dart';
 import 'package:PiliPlus/models/common/sponsor_block/segment_type.dart';
 import 'package:PiliPlus/models/common/sponsor_block/skip_type.dart';
 import 'package:PiliPlus/models_new/sponsor_block/segment_item.dart';
+import 'package:PiliPlus/plugin/pl_player/player_label.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/tv.dart' show isTelevision;
@@ -19,7 +22,6 @@ import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
-
 
 mixin BlockConfigMixin {
   late final pgcSkipType = Pref.pgcSkipType;
@@ -138,7 +140,9 @@ mixin BlockMixin on GetxController {
       final generation = _queryGeneration;
       _blockListener?.cancel();
       if (!isTelevision) await current.stream.buffer.first;
-      if (isClosed || generation != _queryGeneration || current != player) return;
+      if (isClosed || generation != _queryGeneration || current != player) {
+        return;
+      }
       _blockListener = current.stream.position.listen(_onPosChanged);
     }
   }
@@ -228,7 +232,7 @@ mixin BlockMixin on GetxController {
                   );
                   if (segmentModel.segment == const (0, 0)) {
                     videoLabel?.value +=
-                        '${videoLabel!.value.isNotEmpty ? '/' : ''}${segmentModel.segmentType.title}';
+                        '${videoLabel!.value.isNotEmpty ? '/' : ''}${playerLabel(segmentModel.segmentType.title)}';
                   }
 
                   return segmentModel;
@@ -306,7 +310,12 @@ mixin BlockMixin on GetxController {
         item.segment.$2 > item.segment.$1) {
       _notice(item, .skipped);
     } else if (autoPlay && Pref.blockToast) {
-      _showBlockToast('已跳过${item.segmentType.shortTitle}片段');
+      _showBlockToast(
+        trUi(
+          '已跳过${item.segmentType.shortTitle}片段',
+          'Skipped: ${playerLabel(item.segmentType.shortTitle)}',
+        ),
+      );
     }
     if (isBlock && Pref.blockTrack) {
       SponsorBlock.viewedVideoSponsorTime(item.uuid);
@@ -321,14 +330,24 @@ mixin BlockMixin on GetxController {
       if (isSkip) {
         _skipToast(item);
       } else {
-        _showBlockToast('已跳至${item.segmentType.shortTitle}');
+        _showBlockToast(
+          trUi(
+            '已跳至${item.segmentType.shortTitle}',
+            'Jumped to: ${playerLabel(item.segmentType.shortTitle)}',
+          ),
+        );
       }
     } catch (e) {
       if (kDebugMode) debugPrint('failed to skip: $e');
       if (isSkip) {
-        _showBlockToast('${item.segmentType.shortTitle}片段跳过失败');
+        _showBlockToast(
+          trUi(
+            '${item.segmentType.shortTitle}片段跳过失败',
+            'Could not skip: ${playerLabel(item.segmentType.shortTitle)}',
+          ),
+        );
       } else {
-        _showBlockToast('跳转失败');
+        _showBlockToast(trUi('跳转失败', 'Could not jump'));
       }
     }
   }
@@ -348,21 +367,30 @@ mixin BlockMixin on GetxController {
         contentPadding: const .symmetric(vertical: 10),
         children: [
           DialogOption(
-            child: const Text('赞成票', style: TextStyle(fontSize: 14)),
+            child: Text(
+              trUi('赞成票', 'Upvote'),
+              style: const TextStyle(fontSize: 14),
+            ),
             onPressed: () {
               Get.back();
               _doVote(segment.uuid, 1);
             },
           ),
           DialogOption(
-            child: const Text('反对票', style: TextStyle(fontSize: 14)),
+            child: Text(
+              trUi('反对票', 'Downvote'),
+              style: const TextStyle(fontSize: 14),
+            ),
             onPressed: () {
               Get.back();
               _doVote(segment.uuid, 0);
             },
           ),
           DialogOption(
-            child: const Text('更改类别', style: TextStyle(fontSize: 14)),
+            child: Text(
+              trUi('更改类别', 'Change category'),
+              style: const TextStyle(fontSize: 14),
+            ),
             onPressed: () {
               Get.back();
               _showCategoryDialog(segment);
@@ -373,10 +401,17 @@ mixin BlockMixin on GetxController {
     );
   }
 
-  void _doVote(String uuid, int type) => SponsorBlock.voteOnSponsorTime(
-    uuid: uuid,
-    type: type,
-  ).then((i) => SmartDialog.showToast(i.isSuccess ? '投票成功' : '投票失败: $i'));
+  void _doVote(String uuid, int type) =>
+      SponsorBlock.voteOnSponsorTime(
+        uuid: uuid,
+        type: type,
+      ).then(
+        (i) => SmartDialog.showToast(
+          i.isSuccess
+              ? trUi('投票成功', 'Vote submitted')
+              : trUi('投票失败: $i', 'Vote failed: $i'),
+        ),
+      );
 
   void _showCategoryDialog(SegmentModel segment) {
     showDialog(
@@ -395,7 +430,12 @@ mixin BlockMixin on GetxController {
                     category: item,
                   ).then((i) {
                     SmartDialog.showToast(
-                      '类别更改${i.isSuccess ? '成功' : '失败: $i'}',
+                      trUi(
+                        '类别更改${i.isSuccess ? '成功' : '失败: $i'}',
+                        i.isSuccess
+                            ? 'Category changed'
+                            : 'Could not change category: $i',
+                      ),
                     );
                   });
                 },
@@ -415,7 +455,7 @@ mixin BlockMixin on GetxController {
                         style: const TextStyle(fontSize: 14, height: 1),
                       ),
                       TextSpan(
-                        text: ' ${item.title}',
+                        text: ' ${playerLabel(item.title)}',
                         style: const TextStyle(fontSize: 14, height: 1),
                       ),
                     ],
@@ -460,7 +500,7 @@ mixin BlockMixin on GetxController {
                         style: const TextStyle(fontSize: 14, height: 1),
                       ),
                       TextSpan(
-                        text: ' ${item.segmentType.title}',
+                        text: ' ${playerLabel(item.segmentType.title)}',
                         style: const TextStyle(fontSize: 14, height: 1),
                       ),
                     ],
@@ -468,14 +508,14 @@ mixin BlockMixin on GetxController {
                 ),
                 contentPadding: const EdgeInsets.only(left: 16, right: 8),
                 subtitle: Text(
-                  '${DurationUtils.formatDuration(item.segment.$1 / 1000)} 至 ${DurationUtils.formatDuration(item.segment.$2 / 1000)}',
+                  '${DurationUtils.formatDuration(item.segment.$1 / 1000)} ${trUi('至', 'to')} ${DurationUtils.formatDuration(item.segment.$2 / 1000)}',
                   style: const TextStyle(fontSize: 13),
                 ),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      item.skipType.label,
+                      playerLabel(item.skipType.label),
                       style: const TextStyle(fontSize: 13),
                     ),
                     if (item.segment.$2 != 0)
@@ -484,8 +524,8 @@ mixin BlockMixin on GetxController {
                         height: 36,
                         child: IconButton(
                           tooltip: item.skipType == SkipType.showOnly
-                              ? '跳至此片段'
-                              : '跳过此片段',
+                              ? trUi('跳至此片段', 'Jump to segment')
+                              : trUi('跳过此片段', 'Skip segment'),
                           onPressed: () {
                             Get.back();
                             onSkip(

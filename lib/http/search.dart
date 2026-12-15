@@ -1,3 +1,4 @@
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/http/api.dart';
 import 'package:PiliPlus/http/browser_ua.dart';
 import 'package:PiliPlus/http/init.dart';
@@ -97,7 +98,7 @@ abstract final class SearchHttp {
         final vVoucher = dataData['v_voucher'];
         if (vVoucher != null) {
           // RequestUtils.validate(vVoucher, onSuccess);
-          return const Error('触发风控');
+          return Error(trUi('触发风控', 'Verification required'));
         }
         try {
           return Success(
@@ -117,7 +118,7 @@ abstract final class SearchHttp {
         return Error(resData['message'], code: resData['code']);
       }
     } else {
-      return const Error('服务器错误');
+      return Error(trUi('服务器错误', 'Server error'));
     }
   }
 

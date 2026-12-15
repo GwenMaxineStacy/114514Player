@@ -14,6 +14,7 @@ import 'package:PiliPlus/pages/download/download/widgets/season.dart';
 import 'package:PiliPlus/pages/download/download_action_mixin.dart';
 import 'package:PiliPlus/pages/download/search/view.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/storage.dart';
@@ -181,11 +182,11 @@ class _DownloadPageState extends State<DownloadPage>
             ctr: _controller,
             actions: [updateBtn()],
             child: AppBar(
-              title: const Text('离线缓存'),
+              title: Text(trUi('离线缓存', 'Downloads')),
               actions: [
                 IconButton(
                   autofocus: focusSearch,
-                  tooltip: '搜索',
+                  tooltip: trUi('搜索', 'Search'),
                   onPressed: () async {
                     await downloadService.waitForInitialization;
                     if (!mounted) return;
@@ -194,7 +195,7 @@ class _DownloadPageState extends State<DownloadPage>
                   icon: const Icon(Icons.search),
                 ),
                 IconButton(
-                  tooltip: '多选',
+                  tooltip: trUi('多选', 'Select multiple'),
                   onPressed: () {
                     if (enableMultiSelect) {
                       _controller.handleSelect();
@@ -225,7 +226,10 @@ class _DownloadPageState extends State<DownloadPage>
                           padding: const EdgeInsets.only(left: 12, bottom: 7),
                           sliver: SliverToBoxAdapter(
                             child: Text(
-                              '正在缓存 (${downloadService.waitDownloadQueue.length})',
+                              trUi(
+                                '正在缓存 (${downloadService.waitDownloadQueue.length})',
+                                'Downloading (${downloadService.waitDownloadQueue.length})',
+                              ),
                             ),
                           ),
                         ),
@@ -260,8 +264,8 @@ class _DownloadPageState extends State<DownloadPage>
                             bottom: 7,
                             top: hasQueue ? 7 : 0,
                           ),
-                          sliver: const SliverToBoxAdapter(
-                            child: Text('已缓存视频'),
+                          sliver: SliverToBoxAdapter(
+                            child: Text(trUi('已缓存视频', 'Downloaded videos')),
                           ),
                         ),
                         SliverGrid.builder(

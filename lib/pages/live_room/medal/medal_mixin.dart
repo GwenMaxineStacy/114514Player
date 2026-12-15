@@ -6,6 +6,7 @@ import 'package:PiliPlus/pages/fans_medal/view.dart';
 import 'package:PiliPlus/pages/live_room/controller.dart';
 import 'package:PiliPlus/pages/member/widget/medal_widget.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/theme_utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
@@ -46,10 +47,14 @@ mixin LiveMedalMixin<T extends StatefulWidget>
             border: .all(color: Colors.white70),
             borderRadius: const .all(.circular(4)),
           ),
-          child: const Text(
-            '未佩戴',
-            style: TextStyle(color: Colors.white70, fontSize: 12, height: 1),
-            strutStyle: StrutStyle(fontSize: 12, height: 1, leading: 0),
+          child: Text(
+            trUi('未佩戴', 'None equipped'),
+            style: const TextStyle(
+              color: Colors.white70,
+              fontSize: 12,
+              height: 1,
+            ),
+            strutStyle: const StrutStyle(fontSize: 12, height: 1, leading: 0),
           ),
         ),
       ).withRemoteFocus();
@@ -76,7 +81,7 @@ mixin LiveMedalMixin<T extends StatefulWidget>
                   maxWidth: 380,
                   maxHeight: 420,
                 ),
-                title: const Text('我的粉丝勋章'),
+                title: Text(trUi('我的粉丝勋章', 'My fan badges')),
                 content: showMedalList(context, response),
               ),
             ),
@@ -129,7 +134,12 @@ mixin LiveMedalMixin<T extends StatefulWidget>
                   if (!isWearing && res && mounted) {
                     final medal = liveController.medal.rawValue;
                     if (medal != null && medal.id != item.uinfoMedal.id) {
-                      SmartDialog.showToast('该直播间不支持展示其他粉丝牌');
+                      SmartDialog.showToast(
+                        trUi(
+                          '该直播间不支持展示其他粉丝牌',
+                          'This channel only allows its own fan badge',
+                        ),
+                      );
                     }
                   }
                 }
@@ -175,7 +185,7 @@ mixin LiveMedalMixin<T extends StatefulWidget>
                 child: Padding(
                   padding: const .symmetric(vertical: 8),
                   child: Text(
-                    '展示设置',
+                    trUi('展示设置', 'Display settings'),
                     style: TextStyle(color: colorScheme.primary),
                   ),
                 ),
@@ -198,7 +208,7 @@ mixin LiveMedalMixin<T extends StatefulWidget>
                 child: Padding(
                   padding: const .symmetric(vertical: 8),
                   child: Text(
-                    '勋章管理',
+                    trUi('勋章管理', 'Manage badges'),
                     style: TextStyle(color: colorScheme.primary),
                   ),
                 ),

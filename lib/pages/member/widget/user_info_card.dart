@@ -29,6 +29,7 @@ import 'package:PiliPlus/pages/member_guard/view.dart';
 import 'package:PiliPlus/pages/member_upower_rank/view.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/bili_colors.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
@@ -111,7 +112,7 @@ class UserInfoCard extends StatelessWidget {
                 ],
               ),
             ),
-            child: const Text('详细资料'),
+            child: Text(trUi('详细资料', 'Profile details')),
           ),
         ],
       );
@@ -148,8 +149,13 @@ class UserInfoCard extends StatelessWidget {
       case UserInfoType.like:
         count = card.likes?.likeNum;
     }
+    final label = trUi(type.title, switch (type) {
+      .fan => 'Followers',
+      .follow => 'Following',
+      .like => 'Likes',
+    });
     void onShowCount() => SmartDialog.showToast(
-      '${type.title}: $count',
+      '$label: $count',
       alignment: const Alignment(0.0, -0.8),
     );
     final counter = GestureDetector(
@@ -168,7 +174,7 @@ class UserInfoCard extends StatelessWidget {
               style: const TextStyle(fontSize: 14),
             ),
             Text(
-              type.title,
+              label,
               style: TextStyle(
                 height: 1.2,
                 fontSize: 12,
@@ -270,7 +276,7 @@ class UserInfoCard extends StatelessWidget {
                 color: colorScheme.vipColor,
               ),
               child: Text(
-                card.vip?.label?.text ?? '大会员',
+                card.vip?.label?.text ?? trUi('大会员', 'Premium'),
                 strutStyle: const StrutStyle(
                   height: 1,
                   leading: 0,
@@ -420,7 +426,10 @@ class UserInfoCard extends StatelessWidget {
                           }
                         },
                   child: Text(
-                    '粉丝勋章${hasMedalName ? ': $medalName' : ''}',
+                    trUi(
+                      '粉丝勋章${hasMedalName ? ': $medalName' : ''}',
+                      'Fan badge${hasMedalName ? ': $medalName' : ''}',
+                    ),
                     style: style,
                     strutStyle: strutStyle,
                   ),
@@ -455,7 +464,7 @@ class UserInfoCard extends StatelessWidget {
               ),
             ),
             TextSpan(
-              text: ' 该账号封禁中',
+              text: trUi(' 该账号封禁中', ' Account suspended'),
               style: TextStyle(
                 color: isLight
                     ? colorScheme.onErrorContainer
@@ -569,15 +578,18 @@ class UserInfoCard extends StatelessWidget {
                     ],
                     TextSpan(
                       text: isOwner
-                          ? '编辑资料'
+                          ? trUi('编辑资料', 'Edit profile')
                           : switch (relation) {
-                              0 || -1 => '关注',
-                              1 => '悄悄关注',
-                              2 => '已关注',
+                              0 || -1 => trUi('关注', 'Follow'),
+                              1 => trUi('悄悄关注', 'Following privately'),
+                              2 => trUi('已关注', 'Following'),
                               // 3 => '回关',
-                              4 || 6 => '已互关',
-                              128 => '移除黑名单',
-                              -10 => '特别关注', // 该状态码并不是官方状态码
+                              4 || 6 => trUi('已互关', 'Mutuals'),
+                              128 => trUi('移除黑名单', 'Unblock'),
+                              -10 => trUi(
+                                '特别关注',
+                                'Priority follow',
+                              ), // 该状态码并不是官方状态码
                               _ => relation.toString(),
                             },
                     ),
@@ -951,7 +963,7 @@ class UserInfoCard extends StatelessWidget {
           colorScheme,
           charges,
           chargeCount,
-          '人为TA充电',
+          trUi('人为TA充电', ' supporters'),
           () => UpowerRankPage.toUpowerRank(
             mid: card.mid!,
             name: card.name!,
@@ -963,7 +975,7 @@ class UserInfoCard extends StatelessWidget {
           colorScheme,
           guards,
           guardCount,
-          '人加入大航海',
+          trUi('人加入大航海', ' crew members'),
           () => MemberGuard.toMemberGuard(
             mid: card.mid!,
             name: card.name!,
@@ -1008,7 +1020,7 @@ class UserInfoCard extends StatelessWidget {
           const SizedBox(width: 4),
           Flexible(
             child: Text(
-              list.map((e) => e.name).join('、'),
+              list.map((e) => e.name).join(trUi('、', ', ')),
               maxLines: 1,
               overflow: .ellipsis,
               style: TextStyle(
@@ -1018,7 +1030,10 @@ class UserInfoCard extends StatelessWidget {
             ),
           ),
           Text(
-            '${flag ? '等${item.items!.length}人' : ''}也关注了TA',
+            trUi(
+              '${flag ? '等${item.items!.length}人' : ''}也关注了TA',
+              '${flag ? ' and ${item.items!.length - list.length} others' : ''} also follow this creator',
+            ),
             style: TextStyle(fontSize: 13, color: colorScheme.outline),
           ),
           Icon(

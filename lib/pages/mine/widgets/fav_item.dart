@@ -1,6 +1,7 @@
 import 'package:PiliPlus/models_new/fav/fav_folder/list.dart';
 import 'package:PiliPlus/pages/mine/widgets/mine_cover.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/tv.dart';
 import 'package:PiliPlus/utils/utils.dart';
@@ -37,8 +38,10 @@ class FavFolderItem extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       child: MineCard(
         title: item.title,
-        subtitle:
-            '共${item.mediaCount}条视频 · ${BiliUtils.isPublicFavText(item.attr)}',
+        subtitle: trUi(
+          '共${item.mediaCount}条视频 · ${BiliUtils.isPublicFavText(item.attr)}',
+          '${item.mediaCount} ${item.mediaCount == 1 ? 'video' : 'videos'} · ${BiliUtils.isPublicFav(item.attr) ? 'Public' : 'Private'}',
+        ),
         cover: isTelevision
             ? cover
             : DecoratedBox(

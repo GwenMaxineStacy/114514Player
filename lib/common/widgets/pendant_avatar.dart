@@ -1,3 +1,4 @@
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/extra_hittest_stack.dart';
@@ -130,7 +131,7 @@ class PendantAvatar extends StatelessWidget {
                   color: colorScheme.onSecondaryContainer,
                 ),
                 Text(
-                  '直播中',
+                  trUi('直播中', 'Live now'),
                   style: TextStyle(
                     height: 1,
                     fontSize: fontSize,

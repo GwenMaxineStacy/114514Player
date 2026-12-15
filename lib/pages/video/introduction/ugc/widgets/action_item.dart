@@ -4,6 +4,7 @@ import 'package:PiliPlus/common/widgets/custom_arc.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/pages/episode_panel/tv_panel_focus.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/tv.dart' show isTelevision;
@@ -164,8 +165,10 @@ class _TvLikeButtonState extends State<_TvLikeButton> {
     if (_release != null) return;
     final confirmed = await showConfirmDialog(
       context: context,
-      title: const Text('一键三连'),
-      content: const Text('确认点赞、投币并收藏？'),
+      title: Text(trUi('一键三连', 'Like, tip and save')),
+      content: Text(
+        trUi('确认点赞、投币并收藏？', 'Like, send coins and add to favorites?'),
+      ),
     );
     if (!mounted || !confirmed) return;
     widget.animation?.addStatusListener(_onStatus);

@@ -2,6 +2,7 @@ import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models_new/fav/fav_folder/list.dart';
 import 'package:PiliPlus/pages/common/common_intro_controller.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
@@ -97,7 +98,10 @@ class _FavPanelState extends State<FavPanel> {
                     minLeadingWidth: 0,
                     title: Text(item.title),
                     subtitle: Text(
-                      '${NumUtils.numFormat(item.mediaCount)}个内容${isFull ? '(已满)' : ''} · ${BiliUtils.isPublicFavText(item.attr)}',
+                      trUi(
+                        '${NumUtils.numFormat(item.mediaCount)}个内容${isFull ? '(已满)' : ''} · ${BiliUtils.isPublicFavText(item.attr)}',
+                        'Items: ${NumUtils.numFormat(item.mediaCount)}${isFull ? ' (full)' : ''} · ${BiliUtils.isPublicFavText(item.attr)}',
+                      ),
                       style: textStyle,
                     ),
                     trailing: isFull
@@ -140,11 +144,11 @@ class _FavPanelState extends State<FavPanel> {
         AppBar(
           backgroundColor: Colors.transparent,
           leading: IconButton(
-            tooltip: '关闭',
+            tooltip: trUi('关闭', 'Close'),
             onPressed: Get.back,
             icon: const Icon(Icons.close_outlined),
           ),
-          title: const Text('添加到收藏夹'),
+          title: Text(trUi('添加到收藏夹', 'Add to favorites')),
           actions: [
             TextButton.icon(
               onPressed: () => Get.toNamed('/createFav')?.then((data) {
@@ -159,7 +163,7 @@ class _FavPanelState extends State<FavPanel> {
                 }
               }),
               icon: Icon(Icons.add, color: colorScheme.primary),
-              label: const Text('新建收藏夹'),
+              label: Text(trUi('新建收藏夹', 'New folder')),
               style: const ButtonStyle(
                 visualDensity: .compact,
                 padding: WidgetStatePropertyAll(
@@ -193,7 +197,7 @@ class _FavPanelState extends State<FavPanel> {
                   foregroundColor: colorScheme.outline,
                   backgroundColor: colorScheme.onInverseSurface,
                 ),
-                child: const Text('取消'),
+                child: Text(trUi('取消', 'Cancel')),
               ),
               FilledButton.tonal(
                 onPressed: () {
@@ -201,7 +205,7 @@ class _FavPanelState extends State<FavPanel> {
                   widget.ctr.actionFavVideo();
                 },
                 style: const ButtonStyle(visualDensity: .compact),
-                child: const Text('完成'),
+                child: Text(trUi('完成', 'Done')),
               ),
             ],
           ),

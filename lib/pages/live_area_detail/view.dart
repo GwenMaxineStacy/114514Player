@@ -10,6 +10,8 @@ import 'package:PiliPlus/pages/live_area_detail/child/view.dart';
 import 'package:PiliPlus/pages/live_area_detail/controller.dart';
 import 'package:PiliPlus/pages/live_search/view.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
+import 'package:PiliPlus/plugin/pl_player/player_label.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
@@ -47,7 +49,7 @@ class _LiveAreaDetailPageState extends State<LiveAreaDetailPage> {
     final padding = MediaQuery.viewPaddingOf(context);
     return SimpleScaffold(
       appBar: AppBar(
-        title: Text(widget.parentName),
+        title: Text(mediaFilterLabel(widget.parentName)),
         actions: [
           IconButton(
             onPressed: () => Get.to(const LiveSearchPage()),
@@ -88,7 +90,7 @@ class _LiveAreaDetailPageState extends State<LiveAreaDetailPage> {
                           dividerColor: Colors.transparent,
                           controller: _controller.tabController,
                           tabs: response
-                              .map((e) => Tab(text: e.name ?? ''))
+                              .map((e) => Tab(text: mediaFilterLabel(e.name ?? '')))
                               .toList(),
                           onTap: (index) {
                             try {
@@ -104,8 +106,12 @@ class _LiveAreaDetailPageState extends State<LiveAreaDetailPage> {
                       ),
                       iconButton(
                         iconSize: 20,
-                        tooltip:
-                            '切换${_controller.showFirstFrame ? '封面' : '首帧'}',
+                        tooltip: trUi(
+                          '切换${_controller.showFirstFrame ? '封面' : '首帧'}',
+                          _controller.showFirstFrame
+                              ? 'Show cover'
+                              : 'Show first frame',
+                        ),
                         icon: _controller.showFirstFrame
                             ? const Icon(MdiIcons.alphaFBox)
                             : const Icon(MdiIcons.image),
@@ -117,7 +123,7 @@ class _LiveAreaDetailPageState extends State<LiveAreaDetailPage> {
                       ),
                       iconButton(
                         iconSize: 20,
-                        tooltip: '显示菜单',
+                        tooltip: trUi('显示菜单', 'Show menu'),
                         icon: const Icon(Icons.menu),
                         onPressed: () =>
                             _showTags(context, theme, bottom, response),
@@ -173,7 +179,7 @@ class _LiveAreaDetailPageState extends State<LiveAreaDetailPage> {
           ),
           const SizedBox(height: 4),
           Text(
-            item.name!,
+            mediaFilterLabel(item.name!),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 12),
@@ -208,7 +214,7 @@ class _LiveAreaDetailPageState extends State<LiveAreaDetailPage> {
                   centerTitle: true,
                   backgroundColor: Colors.transparent,
                   automaticallyImplyLeading: false,
-                  title: Text(widget.parentName),
+                  title: Text(mediaFilterLabel(widget.parentName)),
                   actions: [
                     IconButton(
                       onPressed: Get.back,

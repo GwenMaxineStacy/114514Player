@@ -33,6 +33,8 @@ import 'package:PiliPlus/pages/dynamics/widgets/dynamic_panel.dart';
 import 'package:PiliPlus/pages/dynamics_create/view.dart';
 import 'package:PiliPlus/pages/dynamics_detail/controller.dart';
 import 'package:PiliPlus/pages/dynamics_repost/view.dart';
+import 'package:PiliPlus/utils/app_language.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
@@ -265,6 +267,7 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
       child: Obx(
         () {
           final showTitle = controller.showTitle.value;
+          if (isTelevision && !showTitle) return const SizedBox.shrink();
           return AnimatedOpacity(
             opacity: showTitle ? 1 : 0,
             duration: const Duration(milliseconds: 300),
@@ -328,8 +331,13 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
                     .reply => controller.count.value,
                     .like => _likeController.count.value,
                   };
+                  final label = trUi(e.label, switch (e) {
+                    .repost => 'Reposts',
+                    .reply => 'Comments',
+                    .like => 'Likes',
+                  });
                   return Text(
-                    '${e.label}${count < 0 ? '' : ' ${NumUtils.numFormat(count)}'}',
+                    '$label${count < 0 ? '' : ' ${NumUtils.numFormat(count)}'}',
                   );
                 }),
               ),
@@ -558,7 +566,7 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
                       final forward = moduleStat?.forward;
                       return textIconButton(
                         icon: FontAwesomeIcons.shareFromSquare,
-                        text: '转发',
+                        text: trUi('转发', 'Repost'),
                         stat: forward,
                         onPressed: (_) => showModalBottomSheet(
                           context: context,
@@ -590,7 +598,7 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
                 Expanded(
                   child: textIconButton(
                     icon: CustomIcons.share_node,
-                    text: '分享',
+                    text: trUi('分享', 'Share'),
                     stat: null,
                     onPressed: (_) => ShareUtils.shareText(
                       '${HttpString.opusBaseUrl}/${controller.dynItem.idStr}',
@@ -600,7 +608,7 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
                 Expanded(
                   child: textIconButton(
                     icon: FontAwesomeIcons.comment,
-                    text: '评论',
+                    text: trUi('评论', 'Comment'),
                     stat: moduleStat?.comment,
                     onPressed: _jumpToComment,
                   ),
@@ -611,7 +619,7 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
                       return textIconButton(
                         icon: FontAwesomeIcons.thumbsUp,
                         activatedIcon: FontAwesomeIcons.solidThumbsUp,
-                        text: '点赞',
+                        text: trUi('点赞', 'Like'),
                         stat: moduleStat?.like,
                         onPressed: (iconColor) => RequestUtils.onLikeDynamic(
                           dynItem,
@@ -645,13 +653,23 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
           return Row(
             mainAxisAlignment: .spaceBetween,
             children: [
-              Text(sortType.desc),
+              Text(
+                trUi(sortType.desc, switch (sortType) {
+                  .time => 'Latest comments',
+                  .hot => 'Top comments',
+                  .select => 'Featured comments',
+                }),
+              ),
               TextButton.icon(
                 style: Style.buttonStyle,
                 onPressed: controller.queryBySort,
                 icon: Icon(Icons.sort, size: 16, color: secondary),
                 label: Text(
-                  sortType.descShort,
+                  trUi(sortType.descShort, switch (sortType) {
+                    .time => 'Latest',
+                    .hot => 'Top',
+                    .select => 'Featured',
+                  }),
                   style: TextStyle(fontSize: 13, color: secondary),
                 ),
               ),

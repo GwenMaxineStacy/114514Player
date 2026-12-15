@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/widgets/pair.dart';
 import 'package:PiliPlus/http/api.dart';
@@ -66,7 +67,9 @@ abstract final class DynamicsHttp {
         return Error('$e\n\n$s');
       }
     } else {
-      return Error(code == 4101132 ? '没有数据' : res.data['message']);
+      return Error(
+        code == 4101132 ? trUi('没有数据', 'No data') : res.data['message'],
+      );
     }
   }
 
@@ -397,7 +400,7 @@ abstract final class DynamicsHttp {
     if (res.data['code'] == 0) {
       final voteInfo = VoteInfo.fromSeparatedJson(res.data['data']);
       return voteInfo.voteId == null
-          ? const Error('无效的投票id')
+          ? Error(trUi('无效的投票id', 'Invalid poll ID'))
           : Success(voteInfo);
     } else {
       return Error(res.data['message']);

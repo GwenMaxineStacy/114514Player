@@ -9,6 +9,7 @@ import 'package:PiliPlus/pages/live_emote/controller.dart';
 import 'package:PiliPlus/pages/live_emote/view.dart';
 import 'package:PiliPlus/pages/live_room/controller.dart';
 import 'package:PiliPlus/pages/live_room/medal/medal_mixin.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart' hide TextField;
@@ -100,7 +101,7 @@ class _ReplyPageState extends CommonRichTextPubPageState<LiveSendDmPanel>
             () {
               final isEmoji = panelType.value == .emoji;
               return iconButton(
-                tooltip: '表情',
+                tooltip: trUi('表情', 'Emoji'),
                 onPressed: () => updatePanelType(isEmoji ? .keyboard : .emoji),
                 iconSize: 22,
                 icon: const Icon(Icons.emoji_emotions_outlined),
@@ -121,10 +122,10 @@ class _ReplyPageState extends CommonRichTextPubPageState<LiveSendDmPanel>
               onChanged: onChanged,
               onSubmitted: onSubmitted,
               focusNode: focusNode,
-              decoration: const InputDecoration(
-                hintText: "输入弹幕内容",
+              decoration: InputDecoration(
+                hintText: trUi("输入弹幕内容", 'Enter a message'),
                 border: InputBorder.none,
-                hintStyle: TextStyle(fontSize: 14),
+                hintStyle: const TextStyle(fontSize: 14),
               ),
               style: theme.textTheme.bodyLarge,
               // inputFormatters: [LengthLimitingTextInputFormatter(20)],
@@ -146,7 +147,7 @@ class _ReplyPageState extends CommonRichTextPubPageState<LiveSendDmPanel>
           const SizedBox(width: 12),
           Obx(
             () => iconButton(
-              tooltip: '发送',
+              tooltip: trUi('发送', 'Send'),
               iconSize: 22,
               iconColor: enablePublish.value
                   ? theme.colorScheme.primary
@@ -195,7 +196,7 @@ class _ReplyPageState extends CommonRichTextPubPageState<LiveSendDmPanel>
       liveController
         ..savedDanmaku?.clear()
         ..savedDanmaku = null;
-      SmartDialog.showToast('发送成功');
+      SmartDialog.showToast(trUi('发送成功', 'Sent'));
     } else {
       res.toast();
     }

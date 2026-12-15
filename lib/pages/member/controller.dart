@@ -14,6 +14,7 @@ import 'package:PiliPlus/models_new/space/space/setting.dart';
 import 'package:PiliPlus/models_new/space/space/tab2.dart';
 import 'package:PiliPlus/pages/common/common_data_controller.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/nested_scroll_ext.dart';
 import 'package:PiliPlus/utils/request_utils.dart';
 import 'package:PiliPlus/utils/share_utils.dart';
@@ -141,7 +142,7 @@ class MemberController extends CommonDataController<SpaceData, SpaceData?>
             .map(
               (item) => Tab(
                 child: Text(
-                  item.title ?? '',
+                  tabLabel(item),
                   softWrap: false,
                   overflow: .fade,
                 ),
@@ -165,15 +166,15 @@ class MemberController extends CommonDataController<SpaceData, SpaceData?>
 
   @override
   bool handleError(String? errMsg) {
-    tab2 = const [
-      SpaceTab2(title: '动态', param: 'dynamic'),
+    tab2 = [
+      SpaceTab2(title: trUi('动态', 'Posts'), param: 'dynamic'),
       SpaceTab2(
-        title: '投稿',
+        title: trUi('投稿', 'Uploads'),
         param: 'contribute',
-        items: [SpaceTab2Item(title: '视频', param: 'video')],
+        items: [SpaceTab2Item(title: trUi('视频', 'Videos'), param: 'video')],
       ),
-      SpaceTab2(title: '收藏', param: 'favorite'),
-      SpaceTab2(title: '追番', param: 'bangumi'),
+      SpaceTab2(title: trUi('收藏', 'Favorites'), param: 'favorite'),
+      SpaceTab2(title: trUi('追番', 'Anime'), param: 'bangumi'),
     ];
     tabs = tab2!.map((item) => Tab(text: item.title)).toList();
     tabController?.dispose();
@@ -195,26 +196,30 @@ class MemberController extends CommonDataController<SpaceData, SpaceData?>
   void blockUser(BuildContext context) {
     if (!account.isLogin) {
       Pref.setBlackMid(mid);
-      SmartDialog.showToast('屏蔽成功');
+      SmartDialog.showToast(trUi('屏蔽成功', 'Blocked'));
       return;
     }
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('提示'),
-        content: Text(relation.value != 128 ? '确定拉黑UP主?' : '从黑名单移除UP主'),
+        title: Text(trUi('提示', 'Confirm')),
+        content: Text(
+          relation.value != 128
+              ? trUi('确定拉黑UP主?', 'Block this creator?')
+              : trUi('从黑名单移除UP主', 'Unblock this creator?'),
+        ),
         actions: [
           TextButton(
             onPressed: () {
               Get.back();
               Pref.setBlackMid(mid);
             },
-            child: const Text('本地屏蔽'),
+            child: Text(trUi('本地屏蔽', 'Block locally')),
           ),
           TextButton(
             onPressed: Get.back,
             child: Text(
-              '取消',
+              trUi('取消', 'Cancel'),
               style: TextStyle(color: Theme.of(context).colorScheme.outline),
             ),
           ),
@@ -223,7 +228,7 @@ class MemberController extends CommonDataController<SpaceData, SpaceData?>
               Get.back();
               _onBlock();
             },
-            child: const Text('确认'),
+            child: Text(trUi('确认', 'Confirm')),
           ),
         ],
       ),
@@ -253,7 +258,7 @@ class MemberController extends CommonDataController<SpaceData, SpaceData?>
       _onBlock();
     } else {
       if (!account.isLogin) {
-        SmartDialog.showToast('账号未登录');
+        SmartDialog.showToast(trUi('账号未登录', 'Sign in first'));
         return;
       }
       RequestUtils.actionRelationMod(
@@ -278,10 +283,24 @@ class MemberController extends CommonDataController<SpaceData, SpaceData?>
       if (relation.value == 4) {
         relation.value = 2;
       }
-      SmartDialog.showToast('移除成功');
+      SmartDialog.showToast(trUi('移除成功', 'Removed'));
     } else {
       res.toast();
     }
+  }
+
+  String tabLabel(SpaceTab2 tab) {
+    final title = tab.title ?? '';
+    return trUi(title, switch (tab.param) {
+      'home' => 'Home',
+      'dynamic' => 'Posts',
+      'contribute' => 'Uploads',
+      'favorite' => 'Favorites',
+      'bangumi' => 'Anime',
+      'cheese' => 'Courses',
+      'shop' => 'Shop',
+      _ => title,
+    });
   }
 
   void onTapTab(int value) {
@@ -293,7 +312,7 @@ class MemberController extends CommonDataController<SpaceData, SpaceData?>
   Future<void> vipExpAdd() async {
     final res = await UserHttp.vipExpAdd();
     if (res.isSuccess) {
-      SmartDialog.showToast('领取成功');
+      SmartDialog.showToast(trUi('领取成功', 'Claimed'));
     } else {
       res.toast();
     }

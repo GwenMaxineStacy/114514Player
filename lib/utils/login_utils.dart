@@ -1,6 +1,7 @@
 import 'dart:async' show FutureOr;
 import 'dart:io' show Platform;
 
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/user.dart';
 import 'package:PiliPlus/main.dart' show webViewEnvironment;
@@ -58,7 +59,7 @@ abstract final class LoginUtils {
           accountService.isLogin.value = true;
         }
 
-        SmartDialog.showToast('main登录成功');
+        SmartDialog.showToast(trUi('main登录成功', 'Signed in'));
         if (response != Pref.userInfoCache) {
           await GStorage.userInfo.put('userInfoCache', response);
         }
@@ -69,7 +70,10 @@ abstract final class LoginUtils {
       if (errMsg == '账号未登录') {
         await Accounts.deleteAll({account});
         SmartDialog.showNotify(
-          msg: '登录失败，请检查cookie是否正确，$errMsg',
+          msg: trUi(
+            '登录失败，请检查cookie是否正确，$errMsg',
+            'Sign-in failed. Check your cookies. $errMsg',
+          ),
           notifyType: .warning,
         );
       } else {

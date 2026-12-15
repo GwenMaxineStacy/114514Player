@@ -7,6 +7,7 @@ import 'package:PiliPlus/common/widgets/scroll_physics.dart'
     show tabBarScrollPhysics;
 import 'package:PiliPlus/pages/common/publish/publish_route.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/extension/size_ext.dart';
 import 'package:PiliPlus/utils/extension/widget_ext.dart';
@@ -414,7 +415,10 @@ class _PayCoinsPageState extends State<PayCoinsPage>
                 const SizedBox(height: 10),
                 Center(
                   child: Text(
-                    '${_coins != null ? '硬币余额：${max(0.0, _coins.toDouble().toPrecision(1))}' : ''}${widget.hasCoin ? '${_coins != null ? '，' : ''}已投1枚硬币' : ''}',
+                    trUi(
+                      '${_coins != null ? '硬币余额：${max(0.0, _coins.toDouble().toPrecision(1))}' : ''}${widget.hasCoin ? '${_coins != null ? '，' : ''}已投1枚硬币' : ''}',
+                      '${_coins != null ? 'Coin balance: ${max(0.0, _coins.toDouble().toPrecision(1))}' : ''}${widget.hasCoin ? '${_coins != null ? ', ' : ''}1 coin sent' : ''}',
+                    ),
                     style: const TextStyle(color: Colors.white, fontSize: 13),
                   ),
                 ),
@@ -444,9 +448,9 @@ class _PayCoinsPageState extends State<PayCoinsPage>
                             color: Colors.white,
                           ),
                         ),
-                        const Text(
-                          ' 同时点赞',
-                          style: TextStyle(color: Colors.white),
+                        Text(
+                          trUi(' 同时点赞', ' Also like'),
+                          style: const TextStyle(color: Colors.white),
                         ),
                       ],
                     ),

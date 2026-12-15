@@ -4,6 +4,7 @@ import 'package:PiliPlus/common/widgets/image/image_save.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/models_new/space/space_season_series/season.dart';
 import 'package:PiliPlus/pages/member/widget/member_menu.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:material_ui/material_ui.dart';
@@ -52,8 +53,10 @@ class SeasonSeriesCard extends StatelessWidget {
                           height: maxHeight,
                         ),
                         PBadge(
-                          text:
-                              '${item.meta!.seasonId != null ? '合集' : '列表'}: ${item.meta!.total}',
+                          text: trUi(
+                            '${item.meta!.seasonId != null ? '合集' : '列表'}: ${item.meta!.total}',
+                            '${item.meta!.seasonId != null ? 'Collection' : 'Playlist'}: ${item.meta!.total}',
+                          ),
                           bottom: 6.0,
                           right: 6.0,
                         ),

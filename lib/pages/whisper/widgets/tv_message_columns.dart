@@ -1,5 +1,6 @@
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/tv_tab_rail.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/tv.dart';
 import 'package:flutter/services.dart' show KeyUpEvent;
 import 'package:material_ui/material_ui.dart';
@@ -157,7 +158,7 @@ class _TvMessageColumnsState extends State<TvMessageColumns> {
                         ...widget.actions,
                         const SizedBox(height: 8),
                         Text(
-                          '按菜单键查看更多功能',
+                          trUi('按菜单键查看更多功能', 'Press Menu for more options'),
                           textAlign: .center,
                           style: Theme.of(context).textTheme.bodySmall,
                         ),

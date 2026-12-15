@@ -2,6 +2,7 @@ import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/user.dart';
 import 'package:PiliPlus/models_new/coin_log/data.dart';
 import 'package:PiliPlus/models_new/coin_log/list.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/pages/log_table/controller.dart';
 
 class ExpLogController extends LogController<CoinLogData, CoinLogItem> {
@@ -19,12 +20,12 @@ class ExpLogController extends LogController<CoinLogData, CoinLogItem> {
   }
 
   @override
-  final CoinLogItem header = const CoinLogItem(
-    time: '时间',
-    delta: '变化',
-    reason: '原因',
+  final CoinLogItem header = CoinLogItem(
+    time: trUi('时间', 'Time'),
+    delta: trUi('变化', 'Change'),
+    reason: trUi('原因', 'Reason'),
   );
 
   @override
-  final String title = '经验记录';
+  String get title => trUi('经验记录', 'XP history');
 }

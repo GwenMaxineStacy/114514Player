@@ -19,6 +19,7 @@ import 'package:PiliPlus/pages/search_panel/user/view.dart';
 import 'package:PiliPlus/pages/search_panel/video/view.dart';
 import 'package:PiliPlus/pages/search_panel/view.dart';
 import 'package:PiliPlus/pages/search_result/controller.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -103,8 +104,8 @@ class _SearchResultPageState extends State<SearchResultPage>
 
   String _label(SearchType item) {
     final count = _searchResultController.count[item.index];
-    if (count == -1) return item.label;
-    return '${item.label} ${count > 99 ? '99+' : count}';
+    if (count == -1) return item.uiLabel;
+    return '${item.uiLabel} ${count > 99 ? '99+' : count}';
   }
 
   void _reselect(int index) {
@@ -243,4 +244,16 @@ class _SearchResultPageState extends State<SearchResultPage>
           _ => null,
         },
       );
+}
+
+extension on SearchType {
+  String get uiLabel => trUi(label, switch (this) {
+    SearchType.all => 'All',
+    SearchType.media_bangumi => 'Anime',
+    SearchType.media_ft => 'Film & TV',
+    SearchType.live_room => 'Live',
+    SearchType.bili_user => 'Users',
+    SearchType.article => 'Articles',
+    SearchType.video => 'Videos',
+  });
 }

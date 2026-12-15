@@ -8,6 +8,7 @@ import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/pages/whisper/widgets/tv_message_columns.dart';
 import 'package:PiliPlus/pages/whisper_block/view.dart';
 import 'package:PiliPlus/pages/whisper_settings/controller.dart';
+import 'package:PiliPlus/pages/whisper_settings/labels.dart';
 import 'package:PiliPlus/pages/whisper_settings/widgets/item.dart';
 import 'package:PiliPlus/utils/tv.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -45,7 +46,7 @@ class _WhisperSettingsPageState extends State<WhisperSettingsPage> {
     final ThemeData theme = Theme.of(context);
     return SimpleScaffold(
       appBar: AppBar(
-        title: Obx(() => Text(_controller.title.value)),
+        title: Obx(() => Text(messageSettingLabel(_controller.title.value))),
       ),
       body: Obx(() => _buildBody(theme, _controller.loadingState.value))
           .asMessageColumn(),
@@ -118,7 +119,7 @@ class _WhisperSettingsPageState extends State<WhisperSettingsPage> {
                 },
                 child: tvMenuAutofocus(
                   Text(
-                    e.text,
+                    messageSettingLabel(e.text),
                     style: TextStyle(
                       fontSize: 14,
                       color: e.selected ? theme.colorScheme.primary : null,

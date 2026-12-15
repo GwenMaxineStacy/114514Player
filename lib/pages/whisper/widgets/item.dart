@@ -13,6 +13,7 @@ import 'package:PiliPlus/grpc/im.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/msg.dart';
 import 'package:PiliPlus/pages/whisper_secondary/view.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
@@ -50,7 +51,7 @@ class WhisperSessionItem extends StatelessWidget {
         ackSeqno: response.ackSeqno.toInt(),
       );
       if (res.isSuccess) {
-        SmartDialog.showToast('已标为已读');
+        SmartDialog.showToast(trUi('已标为已读', 'Marked as read'));
         item.clearUnread();
         if (context.mounted) {
           (context as Element).markNeedsBuild();
@@ -89,7 +90,9 @@ class WhisperSessionItem extends StatelessWidget {
               Get.back();
               onSetTop(item.isPinned, item.id);
             },
-            child: tvMenuAutofocus(Text(item.isPinned ? '移除置顶' : '置顶')),
+            child: tvMenuAutofocus(
+              Text(item.isPinned ? trUi('移除置顶', 'Unpin') : trUi('置顶', 'Pin')),
+            ),
           ),
           if (isTelevision && item.sessionInfo.avatar.hasMid())
             DialogOption(
@@ -97,7 +100,7 @@ class WhisperSessionItem extends StatelessWidget {
                 Navigator.pop(context);
                 Get.toNamed('/member?mid=${item.sessionInfo.avatar.mid}');
               },
-              child: const Text('查看主页'),
+              child: Text(trUi('查看主页', 'View profile')),
             ),
           if (item.id.privateId.hasTalkerUid()) ...[
             if (kDebugMode || item.hasUnread())
@@ -106,26 +109,28 @@ class WhisperSessionItem extends StatelessWidget {
                   Get.back();
                   _updateAck(context);
                 },
-                child: const Text('标为已读'),
+                child: Text(trUi('标为已读', 'Mark as read')),
               ),
             DialogOption(
               onPressed: () {
                 Get.back();
                 onSetMute(item.isMuted, item.id.privateId.talkerUid);
               },
-              child: Text('${item.isMuted ? '关闭' : '开启'}免打扰'),
+              child: Text(
+                item.isMuted ? trUi('关闭免打扰', 'Unmute') : trUi('开启免打扰', 'Mute'),
+              ),
             ),
             DialogOption(
               onPressed: () {
                 Get.back();
                 showConfirmDialog(
                   context: context,
-                  title: const Text('确定删除该对话？'),
+                  title: Text(trUi('确定删除该对话？', 'Delete this conversation?')),
                   onConfirm: () =>
                       onRemove(item.id.privateId.talkerUid.toInt()),
                 );
               },
-              child: const Text('删除'),
+              child: Text(trUi('删除', 'Delete')),
             ),
           ],
           if (isTelevision) ...?pageOptions?.call(),
@@ -148,14 +153,16 @@ class WhisperSessionItem extends StatelessWidget {
                 PopupMenuItem(
                   height: 42,
                   onTap: () => onSetTop(item.isPinned, item.id),
-                  child: Text(item.isPinned ? '移除置顶' : '置顶'),
+                  child: Text(
+                    item.isPinned ? trUi('移除置顶', 'Unpin') : trUi('置顶', 'Pin'),
+                  ),
                 ),
                 if (item.id.privateId.hasTalkerUid()) ...[
                   if (kDebugMode || item.hasUnread())
                     PopupMenuItem(
                       height: 42,
                       onTap: () => _updateAck(context),
-                      child: const Text('标为已读'),
+                      child: Text(trUi('标为已读', 'Mark as read')),
                     ),
                   // if (kDebugMode)
                   //   PopupMenuItem(
@@ -173,19 +180,25 @@ class WhisperSessionItem extends StatelessWidget {
                     height: 42,
                     onTap: () =>
                         onSetMute(item.isMuted, item.id.privateId.talkerUid),
-                    child: Text('${item.isMuted ? '关闭' : '开启'}免打扰'),
+                    child: Text(
+                      item.isMuted
+                          ? trUi('关闭免打扰', 'Unmute')
+                          : trUi('开启免打扰', 'Mute'),
+                    ),
                   ),
                   const PopupMenuDivider(height: 10),
                   PopupMenuItem(
                     height: 42,
                     onTap: () => showConfirmDialog(
                       context: context,
-                      title: const Text('确定删除该对话？'),
+                      title: Text(
+                        trUi('确定删除该对话？', 'Delete this conversation?'),
+                      ),
                       onConfirm: () =>
                           onRemove(item.id.privateId.talkerUid.toInt()),
                     ),
                     child: Text(
-                      '删除',
+                      trUi('删除', 'Delete'),
                       style: TextStyle(color: theme.colorScheme.error),
                     ),
                   ),

@@ -1,3 +1,4 @@
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -67,7 +68,7 @@ class _MultiSelectDialogState<T> extends State<MultiSelectDialog<T>> {
         TextButton(
           onPressed: Get.back,
           child: Text(
-            '取消',
+            trUi('取消', 'Cancel'),
             style: TextStyle(
               color: theme.colorScheme.outline,
             ),
@@ -75,7 +76,7 @@ class _MultiSelectDialogState<T> extends State<MultiSelectDialog<T>> {
         ),
         TextButton(
           onPressed: () => Get.back(result: _tempValues),
-          child: const Text('确定'),
+          child: Text(trUi('确定', 'OK')),
         ),
       ],
     );

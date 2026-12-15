@@ -14,6 +14,7 @@ import 'package:PiliPlus/pages/history/controller.dart';
 import 'package:PiliPlus/pages/history/widgets/item.dart';
 import 'package:PiliPlus/pages/main/tv_browse_focus.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/tv.dart' show isTelevision;
@@ -134,8 +135,21 @@ class _HistoryPageState extends State<HistoryPage>
                         }
                       },
                       tabs: [
-                        const Tab(text: '全部'),
-                        ...tabs.map((item) => Tab(text: item.name)),
+                        Tab(text: trUi('全部', 'All')),
+                        ...tabs.map(
+                          (item) => Tab(
+                            text: switch (item.name) {
+                              '视频' => trUi('视频', 'Videos'),
+                              '直播' => trUi('直播', 'Live'),
+                              '专栏' => trUi('专栏', 'Articles'),
+                              '文章' => trUi('文章', 'Articles'),
+                              '番剧' => trUi('番剧', 'Anime'),
+                              '课堂' => trUi('课堂', 'Courses'),
+                              '影视' => trUi('影视', 'Movies & TV'),
+                              _ => item.name,
+                            },
+                          ),
+                        ),
                       ],
                     ),
                     Expanded(
@@ -180,14 +194,14 @@ class _HistoryPageState extends State<HistoryPage>
   }
 
   Widget get _searchButton => IconButton(
-    tooltip: '搜索',
+    tooltip: trUi('搜索', 'Search'),
     onPressed: () => Get.toNamed('/historySearch'),
     icon: const Icon(Icons.search_outlined),
   );
 
   AppBar get _buildAppBar => AppBar(
     automaticallyImplyLeading: !isTelevision,
-    title: isTelevision ? null : const Text('观看记录'),
+    title: isTelevision ? null : Text(trUi('观看记录', 'Watch history')),
     actions: [
       if (!isTelevision || _historyController.tabs.isEmpty) _searchButton,
       PopupMenuButton(
@@ -196,8 +210,8 @@ class _HistoryPageState extends State<HistoryPage>
             onTap: () => _historyController.baseCtr.onPauseHistory(context),
             child: Text(
               !_historyController.baseCtr.pauseStatus.value
-                  ? '暂停观看记录'
-                  : '恢复观看记录',
+                  ? trUi('暂停观看记录', 'Pause watch history')
+                  : trUi('恢复观看记录', 'Resume watch history'),
             ),
           ),
           PopupMenuItem(
@@ -218,11 +232,11 @@ class _HistoryPageState extends State<HistoryPage>
                 }
               },
             ),
-            child: const Text('清空观看记录'),
+            child: Text(trUi('清空观看记录', 'Clear watch history')),
           ),
           PopupMenuItem(
             onTap: currCtr().onDelViewedHistory,
-            child: const Text('删除已看记录'),
+            child: Text(trUi('删除已看记录', 'Remove completed videos')),
           ),
         ],
       ),
@@ -287,7 +301,9 @@ class _HistoryPageState extends State<HistoryPage>
                           color: theme.onSecondaryContainer,
                         ),
                       ),
-                      const TextSpan(text: ' 历史记录功能已关闭'),
+                      TextSpan(
+                        text: trUi(' 历史记录功能已关闭', ' Watch history is paused'),
+                      ),
                     ],
                   ),
                 ),
@@ -301,7 +317,7 @@ class _HistoryPageState extends State<HistoryPage>
                     horizontal: 10,
                   ),
                   child: Text(
-                    '点击开启',
+                    trUi('点击开启', 'Resume'),
                     strutStyle: const StrutStyle(height: 1, leading: 0),
                     style: TextStyle(height: 1, color: theme.primary),
                   ),

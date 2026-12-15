@@ -1,10 +1,11 @@
 import 'package:PiliPlus/plugin/pl_player/playback.dart';
+
 import 'dart:async';
 
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/common_btn.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:material_ui/material_ui.dart';
-
 
 class PlayOrPauseButton extends StatefulWidget {
   final PlPlayerController plPlayerController;
@@ -57,7 +58,9 @@ class PlayOrPauseButtonState extends State<PlayOrPauseButton>
       onTap: widget.plPlayerController.onDoubleTapCenter,
       icon: Center(
         child: AnimatedIcon(
-          semanticLabel: player.state.playing ? '暂停' : '播放',
+          semanticLabel: player.state.playing
+              ? trUi('暂停', 'Pause')
+              : trUi('播放', 'Play'),
           progress: controller,
           icon: AnimatedIcons.play_pause,
           color: Colors.white,

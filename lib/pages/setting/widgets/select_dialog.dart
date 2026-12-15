@@ -1,3 +1,5 @@
+import 'package:PiliPlus/utils/app_language.dart';
+
 import 'dart:async';
 
 import 'package:PiliPlus/common/widgets/radio_widget.dart';
@@ -136,7 +138,9 @@ class _CdnSelectDialogState extends State<CdnSelectDialog> {
       videoType: VideoType.ugc,
     );
     final item = result.dataOrNull?.dash?.video?.first;
-    if (item == null) throw Exception('无法获取视频流');
+    if (item == null) {
+      throw Exception(trUi('无法获取视频流', 'Video stream unavailable'));
+    }
     return item;
   }
 
@@ -200,7 +204,7 @@ class _CdnSelectDialogState extends State<CdnSelectDialog> {
             _updateSpeedResult(index, downloaded, duration);
             downloaded = 0;
           } else {
-            throw TimeoutException('测速超时');
+            throw TimeoutException(trUi('测速超时', 'Speed test timed out'));
           }
         } else if (downloaded >= maxSize) {
           onClose();
@@ -229,7 +233,10 @@ class _CdnSelectDialogState extends State<CdnSelectDialog> {
     if (error is DioException) {
       final statusCode = error.response?.statusCode;
       if (statusCode != null && 400 <= statusCode && statusCode < 500) {
-        message = '此视频可能无法替换为该CDN';
+        message = trUi(
+          '此视频可能无法替换为该CDN',
+          'This CDN may be unavailable for this video',
+        );
       } else {
         message = error.toString();
       }
@@ -237,7 +244,7 @@ class _CdnSelectDialogState extends State<CdnSelectDialog> {
       message = error.toString();
     }
     if (message.isEmpty) {
-      message = '测速失败';
+      message = trUi('测速失败', 'Speed test failed');
     }
     item.value = message;
   }
@@ -245,7 +252,7 @@ class _CdnSelectDialogState extends State<CdnSelectDialog> {
   @override
   Widget build(BuildContext context) {
     return SelectDialog<CDNService>(
-      title: 'CDN 设置',
+      title: trUi('CDN 设置', 'CDN settings'),
       values: CDNService.values.map((i) => (i, i.desc)).toList(),
       value: VideoUtils.cdnService,
       subtitleBuilder: _cdnSpeedTest

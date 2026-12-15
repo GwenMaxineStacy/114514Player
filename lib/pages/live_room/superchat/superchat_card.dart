@@ -5,6 +5,7 @@ import 'package:PiliPlus/common/widgets/selection_text.dart';
 import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/models_new/live/live_superchat/item.dart';
 import 'package:PiliPlus/pages/member/widget/medal_widget.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/color_utils.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
@@ -114,16 +115,19 @@ class _SuperChatCardState extends State<SuperChatCard> {
           height: 38,
           onTap: () => Get.toNamed('/member?mid=${item.uid}'),
           child: Text(
-            '访问: ${item.userInfo.uname}',
+            trUi(
+              '访问: ${item.userInfo.uname}',
+              'View profile: ${item.userInfo.uname}',
+            ),
             style: const TextStyle(fontSize: 13),
           ),
         ),
         PopupMenuItem(
           height: 38,
           onTap: () => Utils.copyText(Utils.jsonEncoder.convert(item.toJson())),
-          child: const Text(
-            '复制 SC 信息',
-            style: TextStyle(fontSize: 13),
+          child: Text(
+            trUi('复制 SC 信息', 'Copy Super Chat'),
+            style: const TextStyle(fontSize: 13),
           ),
         ),
         PopupMenuItem(
@@ -132,17 +136,17 @@ class _SuperChatCardState extends State<SuperChatCard> {
             if (!mounted) return;
             _screenShot(context, item);
           },
-          child: const Text(
-            '保存为图片',
-            style: TextStyle(fontSize: 13),
+          child: Text(
+            trUi('保存为图片', 'Save as image'),
+            style: const TextStyle(fontSize: 13),
           ),
         ),
         PopupMenuItem(
           height: 38,
           onTap: widget.onReport,
-          child: const Text(
-            '举报',
-            style: TextStyle(fontSize: 13),
+          child: Text(
+            trUi('举报', 'Report'),
+            style: const TextStyle(fontSize: 13),
           ),
         ),
       ],

@@ -1,5 +1,6 @@
 import 'package:PiliPlus/pages/follow_type/followed/controller.dart';
 import 'package:PiliPlus/pages/follow_type/view.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/parse_int.dart';
 import 'package:PiliPlus/utils/utils.dart';
@@ -35,7 +36,10 @@ class _FollowedPageState extends FollowTypePageState<FollowedPage> {
   PreferredSizeWidget get appBar => AppBar(
     title: Obx(
       () => Text(
-        '我关注的${controller.total.value}人也关注了${controller.name.value ?? 'TA'}',
+        trUi(
+          '我关注的${controller.total.value}人也关注了${controller.name.value ?? 'TA'}',
+          'People you follow who also follow ${controller.name.value ?? 'this user'}: ${controller.total.value}',
+        ),
       ),
     ),
   );

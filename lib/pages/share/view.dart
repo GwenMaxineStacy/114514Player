@@ -1,3 +1,4 @@
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/self_sized_horizontal_list.dart';
@@ -89,11 +90,11 @@ class _SharePanelState extends State<SharePanel> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('分享给'),
+                Text(trUi('分享给', 'Share with')),
                 iconButton(
                   size: 32,
                   iconSize: 18,
-                  tooltip: '关闭',
+                  tooltip: trUi('关闭', 'Close'),
                   icon: const Icon(Icons.clear),
                   onPressed: Get.back,
                 ),
@@ -212,7 +213,10 @@ class _SharePanelState extends State<SharePanel> {
                           ),
                         ),
                         const SizedBox(height: 2),
-                        const Text('更多', style: TextStyle(fontSize: 12)),
+                        Text(
+                          trUi('更多', 'More'),
+                          style: TextStyle(fontSize: 12),
+                        ),
                       ],
                     ),
                   ),
@@ -230,7 +234,7 @@ class _SharePanelState extends State<SharePanel> {
                     maxLines: 2,
                     textInputAction: TextInputAction.newline,
                     decoration: InputDecoration(
-                      hintText: '说说你的想法吧...',
+                      hintText: trUi('说说你的想法吧...', 'Write a message…'),
                       visualDensity: .standard,
                       hintStyle: const TextStyle(fontSize: 14),
                       border: const OutlineInputBorder(
@@ -258,7 +262,7 @@ class _SharePanelState extends State<SharePanel> {
                       vertical: -1,
                     ),
                   ),
-                  child: const Text('发送'),
+                  child: Text(trUi('发送', 'Send')),
                 ),
               ],
             ),
@@ -271,7 +275,7 @@ class _SharePanelState extends State<SharePanel> {
   Future<void> _onSend() async {
     final list = _userList.where((user) => user.selected);
     if (list.isEmpty) {
-      SmartDialog.showToast('请选择分享的用户');
+      SmartDialog.showToast(trUi('请选择分享的用户', 'Choose a recipient'));
       return;
     }
     SmartDialog.showLoading();
@@ -287,11 +291,11 @@ class _SharePanelState extends State<SharePanel> {
     SmartDialog.dismiss();
     if (res.every((e) => e)) {
       Get.back();
-      SmartDialog.showToast('分享成功');
+      SmartDialog.showToast(trUi('分享成功', 'Shared'));
     } else if (res.every((e) => !e)) {
-      SmartDialog.showToast('分享失败');
+      SmartDialog.showToast(trUi('分享失败', 'Could not share'));
     } else {
-      SmartDialog.showToast('部分分享失败');
+      SmartDialog.showToast(trUi('部分分享失败', 'Some messages failed to send'));
     }
   }
 }

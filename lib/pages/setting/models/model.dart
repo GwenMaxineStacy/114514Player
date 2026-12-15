@@ -1,9 +1,11 @@
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/models/common/enum_with_label.dart';
+import 'package:PiliPlus/pages/setting/models/setting_labels.dart';
 import 'package:PiliPlus/pages/setting/widgets/normal_item.dart';
 import 'package:PiliPlus/pages/setting/widgets/popup_item.dart';
 import 'package:PiliPlus/pages/setting/widgets/select_dialog.dart';
 import 'package:PiliPlus/pages/setting/widgets/switch_item.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -98,9 +100,14 @@ class PopupModel<T extends EnumWithLabel> extends SettingsModel {
     title: Text(title),
     value: () {
       final v = value();
-      return (v, v.label);
+      return (v, settingLabel(v.label));
     },
-    itemBuilder: (_) => enumItemBuilder(items),
+    itemBuilder: (_) => items
+        .map(
+          (item) =>
+              PopupMenuItem(value: item, child: Text(settingLabel(item.label))),
+        )
+        .toList(),
     onSelected: onSelected,
   );
 }
@@ -217,9 +224,12 @@ SettingsModel getBanWordModel({
     leading: const Icon(Icons.filter_alt_outlined),
     title: title,
     getSubtitle: () {
-      final subtitle = banWord.isEmpty ? "点击添加" : banWord;
+      final subtitle = banWord.isEmpty ? trUi("点击添加", 'Tap to add') : banWord;
       if (banScope != null) {
-        return '作用域: $banScope\n$subtitle';
+        return trUi(
+          '作用域: $banScope\n$subtitle',
+          'Applies to: $banScope\n$subtitle',
+        );
       }
       return subtitle;
     },
@@ -234,7 +244,12 @@ SettingsModel getBanWordModel({
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('使用|隔开，如：尝试|测试'),
+              Text(
+                trUi(
+                  '使用|隔开，如：尝试|测试',
+                  'Separate terms with |, for example: sample|test',
+                ),
+              ),
               TextFormField(
                 autofocus: true,
                 initialValue: editValue,
@@ -249,18 +264,18 @@ SettingsModel getBanWordModel({
             TextButton(
               onPressed: Get.back,
               child: Text(
-                '取消',
+                trUi('取消', 'Cancel'),
                 style: TextStyle(color: ColorScheme.of(context).outline),
               ),
             ),
             TextButton(
-              child: const Text('保存'),
+              child: Text(trUi('保存', 'Save')),
               onPressed: () {
                 Get.back();
                 banWord = editValue;
                 setState();
                 onChanged(RegExp(banWord, caseSensitive: false));
-                SmartDialog.showToast('已保存');
+                SmartDialog.showToast(trUi('已保存', 'Saved'));
                 GStorage.setting.put(key, banWord);
               },
             ),
@@ -285,26 +300,41 @@ SettingsModel getVideoFilterSelectModel({
   assert(!isFilter || onChanged != null);
   int value = GStorage.setting.get(key, defaultValue: defaultValue);
   return NormalModel(
-    title: '$title${isFilter ? '过滤' : ''}',
+    title: trUi(
+      '$title${isFilter ? '过滤' : ''}',
+      '$title${isFilter ? ' filter' : ''}',
+    ),
     leading: const Icon(Icons.timelapse_outlined),
     subtitle: subtitle,
     getSubtitle: subtitle == null
         ? () {
             if (isFilter) {
-              final subtitle = '过滤掉$title小于「$value${suffix ?? ""}」的视频';
+              final subtitle = trUi(
+                '过滤掉$title小于「$value${suffix ?? ""}」的视频',
+                'Hide videos with $title below $value${suffix ?? ""}',
+              );
               if (filterScope != null) {
-                return '作用域: $filterScope\n$subtitle';
+                return trUi(
+                  '作用域: $filterScope\n$subtitle',
+                  'Applies to: $filterScope\n$subtitle',
+                );
               }
               return subtitle;
             }
-            return '当前$title:「$value${suffix ?? ""}」';
+            return trUi(
+              '当前$title:「$value${suffix ?? ""}」',
+              'Current $title: $value${suffix ?? ""}',
+            );
           }
         : null,
     onTap: (context, setState) async {
       var result = await showDialog<int>(
         context: context,
         builder: (context) => SelectDialog<int>(
-          title: '选择$title${isFilter ? '（0即不过滤）' : ''}',
+          title: trUi(
+            '选择$title${isFilter ? '（0即不过滤）' : ''}',
+            'Select $title${isFilter ? ' (0 disables filtering)' : ''}',
+          ),
           value: value,
           values:
               (values
@@ -312,7 +342,7 @@ SettingsModel getVideoFilterSelectModel({
                     ..sort())
                   .map((e) => (e, suffix == null ? e.toString() : '$e $suffix'))
                   .toList()
-                ..add((-1, '自定义')),
+                ..add((-1, trUi('自定义', 'Custom'))),
         ),
       );
       if (result != null) {
@@ -321,7 +351,7 @@ SettingsModel getVideoFilterSelectModel({
           await showDialog(
             context: context,
             builder: (context) => AlertDialog(
-              title: Text('自定义$title'),
+              title: Text(trUi('自定义$title', 'Custom $title')),
               content: TextField(
                 autofocus: true,
                 onChanged: (value) => valueStr = value,
@@ -333,7 +363,7 @@ SettingsModel getVideoFilterSelectModel({
                 TextButton(
                   onPressed: Get.back,
                   child: Text(
-                    '取消',
+                    trUi('取消', 'Cancel'),
                     style: TextStyle(color: ColorScheme.of(context).outline),
                   ),
                 ),
@@ -346,7 +376,7 @@ SettingsModel getVideoFilterSelectModel({
                       SmartDialog.showToast(e.toString());
                     }
                   },
-                  child: const Text('确定'),
+                  child: Text(trUi('确定', 'OK')),
                 ),
               ],
             ),

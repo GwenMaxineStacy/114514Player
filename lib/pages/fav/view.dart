@@ -9,6 +9,7 @@ import 'package:PiliPlus/pages/fav/topic/controller.dart';
 import 'package:PiliPlus/pages/fav/video/controller.dart';
 import 'package:PiliPlus/pages/fav_folder_sort/view.dart';
 import 'package:PiliPlus/pages/main/tv_browse_focus.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
@@ -55,7 +56,7 @@ class _FavPageState extends State<FavPage> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     return SimpleScaffold(
       appBar: AppBar(
-        title: const Text('我的收藏'),
+        title: Text(trUi('我的收藏', 'My favorites')),
         actions: [
           Obx(
             () => _showVideoFavMenu.value
@@ -75,7 +76,7 @@ class _FavPageState extends State<FavPage> with SingleTickerProviderStateMixin {
                       },
                     ),
                     icon: const Icon(Icons.add),
-                    tooltip: '新建收藏夹',
+                    tooltip: trUi('新建收藏夹', 'New folder'),
                   )
                 : const SizedBox.shrink(),
           ),
@@ -85,7 +86,12 @@ class _FavPageState extends State<FavPage> with SingleTickerProviderStateMixin {
                     onPressed: () {
                       if (_favController.loadingState.value.isSuccess) {
                         if (!_favController.isEnd) {
-                          SmartDialog.showToast('加载全部收藏夹再排序');
+                          SmartDialog.showToast(
+                            trUi(
+                              '加载全部收藏夹再排序',
+                              'Load all folders before sorting',
+                            ),
+                          );
                           return;
                         }
                         Get.to(
@@ -94,7 +100,7 @@ class _FavPageState extends State<FavPage> with SingleTickerProviderStateMixin {
                       }
                     },
                     icon: const Icon(Icons.sort),
-                    tooltip: '收藏夹排序',
+                    tooltip: trUi('收藏夹排序', 'Reorder folders'),
                   )
                 : const SizedBox.shrink(),
           ),
@@ -121,7 +127,7 @@ class _FavPageState extends State<FavPage> with SingleTickerProviderStateMixin {
                       }
                     },
                     icon: const Icon(Icons.search_outlined),
-                    tooltip: '搜索',
+                    tooltip: trUi('搜索', 'Search'),
                   )
                 : const SizedBox.shrink(),
           ),
@@ -136,7 +142,19 @@ class _FavPageState extends State<FavPage> with SingleTickerProviderStateMixin {
               isScrollable: true,
               tabAlignment: TabAlignment.start,
               tabs: FavTabType.values
-                  .map((item) => Tab(text: item.title))
+                  .map(
+                    (item) => Tab(
+                      text: trUi(item.title, switch (item) {
+                        .video => 'Videos',
+                        .bangumi => 'Anime',
+                        .cinema => 'TV shows',
+                        .article => 'Articles',
+                        .note => 'Notes',
+                        .topic => 'Topics',
+                        .cheese => 'Courses',
+                      }),
+                    ),
+                  )
                   .toList(),
               onTap: (index) {
                 try {

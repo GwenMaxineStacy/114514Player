@@ -14,9 +14,11 @@ import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/image_type.dart';
 import 'package:PiliPlus/models_new/msg/msg_like/item.dart';
 import 'package:PiliPlus/pages/msg_feed_top/like_me/controller.dart';
+import 'package:PiliPlus/pages/msg_feed_top/notification_labels.dart';
 import 'package:PiliPlus/pages/msg_feed_top/tv_notification_menu.dart';
 import 'package:PiliPlus/pages/whisper/widgets/tv_message_columns.dart';
 import 'package:PiliPlus/pages/whisper_settings/view.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
@@ -39,10 +41,10 @@ class _LikeMePageState extends State<LikeMePage> {
     final theme = Theme.of(context);
     return SimpleScaffold(
       appBar: AppBar(
-        title: const Text('收到的赞'),
+        title: Text(trUi('收到的赞', 'Likes')),
         actions: [
           IconButton(
-            tooltip: '设置',
+            tooltip: trUi('设置', 'Settings'),
             onPressed: () => Get.to(
               const WhisperSettingsPage(
                 imSettingType: IMSettingType.SETTING_TYPE_OLD_RECEIVE_LIKE,
@@ -104,7 +106,7 @@ class _LikeMePageState extends State<LikeMePage> {
               return SliverMainAxisGroup(
                 slivers: [
                   if (latest.isNotEmpty) ...[
-                    _buildHeader(theme, '最新'),
+                    _buildHeader(theme, trUi('最新', 'Recent')),
                     SliverList.separated(
                       itemBuilder: (context, index) {
                         if (total.isEmpty && index == latest.length - 1) {
@@ -119,7 +121,7 @@ class _LikeMePageState extends State<LikeMePage> {
                     ),
                   ],
                   if (total.isNotEmpty) ...[
-                    _buildHeader(theme, '累计'),
+                    _buildHeader(theme, trUi('累计', 'All time')),
                     SliverList.separated(
                       itemBuilder: (context, index) {
                         if (index == total.length - 1) {
@@ -209,16 +211,26 @@ class _LikeMePageState extends State<LikeMePage> {
     final isNotice = item.noticeState == 0;
     void remove() => showConfirmDialog(
       context: context,
-      title: const Text('删除'),
-      content: const Text('该条通知删除后，当有新点赞时会重新出现在列表，是否继续？'),
+      title: Text(trUi('删除', 'Delete')),
+      content: Text(
+        trUi(
+          '该条通知删除后，当有新点赞时会重新出现在列表，是否继续？',
+          'This notification will reappear when you receive another like. Delete it?',
+        ),
+      ),
       onConfirm: () => onRemove(item.id),
     );
     void toggleNotice() {
       if (isNotice) {
         showConfirmDialog(
           context: context,
-          title: const Text('不再通知'),
-          content: const Text('这条内容的点赞将不再通知，但仍可在列表内查看，是否继续？'),
+          title: Text(trUi('不再通知', 'Mute notifications')),
+          content: Text(
+            trUi(
+              '这条内容的点赞将不再通知，但仍可在列表内查看，是否继续？',
+              'You can still see likes in the list. Mute notifications for this post?',
+            ),
+          ),
           onConfirm: () => _likeMeController.onSetNotice(item, isNotice),
         );
       } else {
@@ -238,7 +250,10 @@ class _LikeMePageState extends State<LikeMePage> {
                 Get.back();
                 remove();
               },
-              child: const Text('删除', style: TextStyle(fontSize: 14)),
+              child: Text(
+                trUi('删除', 'Delete'),
+                style: const TextStyle(fontSize: 14),
+              ),
             ),
             DialogOption(
               onPressed: () {
@@ -246,7 +261,9 @@ class _LikeMePageState extends State<LikeMePage> {
                 toggleNotice();
               },
               child: Text(
-                isNotice ? '不再通知' : '接收通知',
+                isNotice
+                    ? trUi('不再通知', 'Mute notifications')
+                    : trUi('接收通知', 'Enable notifications'),
                 style: const TextStyle(fontSize: 14),
               ),
             ),
@@ -292,14 +309,20 @@ class _LikeMePageState extends State<LikeMePage> {
             ),
             if (item.counts! > 1)
               TextSpan(
-                text: ' 等${item.counts}人',
+                text: trUi(
+                  ' 等${item.counts}人',
+                  ' and others (${item.counts} total)',
+                ),
                 style: theme.textTheme.titleSmall!.copyWith(
                   fontSize: 12,
                   height: 1.5,
                 ),
               ),
             TextSpan(
-              text: ' 赞了我的${item.item?.business}',
+              text: trUi(
+                ' 赞了我的${item.item?.business}',
+                ' liked your ${notificationContentType(item.item?.business)}',
+              ),
               style: theme.textTheme.titleSmall!.copyWith(
                 height: 1.5,
                 color: theme.colorScheme.onSurfaceVariant,
@@ -359,7 +382,9 @@ class _LikeMePageState extends State<LikeMePage> {
       context: context,
       mid: item.users!.length == 1 ? firstUser.mid : null,
       onDelete: remove,
-      noticeLabel: isNotice ? '不再通知' : '接收通知',
+      noticeLabel: isNotice
+          ? trUi('不再通知', 'Mute notifications')
+          : trUi('接收通知', 'Enable notifications'),
       onNotice: toggleNotice,
     );
   }

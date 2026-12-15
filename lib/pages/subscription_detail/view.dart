@@ -9,6 +9,7 @@ import 'package:PiliPlus/pages/common/page_order/page_order_btn_mixin.dart';
 import 'package:PiliPlus/pages/subscription_detail/controller.dart';
 import 'package:PiliPlus/pages/subscription_detail/widget/sub_video_card.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
@@ -153,7 +154,7 @@ class _SubDetailPageState extends State<SubDetailPage>
             style: theme.textTheme.titleMedium,
           ),
           Text(
-            '共${info.mediaCount}条视频',
+            trUi('共${info.mediaCount}条视频', 'Videos: ${info.mediaCount}'),
             style: theme.textTheme.labelMedium,
           ),
         ],
@@ -202,10 +203,19 @@ class _SubDetailPageState extends State<SubDetailPage>
                       ),
                     ).withRemoteFocus(),
                     const SizedBox(height: 4),
-                    Text('共${info.mediaCount}条视频', style: style),
+                    Text(
+                      trUi(
+                        '共${info.mediaCount}条视频',
+                        'Videos: ${info.mediaCount}',
+                      ),
+                      style: style,
+                    ),
                     const SizedBox(height: 4),
                     Text(
-                      '${NumUtils.numFormat(info.viewCount ?? info.cntInfo?.play)}次播放',
+                      trUi(
+                        '${NumUtils.numFormat(info.viewCount ?? info.cntInfo?.play)}次播放',
+                        'Views: ${NumUtils.numFormat(info.viewCount ?? info.cntInfo?.play)}',
+                      ),
                       style: style,
                     ),
                   ],

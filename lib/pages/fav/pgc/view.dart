@@ -1,5 +1,6 @@
 import 'package:PiliPlus/pages/fav/pgc/child_view.dart';
 import 'package:PiliPlus/pages/fav/pgc/controller.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -71,10 +72,10 @@ class _FavPgcPageState extends State<FavPgcPage>
                     const TextStyle(fontSize: 14),
                 labelColor: theme.colorScheme.onSecondaryContainer,
                 unselectedLabelColor: theme.colorScheme.outline,
-                tabs: const [
-                  Tab(text: '想看'),
-                  Tab(text: '在看'),
-                  Tab(text: '看过'),
+                tabs: [
+                  Tab(text: trUi('想看', 'Plan to watch')),
+                  Tab(text: trUi('在看', 'Watching')),
+                  Tab(text: trUi('看过', 'Watched')),
                 ],
                 onTap: (index) {
                   try {

@@ -15,10 +15,12 @@ import 'package:PiliPlus/models/common/sponsor_block/skip_type.dart';
 import 'package:PiliPlus/pages/common/slide/common_slide_page.dart';
 import 'package:PiliPlus/pages/home/controller.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
+import 'package:PiliPlus/pages/setting/models/setting_labels.dart';
 import 'package:PiliPlus/pages/setting/widgets/slider_dialog.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/desktop/window_controller.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/device_utils.dart';
@@ -45,32 +47,38 @@ import 'package:material_ui/material_ui.dart' hide RefreshIndicator;
 List<SettingsModel> get extraSettings => [
   if (PlatformUtils.isDesktop) ...[
     SwitchModel(
-      title: '退出时最小化',
+      title: trUi('退出时最小化', 'Minimize on exit'),
       leading: const Icon(Icons.exit_to_app),
       setKey: SettingBoxKey.minimizeOnExit,
       defaultVal: true,
       onChanged: (value) => WindowController.instance.minimizeOnExit = value,
     ),
     NormalModel(
-      title: '缓存路径',
+      title: trUi('缓存路径', 'Cache folder'),
       getSubtitle: () => downloadPath,
       leading: const Icon(Icons.storage),
       onTap: _showDownPathDialog,
     ),
   ] else if (Platform.isAndroid)
     SwitchModel(
-      title: '允许三方APP访问私有存储',
-      subtitle: '允许三方APP（例如MT管理器）通过访问外部存储的方式访问私有存储下的文件',
+      title: trUi(
+        '允许三方APP访问私有存储',
+        'Allow other apps to access private storage',
+      ),
+      subtitle: trUi(
+        '允许三方APP（例如MT管理器）通过访问外部存储的方式访问私有存储下的文件',
+        'Allow apps such as MT Manager to access private files through external storage',
+      ),
       leading: const Icon(Icons.storage),
       setKey: SettingBoxKey.enableDocProvider,
       defaultVal: Pref.enableDocProvider,
       onChanged: AndroidHelper.updateDocProvider,
     ),
   SplitModel(
-    normalModel: const NormalModel.split(
-      title: '空降助手',
-      subtitle: '点击配置',
-      leading: Icon(CustomIcons.shield_play_arrow),
+    normalModel: NormalModel.split(
+      title: trUi('空降助手', 'SponsorBlock'),
+      subtitle: trUi('点击配置', 'Tap to configure'),
+      leading: const Icon(CustomIcons.shield_play_arrow),
     ),
     switchModel: SwitchModel.split(
       defaultVal: false,
@@ -79,7 +87,7 @@ List<SettingsModel> get extraSettings => [
     ),
   ),
   PopupModel<SkipType>(
-    title: '番剧片头/片尾跳过类型',
+    title: trUi('番剧片头/片尾跳过类型', 'Anime intro and outro skipping'),
     leading: const Icon(MdiIcons.debugStepOver),
     value: () => Pref.pgcSkipType,
     items: SkipType.values,
@@ -87,57 +95,71 @@ List<SettingsModel> get extraSettings => [
         .put(SettingBoxKey.pgcSkipType, value.index)
         .whenComplete(setState),
   ),
-  const SwitchModel(
-    title: '禁用 SSL 证书验证',
-    subtitle: '谨慎开启，禁用容易受到中间人攻击',
-    leading: Icon(Icons.security),
+  SwitchModel(
+    title: trUi('禁用 SSL 证书验证', 'Disable SSL certificate verification'),
+    subtitle: trUi(
+      '谨慎开启，禁用容易受到中间人攻击',
+      'Disabling verification makes connections vulnerable to interception',
+    ),
+    leading: const Icon(Icons.security),
     needReboot: true,
     setKey: SettingBoxKey.badCertificateCallback,
   ),
-  const SwitchModel(
-    title: '使用外部浏览器打开链接',
-    leading: Icon(Icons.open_in_browser),
+  SwitchModel(
+    title: trUi('使用外部浏览器打开链接', 'Open links in an external browser'),
+    leading: const Icon(Icons.open_in_browser),
     setKey: SettingBoxKey.openInBrowser,
     defaultVal: false,
   ),
   if (Pref.showMobileFeatures) ...[
     NormalModel(
-      title: '横向滑动阈值',
-      getSubtitle: () => '当前:「${Pref.touchSlopH}」，系统默认值: $deviceTouchSlop',
+      title: trUi('横向滑动阈值', 'Horizontal swipe threshold'),
+      getSubtitle: () => trUi(
+        '当前:「${Pref.touchSlopH}」，系统默认值: $deviceTouchSlop',
+        'Current: ${Pref.touchSlopH}. System default: $deviceTouchSlop',
+      ),
       onTap: _showTouchSlopDialog,
       leading: const Icon(Icons.pan_tool_alt_outlined),
     ),
     NormalModel(
-      title: '刷新指示器高度',
+      title: trUi('刷新指示器高度', 'Refresh indicator height'),
       leading: const Icon(Icons.height),
-      getSubtitle: () =>
-          '当前指示器高度: ${Pref.refreshDisplacement}, 刷新滑动距离: $refreshDragExtent',
+      getSubtitle: () => trUi(
+        '当前指示器高度: ${Pref.refreshDisplacement}, 刷新滑动距离: $refreshDragExtent',
+        'Indicator height: ${Pref.refreshDisplacement}. Pull distance: $refreshDragExtent',
+      ),
       onTap: _showRefreshDialog,
     ),
   ],
-  const SwitchModel(
-    title: '显示热门推荐',
-    subtitle: '热门页面显示每周必看等推荐内容入口',
-    leading: Icon(Icons.local_fire_department_outlined),
+  SwitchModel(
+    title: trUi('显示热门推荐', 'Show featured lists'),
+    subtitle: trUi(
+      '热门页面显示每周必看等推荐内容入口',
+      'Show links such as Weekly Picks on the Popular page',
+    ),
+    leading: const Icon(Icons.local_fire_department_outlined),
     setKey: SettingBoxKey.showHotRcmd,
     defaultVal: false,
     needReboot: true,
   ),
-  const SwitchModel(
-    title: '搜索建议',
-    leading: Icon(Icons.search),
+  SwitchModel(
+    title: trUi('搜索建议', 'Search suggestions'),
+    leading: const Icon(Icons.search),
     setKey: SettingBoxKey.searchSuggestion,
     defaultVal: true,
   ),
-  const SwitchModel(
-    title: '记录搜索历史',
-    leading: Icon(Icons.history),
+  SwitchModel(
+    title: trUi('记录搜索历史', 'Save search history'),
+    leading: const Icon(Icons.history),
     setKey: SettingBoxKey.recordSearchHistory,
     defaultVal: true,
   ),
   SwitchModel(
-    title: '预览 Live Photo',
-    subtitle: '开启则以视频形式预览 Live Photo，否则预览静态图片',
+    title: trUi('预览 Live Photo', 'Preview Live Photos'),
+    subtitle: trUi(
+      '开启则以视频形式预览 Live Photo，否则预览静态图片',
+      'Play Live Photos as videos when enabled. Otherwise show still images.',
+    ),
     leading: const Icon(Icons.image_outlined),
     setKey: SettingBoxKey.enableLivePhoto,
     defaultVal: true,
@@ -145,22 +167,22 @@ List<SettingsModel> get extraSettings => [
   ),
   if (Pref.showMobileFeatures)
     SwitchModel(
-      title: '侧滑关闭二级页面',
+      title: trUi('侧滑关闭二级页面', 'Swipe back from subpages'),
       leading: const Icon(CustomIcons.touch_app_rotate_270),
       setKey: SettingBoxKey.slideDismissReplyPage,
       defaultVal: Platform.isIOS,
       onChanged: (value) => CommonSlideMixin.slideDismissReplyPage = value,
     ),
-  const SwitchModel(
-    title: '展示追番时间表',
-    leading: Icon(MdiIcons.chartTimelineVariantShimmer),
+  SwitchModel(
+    title: trUi('展示追番时间表', 'Show the release calendar for followed shows'),
+    leading: const Icon(MdiIcons.chartTimelineVariantShimmer),
     setKey: SettingBoxKey.showPgcTimeline,
     defaultVal: true,
     needReboot: true,
   ),
   SwitchModel(
-    title: '静默下载图片',
-    subtitle: '不显示下载 Loading 弹窗',
+    title: trUi('静默下载图片', 'Download images silently'),
+    subtitle: trUi('不显示下载 Loading 弹窗', 'Hide the download progress dialog'),
     leading: const Icon(Icons.download_for_offline_outlined),
     setKey: SettingBoxKey.silentDownImg,
     defaultVal: false,
@@ -168,7 +190,7 @@ List<SettingsModel> get extraSettings => [
   ),
   if (Pref.showMobileFeatures) ...[
     SwitchModel(
-      title: '长按/右键显示图片菜单',
+      title: trUi('长按/右键显示图片菜单', 'Long-press or right-click for image options'),
       leading: const Icon(Icons.menu),
       setKey: SettingBoxKey.enableImgMenu,
       defaultVal: false,
@@ -181,27 +203,30 @@ List<SettingsModel> get extraSettings => [
         feedBack();
       },
       leading: const Icon(Icons.vibration_outlined),
-      title: '震动反馈',
-      subtitle: '请确定手机设置中已开启震动反馈',
+      title: trUi('震动反馈', 'Haptic feedback'),
+      subtitle: trUi(
+        '请确定手机设置中已开启震动反馈',
+        'Enable haptic feedback in your device settings',
+      ),
     ),
   ],
-  const SwitchModel(
-    title: '大家都在搜',
-    subtitle: '是否展示「大家都在搜」',
-    leading: Icon(Icons.data_thresholding_outlined),
+  SwitchModel(
+    title: trUi('大家都在搜', 'Trending searches'),
+    subtitle: trUi('是否展示「大家都在搜」', 'Show what others are searching for'),
+    leading: const Icon(Icons.data_thresholding_outlined),
     setKey: SettingBoxKey.enableHotKey,
     defaultVal: true,
   ),
-  const SwitchModel(
-    title: '搜索发现',
-    subtitle: '是否展示「搜索发现」',
-    leading: Icon(Icons.search_outlined),
+  SwitchModel(
+    title: trUi('搜索发现', 'Search discovery'),
+    subtitle: trUi('是否展示「搜索发现」', 'Show suggested topics on the search page'),
+    leading: const Icon(Icons.search_outlined),
     setKey: SettingBoxKey.enableSearchRcmd,
     defaultVal: true,
   ),
   SwitchModel(
-    title: '搜索默认词',
-    subtitle: '是否展示搜索框默认词',
+    title: trUi('搜索默认词', 'Default search term'),
+    subtitle: trUi('是否展示搜索框默认词', 'Show a suggested term in the search box'),
     leading: const Icon(Icons.whatshot_outlined),
     setKey: SettingBoxKey.enableSearchWord,
     defaultVal: false,
@@ -216,70 +241,85 @@ List<SettingsModel> get extraSettings => [
       } catch (_) {}
     },
   ),
-  const SwitchModel(
-    title: '快速收藏',
-    subtitle: '点击设置默认收藏夹\n点按收藏至默认，长按选择文件夹',
-    leading: Icon(Icons.bookmark_add_outlined),
+  SwitchModel(
+    title: trUi('快速收藏', 'Quick favorites'),
+    subtitle: trUi(
+      '点击设置默认收藏夹\n点按收藏至默认，长按选择文件夹',
+      'Tap to choose a default folder.\nTap Favorite to save there or hold to choose a folder.',
+    ),
+    leading: const Icon(Icons.bookmark_add_outlined),
     setKey: SettingBoxKey.enableQuickFav,
     onTap: _showFavDialog,
     defaultVal: false,
   ),
-  const SwitchModel(
-    title: '启用AI总结',
-    subtitle: '视频详情页开启AI总结',
-    leading: Icon(Icons.engineering_outlined),
+  SwitchModel(
+    title: trUi('启用AI总结', 'AI summaries'),
+    subtitle: trUi('视频详情页开启AI总结', 'Show AI summaries on video details pages'),
+    leading: const Icon(Icons.engineering_outlined),
     setKey: SettingBoxKey.enableAi,
     defaultVal: false,
   ),
-  const SwitchModel(
-    title: '消息页禁用"收到的赞"功能',
-    subtitle: '禁止打开入口，降低网络社交依赖',
-    leading: Icon(Icons.beach_access_outlined),
+  SwitchModel(
+    title: trUi('消息页禁用"收到的赞"功能', 'Disable Likes received in Messages'),
+    subtitle: trUi(
+      '禁止打开入口，降低网络社交依赖',
+      'Block access to likes to reduce social media use',
+    ),
+    leading: const Icon(Icons.beach_access_outlined),
     setKey: SettingBoxKey.disableLikeMsg,
     defaultVal: false,
   ),
-  const SwitchModel(
-    title: '启用HTTP/2',
-    leading: Icon(Icons.swap_horizontal_circle_outlined),
+  SwitchModel(
+    title: trUi('启用HTTP/2', 'Enable HTTP/2'),
+    leading: const Icon(Icons.swap_horizontal_circle_outlined),
     setKey: SettingBoxKey.enableHttp2,
     defaultVal: false,
     needReboot: true,
   ),
-  const NormalModel(
-    title: '连接重试次数',
-    subtitle: '为0时禁用',
-    leading: Icon(Icons.repeat),
+  NormalModel(
+    title: trUi('连接重试次数', 'Connection retries'),
+    subtitle: trUi('为0时禁用', 'Set to 0 to disable'),
+    leading: const Icon(Icons.repeat),
     onTap: _showReplyCountDialog,
   ),
-  const NormalModel(
-    title: '连接重试间隔',
-    subtitle: '实际间隔 = 间隔 * 第x次重试',
-    leading: Icon(Icons.more_time_outlined),
+  NormalModel(
+    title: trUi('连接重试间隔', 'Retry interval'),
+    subtitle: trUi(
+      '实际间隔 = 间隔 * 第x次重试',
+      'Delay equals the interval multiplied by the retry number',
+    ),
+    leading: const Icon(Icons.more_time_outlined),
     onTap: _showReplyDelayDialog,
   ),
-  const SplitModel(
+  SplitModel(
     normalModel: NormalModel.split(
-      title: '设置代理',
-      subtitle: '设置代理 host:port',
-      leading: Icon(Icons.airplane_ticket_outlined),
+      title: trUi('设置代理', 'Set proxy'),
+      subtitle: trUi('设置代理 host:port', 'Enter the proxy as host:port'),
+      leading: const Icon(Icons.airplane_ticket_outlined),
     ),
-    switchModel: SwitchModel.split(
+    switchModel: const SwitchModel.split(
       defaultVal: false,
       setKey: SettingBoxKey.enableSystemProxy,
       onTap: _showProxyDialog,
     ),
   ),
   NormalModel(
-    title: '最大缓存大小',
-    getSubtitle: () => '当前最大缓存大小: 「${Pref.maxCacheSize.formatSize}」',
+    title: trUi('最大缓存大小', 'Maximum cache size'),
+    getSubtitle: () => trUi(
+      '当前最大缓存大小: 「${Pref.maxCacheSize.formatSize}」',
+      'Current limit: ${Pref.maxCacheSize.formatSize}',
+    ),
     leading: const Icon(Icons.delete_outlined),
     onTap: _showCacheDialog,
   ),
   SwitchModel(
-    title: '检查更新',
+    title: trUi('检查更新', 'Check for updates'),
     subtitle: isTelevision
-        ? '识别到应用商店安装时默认关闭，侧载或来源未知时默认开启。系统记录可能缺失或随更新改变，手动选择优先。开启后启动时自动检查并下载新版，首页左下角显示进度。下载完成可按确定安装，或下次启动时打开安装界面。关闭后停止下载和安装提示。'
-        : '每次启动时检查是否需要更新',
+        ? trUi(
+            '识别到应用商店安装时默认关闭，侧载或来源未知时默认开启。系统记录可能缺失或随更新改变，手动选择优先。开启后启动时自动检查并下载新版，首页左下角显示进度。下载完成可按确定安装，或下次启动时打开安装界面。关闭后停止下载和安装提示。',
+            'Off by default for detected store installs and on for sideloaded or unknown installs. Install records may be missing or change after updates. Your choice takes priority. When enabled, the app checks and downloads updates at startup. Progress appears at the bottom left of Home. Press OK to install when ready or open the installer on next launch. Turning this off stops downloads and install prompts.',
+          )
+        : trUi('每次启动时检查是否需要更新', 'Check for updates on every launch'),
     leading: const Icon(Icons.system_update_alt),
     setKey: SettingBoxKey.autoUpdate,
     defaultVal: autoUpdateDefault,
@@ -293,8 +333,11 @@ List<SettingsModel> get extraSettings => [
   ),
   if (isTelevision && Platform.isAndroid && DeviceUtils.sdkInt >= 28)
     NormalModel(
-      title: '历史版本',
-      subtitle: '开启检查更新后，可选择相同包名、构建号和架构的旧版。回滚前请备份设置。',
+      title: trUi('历史版本', 'Previous versions'),
+      subtitle: trUi(
+        '开启检查更新后，可选择相同包名、构建号和架构的旧版。回滚前请备份设置。',
+        'Enable update checks to select older versions with the same package name, build number and architecture. Back up settings before rolling back.',
+      ),
       leading: const Icon(Icons.history),
       onTap: (context, refresh) async {
         await TvUpdate.instance.check(startup: false, historyContext: context);
@@ -303,17 +346,21 @@ List<SettingsModel> get extraSettings => [
     ),
   if (isTelevision)
     NormalModel(
-      title: '更新包下载源',
+      title: trUi('更新包下载源', 'Update download source'),
       leading: const Icon(Icons.cloud_download_outlined),
-      getSubtitle: () =>
-          '${TvUpdateSource.selected.label} · 只下载当前应用架构的安装包。下载后校验 SHA-256 和签名，校验失败禁止安装。连续失败 3 次会提示切换下载源。',
+      getSubtitle: () => trUi(
+        '${TvUpdateSource.selected.label} · 只下载当前应用架构的安装包。下载后校验 SHA-256 和签名，校验失败禁止安装。连续失败 3 次会提示切换下载源。',
+        '${settingLabel(TvUpdateSource.selected.label)} · Downloads only packages for this app architecture. Installation requires SHA-256 and signature verification. After three consecutive failures, you will be prompted to switch sources.',
+      ),
       onTap: _selectUpdateSource,
     ),
   if (isTelevision)
     SwitchModel(
-      title: '下载源自动回退',
-      subtitle:
-          '开启后，代理查询失败会直连 GitHub。下载失败或哈希不符时，按自定义源（如有）、GitHub 官方、所选镜像、其余镜像的顺序换源。关闭后只用所选下载源。无论开关状态，版本接口受限时都会尝试 GitHub 公开发布页。',
+      title: trUi('下载源自动回退', 'Automatic source fallback'),
+      subtitle: trUi(
+        '开启后，代理查询失败会直连 GitHub。下载失败或哈希不符时，按自定义源（如有）、GitHub 官方、所选镜像、其余镜像的顺序换源。关闭后只用所选下载源。无论开关状态，版本接口受限时都会尝试 GitHub 公开发布页。',
+        'If a proxy lookup fails, try GitHub directly. If a download fails or its hash differs, try the custom source (if set), GitHub, the selected mirror and then other mirrors. When off, use only the selected source. In either mode, try the public GitHub releases page if API requests are limited.',
+      ),
       leading: const Icon(Icons.alt_route),
       setKey: SettingBoxKey.tvUpdateFallback,
       defaultVal: true,
@@ -326,10 +373,12 @@ List<SettingsModel> get extraSettings => [
     ),
   if (isTelevision)
     NormalModel(
-      title: '更新网络代理',
+      title: trUi('更新网络代理', 'Update proxy'),
       leading: const Icon(Icons.router_outlined),
-      getSubtitle: () =>
-          '${TvUpdateProxy.saved.isEmpty ? "关闭" : TvUpdateProxy.saved} · 仅 GitHub 官方查询和下载使用代理，镜像及自定义源直连。支持 HTTP、HTTPS、SOCKS5，直接填 IP:端口默认使用 HTTP。',
+      getSubtitle: () => trUi(
+        '${TvUpdateProxy.saved.isEmpty ? "关闭" : TvUpdateProxy.saved} · 仅 GitHub 官方查询和下载使用代理，镜像及自定义源直连。支持 HTTP、HTTPS、SOCKS5，直接填 IP:端口默认使用 HTTP。',
+        '${TvUpdateProxy.saved.isEmpty ? "Off" : TvUpdateProxy.saved} · Only GitHub requests and downloads use the proxy. Mirrors and custom sources connect directly. Supports HTTP, HTTPS and SOCKS5. IP:port defaults to HTTP.',
+      ),
       onTap: (context, refresh) async {
         final address = await _editUpdateAddress(context, proxy: true);
         if (!context.mounted ||
@@ -343,10 +392,13 @@ List<SettingsModel> get extraSettings => [
       },
     ),
   if (isTelevision)
-    const NormalModel(
-      title: 'GitHub 令牌',
-      subtitle: '可选，仅用于向 GitHub 查询版本。令牌在本机加密保存，镜像下载时不会发送。可在此更换或清除。',
-      leading: Icon(Icons.key_outlined),
+    NormalModel(
+      title: trUi('GitHub 令牌', 'GitHub token'),
+      subtitle: trUi(
+        '可选，仅用于向 GitHub 查询版本。令牌在本机加密保存，镜像下载时不会发送。可在此更换或清除。',
+        'Optional. Used only for GitHub version checks. The token is encrypted on this device and excluded from mirror downloads. Replace or clear it here.',
+      ),
+      leading: const Icon(Icons.key_outlined),
       onTap: _editUpdateToken,
     ),
 ];
@@ -359,34 +411,36 @@ Future<void> _editUpdateToken(
   final value = await showDialog<String>(
     context: context,
     builder: (dialog) => AlertDialog(
-      title: const Text('GitHub 令牌'),
+      title: Text(trUi('GitHub 令牌', 'GitHub token')),
       content: TextField(
         autofocus: true,
         obscureText: true,
         enableSuggestions: false,
         autocorrect: false,
         inputFormatters: [FilteringTextInputFormatter.deny(RegExp(r'\s'))],
-        decoration: const InputDecoration(hintText: '输入新令牌'),
+        decoration: InputDecoration(
+          hintText: trUi('输入新令牌', 'Enter a new token'),
+        ),
         onChanged: (text) => token = text,
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dialog),
-          child: const Text('取消'),
+          child: Text(trUi('取消', 'Cancel')),
         ),
         TextButton(
           onPressed: () => Navigator.pop(dialog, ''),
-          child: const Text('清除'),
+          child: Text(trUi('清除', 'Clear')),
         ),
         TextButton(
           onPressed: () {
             if (token.isEmpty) {
-              SmartDialog.showToast('请输入令牌');
+              SmartDialog.showToast(trUi('请输入令牌', 'Enter a token'));
               return;
             }
             Navigator.pop(dialog, token);
           },
-          child: const Text('保存'),
+          child: Text(trUi('保存', 'Save')),
         ),
       ],
     ),
@@ -394,9 +448,18 @@ Future<void> _editUpdateToken(
   if (value == null) return;
   try {
     await TvUpdate.saveToken(value);
-    SmartDialog.showToast(value.isEmpty ? '已清除令牌' : '已加密保存令牌');
+    SmartDialog.showToast(
+      value.isEmpty
+          ? trUi('已清除令牌', 'Token cleared')
+          : trUi('已加密保存令牌', 'Token encrypted and saved'),
+    );
   } on PlatformException {
-    SmartDialog.showToast('无法访问设备密钥库，令牌设置失败');
+    SmartDialog.showToast(
+      trUi(
+        '无法访问设备密钥库，令牌设置失败',
+        'Cannot access the device keystore. Token was not saved.',
+      ),
+    );
     return;
   }
   if (Pref.autoUpdate && TvUpdate.instance.progress.value == null) {
@@ -412,12 +475,12 @@ Future<void> _selectUpdateSource(
   final source = await showDialog<TvUpdateSource>(
     context: context,
     builder: (dialog) => SimpleDialog(
-      title: const Text('更新包下载源'),
+      title: Text(trUi('更新包下载源', 'Update download source')),
       children: [
         for (final item in TvUpdateSource.values)
           ListTile(
             autofocus: item == current,
-            title: Text(item.label),
+            title: Text(settingLabel(item.label)),
             trailing: item == current ? const Icon(Icons.check) : null,
             onTap: () => Navigator.pop(dialog, item),
           ),
@@ -451,7 +514,11 @@ Future<String?> _editUpdateAddress(
   final saved = await showDialog<bool>(
     context: context,
     builder: (dialog) => AlertDialog(
-      title: Text(proxy ? '更新网络代理' : '自定义下载源'),
+      title: Text(
+        proxy
+            ? trUi('更新网络代理', 'Update proxy')
+            : trUi('自定义下载源', 'Custom download source'),
+      ),
       content: Form(
         key: form,
         child: TextFormField(
@@ -461,30 +528,42 @@ Future<String?> _editUpdateAddress(
           decoration: InputDecoration(
             hintText: proxy ? '192.168.1.2:7890' : 'https://mirror.example.com',
             helperText: proxy
-                ? '例如 socks5://192.168.1.2:1080 或 https://proxy.example.com:443。留空关闭。'
-                : '填写 HTTP 或 HTTPS 镜像前缀，自动拼接完整 GitHub 下载链接。留空清除并恢复官方源。',
+                ? trUi(
+                    '例如 socks5://192.168.1.2:1080 或 https://proxy.example.com:443。留空关闭。',
+                    'Example: socks5://192.168.1.2:1080 or https://proxy.example.com:443. Leave blank to disable.',
+                  )
+                : trUi(
+                    '填写 HTTP 或 HTTPS 镜像前缀，自动拼接完整 GitHub 下载链接。留空清除并恢复官方源。',
+                    'Enter an HTTP or HTTPS mirror prefix. The full GitHub download URL is appended automatically. Leave blank to restore GitHub as the source.',
+                  ),
             helperMaxLines: 3,
           ),
           onChanged: (value) => address = value.trim(),
           validator: (_) => proxy
               ? (address.isEmpty || TvUpdateProxy.parse(address) != null
                     ? null
-                    : '请检查代理协议、地址和端口')
+                    : trUi(
+                        '请检查代理协议、地址和端口',
+                        'Check the proxy protocol, address and port',
+                      ))
               : address.isEmpty || TvUpdateSource.validAddress(address)
               ? null
-              : '请输入有效的 HTTP 或 HTTPS 地址，去掉账号、参数和片段',
+              : trUi(
+                  '请输入有效的 HTTP 或 HTTPS 地址，去掉账号、参数和片段',
+                  'Enter a valid HTTP or HTTPS URL without credentials, query parameters or fragments',
+                ),
         ),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dialog),
-          child: const Text('取消'),
+          child: Text(trUi('取消', 'Cancel')),
         ),
         TextButton(
           onPressed: () {
             if (form.currentState!.validate()) Navigator.pop(dialog, true);
           },
-          child: const Text('保存'),
+          child: Text(trUi('保存', 'Save')),
         ),
       ],
     ),
@@ -518,14 +597,14 @@ void _showDownPathDialog(BuildContext context, VoidCallback setState) {
             Get.back();
             PathUtils.openDir(downloadPath);
           },
-          child: const Text('打开'),
+          child: Text(trUi('打开', 'Open')),
         ),
         DialogOption(
           onPressed: () {
             Get.back();
             Utils.copyText(downloadPath);
           },
-          child: const Text('复制', style: TextStyle(fontSize: 14)),
+          child: Text(trUi('复制', 'Copy'), style: const TextStyle(fontSize: 14)),
         ),
         DialogOption(
           onPressed: () {
@@ -537,7 +616,10 @@ void _showDownPathDialog(BuildContext context, VoidCallback setState) {
             Get.find<DownloadService>().initDownloadList();
             GStorage.setting.delete(SettingBoxKey.downloadPath);
           },
-          child: const Text('重置', style: TextStyle(fontSize: 14)),
+          child: Text(
+            trUi('重置', 'Reset'),
+            style: const TextStyle(fontSize: 14),
+          ),
         ),
         DialogOption(
           onPressed: () async {
@@ -553,7 +635,10 @@ void _showDownPathDialog(BuildContext context, VoidCallback setState) {
             Get.find<DownloadService>().initDownloadList();
             GStorage.setting.put(SettingBoxKey.downloadPath, path);
           },
-          child: const Text('设置新路径', style: TextStyle(fontSize: 14)),
+          child: Text(
+            trUi('设置新路径', 'Set new path'),
+            style: const TextStyle(fontSize: 14),
+          ),
         ),
       ],
     ),
@@ -565,7 +650,7 @@ void _showTouchSlopDialog(BuildContext context, VoidCallback setState) {
   showDialog(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text('横向滑动阈值'),
+      title: Text(trUi('横向滑动阈值', 'Horizontal swipe threshold')),
       content: TextFormField(
         autofocus: true,
         initialValue: initialValue,
@@ -577,7 +662,7 @@ void _showTouchSlopDialog(BuildContext context, VoidCallback setState) {
         TextButton(
           onPressed: Get.back,
           child: Text(
-            '取消',
+            trUi('取消', 'Cancel'),
             style: TextStyle(color: ColorScheme.of(context).outline),
           ),
         ),
@@ -593,7 +678,7 @@ void _showTouchSlopDialog(BuildContext context, VoidCallback setState) {
               SmartDialog.showToast(e.toString());
             }
           },
-          child: const Text('确定'),
+          child: Text(trUi('确定', 'OK')),
         ),
       ],
     ),
@@ -607,7 +692,7 @@ Future<void> _showRefreshDialog(
   final res = await showDialog<double>(
     context: context,
     builder: (context) => SliderDialog(
-      title: const Text('刷新指示器高度'),
+      title: Text(trUi('刷新指示器高度', 'Refresh indicator height')),
       min: 10.0,
       max: 100.0,
       divisions: 9,
@@ -647,14 +732,14 @@ Future<void> _showFavDialog(BuildContext context) async {
         context: context,
         builder: (context) => AlertDialog(
           clipBehavior: Clip.hardEdge,
-          title: const Text('选择默认收藏夹'),
+          title: Text(trUi('选择默认收藏夹', 'Choose default favorites folder')),
           contentPadding: const EdgeInsets.only(top: 5, bottom: 18),
           content: SingleChildScrollView(
             child: AppRadioGroup(
               onChanged: (value) {
                 Get.back();
                 GStorage.setting.put(SettingBoxKey.quickFavId, value);
-                SmartDialog.showToast('设置成功');
+                SmartDialog.showToast(trUi('设置成功', 'Settings saved'));
               },
               groupValue: quickFavId,
               child: Column(
@@ -686,7 +771,7 @@ Future<void> _showReplyCountDialog(
   final res = await showDialog<double>(
     context: context,
     builder: (context) => SliderDialog(
-      title: const Text('连接重试次数'),
+      title: Text(trUi('连接重试次数', 'Connection retries')),
       min: 0,
       max: 8,
       divisions: 8,
@@ -697,7 +782,7 @@ Future<void> _showReplyCountDialog(
   if (res != null) {
     await GStorage.setting.put(SettingBoxKey.retryCount, res.toInt());
     setState();
-    SmartDialog.showToast('重启生效');
+    SmartDialog.showToast(trUi('重启生效', 'Restart to apply changes'));
   }
 }
 
@@ -708,7 +793,7 @@ Future<void> _showReplyDelayDialog(
   final res = await showDialog<double>(
     context: context,
     builder: (context) => SliderDialog(
-      title: const Text('连接重试间隔'),
+      title: Text(trUi('连接重试间隔', 'Retry interval')),
       min: 0,
       max: 1000,
       divisions: 10,
@@ -720,7 +805,7 @@ Future<void> _showReplyDelayDialog(
   if (res != null) {
     await GStorage.setting.put(SettingBoxKey.retryDelay, res.toInt());
     setState();
-    SmartDialog.showToast('重启生效');
+    SmartDialog.showToast(trUi('重启生效', 'Restart to apply changes'));
   }
 }
 
@@ -731,17 +816,20 @@ void _showProxyDialog(BuildContext context) {
   showDialog(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text('设置代理'),
+      title: Text(trUi('设置代理', 'Set proxy')),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           const SizedBox(height: 6),
           TextFormField(
             initialValue: systemProxyHost,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               isDense: true,
-              labelText: '请输入Host，使用 . 分割',
-              border: OutlineInputBorder(
+              labelText: trUi(
+                '请输入Host，使用 . 分割',
+                'Enter a host with dots between segments',
+              ),
+              border: const OutlineInputBorder(
                 borderRadius: BorderRadius.all(Radius.circular(6)),
               ),
             ),
@@ -751,10 +839,12 @@ void _showProxyDialog(BuildContext context) {
           TextFormField(
             initialValue: systemProxyPort,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               isDense: true,
-              labelText: '请输入Port',
-              border: OutlineInputBorder(borderRadius: .all(.circular(6))),
+              labelText: trUi('请输入Port', 'Enter port'),
+              border: const OutlineInputBorder(
+                borderRadius: .all(.circular(6)),
+              ),
             ),
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             onChanged: (e) => systemProxyPort = e,
@@ -765,7 +855,7 @@ void _showProxyDialog(BuildContext context) {
         TextButton(
           onPressed: Get.back,
           child: Text(
-            '取消',
+            trUi('取消', 'Cancel'),
             style: TextStyle(color: ColorScheme.of(context).outline),
           ),
         ),
@@ -781,7 +871,7 @@ void _showProxyDialog(BuildContext context) {
               systemProxyPort,
             );
           },
-          child: const Text('确认'),
+          child: Text(trUi('确认', 'Confirm')),
         ),
       ],
     ),
@@ -793,7 +883,7 @@ void _showCacheDialog(BuildContext context, VoidCallback setState) {
   showDialog(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text('最大缓存大小'),
+      title: Text(trUi('最大缓存大小', 'Maximum cache size')),
       content: TextField(
         maxLength: 6,
         autofocus: true,
@@ -806,7 +896,7 @@ void _showCacheDialog(BuildContext context, VoidCallback setState) {
         TextButton(
           onPressed: Get.back,
           child: Text(
-            '取消',
+            trUi('取消', 'Cancel'),
             style: TextStyle(color: ColorScheme.of(context).outline),
           ),
         ),
@@ -824,7 +914,7 @@ void _showCacheDialog(BuildContext context, VoidCallback setState) {
               SmartDialog.showToast(e.toString());
             }
           },
-          child: const Text('确定'),
+          child: Text(trUi('确定', 'OK')),
         ),
       ],
     ),

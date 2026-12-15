@@ -37,6 +37,7 @@ import 'package:PiliPlus/tcp/live.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/connectivity_utils.dart';
 import 'package:PiliPlus/utils/danmaku_utils.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
@@ -164,12 +165,12 @@ class LiveRoomController extends GetxController
     if (isClosed || request != _liveRequest) return;
     if (res case Success(:final response)) {
       if (response.liveStatus != 1) {
-        _showDialog('当前直播间未开播');
+        _showDialog(trUi('当前直播间未开播', 'This channel is offline'));
         return;
       }
       final playurl = response.playurlInfo?.playurl;
       if (playurl == null) {
-        _showDialog('无法获取播放地址');
+        _showDialog(trUi('无法获取播放地址', 'Could not get the stream URL'));
         return;
       }
       if (isTelevision) {
@@ -181,7 +182,7 @@ class LiveRoomController extends GetxController
         );
         if (isClosed || request != _liveRequest) return;
         if (selection == null) {
-          _showDialog('无法获取播放地址');
+          _showDialog(trUi('无法获取播放地址', 'Could not get the stream URL'));
           return;
         }
         streamIndex = selection.stream;
@@ -274,7 +275,7 @@ class LiveRoomController extends GetxController
           item.baseUrl.trim().isEmpty ||
           !VideoUtils.isStreamUrl(url.host) ||
           !VideoUtils.isStreamUrl(url.host + item.baseUrl + url.extra)) {
-        SmartDialog.showToast('无法获取播放地址');
+        SmartDialog.showToast(trUi('无法获取播放地址', 'Could not get the stream URL'));
         return null;
       }
       _liveRequest++;
@@ -321,7 +322,7 @@ class LiveRoomController extends GetxController
           TextButton(
             onPressed: Get.back,
             child: Text(
-              '关闭',
+              trUi('关闭', 'Close'),
               style: TextStyle(color: ThemeUtils.theme.colorScheme.outline),
             ),
           ),
@@ -334,7 +335,7 @@ class LiveRoomController extends GetxController
                 ..back()
                 ..back();
             },
-            child: const Text('退出'),
+            child: Text(trUi('退出', 'Exit')),
           ),
         ],
       ),
@@ -361,7 +362,7 @@ class LiveRoomController extends GetxController
   }
 
   void toastNotLogin() {
-    SmartDialog.showToast('账号未登录');
+    SmartDialog.showToast(trUi('账号未登录', 'Sign in first'));
   }
 
   void onSendDanmaku([bool fromEmote = false]) {

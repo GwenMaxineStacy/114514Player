@@ -10,6 +10,7 @@ import 'package:PiliPlus/pages/search/widgets/search_text.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/pages/whisper/widgets/tv_message_columns.dart';
 import 'package:PiliPlus/pages/whisper_block/controller.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/tv.dart';
 import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
 import 'package:flutter_svg/svg.dart';
@@ -36,14 +37,14 @@ class _WhisperBlockPageState extends State<WhisperBlockPage> {
         final state = _controller.loadingState.value;
         final words = state.dataOrNull;
         return TvMessageColumns(
-          title: '消息屏蔽词',
+          title: trUi('消息屏蔽词', 'Blocked words'),
           hasItems: state is Loading ? null : words?.isNotEmpty == true,
           actions: [
             if (words != null) ...[
               TextButton.icon(
                 onPressed: _onAdd,
                 icon: const Icon(Icons.add),
-                label: const Text('添加屏蔽词'),
+                label: Text(trUi('添加屏蔽词', 'Add blocked word')),
               ),
               if (_controller.listLimit != null)
                 Text(
@@ -55,7 +56,7 @@ class _WhisperBlockPageState extends State<WhisperBlockPage> {
           body: words == null
               ? _buildBody(theme, state)
               : words.isEmpty
-              ? const Center(child: Text('还未添加屏蔽词'))
+              ? Center(child: Text(trUi('还未添加屏蔽词', 'No blocked words yet')))
               : ListView.builder(
                   itemCount: words.length,
                   itemBuilder: (context, index) {
@@ -71,7 +72,7 @@ class _WhisperBlockPageState extends State<WhisperBlockPage> {
       });
     }
     return SimpleScaffold(
-      appBar: AppBar(title: const Text('消息屏蔽词')),
+      appBar: AppBar(title: Text(trUi('消息屏蔽词', 'Blocked words'))),
       body: Obx(() => _buildBody(theme, _controller.loadingState.value)),
     );
   }
@@ -93,7 +94,7 @@ class _WhisperBlockPageState extends State<WhisperBlockPage> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          '点击屏蔽词即可删除',
+                          trUi('点击屏蔽词即可删除', 'Select a word to remove it'),
                           style: TextStyle(
                             fontSize: 13,
                             color: theme.colorScheme.outline,
@@ -137,9 +138,12 @@ class _WhisperBlockPageState extends State<WhisperBlockPage> {
                     ),
                     child: FilledButton.tonal(
                       onPressed: _onAdd,
-                      child: const Row(
+                      child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
-                        children: [Icon(Icons.add, size: 22), Text('添加消息屏蔽词')],
+                        children: [
+                          const Icon(Icons.add, size: 22),
+                          Text(trUi('添加消息屏蔽词', 'Add blocked word')),
+                        ],
                       ),
                     ),
                   ),
@@ -152,24 +156,29 @@ class _WhisperBlockPageState extends State<WhisperBlockPage> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     SvgPicture.asset(Assets.error, height: 156),
-                    const Text(
-                      '还未添加屏蔽词',
-                      style: TextStyle(
+                    Text(
+                      trUi('还未添加屏蔽词', 'No blocked words yet'),
+                      style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    const Text('添加后，将不再接受包含屏蔽词的消息'),
+                    Text(
+                      trUi(
+                        '添加后，将不再接受包含屏蔽词的消息',
+                        'Messages containing these words will be blocked.',
+                      ),
+                    ),
                     FilledButton.tonal(
                       onPressed: _onAdd,
                       style: FilledButton.styleFrom(
                         visualDensity: VisualDensity.compact,
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.add, size: 22),
-                          Text('添加'),
+                          const Icon(Icons.add, size: 22),
+                          Text(trUi('添加', 'Add')),
                         ],
                       ),
                     ),
@@ -186,8 +195,8 @@ class _WhisperBlockPageState extends State<WhisperBlockPage> {
   void _confirmRemove(KeywordBlockingItem word) {
     showConfirmDialog(
       context: context,
-      title: const Text('删除屏蔽词？'),
-      content: const Text('该屏蔽词将不再生效'),
+      title: Text(trUi('删除屏蔽词？', 'Remove blocked word?')),
+      content: Text(trUi('该屏蔽词将不再生效', 'This word will no longer be blocked.')),
       onConfirm: () => _controller.onRemove(word),
     );
   }
@@ -202,7 +211,7 @@ class _WhisperBlockPageState extends State<WhisperBlockPage> {
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('添加消息屏蔽词'),
+          title: Text(trUi('添加消息屏蔽词', 'Add blocked word')),
           content: TextField(
             autofocus: true,
             maxLength: _controller.charLimit,
@@ -211,8 +220,8 @@ class _WhisperBlockPageState extends State<WhisperBlockPage> {
             onSubmitted: (_) => add(),
           ),
           actions: [
-            TextButton(onPressed: Get.back, child: const Text('取消')),
-            FilledButton(onPressed: add, child: const Text('添加')),
+            TextButton(onPressed: Get.back, child: Text(trUi('取消', 'Cancel'))),
+            FilledButton(onPressed: add, child: Text(trUi('添加', 'Add'))),
           ],
         ),
       );
@@ -237,9 +246,9 @@ class _WhisperBlockPageState extends State<WhisperBlockPage> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      '添加消息屏蔽词',
-                      style: TextStyle(
+                    Text(
+                      trUi('添加消息屏蔽词', 'Add blocked word'),
+                      style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
                       ),
@@ -260,7 +269,7 @@ class _WhisperBlockPageState extends State<WhisperBlockPage> {
                   maxLength: _controller.charLimit,
                   decoration: InputDecoration(
                     isDense: true,
-                    hintText: '请输入',
+                    hintText: trUi('请输入', 'Enter a word'),
                     visualDensity: .standard,
                     hintStyle: const TextStyle(fontSize: 14),
                     contentPadding: const EdgeInsets.symmetric(
@@ -284,9 +293,12 @@ class _WhisperBlockPageState extends State<WhisperBlockPage> {
                       _controller.onAdd(keyword);
                     }
                   },
-                  child: const Row(
+                  child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
-                    children: [Icon(Icons.add, size: 22), Text('添加消息屏蔽词')],
+                    children: [
+                      const Icon(Icons.add, size: 22),
+                      Text(trUi('添加消息屏蔽词', 'Add blocked word')),
+                    ],
                   ),
                 ),
               ],

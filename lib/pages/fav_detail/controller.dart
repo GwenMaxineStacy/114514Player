@@ -14,6 +14,7 @@ import 'package:PiliPlus/pages/common/multi_select/multi_select_controller.dart'
 import 'package:PiliPlus/pages/common/page_order/page_order_mixin.dart';
 import 'package:PiliPlus/pages/fav_sort/view.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
@@ -44,7 +45,7 @@ mixin BaseFavController
         ..value.data!.removeAt(index)
         ..refresh();
       updateCount?.call(1);
-      SmartDialog.showToast('取消收藏');
+      SmartDialog.showToast(trUi('取消收藏', 'Removed from favorites'));
     } else {
       res.toast();
     }
@@ -54,8 +55,10 @@ mixin BaseFavController
   void onRemove() {
     showConfirmDialog(
       context: Get.context!,
-      title: const Text('提示'),
-      content: const Text('确认删除所选收藏吗？'),
+      title: Text(trUi('提示', 'Confirm')),
+      content: Text(
+        trUi('确认删除所选收藏吗？', 'Remove selected items from favorites?'),
+      ),
       onConfirm: () async {
         final removeList = allChecked.toSet();
         final res = await FavHttp.favVideo(
@@ -67,7 +70,7 @@ mixin BaseFavController
         if (res.isSuccess) {
           updateCount?.call(removeList.length);
           afterDelete(removeList);
-          SmartDialog.showToast('取消收藏');
+          SmartDialog.showToast(trUi('取消收藏', 'Removed from favorites'));
         } else {
           res.toast();
         }
@@ -189,7 +192,7 @@ class FavDetailController
 
   Future<void> onFav(bool isFav) async {
     if (!account.isLogin) {
-      SmartDialog.showToast('账号未登录');
+      SmartDialog.showToast(trUi('账号未登录', 'Sign in first'));
       return;
     }
     final res = isFav
@@ -200,7 +203,12 @@ class FavDetailController
       folderInfo
         ..value.favState = isFav ? 0 : 1
         ..refresh();
-      SmartDialog.showToast('${isFav ? '取消' : ''}收藏成功');
+      SmartDialog.showToast(
+        trUi(
+          '${isFav ? '取消' : ''}收藏成功',
+          isFav ? 'Removed from favorites' : 'Added to favorites',
+        ),
+      );
     } else {
       res.toast();
     }
@@ -209,7 +217,7 @@ class FavDetailController
   Future<void> cleanFav() async {
     final res = await FavHttp.cleanFav(mediaId: mediaId);
     if (res.isSuccess) {
-      SmartDialog.showToast('清除成功');
+      SmartDialog.showToast(trUi('清除成功', 'Cleared'));
       Timer(const Duration(milliseconds: 200), onReload);
     } else {
       res.toast();
@@ -220,7 +228,12 @@ class FavDetailController
     if (loadingState.value case Success(:final response)) {
       if (response != null && response.isNotEmpty) {
         if (folderInfo.value.mediaCount > 1000) {
-          SmartDialog.showToast('内容太多啦！超过1000不支持排序');
+          SmartDialog.showToast(
+            trUi(
+              '内容太多啦！超过1000不支持排序',
+              'Folders with more than 1,000 items cannot be reordered.',
+            ),
+          );
           return;
         }
         Get.to(FavSortPage(favDetailController: this));
@@ -251,4 +264,12 @@ class FavDetailController
           : null,
     );
   }
+}
+
+extension FavOrderLabel on FavOrderType {
+  String get displayLabel => trUi(label, switch (this) {
+    FavOrderType.mtime => 'Recently saved',
+    FavOrderType.view => 'Most viewed',
+    FavOrderType.pubtime => 'Newest uploads',
+  });
 }

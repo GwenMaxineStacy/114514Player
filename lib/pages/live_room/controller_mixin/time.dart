@@ -27,7 +27,12 @@ mixin _LiveTimeMixin on GetxController {
         liveTime * 1000,
         DateTime.now().millisecondsSinceEpoch,
       );
-      text += duration.isEmpty ? '刚刚开播' : '开播$duration';
+      text += duration.isEmpty
+          ? trUi('刚刚开播', 'Just went live')
+          : trUi(
+              '开播$duration',
+              'Live for ${duration.replaceAll('年', 'y ').replaceAll('月', 'mo ').replaceAll('天', 'd ').replaceAll('小时', 'h ').replaceAll('分钟', 'm').trim()}',
+            );
     }
     if (text.isEmpty) return const SizedBox.shrink();
     return Text(

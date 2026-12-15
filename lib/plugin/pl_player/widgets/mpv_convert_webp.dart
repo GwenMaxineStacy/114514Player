@@ -5,6 +5,7 @@ import 'dart:ffi';
 
 import 'package:PiliPlus/http/browser_ua.dart';
 import 'package:PiliPlus/http/constants.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:get/get_rx/get_rx.dart';
@@ -147,18 +148,46 @@ class MpvConvertWebp {
 }
 
 enum WebpPreset {
-  none('none', '无', '不使用预设'),
-  def('default', '默认', '默认预设'),
-  picture('picture', '图片', '数码照片，如人像、室内拍摄'),
-  photo('photo', '照片', '户外摄影，自然光环境'),
-  drawing('drawing', '绘图', '手绘或线稿，高对比度细节'),
-  icon('icon', '图标', '小型彩色图像'),
-  text('text', '文本', '文字类'),
+  none('none', '无', 'None', '不使用预设', 'No preset'),
+  def('default', '默认', 'Default', '默认预设', 'Default preset'),
+  picture(
+    'picture',
+    '图片',
+    'Picture',
+    '数码照片，如人像、室内拍摄',
+    'Digital photos, portraits and indoor shots',
+  ),
+  photo(
+    'photo',
+    '照片',
+    'Photo',
+    '户外摄影，自然光环境',
+    'Outdoor photos in natural light',
+  ),
+  drawing(
+    'drawing',
+    '绘图',
+    'Drawing',
+    '手绘或线稿，高对比度细节',
+    'Drawings and high-contrast line art',
+  ),
+  icon('icon', '图标', 'Icon', '小型彩色图像', 'Small colorful images'),
+  text('text', '文本', 'Text', '文字类', 'Text images'),
   ;
 
   final String flag;
-  final String name;
-  final String desc;
+  String get name => trUi(_name, _nameEn);
+  final String _name;
+  final String _nameEn;
+  String get desc => trUi(_desc, _descEn);
+  final String _desc;
+  final String _descEn;
 
-  const WebpPreset(this.flag, this.name, this.desc);
+  const WebpPreset(
+    this.flag,
+    this._name,
+    this._nameEn,
+    this._desc,
+    this._descEn,
+  );
 }

@@ -2,6 +2,8 @@ import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/grpc/bilibili/app/im/v1.pb.dart' show ThreeDotItem;
 import 'package:PiliPlus/pages/whisper/controller.dart';
 import 'package:PiliPlus/pages/whisper/widgets/session_list.dart';
+import 'package:PiliPlus/pages/whisper_settings/labels.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/extension/three_dot_ext.dart';
 import 'package:PiliPlus/utils/theme_utils.dart';
@@ -34,7 +36,7 @@ class _WhisperPageState extends State<WhisperPage> {
       return WhisperSessionList(
         controller: _controller,
         menu: _controller.threeDotItems,
-        title: '消息',
+        title: trUi('消息', 'Messages'),
         actions: [
           for (final (index, item) in _controller.msgFeedTopItems.indexed)
             TextButton.icon(
@@ -52,7 +54,7 @@ class _WhisperPageState extends State<WhisperPage> {
           TextButton.icon(
             onPressed: openFans,
             icon: const Icon(Icons.account_circle_outlined),
-            label: const Text('新增粉丝'),
+            label: Text(trUi('新增粉丝', 'New followers')),
           ),
           Obx(
             () => Column(
@@ -68,7 +70,7 @@ class _WhisperPageState extends State<WhisperPage> {
                       item: item,
                     ),
                     icon: item.type.icon,
-                    label: Text(item.title),
+                    label: Text(messageSettingLabel(item.title)),
                   ),
               ],
             ),
@@ -78,10 +80,10 @@ class _WhisperPageState extends State<WhisperPage> {
     }
     return SimpleScaffold(
       appBar: AppBar(
-        title: const Text('消息'),
+        title: Text(trUi('消息', 'Messages')),
         actions: [
           IconButton(
-            tooltip: '新增粉丝',
+            tooltip: trUi('新增粉丝', 'New followers'),
             onPressed: openFans,
             icon: const Icon(Icons.account_circle_outlined),
           ),
@@ -92,7 +94,7 @@ class _WhisperPageState extends State<WhisperPage> {
                 mainAxisSize: .min,
                 children: outsideItem.map((e) {
                   return IconButton(
-                    tooltip: e.hasTitle() ? e.title : null,
+                    tooltip: e.hasTitle() ? messageSettingLabel(e.title) : null,
                     onPressed: () => e.type.action(
                       context: context,
                       controller: _controller,
@@ -121,7 +123,7 @@ class _WhisperPageState extends State<WhisperPage> {
                           child: Row(
                             children: [
                               e.type.icon,
-                              Text('  ${e.title}'),
+                              Text('  ${messageSettingLabel(e.title)}'),
                             ],
                           ),
                         ),
@@ -138,7 +140,7 @@ class _WhisperPageState extends State<WhisperPage> {
       body: WhisperSessionList(
         controller: _controller,
         menu: _controller.threeDotItems,
-        title: '消息',
+        title: trUi('消息', 'Messages'),
         header: _buildTopItems(theme, MediaQuery.viewPaddingOf(context)),
       ),
     );
@@ -147,7 +149,7 @@ class _WhisperPageState extends State<WhisperPage> {
   void _openEntry(int index) {
     final item = _controller.msgFeedTopItems[index];
     if (!item.enabled) {
-      SmartDialog.showToast('已禁用');
+      SmartDialog.showToast(trUi('已禁用', 'Disabled'));
       return;
     }
     _controller.unreadCounts[index] = 0;

@@ -1,3 +1,4 @@
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:flutter/foundation.dart' show kDebugMode, debugPrint;
 
@@ -51,6 +52,12 @@ abstract final class NumUtils {
       }
     }
 
+    if (isEnglish) {
+      if (number >= 1000000000) return format(1000000000, 'B');
+      if (number >= 1000000) return format(1000000, 'M');
+      if (number >= 1000) return format(1000, 'K');
+      return number.toString();
+    }
     if (number >= 100000000) {
       return format(100000000, '亿');
     } else if (number >= 10000) {

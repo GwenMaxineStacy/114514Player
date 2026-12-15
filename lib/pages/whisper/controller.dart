@@ -4,6 +4,7 @@ import 'package:PiliPlus/grpc/im.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models_new/msg/msgfeed_unread.dart';
 import 'package:PiliPlus/pages/common/common_whisper_controller.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
@@ -34,26 +35,26 @@ class WhisperController extends CommonWhisperController<SessionMainReply> {
   void onInit() {
     super.onInit();
     msgFeedTopItems = [
-      const (
-        name: "回复我的",
+      (
+        name: trUi('回复我的', 'Replies'),
         icon: Icons.message_outlined,
         route: "/replyMe",
         enabled: true,
       ),
-      const (
-        name: "@我",
+      (
+        name: trUi('@我', 'Mentions'),
         icon: Icons.alternate_email_outlined,
         route: "/atMe",
         enabled: true,
       ),
       (
-        name: "收到的赞",
+        name: trUi('收到的赞', 'Likes'),
         icon: Icons.favorite_border_outlined,
         route: "/likeMe",
         enabled: !disableLikeMsg,
       ),
-      const (
-        name: "系统通知",
+      (
+        name: trUi('系统通知', 'System notifications'),
         icon: Icons.notifications_none_outlined,
         route: "/sysMsg",
         enabled: true,

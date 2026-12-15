@@ -9,6 +9,8 @@ import 'package:PiliPlus/models/user/danmaku_block.dart';
 import 'package:PiliPlus/models/user/danmaku_rule.dart';
 import 'package:PiliPlus/pages/danmaku_block/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
+import 'package:PiliPlus/plugin/pl_player/player_label.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:flutter/services.dart';
@@ -51,7 +53,7 @@ class _DanmakuBlockPageState extends State<DanmakuBlockPage> {
   @override
   Widget build(BuildContext context) {
     return SimpleScaffold(
-      appBar: AppBar(title: const Text('弹幕屏蔽')),
+      appBar: AppBar(title: Text(trUi('弹幕屏蔽', 'Danmaku filters'))),
       body: PageTabs(
         children: [
           TabBar(
@@ -60,7 +62,8 @@ class _DanmakuBlockPageState extends State<DanmakuBlockPage> {
                 .map(
                   (e) => Obx(
                     () => Tab(
-                      text: '${e.label}(${_controller.rules[e.index].length})',
+                      text:
+                          '${playerLabel(e.label)}(${_controller.rules[e.index].length})',
                     ),
                   ),
                 )
@@ -89,7 +92,7 @@ class _DanmakuBlockPageState extends State<DanmakuBlockPage> {
           bottom: kFloatingActionButtonMargin + padding.bottom,
         ),
         child: FloatingActionButton(
-          tooltip: '添加',
+          tooltip: trUi('添加', 'Add'),
           onPressed: () => _showAddDialog(
             DmBlockType.values[_controller.tabController.index],
           ),
@@ -110,11 +113,11 @@ class _DanmakuBlockPageState extends State<DanmakuBlockPage> {
         final SimpleRule item = list[itemIndex];
         final child = iconButton(
           iconSize: 20,
-          tooltip: '删除',
+          tooltip: trUi('删除', 'Delete'),
           icon: const Icon(Icons.delete_outlined),
           onPressed: () => showConfirmDialog(
             context: context,
-            title: const Text('确定删除该规则？'),
+            title: Text(trUi('确定删除该规则？', 'Delete this rule?')),
             onConfirm: () => _controller.danmakuFilterDel(
               tabIndex,
               itemIndex,
@@ -134,7 +137,7 @@ class _DanmakuBlockPageState extends State<DanmakuBlockPage> {
                   children: [
                     iconButton(
                       iconSize: 20,
-                      tooltip: '编辑',
+                      tooltip: trUi('编辑', 'Edit'),
                       icon: const Icon(Icons.edit_outlined),
                       onPressed: () => _showAddDialog(
                         DmBlockType.values[_controller.tabController.index],
@@ -160,15 +163,26 @@ class _DanmakuBlockPageState extends State<DanmakuBlockPage> {
     assert((itemIndex == null) == (itemId == null));
     String filter = initFilter;
     final hintText = switch (type) {
-      DmBlockType.keyword => '输入过滤的关键词，其它类别请切换标签页后添加',
-      DmBlockType.regex => '输入//之间的正则表达式，无需包含头尾的"/"',
-      DmBlockType.uid => '输入用户UID',
+      DmBlockType.keyword => trUi(
+        '输入过滤的关键词，其它类别请切换标签页后添加',
+        'Enter a keyword to block. Switch tabs to add other rule types.',
+      ),
+      DmBlockType.regex => trUi(
+        '输入//之间的正则表达式，无需包含头尾的"/"',
+        'Enter a regular expression without the surrounding slashes',
+      ),
+      DmBlockType.uid => trUi('输入用户UID', 'Enter user ID'),
     };
     final isUid = type == DmBlockType.uid;
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('${itemId != null ? "编辑" : "添加新的"}${type.label}规则'),
+        title: Text(
+          trUi(
+            '${itemId != null ? "编辑" : "添加新的"}${type.label}规则',
+            '${itemId != null ? 'Edit' : 'Add'} ${playerLabel(type.label).toLowerCase()} rule',
+          ),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -189,12 +203,12 @@ class _DanmakuBlockPageState extends State<DanmakuBlockPage> {
           TextButton(
             onPressed: Get.back,
             child: Text(
-              '取消',
+              trUi('取消', 'Cancel'),
               style: TextStyle(color: Theme.of(context).colorScheme.outline),
             ),
           ),
           TextButton(
-            child: const Text('确定'),
+            child: Text(trUi('确定', 'OK')),
             onPressed: () async {
               if (filter != initFilter) {
                 Get.back();
@@ -211,7 +225,10 @@ class _DanmakuBlockPageState extends State<DanmakuBlockPage> {
                 );
               } else {
                 SmartDialog.showToast(
-                  '输入内容${filter.isEmpty ? "不能为空" : "与上次相同"}',
+                  trUi(
+                    '输入内容${filter.isEmpty ? "不能为空" : "与上次相同"}',
+                    filter.isEmpty ? 'Enter a value' : 'Value is unchanged',
+                  ),
                 );
               }
             },

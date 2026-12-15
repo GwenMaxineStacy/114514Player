@@ -9,7 +9,9 @@ import 'package:PiliPlus/models/common/image_type.dart';
 import 'package:PiliPlus/models_new/msg/msg_like_detail/card.dart';
 import 'package:PiliPlus/models_new/msg/msg_like_detail/item.dart';
 import 'package:PiliPlus/pages/msg_feed_top/like_detail/controller.dart';
+import 'package:PiliPlus/pages/msg_feed_top/notification_labels.dart';
 import 'package:PiliPlus/pages/whisper/widgets/tv_message_columns.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/tv.dart';
@@ -34,7 +36,7 @@ class _LikeDetailPageState extends State<LikeDetailPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return SimpleScaffold(
-      appBar: AppBar(title: const Text('点赞详情')),
+      appBar: AppBar(title: Text(trUi('点赞详情', 'Like details'))),
       body: refreshIndicator(
         onRefresh: _controller.onRefresh,
         child: CustomScrollView(
@@ -116,7 +118,7 @@ class _LikeDetailPageState extends State<LikeDetailPage> {
             PiliScheme.routePushFromUrl(_controller.uri!);
           }
         },
-        title: Text('${card.business}: ${card.title}'),
+        title: Text('${notificationContentType(card.business)}: ${card.title}'),
       ),
     );
   }
@@ -145,7 +147,7 @@ class _LikeDetailPageState extends State<LikeDetailPage> {
               ),
             ),
             TextSpan(
-              text: " 赞了我",
+              text: trUi(' 赞了我', ' liked your post'),
               style: TextStyle(
                 fontSize: 13,
                 color: theme.colorScheme.onSurfaceVariant,

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:PiliPlus/grpc/bilibili/app/im/v1.pb.dart'
     show SelectItem, Setting, SettingSwitch;
+import 'package:PiliPlus/pages/whisper_settings/labels.dart';
 import 'package:PiliPlus/utils/tv.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -47,11 +48,14 @@ class ImSettingsItem extends StatelessWidget {
         dense: true,
         onTap: onChanged,
         title: Text(
-          item.switch_1.title,
+          messageSettingLabel(item.switch_1.title),
           style: titleStyle,
         ),
         subtitle: item.switch_1.hasSubtitle()
-            ? Text(item.switch_1.subtitle, style: subtitleStyle)
+            ? Text(
+                messageSettingLabel(item.switch_1.subtitle),
+                style: subtitleStyle,
+              )
             : null,
         trailing: Transform.scale(
           alignment: Alignment.centerRight,
@@ -92,28 +96,31 @@ class ImSettingsItem extends StatelessWidget {
         dense: true,
         onTap: onRedirect,
         title: Text(
-          item.redirect.title,
+          messageSettingLabel(item.redirect.title),
           style: titleStyle,
         ),
         subtitle: item.redirect.hasSubtitle()
-            ? Text(item.redirect.subtitle, style: subtitleStyle)
+            ? Text(
+                messageSettingLabel(item.redirect.subtitle),
+                style: subtitleStyle,
+              )
             : null,
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (selected != null)
               Text(
-                selected.text,
+                messageSettingLabel(selected.text),
                 style: TextStyle(fontSize: 13, color: outline),
               )
             else if (sw1tch != null)
               Text(
-                sw1tch.title,
+                messageSettingLabel(sw1tch.title),
                 style: TextStyle(fontSize: 13, color: outline),
               )
             else if (item.redirect.hasSelectedSummary())
               Text(
-                item.redirect.selectedSummary,
+                messageSettingLabel(item.redirect.selectedSummary),
                 style: TextStyle(fontSize: 13, color: outline),
               ),
             Icon(color: outline, Icons.keyboard_arrow_right),
@@ -163,7 +170,7 @@ class ImSettingsItem extends StatelessWidget {
                   }
                 }
               },
-              title: Text(e.text, style: titleStyle),
+              title: Text(messageSettingLabel(e.text), style: titleStyle),
               trailing: e.selected
                   ? Icon(size: 20, Icons.check, color: colorScheme.primary)
                   : null,

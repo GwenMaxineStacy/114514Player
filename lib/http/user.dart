@@ -1,3 +1,4 @@
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/http/api.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/http/loading_state.dart';
@@ -191,7 +192,7 @@ abstract final class UserHttp {
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
     if (res.data['code'] == 0) {
-      SmartDialog.showToast('yeah！稍后再看');
+      SmartDialog.showToast(trUi('yeah！稍后再看', 'Added to Watch later'));
       return const Success(null);
     } else {
       SmartDialog.showToast(res.data['message'].toString());
@@ -211,7 +212,7 @@ abstract final class UserHttp {
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
     if (res.data['code'] == 0) {
-      SmartDialog.showToast('yeah！成功移除');
+      SmartDialog.showToast(trUi('yeah！成功移除', 'Removed from Watch later'));
       return const Success(null);
     } else {
       SmartDialog.showToast(res.data['message'].toString());

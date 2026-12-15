@@ -13,6 +13,7 @@ import 'package:PiliPlus/pages/setting/slide_color_picker.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:canvas_danmaku/models/danmaku_content_item.dart';
 import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -179,34 +180,34 @@ class _SendDanmakuPanelState extends CommonTextPubPageState<SendDanmakuPanel> {
         Row(
           children: [
             Text(
-              '弹幕字号',
+              trUi('弹幕字号', 'Danmaku size'),
               style: TextStyle(
                 fontSize: 15,
                 color: theme.colorScheme.onSurface,
               ),
             ),
             const SizedBox(width: 16),
-            _buildFontSizeItem(18, '小'),
+            _buildFontSizeItem(18, trUi('小', 'Small')),
             const SizedBox(width: 5),
-            _buildFontSizeItem(25, '标准'),
+            _buildFontSizeItem(25, trUi('标准', 'Normal')),
           ],
         ),
         const SizedBox(height: 12),
         Row(
           children: [
             Text(
-              '弹幕样式',
+              trUi('弹幕样式', 'Danmaku style'),
               style: TextStyle(
                 fontSize: 15,
                 color: theme.colorScheme.onSurface,
               ),
             ),
             const SizedBox(width: 16),
-            _buildPositionItem(1, '滚动'),
+            _buildPositionItem(1, trUi('滚动', 'Scrolling')),
             const SizedBox(width: 5),
-            _buildPositionItem(5, '顶部'),
+            _buildPositionItem(5, trUi('顶部', 'Top')),
             const SizedBox(width: 5),
-            _buildPositionItem(4, '底部'),
+            _buildPositionItem(4, trUi('底部', 'Bottom')),
           ],
         ),
         const SizedBox(height: 12),
@@ -214,7 +215,7 @@ class _SendDanmakuPanelState extends CommonTextPubPageState<SendDanmakuPanel> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '弹幕颜色',
+              trUi('弹幕颜色', 'Danmaku color'),
               style: TextStyle(
                 fontSize: 15,
                 color: theme.colorScheme.onSurface,
@@ -343,7 +344,7 @@ class _SendDanmakuPanelState extends CommonTextPubPageState<SendDanmakuPanel> {
             () {
               final isEmoji = panelType.value == PanelType.emoji;
               return iconButton(
-                tooltip: '弹幕样式',
+                tooltip: trUi('弹幕样式', 'Danmaku style'),
                 iconSize: 24,
                 onPressed: () => updatePanelType(isEmoji ? .keyboard : .emoji),
                 icon: const Icon(Icons.text_format),
@@ -366,7 +367,7 @@ class _SendDanmakuPanelState extends CommonTextPubPageState<SendDanmakuPanel> {
               onSubmitted: onSubmitted,
               focusNode: focusNode,
               decoration: InputDecoration(
-                hintText: "输入弹幕内容",
+                hintText: trUi("输入弹幕内容", 'Enter danmaku'),
                 border: InputBorder.none,
                 hintStyle: TextStyle(
                   fontSize: 15,
@@ -392,7 +393,7 @@ class _SendDanmakuPanelState extends CommonTextPubPageState<SendDanmakuPanel> {
           const SizedBox(width: 12),
           Obx(
             () => iconButton(
-              tooltip: '发送',
+              tooltip: trUi('发送', 'Send'),
               iconSize: 22,
               iconColor: enablePublish.value
                   ? theme.colorScheme.primary
@@ -427,7 +428,7 @@ class _SendDanmakuPanelState extends CommonTextPubPageState<SendDanmakuPanel> {
 
   @override
   Future<void> onCustomPublish({List? pictures}) async {
-    SmartDialog.showLoading(msg: '发送中...');
+    SmartDialog.showLoading(msg: trUi('发送中...', 'Sending...'));
     bool isColorful = _color.value == Colors.transparent;
     final res = await DanmakuHttp.shootDanmaku(
       oid: widget.cid,
@@ -443,7 +444,7 @@ class _SendDanmakuPanelState extends CommonTextPubPageState<SendDanmakuPanel> {
     if (res case Success(:final response)) {
       hasPub = true;
       Get.back();
-      SmartDialog.showToast('发送成功');
+      SmartDialog.showToast(trUi('发送成功', 'Sent'));
       VideoDanmaku? extra;
       if (response.dmid case final dmid?) {
         extra = VideoDanmaku(

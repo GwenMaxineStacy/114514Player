@@ -10,6 +10,7 @@ import 'package:PiliPlus/pages/dynamics/widgets/up_panel.dart';
 import 'package:PiliPlus/pages/dynamics_create/view.dart';
 import 'package:PiliPlus/pages/dynamics_tab/view.dart';
 import 'package:PiliPlus/pages/main/controller.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:get/get.dart';
@@ -37,7 +38,7 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
         height: 34,
         margin: isRight ? const .only(right: 16) : const .only(left: 16),
         child: IconButton(
-          tooltip: '发布动态',
+          tooltip: trUi('发布动态', 'Create post'),
           style: ButtonStyle(
             padding: const WidgetStatePropertyAll(EdgeInsets.zero),
             backgroundColor: WidgetStatePropertyAll(
@@ -91,7 +92,7 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
       ),
       Error() => Center(
         child: IconButton(
-          tooltip: '重新加载关注列表',
+          tooltip: trUi('重新加载关注列表', 'Refresh following list'),
           icon: const Icon(Icons.refresh),
           onPressed: _dynamicsController.onReload,
         ),
@@ -144,18 +145,18 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
           children: [
             TvTabRail(
               controller: _dynamicsController.tabController,
-              labels: DynamicsTabType.values.map((tab) => tab.label).toList(),
+              labels: DynamicsTabType.values.map((tab) => tab.uiLabel).toList(),
               onReselect: _dynamicsController.animateToTop,
               actions: [
                 TextButton(
                   style: tvRailButtonStyle(context, selected: false),
                   onPressed: () => Get.toNamed('/dynTopicRcmd'),
-                  child: const Text('话题'),
+                  child: Text(trUi('话题', 'Topics')),
                 ),
                 TextButton(
                   style: tvRailButtonStyle(context, selected: false),
                   onPressed: () => CreateDynPanel.onCreateDyn(context),
-                  child: const Text('发布'),
+                  child: Text(trUi('发布', 'Post')),
                 ),
               ],
             ),
@@ -224,7 +225,7 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
                         ?.copyWith(fontSize: 13) ??
                     const TextStyle(fontSize: 13),
                 tabs: DynamicsTabType.values
-                    .map((e) => Tab(text: e.label))
+                    .map((e) => Tab(text: e.uiLabel))
                     .toList(),
                 onTap: (index) {
                   if (!_dynamicsController.tabController.indexIsChanging) {
@@ -242,4 +243,14 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
       body: onBuild(child),
     );
   }
+}
+
+extension on DynamicsTabType {
+  String get uiLabel => trUi(label, switch (this) {
+    DynamicsTabType.all => 'All',
+    DynamicsTabType.video => 'Videos',
+    DynamicsTabType.pgc => 'Anime',
+    DynamicsTabType.article => 'Articles',
+    DynamicsTabType.up => 'Creators',
+  });
 }

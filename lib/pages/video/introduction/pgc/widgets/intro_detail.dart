@@ -10,10 +10,12 @@ import 'package:PiliPlus/pages/common/slide/common_slide_page.dart';
 import 'package:PiliPlus/pages/episode_panel/tv_panel_focus.dart';
 import 'package:PiliPlus/pages/pgc_review/view.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
 import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:PiliPlus/utils/utils.dart';
-import 'package:flutter/services.dart' show KeyDownEvent, KeyEvent, KeyRepeatEvent;
+import 'package:flutter/services.dart'
+    show KeyDownEvent, KeyEvent, KeyRepeatEvent;
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -66,9 +68,9 @@ class _IntroDetailState extends State<PgcIntroPanel>
                   isScrollable: true,
                   tabAlignment: TabAlignment.start,
                   dividerColor: Colors.transparent,
-                  tabs: const [
-                    Tab(text: '详情'),
-                    Tab(text: '点评'),
+                  tabs: [
+                    Tab(text: trUi('详情', 'Details')),
+                    Tab(text: trUi('点评', 'Reviews')),
                   ],
                   onTap: (index) {
                     if (!_tabController.indexIsChanging) {
@@ -81,7 +83,7 @@ class _IntroDetailState extends State<PgcIntroPanel>
               ),
               IconButton(
                 autofocus: isTelevision,
-                tooltip: '关闭',
+                tooltip: trUi('关闭', 'Close'),
                 icon: const Icon(Icons.close, size: 20),
                 onPressed: Get.back,
               ),
@@ -192,7 +194,7 @@ class _IntroDetailState extends State<PgcIntroPanel>
         if (widget.item.evaluate?.isNotEmpty == true) ...[
           const SizedBox(height: 20),
           Text(
-            '简介：',
+            trUi('简介：', 'About: '),
             style: theme.textTheme.titleMedium,
           ),
           const SizedBox(height: 4),
@@ -204,7 +206,7 @@ class _IntroDetailState extends State<PgcIntroPanel>
         if (widget.item.actors?.isNotEmpty == true) ...[
           const SizedBox(height: 20),
           Text(
-            '演职人员：',
+            trUi('演职人员：', 'Cast and crew: '),
             style: theme.textTheme.titleMedium,
           ),
           const SizedBox(height: 4),

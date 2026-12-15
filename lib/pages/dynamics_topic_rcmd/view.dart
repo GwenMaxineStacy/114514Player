@@ -7,6 +7,7 @@ import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models_new/dynamic/dyn_topic_top/topic_item.dart';
 import 'package:PiliPlus/pages/dynamics_select_topic/widgets/item.dart';
 import 'package:PiliPlus/pages/dynamics_topic_rcmd/controller.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -25,12 +26,16 @@ class _DynTopicRcmdPageState extends State<DynTopicRcmdPage> {
   Widget build(BuildContext context) {
     return SimpleScaffold(
       appBar: AppBar(
-        title: Text(isTelevision ? '推荐话题' : '话题'),
+        title: Text(
+          isTelevision
+              ? trUi('推荐话题', 'Recommended topics')
+              : trUi('话题', 'Topics'),
+        ),
         actions: [
           if (isTelevision)
             IconButton(
               autofocus: true,
-              tooltip: '刷新推荐话题',
+              tooltip: trUi('刷新推荐话题', 'Refresh recommended topics'),
               icon: const Icon(Icons.refresh),
               onPressed: _controller.showRefresh,
             ),

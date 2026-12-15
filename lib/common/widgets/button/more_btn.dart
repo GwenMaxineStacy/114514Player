@@ -1,8 +1,9 @@
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:material_ui/material_ui.dart';
 
 Widget moreTextButton({
-  String text = '查看更多',
+  String? text,
   required VoidCallback onTap,
   EdgeInsets? padding,
   Color? color,
@@ -12,7 +13,7 @@ Widget moreTextButton({
     strutStyle: const StrutStyle(leading: 0, height: 1),
     TextSpan(
       children: [
-        TextSpan(text: text),
+        TextSpan(text: text ?? trUi('查看更多', 'See more')),
         WidgetSpan(
           alignment: PlaceholderAlignment.middle,
           child: Icon(

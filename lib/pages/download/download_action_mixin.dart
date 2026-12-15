@@ -3,6 +3,7 @@ import 'package:PiliPlus/models_new/download/bili_download_entry_info.dart';
 import 'package:PiliPlus/models_new/download/download_info.dart';
 import 'package:PiliPlus/pages/common/multi_select/base.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -16,7 +17,9 @@ bool checkUpdateCount(int count) {
     case 0:
       return true;
     case > kMaxUpdateCount:
-      SmartDialog.showToast('数量超过$kMaxUpdateCount');
+      SmartDialog.showToast(
+        trUi('数量超过$kMaxUpdateCount', 'Select up to $kMaxUpdateCount items'),
+      );
       return true;
   }
   return false;
@@ -24,11 +27,11 @@ bool checkUpdateCount(int count) {
 
 void toastUpdateResult(bool dismiss, bool isSuccess) {
   if (dismiss) {
-    SmartDialog.showToast('已取消');
+    SmartDialog.showToast(trUi('已取消', 'Canceled'));
   } else if (isSuccess) {
-    SmartDialog.showToast('更新成功');
+    SmartDialog.showToast(trUi('更新成功', 'Updated'));
   } else {
-    SmartDialog.showToast('更新失败');
+    SmartDialog.showToast(trUi('更新失败', 'Update failed'));
   }
   SmartDialog.dismiss();
 }
@@ -151,23 +154,23 @@ mixin BaseDownloadActionMixin<
       items: [
         PopupMenuItem(
           onTap: _onUpdateDm,
-          child: tvMenuAutofocus(const Text('更新弹幕')),
+          child: tvMenuAutofocus(Text(trUi('更新弹幕', 'Update danmaku'))),
         ),
         PopupMenuItem(
           onTap: _onUpdateSeg,
-          child: const Text('更新片段'),
+          child: Text(trUi('更新片段', 'Update segments')),
         ),
         PopupMenuItem(
           onTap: _onUpdateSeasonInfo,
-          child: const Text('更新合集信息'),
+          child: Text(trUi('更新合集信息', 'Update collection info')),
         ),
         PopupMenuItem(
           onTap: _onUpdateVolume,
-          child: const Text('更新音量均衡'),
+          child: Text(trUi('更新音量均衡', 'Update volume normalization')),
         ),
         PopupMenuItem(
           onTap: _onUpdatePlayInfo,
-          child: const Text('更新字幕、分段信息'),
+          child: Text(trUi('更新字幕、分段信息', 'Update subtitles and chapters')),
         ),
       ],
     );
@@ -178,7 +181,10 @@ mixin BaseDownloadActionMixin<
       builder: (context) => TextButton(
         style: TextButton.styleFrom(visualDensity: .compact),
         onPressed: () => _showUpdateMenu(context),
-        child: Text('更新', style: TextStyle(color: colorScheme.onSurface)),
+        child: Text(
+          trUi('更新', 'Update'),
+          style: TextStyle(color: colorScheme.onSurface),
+        ),
       ),
     );
   }

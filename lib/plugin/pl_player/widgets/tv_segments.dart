@@ -3,6 +3,8 @@ import 'package:PiliPlus/common/widgets/progress_bar/segment_progress_bar.dart';
 import 'package:PiliPlus/models/common/sponsor_block/segment_model.dart';
 import 'package:PiliPlus/models/common/sponsor_block/segment_type.dart';
 import 'package:PiliPlus/pages/sponsor_block/block_mixin.dart';
+import 'package:PiliPlus/plugin/pl_player/player_label.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,8 +30,8 @@ List<TvSegment> tvSegments(
     final title = chapter.title?.trim() ?? '';
     items[(start, 0, title)] = TvSegment(
       start,
-      title.isEmpty ? '章节' : title,
-      '官方章节',
+      title.isEmpty ? trUi('章节', 'Chapter') : title,
+      trUi('官方章节', 'Official chapters'),
     );
   }
   for (final block in blocks) {
@@ -37,11 +39,11 @@ List<TvSegment> tvSegments(
     if (!valid(start)) continue;
     final highlight = block.segmentType == SegmentType.poi_highlight;
     if (!highlight && end <= start) continue;
-    final title = block.segmentType.shortTitle;
+    final title = playerLabel(block.segmentType.shortTitle);
     items[(start, highlight ? 0 : end, block.segmentType.name)] = TvSegment(
       start,
       title,
-      '空降助手',
+      trUi('空降助手', 'SponsorBlock'),
       highlight ? null : block,
     );
   }
@@ -164,7 +166,7 @@ class _TvSegmentsState extends State<TvSegments> {
                             borderRadius: BorderRadius.circular(16),
                           ),
                           child: Text(
-                            action,
+                            playerLabel(action),
                             style: TextStyle(
                               fontSize: 13,
                               color: (action == '跳过这段') == end
@@ -254,9 +256,15 @@ class _TvSkipHintState extends State<TvSkipHint> {
   @override
   Widget build(BuildContext context) => IgnorePointer(
     child: TvNotice(switch (widget.state) {
-      .manual => '${widget.title} · 按确定跳过',
-      .undone => '已取消跳过 · 按确定重新跳过',
-      .skipped => '已跳过${widget.title} · 按返回取消',
+      .manual => trUi(
+        '${widget.title} · 按确定跳过',
+        '${widget.title} · OK to skip',
+      ),
+      .undone => trUi('已取消跳过 · 按确定重新跳过', 'Skip undone · OK to skip again'),
+      .skipped => trUi(
+        '已跳过${widget.title} · 按返回取消',
+        'Skipped ${widget.title} · Back to undo',
+      ),
     }),
   );
 }

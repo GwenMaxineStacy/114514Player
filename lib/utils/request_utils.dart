@@ -1,6 +1,7 @@
 import 'dart:convert' show jsonEncode;
 import 'dart:math';
 
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/radio_widget.dart';
@@ -108,7 +109,7 @@ abstract final class RequestUtils {
     String tagName = '';
     final onCreate = await showConfirmDialog(
       context: context,
-      title: const Text('新建分组'),
+      title: Text(trUi('新建分组', 'New group')),
       content: TextFormField(
         autofocus: true,
         initialValue: tagName,
@@ -123,7 +124,7 @@ abstract final class RequestUtils {
       final res = await MemberHttp.createFollowTag(tagName);
       if (res case Success(:final response)) {
         onSuccess((tagid: response, tagName: tagName));
-        SmartDialog.showToast('创建成功');
+        SmartDialog.showToast(trUi('创建成功', 'Created'));
       } else {
         res.toast();
       }
@@ -148,7 +149,7 @@ abstract final class RequestUtils {
         reSrc: 11,
       );
       if (res.isSuccess) {
-        SmartDialog.showToast('关注成功');
+        SmartDialog.showToast(trUi('关注成功', 'Following'));
         afterMod?.call(2);
       } else {
         res.toast();
@@ -166,7 +167,9 @@ abstract final class RequestUtils {
 
       if (context.mounted) {
         bool isSpecialFollowed = followStatus!.special == 1;
-        String text = isSpecialFollowed ? '移除特别关注' : '加入特别关注';
+        String text = isSpecialFollowed
+            ? trUi('移除特别关注', 'Remove from favorites')
+            : trUi('加入特别关注', 'Add to favorites');
         showDialog(
           context: context,
           builder: (context) => SimpleDialog(
@@ -181,7 +184,7 @@ abstract final class RequestUtils {
                     isAdd: !isSpecialFollowed,
                   );
                   if (res.isSuccess) {
-                    SmartDialog.showToast('$text成功');
+                    SmartDialog.showToast(trUi('$text成功', 'Done'));
                     afterMod?.call(isSpecialFollowed ? 2 : -10);
                   } else {
                     res.toast();
@@ -227,7 +230,10 @@ abstract final class RequestUtils {
                     afterMod?.call(result.contains(-10) ? -10 : 2);
                   }
                 },
-                child: const Text('设置分组', style: TextStyle(fontSize: 14)),
+                child: Text(
+                  trUi('设置分组', 'Edit groups'),
+                  style: const TextStyle(fontSize: 14),
+                ),
               ),
               DialogOption(
                 onPressed: () async {
@@ -238,13 +244,16 @@ abstract final class RequestUtils {
                     reSrc: 11,
                   );
                   if (res.isSuccess) {
-                    SmartDialog.showToast('取消关注成功');
+                    SmartDialog.showToast(trUi('取消关注成功', 'Unfollowed'));
                     afterMod?.call(0);
                   } else {
                     res.toast();
                   }
                 },
-                child: const Text('取消关注', style: TextStyle(fontSize: 14)),
+                child: Text(
+                  trUi('取消关注', 'Unfollow'),
+                  style: const TextStyle(fontSize: 14),
+                ),
               ),
             ],
           ),
@@ -349,13 +358,13 @@ abstract final class RequestUtils {
                         },
                       );
                     },
-                    child: const Text('申诉'),
+                    child: Text(trUi('申诉', 'Appeal')),
                   ),
                 if (!isManual)
                   TextButton(
                     onPressed: Get.back,
                     child: Text(
-                      '关闭',
+                      trUi('关闭', 'Close'),
                       style: TextStyle(color: colorScheme.outline),
                     ),
                   ),
@@ -379,14 +388,16 @@ abstract final class RequestUtils {
                               ),
                       ),
                       TextSpan(
-                        text: ' 动态检查结果',
+                        text: trUi(' 动态检查结果', ' Post visibility'),
                         style: TextStyle(color: color),
                       ),
                     ],
                   ),
                 ),
                 content: SelectionText(
-                  '${isSuccess ? '无账号状态下找到了你的动态，动态正常！' : '你的动态被shadow ban（仅自己可见）！'}${dynText != null ? ' \n\n动态内容: $dynText' : ''}',
+                  isEnglish
+                      ? '${isSuccess ? 'Your post is visible when signed out.' : 'Only you can see this post.'}${dynText != null ? '\n\n$dynText' : ''}'
+                      : '${isSuccess ? '无账号状态下找到了你的动态，动态正常！' : '你的动态被shadow ban（仅自己可见）！'}${dynText != null ? ' \n\n动态内容: $dynText' : ''}',
                 ),
                 actions: actions.isEmpty ? null : actions,
               );
@@ -411,7 +422,9 @@ abstract final class RequestUtils {
     final status = like?.status ?? false;
 
     if (status ^ uiStatus) {
-      SmartDialog.showToast(status ? '点赞成功' : '取消赞');
+      SmartDialog.showToast(
+        status ? trUi('点赞成功', 'Liked') : trUi('取消赞', 'Like removed'),
+      );
       onSuccess();
       return;
     }
@@ -421,7 +434,9 @@ abstract final class RequestUtils {
       up: status ? 2 : 1, // 1 已点赞 2 不喜欢 0 未操作
     );
     if (res.isSuccess) {
-      SmartDialog.showToast(status ? '取消赞' : '点赞成功');
+      SmartDialog.showToast(
+        status ? trUi('取消赞', 'Like removed') : trUi('点赞成功', 'Liked'),
+      );
       like
         ?..count = (like.count ?? 0) + (status ? -1 : 1)
         ..status = !status;
@@ -448,7 +463,9 @@ abstract final class RequestUtils {
           context: context,
           builder: (context) {
             return AlertDialog(
-              title: Text('${isCopy ? '复制' : '移动'}到'),
+              title: Text(
+                isCopy ? trUi('复制到', 'Copy to') : trUi('移动到', 'Move to'),
+              ),
               contentPadding: const EdgeInsets.only(top: 5),
               content: SingleChildScrollView(
                 child: AppRadioGroup(
@@ -472,7 +489,7 @@ abstract final class RequestUtils {
                 TextButton(
                   onPressed: Get.back,
                   child: Text(
-                    '取消',
+                    trUi('取消', 'Cancel'),
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.outline,
                     ),
@@ -515,7 +532,11 @@ abstract final class RequestUtils {
                             }
                           }
                           SmartDialog.dismiss();
-                          SmartDialog.showToast('${isCopy ? '复制' : '移动'}成功');
+                          SmartDialog.showToast(
+                            isCopy
+                                ? trUi('复制成功', 'Copied')
+                                : trUi('移动成功', 'Moved'),
+                          );
                           Get.back();
                         } else {
                           SmartDialog.dismiss();
@@ -524,7 +545,7 @@ abstract final class RequestUtils {
                       });
                     }
                   },
-                  child: const Text('确认'),
+                  child: Text(trUi('确认', 'Confirm')),
                 ),
               ],
             );
@@ -566,7 +587,7 @@ abstract final class RequestUtils {
     }
 
     if (!isGeeArgumentValid()) {
-      SmartDialog.showToast("参数为空");
+      SmartDialog.showToast(trUi("参数为空", 'Missing parameter'));
       return;
     }
 
@@ -618,7 +639,7 @@ abstract final class RequestUtils {
           actions: [
             TextButton(
               onPressed: Get.back,
-              child: const Text('关闭'),
+              child: Text(trUi('关闭', 'Close')),
             ),
           ],
         ),

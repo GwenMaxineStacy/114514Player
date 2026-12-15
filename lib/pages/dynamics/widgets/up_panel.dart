@@ -6,6 +6,7 @@ import 'package:PiliPlus/models/dynamics/up.dart';
 import 'package:PiliPlus/pages/dynamics/controller.dart';
 import 'package:PiliPlus/pages/live_follow/view.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
@@ -68,7 +69,10 @@ class _UpPanelState extends State<UpPanel> {
                     children: [
                       TextSpan(
                         text: isTelevision
-                            ? '直播 ${upData.liveUsers?.count ?? 0}'
+                            ? trUi(
+                                '直播 ${upData.liveUsers?.count ?? 0}',
+                                'Live ${upData.liveUsers?.count ?? 0}',
+                              )
                             : 'Live(${upData.liveUsers?.count ?? 0})',
                       ),
                       if (!isTop) ...[
@@ -109,14 +113,17 @@ class _UpPanelState extends State<UpPanel> {
             },
           ),
         SliverToBoxAdapter(
-          child: upItemBuild(theme, UpItem(face: '', uname: '全部动态', mid: -1)),
+          child: upItemBuild(
+            theme,
+            UpItem(face: '', uname: trUi('全部动态', 'All posts'), mid: -1),
+          ),
         ),
         SliverToBoxAdapter(
           child: Obx(
             () => upItemBuild(
               theme,
               UpItem(
-                uname: '我',
+                uname: trUi('我', 'Me'),
                 face: controller.accountService.face.value,
                 mid: Accounts.main.mid,
               ),
@@ -189,7 +196,7 @@ class _UpPanelState extends State<UpPanel> {
               top: isLive && !isTop ? -5 : 0,
               right: -6,
               child: Badge(
-                label: Text(isTelevision ? '直播' : ' Live '),
+                label: Text(isTelevision ? trUi('直播', 'Live') : ' Live '),
                 textColor: theme.colorScheme.onSecondaryContainer,
                 backgroundColor: theme.colorScheme.secondaryContainer
                     .withValues(alpha: 0.75),

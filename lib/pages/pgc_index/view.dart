@@ -13,6 +13,8 @@ import 'package:PiliPlus/pages/pgc_index/controller.dart';
 import 'package:PiliPlus/pages/pgc_index/widgets/pgc_card_v_pgc_index.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
+import 'package:PiliPlus/plugin/pl_player/player_label.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -48,7 +50,7 @@ class _PgcIndexPageState extends State<PgcIndexPage>
     final theme = Theme.of(context);
     return widget.indexType == null
         ? SimpleScaffold(
-            appBar: AppBar(title: const Text('索引')),
+            appBar: AppBar(title: Text(trUi('索引', 'Browse'))),
             body: Obx(() => _buildBody(theme, _ctr.conditionState.value)),
           )
         : Obx(() => _buildBody(theme, _ctr.conditionState.value));
@@ -143,7 +145,7 @@ class _PgcIndexPageState extends State<PgcIndexPage>
       textColor: isCurr
           ? theme.colorScheme.onSecondaryContainer
           : theme.colorScheme.onSurfaceVariant,
-      text: text,
+      text: mediaFilterLabel(text),
       padding: const .symmetric(horizontal: 6, vertical: 3),
       onTap: (_) => _ctr
         ..indexParams[key] = value
@@ -205,7 +207,9 @@ class _PgcIndexPageState extends State<PgcIndexPage>
               mainAxisSize: .min,
               children: [
                 Text(
-                  _ctr.isExpand.value ? '收起' : '展开',
+                  _ctr.isExpand.value
+                      ? trUi('收起', 'Collapse')
+                      : trUi('展开', 'Expand'),
                   style: TextStyle(color: theme.colorScheme.outline),
                 ),
                 Icon(

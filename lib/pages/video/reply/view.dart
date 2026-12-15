@@ -15,6 +15,7 @@ import 'package:PiliPlus/pages/common/reply/vote/reply_vote_item.dart';
 import 'package:PiliPlus/pages/dynamics/widgets/vote.dart' show showVoteDialog;
 import 'package:PiliPlus/pages/video/reply/controller.dart';
 import 'package:PiliPlus/pages/video/reply/widgets/reply_item_grpc.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:get/get.dart';
@@ -57,14 +58,22 @@ class VideoReplyPanel extends StatefulWidget {
     );
     final sort = controller.sortType.value;
     return [
-      entry('发表评论', () => _post(controller)),
+      entry(trUi('发表评论', 'Post comment'), () => _post(controller)),
       if (sort == ReplySortType.hot || sort == ReplySortType.time)
-        entry(sort == ReplySortType.hot ? '按时间排序' : '按热度排序', () {
-          focusTab();
-          controller.queryBySort();
-        }),
+        entry(
+          sort == ReplySortType.hot
+              ? trUi('按时间排序', 'Sort by newest')
+              : trUi('按热度排序', 'Sort by popularity'),
+          () {
+            focusTab();
+            controller.queryBySort();
+          },
+        ),
       if (controller.voteCard case final vote?)
-        entry('查看投票', () => showVoteDialog(context, vote.voteId.toInt())),
+        entry(
+          trUi('查看投票', 'View poll'),
+          () => showVoteDialog(context, vote.voteId.toInt()),
+        ),
       if (controller.foldCard case final fold?)
         entry(fold.bottomText, controller.loadFoldList),
     ];
@@ -126,7 +135,7 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
                     padding: const EdgeInsets.fromLTRB(12, 12, 6, 4),
                     child: Obx(
                       () => Text(
-                        controller.sortType.value.desc,
+                        controller.sortType.value.localizedTitle,
                         style: const TextStyle(fontSize: 13),
                       ),
                     ),
@@ -143,7 +152,7 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
                         mainAxisAlignment: .spaceBetween,
                         children: [
                           Text(
-                            sortType.desc,
+                            sortType.localizedTitle,
                             style: const TextStyle(fontSize: 13),
                           ),
                           TextButton.icon(
@@ -155,7 +164,7 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
                               color: colorScheme.secondary,
                             ),
                             label: Text(
-                              sortType.descShort,
+                              trUi(sortType.descShort, sortType.localizedTitle),
                               style: TextStyle(
                                 fontSize: 13,
                                 color: colorScheme.secondary,
@@ -182,7 +191,7 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
                     child: FloatingActionButton(
                       heroTag: null,
                       onPressed: () => VideoReplyPanel._post(controller),
-                      tooltip: '发表评论',
+                      tooltip: trUi('发表评论', 'Post comment'),
                       child: const Icon(Icons.reply),
                     ),
                   ),

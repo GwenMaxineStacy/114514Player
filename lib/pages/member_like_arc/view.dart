@@ -9,6 +9,7 @@ import 'package:PiliPlus/models_new/member/coin_like_arc/item.dart';
 import 'package:PiliPlus/pages/member_coin_arc/widgets/item.dart';
 import 'package:PiliPlus/pages/member_like_arc/controller.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:get/get.dart';
@@ -47,7 +48,12 @@ class _MemberLikeArcPageState extends State<MemberLikeArcPage> {
     return SimpleScaffold(
       appBar: AppBar(
         title: Text(
-          '${widget.mid == mid ? '我' : '${widget.name}'}的推荐',
+          trUi(
+            '${widget.mid == mid ? '我' : '${widget.name}'}的推荐',
+            widget.mid == mid
+                ? 'My recommendations'
+                : 'Recommended by ${widget.name}',
+          ),
         ),
       ),
       body: refreshIndicator(

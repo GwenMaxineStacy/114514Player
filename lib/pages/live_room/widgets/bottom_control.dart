@@ -4,8 +4,10 @@ import 'package:PiliPlus/pages/live_room/controller.dart';
 import 'package:PiliPlus/pages/video/widgets/header_mixin.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/models/video_fit_type.dart';
+import 'package:PiliPlus/plugin/pl_player/player_label.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/common_btn.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/play_pause_btn.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -55,7 +57,7 @@ class _BottomControlState extends State<BottomControl> with HeaderMixin {
             PlayOrPauseButton(plPlayerController: plPlayerController),
             ComBtn(
               height: 30,
-              tooltip: '刷新',
+              tooltip: trUi('刷新', 'Refresh'),
               icon: const Icon(
                 Icons.refresh,
                 size: 18,
@@ -66,7 +68,7 @@ class _BottomControlState extends State<BottomControl> with HeaderMixin {
             const Spacer(),
             ComBtn(
               height: 30,
-              tooltip: '屏蔽',
+              tooltip: trUi('屏蔽', 'Block'),
               icon: const Icon(
                 size: 18,
                 Icons.block,
@@ -82,7 +84,7 @@ class _BottomControlState extends State<BottomControl> with HeaderMixin {
                     arguments: liveRoomCtr,
                   );
                 } else {
-                  SmartDialog.showToast('账号未登录');
+                  SmartDialog.showToast(trUi('账号未登录', 'Sign in first'));
                 }
               },
             ),
@@ -93,7 +95,10 @@ class _BottomControlState extends State<BottomControl> with HeaderMixin {
                     plPlayerController.enableShowLiveDanmaku.value;
                 return ComBtn(
                   height: 30,
-                  tooltip: "${enableShowLiveDanmaku ? '关闭' : '开启'}弹幕",
+                  tooltip: trUi(
+                    "${enableShowLiveDanmaku ? '关闭' : '开启'}弹幕",
+                    enableShowLiveDanmaku ? 'Hide danmaku' : 'Show danmaku',
+                  ),
                   icon: enableShowLiveDanmaku
                       ? const Icon(
                           size: 18,
@@ -120,7 +125,7 @@ class _BottomControlState extends State<BottomControl> with HeaderMixin {
             ),
             ComBtn(
               height: 30,
-              tooltip: '弹幕设置',
+              tooltip: trUi('弹幕设置', 'Danmaku settings'),
               icon: const Icon(
                 size: 18,
                 CustomIcons.dm_settings,
@@ -131,7 +136,7 @@ class _BottomControlState extends State<BottomControl> with HeaderMixin {
             if (Pref.showMobileFeatures)
               Obx(
                 () => PopupMenuButton<VideoFitType>(
-                  tooltip: '画面比例',
+                  tooltip: trUi('画面比例', 'Aspect ratio'),
                   initialValue: plPlayerController.videoFit.value,
                   color: Colors.black.withValues(alpha: 0.8),
                   itemBuilder: (context) {
@@ -170,7 +175,7 @@ class _BottomControlState extends State<BottomControl> with HeaderMixin {
                   return const SizedBox.shrink();
                 }
                 return PopupMenuButton<LiveQuality>(
-                  tooltip: '画质',
+                  tooltip: trUi('画质', 'Quality'),
                   padding: .zero,
                   initialValue: quality,
                   onSelected: liveRoomCtr.changeQn,
@@ -183,7 +188,7 @@ class _BottomControlState extends State<BottomControl> with HeaderMixin {
                             padding: const EdgeInsets.only(left: 30),
                             value: e,
                             child: Text(
-                              e.desc,
+                              playerLabel(e.desc),
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 13,
@@ -196,7 +201,7 @@ class _BottomControlState extends State<BottomControl> with HeaderMixin {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     child: Text(
-                      quality.desc,
+                      playerLabel(quality.desc),
                       style: const TextStyle(color: Colors.white, fontSize: 13),
                     ),
                   ),
@@ -206,7 +211,9 @@ class _BottomControlState extends State<BottomControl> with HeaderMixin {
             if (!plPlayerController.isDesktopPip)
               ComBtn(
                 height: 30,
-                tooltip: isFullScreen ? '退出全屏' : '全屏',
+                tooltip: isFullScreen
+                    ? trUi('退出全屏', 'Exit full screen')
+                    : trUi('全屏', 'Full screen'),
                 icon: isFullScreen
                     ? const Icon(
                         Icons.fullscreen_exit,

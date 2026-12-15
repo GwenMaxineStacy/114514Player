@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/font_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -34,7 +35,8 @@ abstract final class ThemeUtils {
     bool isDark = false,
   }) {
     final fontWeight = Pref.appFontWeight;
-    final fontFamily = FontUtils.fontFamily;
+    final fontFamily =
+        FontUtils.fontFamily ?? (isEnglish ? 'PlayerRoboto' : null);
     final tvPanel = isTelevision
         ? RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),

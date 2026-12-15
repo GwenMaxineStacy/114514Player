@@ -30,7 +30,7 @@ mixin _LiveLikeMixin on GetxController, _LiveDataMixin {
       anchorId: roomInfoH5.value?.roomInfo?.uid,
     );
     if (res.isSuccess) {
-      SmartDialog.showToast('点赞成功');
+      SmartDialog.showToast(trUi('点赞成功', 'Liked'));
     } else {
       res.toast();
     }

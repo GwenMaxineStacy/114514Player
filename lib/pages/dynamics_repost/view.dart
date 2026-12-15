@@ -16,6 +16,7 @@ import 'package:PiliPlus/pages/dynamics_mention/controller.dart';
 import 'package:PiliPlus/pages/emote/controller.dart';
 import 'package:PiliPlus/pages/emote/view.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/request_utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -231,7 +232,7 @@ class _RepostPanelState extends CommonRichTextPubPageState<RepostPanel>
     child: SizedBox(
       width: double.infinity,
       child: Text(
-        '说点什么吧',
+        trUi('说点什么吧', 'Write something…'),
         style: TextStyle(
           height: 1.75,
           fontSize: 15,
@@ -250,7 +251,7 @@ class _RepostPanelState extends CommonRichTextPubPageState<RepostPanel>
     focusNode: focusNode,
     onSubmitted: onSubmitted,
     decoration: InputDecoration(
-      hintText: '说点什么吧',
+      hintText: trUi('说点什么吧', 'Write something…'),
       hintStyle: TextStyle(color: theme.colorScheme.outline),
       border: const OutlineInputBorder(
         borderSide: BorderSide.none,
@@ -266,7 +267,9 @@ class _RepostPanelState extends CommonRichTextPubPageState<RepostPanel>
           children: [
             const SizedBox(width: 16),
             Text(
-              widget.rid != null ? '分享至动态' : '转发动态',
+              widget.rid != null
+                  ? trUi('分享至动态', 'Share to feed')
+                  : trUi('转发动态', 'Repost'),
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             const Spacer(),
@@ -279,7 +282,11 @@ class _RepostPanelState extends CommonRichTextPubPageState<RepostPanel>
                 ),
                 visualDensity: VisualDensity.compact,
               ),
-              child: Text(widget.rid != null ? '立即发布' : '立即转发'),
+              child: Text(
+                widget.rid != null
+                    ? trUi('立即发布', 'Post now')
+                    : trUi('立即转发', 'Repost now'),
+              ),
             ),
             const SizedBox(width: 16),
           ],
@@ -296,7 +303,7 @@ class _RepostPanelState extends CommonRichTextPubPageState<RepostPanel>
                   width: 34,
                   height: 34,
                   child: IconButton(
-                    tooltip: '返回',
+                    tooltip: trUi('返回', 'Back'),
                     style: ButtonStyle(
                       padding: const WidgetStatePropertyAll(EdgeInsets.zero),
                       backgroundColor: WidgetStatePropertyAll(
@@ -314,7 +321,9 @@ class _RepostPanelState extends CommonRichTextPubPageState<RepostPanel>
               ),
               Center(
                 child: Text(
-                  widget.rid != null ? '分享至动态' : '转发动态',
+                  widget.rid != null
+                      ? trUi('分享至动态', 'Share to feed')
+                      : trUi('转发动态', 'Repost'),
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
@@ -333,7 +342,11 @@ class _RepostPanelState extends CommonRichTextPubPageState<RepostPanel>
                     ),
                     visualDensity: VisualDensity.compact,
                   ),
-                  child: Text(widget.rid != null ? '发布' : '转发'),
+                  child: Text(
+                    widget.rid != null
+                        ? trUi('发布', 'Post')
+                        : trUi('转发', 'Repost'),
+                  ),
                 ),
               ),
             ],
@@ -376,7 +389,7 @@ class _RepostPanelState extends CommonRichTextPubPageState<RepostPanel>
                       size: 20,
                     ),
               Text(
-                '同时评论',
+                trUi('同时评论', 'Also post as a comment'),
                 style: TextStyle(color: color, height: 1),
                 strutStyle: const StrutStyle(leading: 0, height: 1),
               ),
@@ -398,7 +411,7 @@ class _RepostPanelState extends CommonRichTextPubPageState<RepostPanel>
       onTap: Get.back,
       title: Center(
         child: Text(
-          '取消',
+          trUi('取消', 'Cancel'),
           style: TextStyle(color: theme.colorScheme.outline),
         ),
       ),
@@ -467,7 +480,7 @@ class _RepostPanelState extends CommonRichTextPubPageState<RepostPanel>
       atNameToMid: atNameToMid,
     );
     if (res is! Success) {
-      SmartDialog.showToast('评论失败: $res');
+      SmartDialog.showToast(trUi('评论失败: $res', 'Comment failed: $res'));
     }
   }
 
@@ -495,7 +508,7 @@ class _RepostPanelState extends CommonRichTextPubPageState<RepostPanel>
     if (res case Success(:final response)) {
       hasPub = true;
       Get.back();
-      SmartDialog.showToast('转发成功');
+      SmartDialog.showToast(trUi('转发成功', 'Reposted'));
       widget.onSuccess?.call();
       final id = response?['dyn_id'];
       RequestUtils.insertCreatedDyn(id);

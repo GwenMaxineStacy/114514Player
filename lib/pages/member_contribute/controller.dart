@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:PiliPlus/models_new/space/space/tab2.dart';
 import 'package:PiliPlus/pages/member/controller.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -31,9 +32,31 @@ class MemberContributeCtr extends GetxController
       if (contribute.items!.length > 1) {
         // show if exist
         if (_ctr.hasSeasonOrSeries == true) {
-          items.add(const SpaceTab2Item(param: 'ugcSeason', title: '全部合集/列表'));
+          items.add(
+            SpaceTab2Item(
+              param: 'ugcSeason',
+              title: trUi('全部合集/列表', 'All collections and playlists'),
+            ),
+          );
         }
-        tabs = items.map((item) => Tab(text: item.title)).toList();
+        tabs = items
+            .map(
+              (item) => Tab(
+                text: switch (item.param) {
+                  'video' => trUi(item.title ?? '', 'Videos'),
+                  'charging_video' => trUi(
+                    item.title ?? '',
+                    'Supporter videos',
+                  ),
+                  'article' => trUi(item.title ?? '', 'Articles'),
+                  'opus' => trUi(item.title ?? '', 'Posts'),
+                  'audio' => trUi(item.title ?? '', 'Audio'),
+                  'comic' => trUi(item.title ?? '', 'Comics'),
+                  _ => item.title,
+                },
+              ),
+            )
+            .toList();
         tabController = TabController(
           vsync: this,
           length: items.length,

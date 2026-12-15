@@ -5,6 +5,7 @@ import 'package:PiliPlus/models/common/search/video_search_type.dart';
 import 'package:PiliPlus/models/search/result.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
 import 'package:PiliPlus/pages/search_panel/controller.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
@@ -168,7 +169,10 @@ class SearchVideoController
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const SizedBox(height: 10),
-                const Text('发布时间', style: TextStyle(fontSize: 16)),
+                Text(
+                  trUi('发布时间', 'Upload date'),
+                  style: const TextStyle(fontSize: 16),
+                ),
                 const SizedBox(height: 10),
                 Wrap(
                   spacing: 8,
@@ -178,7 +182,7 @@ class SearchVideoController
                       final isCurr = e == pubTimeType;
                       return SearchText(
                         autofocus: isTelevision && e == (pubTimeType ?? .all),
-                        text: e.label,
+                        text: e.uiLabel,
                         onTap: (text) {
                           pubTimeType = e;
                           DateTime now = DateTime.now();
@@ -229,12 +233,15 @@ class SearchVideoController
                   spacing: 8,
                   children: [
                     Expanded(child: dateWidget()),
-                    const Text('至', style: TextStyle(fontSize: 13)),
+                    Text(trUi('至', 'to'), style: const TextStyle(fontSize: 13)),
                     Expanded(child: dateWidget(false)),
                   ],
                 ),
                 const SizedBox(height: 20),
-                const Text('内容时长', style: TextStyle(fontSize: 16)),
+                Text(
+                  trUi('内容时长', 'Duration'),
+                  style: const TextStyle(fontSize: 16),
+                ),
                 const SizedBox(height: 10),
                 Wrap(
                   spacing: 8,
@@ -243,10 +250,10 @@ class SearchVideoController
                     (e) {
                       final isCurr = e == videoDurationType;
                       return SearchText(
-                        text: e.label,
+                        text: e.uiLabel,
                         onTap: (_) {
                           videoDurationType = e;
-                          onSortSearch(label: e.label);
+                          onSortSearch(label: e.uiLabel);
                         },
                         bgColor: isCurr
                             ? theme.colorScheme.secondaryContainer
@@ -259,7 +266,10 @@ class SearchVideoController
                   ).toList(),
                 ),
                 const SizedBox(height: 20),
-                const Text('内容分区', style: TextStyle(fontSize: 16)),
+                Text(
+                  trUi('内容分区', 'Category'),
+                  style: const TextStyle(fontSize: 16),
+                ),
                 const SizedBox(height: 10),
                 Wrap(
                   spacing: 8,
@@ -268,10 +278,10 @@ class SearchVideoController
                     (e) {
                       final isCurr = e == videoZoneType;
                       return SearchText(
-                        text: e.label,
+                        text: e.uiLabel,
                         onTap: (_) {
                           videoZoneType = e;
-                          onSortSearch(label: e.label);
+                          onSortSearch(label: e.uiLabel);
                         },
                         bgColor: isCurr
                             ? theme.colorScheme.secondaryContainer
@@ -290,4 +300,50 @@ class SearchVideoController
       ),
     );
   }
+}
+
+extension on VideoPubTimeType {
+  String get uiLabel => trUi(label, switch (this) {
+    VideoPubTimeType.all => 'Any time',
+    VideoPubTimeType.day => 'Past day',
+    VideoPubTimeType.week => 'Past week',
+    VideoPubTimeType.halfYear => 'Past 6 months',
+  });
+}
+
+extension on VideoDurationType {
+  String get uiLabel => trUi(label, switch (this) {
+    VideoDurationType.all => 'Any length',
+    VideoDurationType.tenMins => '0–10 min',
+    VideoDurationType.halfHour => '10–30 min',
+    VideoDurationType.hour => '30–60 min',
+    VideoDurationType.hourPlus => '60+ min',
+  });
+}
+
+extension on VideoZoneType {
+  String get uiLabel => trUi(label, switch (this) {
+    VideoZoneType.all => 'All',
+    VideoZoneType.douga => 'Animation',
+    VideoZoneType.anime => 'Anime',
+    VideoZoneType.guochuang => 'Chinese animation',
+    VideoZoneType.music => 'Music',
+    VideoZoneType.dance => 'Dance',
+    VideoZoneType.game => 'Gaming',
+    VideoZoneType.knowledge => 'Knowledge',
+    VideoZoneType.tech => 'Tech',
+    VideoZoneType.sports => 'Sports',
+    VideoZoneType.car => 'Cars',
+    VideoZoneType.life => 'Lifestyle',
+    VideoZoneType.food => 'Food',
+    VideoZoneType.animal => 'Animals',
+    VideoZoneType.kichiku => 'Remixes',
+    VideoZoneType.fashion => 'Fashion',
+    VideoZoneType.info => 'News',
+    VideoZoneType.ent => 'Entertainment',
+    VideoZoneType.cinephile => 'Film & TV',
+    VideoZoneType.documentary => 'Documentaries',
+    VideoZoneType.movie => 'Movies',
+    VideoZoneType.tv => 'TV',
+  });
 }

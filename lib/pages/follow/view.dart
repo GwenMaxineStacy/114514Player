@@ -14,6 +14,7 @@ import 'package:PiliPlus/pages/follow/controller.dart';
 import 'package:PiliPlus/pages/follow_tag_sort/view.dart';
 import 'package:PiliPlus/pages/member/widget/tv_page_columns.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/parse_int.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
@@ -46,6 +47,14 @@ class _FollowPageState extends State<FollowPage>
     with SingleTickerProviderStateMixin, BaseFabMixin, LazyFabMixin {
   final _tag = Utils.generateRandomString(8);
   late final FollowController _followController;
+
+  String get _orderLabel {
+    final order = _followController.orderType.value;
+    return trUi(
+      order.title,
+      order == .def ? 'Recently followed' : 'Most visited',
+    );
+  }
 
   @override
   void initState() {
@@ -87,7 +96,7 @@ class _FollowPageState extends State<FollowPage>
                         onPressed: _followController.toggleOrderType,
                         icon: const Icon(Icons.format_list_bulleted, size: 20),
                         label: Obx(
-                          () => Text(_followController.orderType.value.title),
+                          () => Text(_orderLabel),
                         ),
                       ),
                     ),
@@ -122,14 +131,14 @@ class _FollowPageState extends State<FollowPage>
           TextButton.icon(
             onPressed: _followController.toggleOrderType,
             icon: const Icon(Icons.format_list_bulleted),
-            label: Obx(() => Text(_followController.orderType.value.title)),
+            label: Obx(() => Text(_orderLabel)),
           ),
           if (state is Success && controller != null) ...[
             TvPageTabs(
               controller: controller,
               labels: [
                 for (final item in tabs)
-                  '${item.name}${item.count == null ? '' : '(${item.count})'}',
+                  '${item.displayName}${item.count == null ? '' : '(${item.count})'}',
               ],
               onReselect: _scrollToTop,
             ),
@@ -143,7 +152,9 @@ class _FollowPageState extends State<FollowPage>
                 }
                 return TextButton(
                   onPressed: () => _onHandleTag(index, item),
-                  child: Text('管理「${item.name}」'),
+                  child: Text(
+                    trUi('管理「${item.name}」', 'Manage “${item.name}”'),
+                  ),
                 );
               },
             ),
@@ -156,10 +167,12 @@ class _FollowPageState extends State<FollowPage>
 
   AppBar get _buildAppBar => AppBar(
     title: _followController.isOwner
-        ? const Text('我的关注')
+        ? Text(trUi('我的关注', 'Following'))
         : Obx(() {
             final name = _followController.name.value;
-            if (name != null) return Text('$name的关注');
+            if (name != null) {
+              return Text(trUi('$name的关注', 'Accounts followed by $name'));
+            }
             return const SizedBox.shrink();
           }),
     actions: _followController.isOwner
@@ -171,7 +184,7 @@ class _FollowPageState extends State<FollowPage>
                 _followController.onCreateFavTag,
               ),
               icon: const Icon(Icons.add),
-              tooltip: '新建分组',
+              tooltip: trUi('新建分组', 'New group'),
             ),
             IconButton(
               onPressed: () {
@@ -181,7 +194,7 @@ class _FollowPageState extends State<FollowPage>
                 Get.to(FollowTagSortPage(controller: _followController));
               },
               icon: const Icon(Icons.sort),
-              tooltip: '分组排序',
+              tooltip: trUi('分组排序', 'Reorder groups'),
             ),
             IconButton(
               onPressed: () => Get.toNamed(
@@ -191,7 +204,7 @@ class _FollowPageState extends State<FollowPage>
                 },
               ),
               icon: const Icon(Icons.search_outlined),
-              tooltip: '搜索',
+              tooltip: trUi('搜索', 'Search'),
             ),
             if (!isTelevision)
               PopupMenuButton(
@@ -207,12 +220,12 @@ class _FollowPageState extends State<FollowPage>
     PopupMenuItem(
       onTap: () => Get.toNamed('/blackListPage'),
       child: tvMenuAutofocus(
-        const Row(
+        Row(
           spacing: 10,
           mainAxisSize: .min,
           children: [
-            Icon(Icons.block, size: 19),
-            Text('黑名单管理'),
+            const Icon(Icons.block, size: 19),
+            Text(trUi('黑名单管理', 'Manage blocklist')),
           ],
         ),
       ),
@@ -267,7 +280,7 @@ class _FollowPageState extends State<FollowPage>
                         child: Row(
                           children: [
                             Text(
-                              '${item.name}${count != null ? '($count)' : ''} ',
+                              '${item.displayName}${count != null ? '($count)' : ''} ',
                             ),
                             const Icon(Icons.menu, size: 18),
                           ],
@@ -276,7 +289,8 @@ class _FollowPageState extends State<FollowPage>
                     ).withRemoteFocus();
                   }
                   return Tab(
-                    text: '${item.name}${count != null ? '($count)' : ''}',
+                    text:
+                        '${item.displayName}${count != null ? '($count)' : ''}',
                   );
                 });
               }),
@@ -307,7 +321,7 @@ class _FollowPageState extends State<FollowPage>
               String tagName = item.name!;
               showConfirmDialog(
                 context: context,
-                title: const Text('编辑分组名称'),
+                title: Text(trUi('编辑分组名称', 'Edit group name')),
                 content: TextFormField(
                   autofocus: true,
                   initialValue: tagName,
@@ -324,19 +338,30 @@ class _FollowPageState extends State<FollowPage>
                 },
               );
             },
-            child: const Text('修改名称', style: TextStyle(fontSize: 14)),
+            child: Text(
+              trUi('修改名称', 'Rename'),
+              style: const TextStyle(fontSize: 14),
+            ),
           ),
           DialogOption(
             onPressed: () {
               Get.back();
               showConfirmDialog(
                 context: context,
-                title: const Text('删除分组'),
-                content: const Text('删除后，该分组下的用户依旧保留？'),
+                title: Text(trUi('删除分组', 'Delete group')),
+                content: Text(
+                  trUi(
+                    '删除后，该分组下的用户依旧保留？',
+                    'Delete this group? You will still follow its members.',
+                  ),
+                ),
                 onConfirm: () => _followController.onDelTag(index, item.tagid!),
               );
             },
-            child: const Text('删除分组', style: TextStyle(fontSize: 14)),
+            child: Text(
+              trUi('删除分组', 'Delete group'),
+              style: const TextStyle(fontSize: 14),
+            ),
           ),
         ],
       ),

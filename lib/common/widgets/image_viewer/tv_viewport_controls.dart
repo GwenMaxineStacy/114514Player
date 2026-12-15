@@ -1,3 +1,4 @@
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Remote controls shared by the image and video viewports.
@@ -45,34 +46,42 @@ class TvViewportControls extends StatelessWidget {
                 alignment: WrapAlignment.center,
                 children: [
                   action(
-                    '放大',
+                    trUi('放大', 'Zoom in'),
                     Icons.zoom_in,
                     () => onZoom(1.25),
                     autofocus: true,
                   ),
-                  action('缩小', Icons.zoom_out, () => onZoom(1 / 1.25)),
                   action(
-                    '向左查看',
+                    trUi('缩小', 'Zoom out'),
+                    Icons.zoom_out,
+                    () => onZoom(1 / 1.25),
+                  ),
+                  action(
+                    trUi('向左查看', 'Pan left'),
                     Icons.arrow_back,
                     () => onPan(const Offset(-1, 0)),
                   ),
                   action(
-                    '向右查看',
+                    trUi('向右查看', 'Pan right'),
                     Icons.arrow_forward,
                     () => onPan(const Offset(1, 0)),
                   ),
                   action(
-                    '向上查看',
+                    trUi('向上查看', 'Pan up'),
                     Icons.arrow_upward,
                     () => onPan(const Offset(0, -1)),
                   ),
                   action(
-                    '向下查看',
+                    trUi('向下查看', 'Pan down'),
                     Icons.arrow_downward,
                     () => onPan(const Offset(0, 1)),
                   ),
-                  action('还原画面', Icons.fit_screen, onReset),
-                  action('完成', Icons.done, () => Navigator.of(context).pop()),
+                  action(trUi('还原画面', 'Reset view'), Icons.fit_screen, onReset),
+                  action(
+                    trUi('完成', 'Done'),
+                    Icons.done,
+                    () => Navigator.of(context).pop(),
+                  ),
                 ],
               ),
             ),
@@ -96,7 +105,7 @@ class TvViewportControls extends StatelessWidget {
               color: Colors.black54,
               shape: const CircleBorder(),
               child: IconButton(
-                tooltip: '画面缩放与平移',
+                tooltip: trUi('画面缩放与平移', 'Zoom and pan'),
                 color: Colors.white,
                 onPressed: () => _open(context),
                 icon: const Icon(Icons.zoom_in_map),

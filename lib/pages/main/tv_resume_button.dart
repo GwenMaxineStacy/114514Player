@@ -8,6 +8,7 @@ import 'package:PiliPlus/pages/history/widgets/item.dart';
 import 'package:PiliPlus/services/account_service.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:dio/dio.dart' show CancelToken, Options;
 import 'package:get/get.dart' show Get, Inst;
@@ -76,7 +77,7 @@ class _TvResumeButtonState extends State<TvResumeButton>
   late final StreamSubscription<bool> _login;
   Timer? _timer;
   CancelToken? _session;
-  String _message = '正在获取最近观看…';
+  String _message = trUi('正在获取最近观看…', 'Loading watch history…');
   Account? _owner;
   HistoryItemModel? _item;
   final _preview = OverlayPortalController();
@@ -128,7 +129,7 @@ class _TvResumeButtonState extends State<TvResumeButton>
     setState(() {
       _owner = account.isLogin ? account : null;
       _item = null;
-      _message = '正在获取最近观看…';
+      _message = trUi('正在获取最近观看…', 'Loading watch history…');
     });
     if (_owner != null &&
         _focused &&
@@ -156,7 +157,9 @@ class _TvResumeButtonState extends State<TvResumeButton>
               if (!_isCurrent(token)) return;
               setState(() {
                 if (data != null) _item = latestTvVideo(data.list ?? const []);
-                _message = data?.list == null ? '获取失败，正在重试' : '暂无可续播的视频';
+                _message = data?.list == null
+                    ? trUi('获取失败，正在重试', 'Could not load history. Retrying…')
+                    : trUi('暂无可续播的视频', 'No videos to resume');
               });
             })
             .whenComplete(() {
@@ -201,9 +204,9 @@ class _TvResumeButtonState extends State<TvResumeButton>
     final item = _item;
     if (_owner == null) return const SizedBox.shrink();
     final replay = item?.progress == -1;
-    final label = replay ? '重播' : '续播';
+    final label = replay ? trUi('重播', 'replay') : trUi('续播', 'resume');
     final progress = replay
-        ? '已看完'
+        ? trUi('已看完', 'Finished')
         : DurationUtils.formatDuration(item?.progress);
     return OverlayPortal.overlayChildLayoutBuilder(
       controller: _preview,
@@ -229,13 +232,18 @@ class _TvResumeButtonState extends State<TvResumeButton>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      item == null ? _message : item.title ?? '最近观看',
+                      item == null
+                          ? _message
+                          : item.title ?? trUi('最近观看', 'Recently watched'),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
                     if (item != null)
                       Text(
-                        '$progress · 按确定键$label',
+                        trUi(
+                          '$progress · 按确定键$label',
+                          '$progress · Press OK to $label',
+                        ),
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                   ],

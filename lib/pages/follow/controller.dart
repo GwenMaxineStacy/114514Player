@@ -4,6 +4,8 @@ import 'package:PiliPlus/models/common/follow_order_type.dart';
 import 'package:PiliPlus/models/member/tags.dart';
 import 'package:PiliPlus/pages/follow/child/child_controller.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/app_language.dart';
+import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -103,7 +105,7 @@ class FollowController extends GetxController with GetTickerProviderStateMixin {
     if (res.isSuccess) {
       item.name = tagName;
       tabs.refresh();
-      SmartDialog.showToast('修改成功');
+      SmartDialog.showToast(trUi('修改成功', 'Changes saved'));
     } else {
       res.toast();
     }
@@ -115,7 +117,7 @@ class FollowController extends GetxController with GetTickerProviderStateMixin {
       tabs.removeAt(index);
       onInitTab();
       followState.refresh();
-      SmartDialog.showToast('删除成功');
+      SmartDialog.showToast(trUi('删除成功', 'Deleted'));
     } else {
       res.toast();
     }
@@ -126,5 +128,19 @@ class FollowController extends GetxController with GetTickerProviderStateMixin {
     tabController?.dispose();
     tabController = null;
     super.onClose();
+  }
+}
+
+extension FollowGroupLabel on MemberTagItemModel {
+  String? get displayName {
+    if (BiliUtils.isCustomFollowTag(tagid)) return name;
+    return switch (name) {
+      '全部关注' => trUi('全部关注', 'All following'),
+      '特别关注' => trUi('特别关注', 'Priority follows'),
+      '悄悄关注' => trUi('悄悄关注', 'Private follows'),
+      '默认分组' => trUi('默认分组', 'Default group'),
+      '未分组' => trUi('未分组', 'Ungrouped'),
+      _ => name,
+    };
   }
 }

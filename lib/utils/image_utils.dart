@@ -3,6 +3,7 @@ import 'dart:io' show File, Platform;
 import 'dart:math' as math;
 import 'dart:typed_data' show Uint8List;
 
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/utils/cache_manager.dart';
@@ -58,15 +59,15 @@ abstract final class ImageUtils {
         status == PermissionStatus.permanentlyDenied) {
       SmartDialog.show(
         builder: (context) => AlertDialog(
-          title: const Text('提示'),
-          content: const Text('存储权限未授权'),
+          title: Text(trUi('提示', 'Notice')),
+          content: Text(trUi('存储权限未授权', 'Storage permission required')),
           actions: [
             TextButton(
               onPressed: () {
                 SmartDialog.dismiss();
                 openAppSettings();
               },
-              child: const Text('去授权'),
+              child: Text(trUi('去授权', 'Grant permission')),
             ),
           ],
         ),
@@ -98,7 +99,8 @@ abstract final class ImageUtils {
       if (PlatformUtils.isMobile && !await checkPermissionDependOnSdkInt()) {
         return false;
       }
-      if (!silentDownImg) SmartDialog.showLoading(msg: '正在下载');
+      if (!silentDownImg)
+        SmartDialog.showLoading(msg: trUi('正在下载', 'Downloading'));
 
       String videoName = "video_${Utils.getFileName(liveUrl)}";
       String videoPath = '$tmpDirPath/$videoName';
@@ -110,7 +112,8 @@ abstract final class ImageUtils {
         final imageFile = await CacheManager.manager.getSingleFile(
           url.http2https,
         );
-        if (!silentDownImg) SmartDialog.showLoading(msg: '正在保存');
+        if (!silentDownImg)
+          SmartDialog.showLoading(msg: trUi('正在保存', 'Saving'));
         bool success = await LivePhotoMaker.create(
           coverImage: imageFile.path,
           imagePath: null,
@@ -119,13 +122,14 @@ abstract final class ImageUtils {
           height: height,
         ).whenComplete(File(videoPath).tryDel);
         if (success) {
-          SmartDialog.showToast(' 已保存 ');
+          SmartDialog.showToast(trUi(' 已保存 ', 'Saved'));
         } else {
-          SmartDialog.showToast('保存失败');
+          SmartDialog.showToast(trUi('保存失败', 'Save failed'));
           return false;
         }
       } else {
-        if (!silentDownImg) SmartDialog.showLoading(msg: '正在保存');
+        if (!silentDownImg)
+          SmartDialog.showLoading(msg: trUi('正在保存', 'Saving'));
         await saveFileImg(
           filePath: videoPath,
           fileName: videoName,
@@ -146,7 +150,9 @@ abstract final class ImageUtils {
       return false;
     }
     if (!silentDownImg) {
-      SmartDialog.showLoading(msg: '正在下载原图');
+      SmartDialog.showLoading(
+        msg: trUi('正在下载原图', 'Downloading original image'),
+      );
     }
     final futures = imgList.map((url) async {
       final name = Utils.getFileName(url);
@@ -162,7 +168,7 @@ abstract final class ImageUtils {
           cleanUp: (successValue) => successValue.$1.tryDel(),
         );
       } catch (e) {
-        SmartDialog.showToast('保存失败');
+        SmartDialog.showToast(trUi('保存失败', 'Save failed'));
         return false;
       }
       if (PlatformUtils.isMobile) {
@@ -180,7 +186,7 @@ abstract final class ImageUtils {
       } else {
         final dst = await FilePicker.getDirectoryPath();
         if (dst == null) {
-          SmartDialog.showToast('取消保存');
+          SmartDialog.showToast(trUi('取消保存', 'Save cancelled'));
           return false;
         }
         await Future.wait([
@@ -188,7 +194,7 @@ abstract final class ImageUtils {
             src.moveOrCopy(path.join(dst, name)),
         ]);
       }
-      SmartDialog.showToast(' 已保存 ');
+      SmartDialog.showToast(trUi(' 已保存 ', 'Saved'));
       return true;
     } finally {
       if (!silentDownImg) SmartDialog.dismiss(status: .loading);
@@ -241,7 +247,7 @@ abstract final class ImageUtils {
     SaveResult? res;
     fileName += '.$ext';
     if (PlatformUtils.isMobile) {
-      if (showLoading) SmartDialog.showLoading(msg: '正在保存');
+      if (showLoading) SmartDialog.showLoading(msg: trUi('正在保存', 'Saving'));
       res = await SaverGallery.saveImage(
         bytes,
         fileName: fileName,
@@ -250,9 +256,11 @@ abstract final class ImageUtils {
       );
       SmartDialog.dismiss();
       if (res.isSuccess) {
-        SmartDialog.showToast(' 已保存 ');
+        SmartDialog.showToast(trUi(' 已保存 ', 'Saved'));
       } else {
-        SmartDialog.showToast('保存失败，${res.errorMessage}');
+        SmartDialog.showToast(
+          trUi('保存失败，${res.errorMessage}', 'Save failed: ${res.errorMessage}'),
+        );
       }
     } else {
       SmartDialog.dismiss();
@@ -261,11 +269,11 @@ abstract final class ImageUtils {
         bytes: Uint8List(0),
       );
       if (savePath == null) {
-        SmartDialog.showToast("取消保存");
+        SmartDialog.showToast(trUi("取消保存", 'Save cancelled'));
         return null;
       }
       await File(savePath.toFilePath()).writeAsBytes(bytes);
-      SmartDialog.showToast(' 已保存 ');
+      SmartDialog.showToast(trUi(' 已保存 ', 'Saved'));
       res = SaveResult(true, null);
     }
     return res;
@@ -278,7 +286,7 @@ abstract final class ImageUtils {
   }) async {
     final file = File(filePath);
     if (!file.existsSync()) {
-      SmartDialog.showToast("文件不存在");
+      SmartDialog.showToast(trUi("文件不存在", 'File not found'));
       return;
     }
     SaveResult? res;
@@ -295,7 +303,7 @@ abstract final class ImageUtils {
         bytes: Uint8List(0),
       );
       if (savePath == null) {
-        SmartDialog.showToast("取消保存");
+        SmartDialog.showToast(trUi("取消保存", 'Save cancelled'));
         return;
       }
       await file.moveOrCopy(savePath.toFilePath());
@@ -303,9 +311,11 @@ abstract final class ImageUtils {
     }
     if (needToast) {
       if (res.isSuccess) {
-        SmartDialog.showToast(' 已保存 ');
+        SmartDialog.showToast(trUi(' 已保存 ', 'Saved'));
       } else {
-        SmartDialog.showToast('保存失败，${res.errorMessage}');
+        SmartDialog.showToast(
+          trUi('保存失败，${res.errorMessage}', 'Save failed: ${res.errorMessage}'),
+        );
       }
     }
   }

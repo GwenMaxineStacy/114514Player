@@ -26,8 +26,12 @@ class MineHistoryItem extends StatelessWidget {
           clipBehavior: .none,
           children: [
             MineCover(src: item.cover),
-            if (hasDuration) ...item.progressIndicator(ColorScheme.of(context)),
-            ?item.label,
+            if (hasDuration)
+              for (final part in item.progressIndicator(
+                ColorScheme.of(context),
+              ))
+                ?mineBadge(part),
+            ?(item.isFav == 1 ? mineBadge(item.label) : item.label),
           ],
         ),
       ),

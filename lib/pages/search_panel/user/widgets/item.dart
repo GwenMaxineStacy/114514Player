@@ -1,5 +1,6 @@
 import 'package:PiliPlus/common/widgets/pendant_avatar.dart';
 import 'package:PiliPlus/models/search/result.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
 import 'package:get/get_core/src/get_main.dart';
@@ -59,7 +60,10 @@ class SearchUserItem extends StatelessWidget {
                   ],
                 ),
                 Text(
-                  '粉丝：${NumUtils.numFormat(item.fans)}  视频：${NumUtils.numFormat(item.videos)}',
+                  trUi(
+                    '粉丝：${NumUtils.numFormat(item.fans)}  视频：${NumUtils.numFormat(item.videos)}',
+                    'Followers: ${NumUtils.numFormat(item.fans)}  Videos: ${NumUtils.numFormat(item.videos)}',
+                  ),
                   style: style,
                 ),
                 if (item.officialVerify?.desc?.isNotEmpty == true)

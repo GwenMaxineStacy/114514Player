@@ -1,5 +1,6 @@
 import 'package:PiliPlus/plugin/pl_player/legacy_playback.dart';
 import 'package:PiliPlus/plugin/pl_player/playback.dart';
+
 import 'dart:async' show StreamSubscription, Timer;
 import 'dart:convert' show ascii, utf8;
 import 'dart:io' show Platform;
@@ -35,6 +36,7 @@ import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/android/android_helper.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/asset_utils.dart';
 import 'package:PiliPlus/utils/desktop/window_controller.dart';
 import 'package:PiliPlus/utils/device_utils.dart';
@@ -75,7 +77,11 @@ import 'package:screen_brightness_platform_interface/screen_brightness_platform_
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:window_manager/window_manager.dart';
 
-typedef PlaybackSubtitleStyle = ({TextStyle style, TextStyle? strokeStyle, EdgeInsets padding});
+typedef PlaybackSubtitleStyle = ({
+  TextStyle style,
+  TextStyle? strokeStyle,
+  EdgeInsets padding,
+});
 
 typedef PlayCallback = Future<void>? Function();
 typedef PlayOwner = ({String tag, Type? type});
@@ -747,11 +753,11 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
     final sample =
         '${player.state.position.inSeconds}s  '
-        '缓存 ${read('demuxer-cache-duration')}s  '
-        '等缓存 ${read('paused-for-cache')}  '
-        '解码丢帧 ${read('decoder-frame-drop-count')}  '
-        '输出丢帧 ${read('frame-drop-count')}  '
-        '音画差 ${read('avsync')}s';
+        '${trUi('缓存', 'Buffer')} ${read('demuxer-cache-duration')}s  '
+        '${trUi('等缓存', 'Waiting')} ${read('paused-for-cache')}  '
+        '${trUi('解码丢帧', 'Decoder drops')} ${read('decoder-frame-drop-count')}  '
+        '${trUi('输出丢帧', 'Output drops')} ${read('frame-drop-count')}  '
+        '${trUi('音画差', 'A/V offset')} ${read('avsync')}s';
     if (tvSamples.length >= 4) tvSamples.removeAt(0);
     tvSamples.add(sample);
     debugPrint('TVPlayback $sample');
@@ -831,10 +837,21 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
         _tvStartup = Stopwatch()..start();
       }
       final startup = _tvStartup;
-      await _createVideoController(dataSource, seekTo, volume, rotate, superseded);
+      await _createVideoController(
+        dataSource,
+        seekTo,
+        volume,
+        rotate,
+        superseded,
+      );
       if (superseded()) return;
       if (startup != null) {
-        logTvPlayback('打开媒体 ${startup.elapsedMilliseconds} ms');
+        logTvPlayback(
+          trUi(
+            '打开媒体 ${startup.elapsedMilliseconds} ms',
+            'Media opened in ${startup.elapsedMilliseconds} ms',
+          ),
+        );
       }
 
       if (_playerCount == 0) {
@@ -1033,7 +1050,9 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
           'fallbackAudio': ?dataSource.fallbackAudio,
           'alternateAudio': dataSource.alternateAudio,
           if (!isLive && dataSource.dashBackupUrls.isNotEmpty)
-            'dashBackupUrls': VideoUtils.tvDashBackups(dataSource.dashBackupUrls),
+            'dashBackupUrls': VideoUtils.tvDashBackups(
+              dataSource.dashBackupUrls,
+            ),
           'sourceFps': ?dataSource.frameRate,
           'sourceCodec': ?dataSource.videoCodec,
           'allowTunneling': dataSource.allowTunneling,
@@ -1094,7 +1113,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     if (dataSource is FileSource) {
       return null;
     }
-    if (_videoPlayerController case LegacyPlayback(native: final ctr) when ctr.current.isNotEmpty) {
+    if (_videoPlayerController case LegacyPlayback(native: final ctr)
+        when ctr.current.isNotEmpty) {
       var media = ctr.current.last;
       if (!isLive) media = media.copyWith(start: ctr.state.position);
       if (isTelevision) applyTvAudioSettings();
@@ -1104,7 +1124,10 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   }
 
   // 开始播放
-  Future<void> _initializePlayer(bool autoplay, bool Function() superseded) async {
+  Future<void> _initializePlayer(
+    bool autoplay,
+    bool Function() superseded,
+  ) async {
     if (_instance == null) return;
     // 设置倍速
     if (_videoPlayerController != null) {
@@ -1229,8 +1252,15 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
           _tvStartup = null;
           final format =
               nativeVideo.value?.summary ??
-              (player is LegacyPlayback ? '${player.native.getProperty('video-format')} · ${player.native.getProperty('hwdec-current')}' : 'Media3');
-          logTvPlayback('播放进度开始 $elapsed ms · $format');
+              (player is LegacyPlayback
+                  ? '${player.native.getProperty('video-format')} · ${player.native.getProperty('hwdec-current')}'
+                  : 'Media3');
+          logTvPlayback(
+            trUi(
+              '播放进度开始 $elapsed ms · $format',
+              'Playback started in $elapsed ms · $format',
+            ),
+          );
         }
         if (_pendingResume != null &&
             position > Duration.zero &&
@@ -1263,7 +1293,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
         buffered.value = buffer.inSeconds;
       }),
       stream.buffering.listen((bool buffering) {
-        switchingAudio.value = buffering && player is TvMedia3 && player.switchingAudio;
+        switchingAudio.value =
+            buffering && player is TvMedia3 && player.switchingAudio;
         isBuffering.value = buffering;
         if (isTelevision && buffering && player.state.playing) {
           _samplePlayback(player);
@@ -1288,7 +1319,15 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
         if (player is TvMedia3) {
           isBuffering.value = false;
           SmartDialog.showToast(
-            event == TvMedia3.firstFrameError ? event : '播放失败，请重载或切换线路',
+            event == TvMedia3.firstFrameError
+                ? trUi(
+                    event,
+                    'Hardware decoding produced no picture. Press Home and reopen 114514Player to retry.',
+                  )
+                : trUi(
+                    '播放失败，请重载或切换线路',
+                    'Playback failed. Reload or switch CDN.',
+                  ),
           );
           return;
         }
@@ -1321,7 +1360,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
               // }
               if (isBuffering.value && buffered.value == 0) {
                 SmartDialog.showToast(
-                  '视频链接打开失败，重试中',
+                  trUi('视频链接打开失败，重试中', 'Could not open stream. Retrying...'),
                   displayTime: const Duration(milliseconds: 500),
                 );
                 refreshPlayer();
@@ -1338,11 +1377,21 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
                   !player.state.buffering &&
                   player.state.width == 0 &&
                   player.state.height == 0) {
-                SmartDialog.showToast('视频解码失败，请尝试切换画质或编码');
+                SmartDialog.showToast(
+                  trUi(
+                    '视频解码失败，请尝试切换画质或编码',
+                    'Decoding failed. Try another quality or codec.',
+                  ),
+                );
               }
             });
           } else {
-            SmartDialog.showToast('无法加载解码器, $event，可能会切换至软解');
+            SmartDialog.showToast(
+              trUi(
+                '无法加载解码器, $event，可能会切换至软解',
+                'Could not load decoder ($event). May switch to software decoding.',
+              ),
+            );
           }
         } else if (!onlyPlayAudio.value) {
           if (event.startsWith("error running") ||
@@ -1352,7 +1401,9 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
             return;
           }
           if (!kDebugMode) {
-            Utils.reportError('$event\n${player is LegacyPlayback ? player.native.state.playlist : ''}');
+            Utils.reportError(
+              '$event\n${player is LegacyPlayback ? player.native.state.playlist : ''}',
+            );
           }
           // SmartDialog.showToast('视频加载错误, $event');
         }
@@ -1989,10 +2040,12 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   Future<void> takeScreenshot() async {
     if (_screenshotState > 0) return;
     _screenshotState = 1;
-    SmartDialog.showToast('截图中');
+    SmartDialog.showToast(trUi('截图中', 'Taking screenshot'));
     final image = await videoPlayerController?.screenshot();
     if (image != null) {
-      SmartDialog.showToast('点击弹窗或按 Enter 保存截图');
+      SmartDialog.showToast(
+        trUi('点击弹窗或按 Enter 保存截图', 'Select the pop-up or press Enter to save'),
+      );
       await showDialog(
         context: Get.context!,
         requestFocus: true,
@@ -2010,7 +2063,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
                 fileName: 'screenshot_${cid}_$time',
               );
             } else {
-              SmartDialog.showToast('保存失败');
+              SmartDialog.showToast(trUi('保存失败', 'Could not save'));
             }
             Get.back();
           }
@@ -2058,7 +2111,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       );
       image.dispose();
     } else {
-      SmartDialog.showToast('截图失败');
+      SmartDialog.showToast(trUi('截图失败', 'Screenshot failed'));
     }
     _screenshotState = 0;
   }

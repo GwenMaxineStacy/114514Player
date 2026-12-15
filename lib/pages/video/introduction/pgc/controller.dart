@@ -22,6 +22,7 @@ import 'package:PiliPlus/pages/video/reply/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_repeat.dart';
 import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/utils/android/android_helper.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:PiliPlus/utils/global_data.dart';
@@ -87,7 +88,8 @@ class PgcIntroController extends CommonIntroController {
 
     super.onInit();
 
-    seasonIndex = pgcItem.seasons?.indexWhere((e) => e.seasonId == seasonId) ?? 0;
+    seasonIndex =
+        pgcItem.seasons?.indexWhere((e) => e.seasonId == seasonId) ?? 0;
     _updateEpisodeIndex(cid.value);
 
     _onGetPgcInfo();
@@ -128,13 +130,13 @@ class PgcIntroController extends CommonIntroController {
   @override
   Future<void> actionLikeVideo() async {
     if (!isLogin) {
-      SmartDialog.showToast('账号未登录');
+      SmartDialog.showToast(trUi('账号未登录', 'Sign in first'));
       return;
     }
     final newVal = !hasLike.value;
     final result = await VideoHttp.likeVideo(bvid: bvid, type: newVal);
     if (result case Success(:final response)) {
-      SmartDialog.showToast(newVal ? response : '取消赞');
+      SmartDialog.showToast(newVal ? response : trUi('取消赞', 'Like removed'));
       pgcItem.stat?.like += newVal ? 1 : -1;
       hasLike.value = newVal;
     } else {
@@ -157,14 +159,20 @@ class PgcIntroController extends CommonIntroController {
         contentPadding: const EdgeInsets.symmetric(vertical: 12),
         children: [
           DialogOption(
-            child: const Text('复制链接', style: TextStyle(fontSize: 14)),
+            child: Text(
+              trUi('复制链接', 'Copy link'),
+              style: const TextStyle(fontSize: 14),
+            ),
             onPressed: () {
               Get.back();
               Utils.copyText(videoUrl);
             },
           ),
           DialogOption(
-            child: const Text('其它app打开', style: TextStyle(fontSize: 14)),
+            child: Text(
+              trUi('其它app打开', 'Open in another app'),
+              style: const TextStyle(fontSize: 14),
+            ),
             onPressed: () {
               Get.back();
               PiliAndroidHelper.openUrl(videoUrl);
@@ -172,7 +180,10 @@ class PgcIntroController extends CommonIntroController {
           ),
           if (PlatformUtils.isMobile)
             DialogOption(
-              child: const Text('分享视频', style: TextStyle(fontSize: 14)),
+              child: Text(
+                trUi('分享视频', 'Share video'),
+                style: const TextStyle(fontSize: 14),
+              ),
               onPressed: () {
                 final item = findEpisode(cid.value);
                 Get.back();
@@ -184,7 +195,10 @@ class PgcIntroController extends CommonIntroController {
             ),
           if (isLogin)
             DialogOption(
-              child: const Text('分享至动态', style: TextStyle(fontSize: 14)),
+              child: Text(
+                trUi('分享至动态', 'Share to feed'),
+                style: const TextStyle(fontSize: 14),
+              ),
               onPressed: () {
                 Get.back();
                 final item = findEpisode(cid.value);
@@ -224,9 +238,9 @@ class PgcIntroController extends CommonIntroController {
             ),
           if (isLogin)
             DialogOption(
-              child: const Text(
-                '分享至消息',
-                style: TextStyle(fontSize: 14),
+              child: Text(
+                trUi('分享至消息', 'Send in a message'),
+                style: const TextStyle(fontSize: 14),
               ),
               onPressed: () {
                 Get.back();
@@ -372,7 +386,9 @@ class PgcIntroController extends CommonIntroController {
       (e) => e.cid == videoDetailCtr.cid.value,
     );
     int prevIndex = currentIndex - 1;
-    PlayRepeat playRepeat = videoDetailCtr.plPlayerController.repeatFor(.playlist);
+    PlayRepeat playRepeat = videoDetailCtr.plPlayerController.repeatFor(
+      .playlist,
+    );
     if (prevIndex < 0) {
       if (playRepeat == PlayRepeat.listCycle) {
         prevIndex = episodes.length - 1;
@@ -390,7 +406,9 @@ class PgcIntroController extends CommonIntroController {
     try {
       final episodes = this.episodes;
 
-      PlayRepeat playRepeat = videoDetailCtr.plPlayerController.repeatFor(.playlist);
+      PlayRepeat playRepeat = videoDetailCtr.plPlayerController.repeatFor(
+        .playlist,
+      );
 
       int currentIndex = episodes.indexWhere(
         (e) => e.cid == videoDetailCtr.cid.value,
@@ -416,12 +434,12 @@ class PgcIntroController extends CommonIntroController {
   Future<void> actionTriple() async {
     feedBack();
     if (!isLogin) {
-      SmartDialog.showToast('账号未登录');
+      SmartDialog.showToast(trUi('账号未登录', 'Sign in first'));
       return;
     }
     if (hasLike.value && hasCoin && hasFav.value) {
       // 已点赞、投币、收藏
-      SmartDialog.showToast('已三连');
+      SmartDialog.showToast(trUi('已三连', 'Already liked, tipped and saved'));
       return;
     }
     final result = await VideoHttp.pgcTriple(epId: epId, seasonId: seasonId);
@@ -441,9 +459,9 @@ class PgcIntroController extends CommonIntroController {
         hasFav.value = true;
       }
       if (!hasCoin) {
-        SmartDialog.showToast('投币失败');
+        SmartDialog.showToast(trUi('投币失败', 'Could not send coins'));
       } else {
-        SmartDialog.showToast('三连成功');
+        SmartDialog.showToast(trUi('三连成功', 'Liked, tipped and saved'));
       }
     } else {
       result.toast();
@@ -514,7 +532,12 @@ class PgcIntroController extends CommonIntroController {
         : await FavHttp.addFavPugv(seasonId);
     if (res.isSuccess) {
       this.isFav.toggle();
-      SmartDialog.showToast('${isFav ? '取消' : ''}收藏成功');
+      SmartDialog.showToast(
+        trUi(
+          '${isFav ? '取消' : ''}收藏成功',
+          isFav ? 'Removed from favorites' : 'Added to favorites',
+        ),
+      );
     } else {
       res.toast();
     }
@@ -544,7 +567,7 @@ class PgcIntroController extends CommonIntroController {
           _onGetPgcInfo();
           return true;
         } else {
-          SmartDialog.showToast('剧集为空');
+          SmartDialog.showToast(trUi('剧集为空', 'No episodes'));
         }
       } else {
         res.toast();

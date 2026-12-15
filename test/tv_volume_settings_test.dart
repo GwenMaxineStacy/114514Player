@@ -10,6 +10,7 @@ import 'package:PiliPlus/pages/setting/pages/play_speed_set.dart';
 import 'package:PiliPlus/pages/setting/view.dart';
 import 'package:PiliPlus/plugin/pl_player/tv_media3.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
@@ -126,20 +127,23 @@ void main() {
     expect(Pref.autoPlayEnable, isFalse);
   });
 
-  test('fresh TV prefers surround then Hi-Res after preference change', () async {
-    final tracks = [
-      for (final id in [30251, 30255])
-        AudioItem.fromJson({'id': id, 'baseUrl': 'https://audio.test/$id'}),
-    ];
-    int selected() => TvQualitySession()
-        .selectAudio(tracks, preferDolby: Pref.tvPreferSurround)!
-        .id;
-    expect(Pref.tvMultichannelDb, 0);
-    expect(Pref.tvPassthrough, isFalse);
-    expect(selected(), 30255);
-    await GStorage.setting.put(SettingBoxKey.tvPreferSurround, false);
-    expect(selected(), 30251);
-  });
+  test(
+    'fresh TV prefers surround then Hi-Res after preference change',
+    () async {
+      final tracks = [
+        for (final id in [30251, 30255])
+          AudioItem.fromJson({'id': id, 'baseUrl': 'https://audio.test/$id'}),
+      ];
+      int selected() => TvQualitySession()
+          .selectAudio(tracks, preferDolby: Pref.tvPreferSurround)!
+          .id;
+      expect(Pref.tvMultichannelDb, 0);
+      expect(Pref.tvPassthrough, isFalse);
+      expect(selected(), 30255);
+      await GStorage.setting.put(SettingBoxKey.tvPreferSurround, false);
+      expect(selected(), 30251);
+    },
+  );
 
   test('TV sound controls replace the old entries only in TV mode', () {
     final titles = playSettings.map((item) => item.title);
@@ -185,130 +189,196 @@ void main() {
     expect(entry.hasFocus, isTrue);
   });
 
-  test('Media3 applies global volume, measured gain and fallback per source', () async {
-    const channel = MethodChannel('piliplus/media3');
-    final messenger =
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    final commands = <MethodCall>[];
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      commands.add(call);
-      return null;
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-    final player = TvMedia3();
-    addTearDown(player.dispose);
-    final audio = _PlaybackAudio();
-    await audio.setVolumeCapped(player, 0.5);
-    const measured = {
-      'measured_i': -23,
-      'measured_tp': -8,
-      'measured_lra': 12,
-      'measured_threshold': -33,
-    };
-    audio.audioFilterExtras(Volume.fromJson(measured));
-    await player.start({'video': 'test'});
-    expect(commands.single.method, 'open');
-    expect(commands.single.arguments['multichannelDb'], 0);
-    for (final (stored, expected) in [(9, 9), (15, 15), (25, 24), (-9, -6), ('bad', 0), (3, 3)]) {
-      final count = commands.length;
-      await GStorage.setting.put(SettingBoxKey.tvMultichannelDb, stored);
+  test(
+    'Media3 applies global volume, measured gain and fallback per source',
+    () async {
+      const channel = MethodChannel('piliplus/media3');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final commands = <MethodCall>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        commands.add(call);
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      final player = TvMedia3();
+      addTearDown(player.dispose);
+      final audio = _PlaybackAudio();
+      await audio.setVolumeCapped(player, 0.5);
+      const measured = {
+        'measured_i': -23,
+        'measured_tp': -8,
+        'measured_lra': 12,
+        'measured_threshold': -33,
+      };
+      audio.audioFilterExtras(Volume.fromJson(measured));
+      await player.start({'video': 'test'});
+      expect(commands.single.method, 'open');
+      expect(commands.single.arguments['multichannelDb'], 0);
+      for (final (stored, expected) in [
+        (9, 9),
+        (15, 15),
+        (25, 24),
+        (-9, -6),
+        ('bad', 0),
+        (3, 3),
+      ]) {
+        final count = commands.length;
+        await GStorage.setting.put(SettingBoxKey.tvMultichannelDb, stored);
+        await Future<void>.delayed(Duration.zero);
+        expect(commands, hasLength(count + 1));
+        expect(commands.last.method, 'volume');
+        expect(commands.last.arguments['multichannelDb'], expected);
+        expect(commands.last.arguments['value'], 0.125);
+      }
+      // The PCM processor receives a fixed +5 dB correction separately from master volume.
+      expect(
+        commands.first.arguments['measuredGain'],
+        closeTo(1.77828, 0.00001),
+      );
+      expect(
+        commands.last.arguments['measuredGain'],
+        closeTo(1.77828, 0.00001),
+      );
+      audio.audioFilterExtras(null);
+      expect(commands.last.arguments['measuredGain'], isNull);
+      audio.audioFilterExtras(Volume.fromJson(measured));
+      expect(commands.first.arguments['volume'], 0.125);
+      expect(commands.last.arguments['leveling'], isTrue);
+      await GStorage.setting.put(SettingBoxKey.audioNormalization, '2');
       await Future<void>.delayed(Duration.zero);
-      expect(commands, hasLength(count + 1));
+      // Static mode targets -16 LUFS, capped at +6 dB by the true peak.
+      expect(commands.last.arguments['value'], closeTo(0.249408, 0.00001));
+      expect(commands.last.arguments['leveling'], isFalse);
+
+      audio.audioFilterExtras(
+        Volume.fromJson({...measured, 'measured_tp': -1}),
+      );
       expect(commands.last.method, 'volume');
-      expect(commands.last.arguments['multichannelDb'], expected);
+      // The true peak constrains gain to -1 dB to preserve 2 dB of headroom.
+      expect(commands.last.arguments['value'], closeTo(0.111406, 0.00001));
+      expect(commands.last.arguments['leveling'], isFalse);
+      audio.audioFilterExtras(
+        Volume.fromJson({...measured, 'measured_i': double.nan}),
+      );
       expect(commands.last.arguments['value'], 0.125);
-    }
-    // The PCM processor receives a fixed +5 dB correction separately from master volume.
-    expect(commands.first.arguments['measuredGain'], closeTo(1.77828, 0.00001));
-    expect(commands.last.arguments['measuredGain'], closeTo(1.77828, 0.00001));
-    audio.audioFilterExtras(null);
-    expect(commands.last.arguments['measuredGain'], isNull);
-    audio.audioFilterExtras(Volume.fromJson(measured));
-    expect(commands.first.arguments['volume'], 0.125);
-    expect(commands.last.arguments['leveling'], isTrue);
-    await GStorage.setting.put(SettingBoxKey.audioNormalization, '2');
-    await Future<void>.delayed(Duration.zero);
-    // Static mode targets -16 LUFS, capped at +6 dB by the true peak.
-    expect(commands.last.arguments['value'], closeTo(0.249408, 0.00001));
-    expect(commands.last.arguments['leveling'], isFalse);
+      expect(commands.last.arguments['leveling'], isTrue);
+      audio.audioFilterExtras(null);
+      await player.start({'video': 'next'});
+      expect(commands.last.arguments['multichannelDb'], 3);
+      expect(commands.last.arguments['leveling'], isTrue);
+      expect(commands.last.arguments['volume'], 0.125);
 
-    audio.audioFilterExtras(Volume.fromJson({...measured, 'measured_tp': -1}));
-    expect(commands.last.method, 'volume');
-    // The true peak constrains gain to -1 dB to preserve 2 dB of headroom.
-    expect(commands.last.arguments['value'], closeTo(0.111406, 0.00001));
-    expect(commands.last.arguments['leveling'], isFalse);
-    audio.audioFilterExtras(Volume.fromJson({...measured, 'measured_i': double.nan}));
-    expect(commands.last.arguments['value'], 0.125);
-    expect(commands.last.arguments['leveling'], isTrue);
-    audio.audioFilterExtras(null);
-    await player.start({'video': 'next'});
-    expect(commands.last.arguments['multichannelDb'], 3);
-    expect(commands.last.arguments['leveling'], isTrue);
-    expect(commands.last.arguments['volume'], 0.125);
+      await GStorage.setting.put(SettingBoxKey.audioNormalization, '0');
+      await Future<void>.delayed(Duration.zero);
+      expect(commands.last.method, 'volume');
+      expect(commands.last.arguments['leveling'], isFalse);
+      await GStorage.setting.put(SettingBoxKey.playerVolume, 0.0);
+      await Future<void>.delayed(Duration.zero);
+      expect(commands.last.arguments['value'], 0);
+      for (final command in commands) {
+        expect(command.arguments['multichannelDb'], isA<int>());
+      }
+      expect(commands.last.arguments['multichannelDb'], 3);
+    },
+  );
 
-    await GStorage.setting.put(SettingBoxKey.audioNormalization, '0');
-    await Future<void>.delayed(Duration.zero);
-    expect(commands.last.method, 'volume');
-    expect(commands.last.arguments['leveling'], isFalse);
-    await GStorage.setting.put(SettingBoxKey.playerVolume, 0.0);
-    await Future<void>.delayed(Duration.zero);
-    expect(commands.last.arguments['value'], 0);
-    for (final command in commands) {
-      expect(command.arguments['multichannelDb'], isA<int>());
-    }
-    expect(commands.last.arguments['multichannelDb'], 3);
-  });
+  testWidgets(
+    'Chinese settings retain order and focus after switching languages',
+    (tester) async {
+      addTearDown(() => AppLanguage.restore(null));
+      Future<void> switchTo(String code) async {
+        AppLanguage.restore(code);
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: AppLanguage.current.locale,
+            supportedLocales: const [Locale('zh', 'CN'), Locale('en', 'US')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            home: const SettingPage(),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
 
-  testWidgets('TV settings return to the active category and skip inner switches', (
-    tester,
-  ) async {
-    await tester.pumpWidget(const MaterialApp(home: SettingPage()));
-    await tester.pumpAndSettle();
-    bool focused(String title) =>
-        Focus.of(tester.element(find.text(title))).hasPrimaryFocus;
-    expect(focused('播放器设置'), isTrue);
-    await _press(tester, LogicalKeyboardKey.arrowRight);
-    expect(focused('整体音量'), isTrue);
-    await _press(tester, LogicalKeyboardKey.arrowDown);
-    await _press(tester, LogicalKeyboardKey.arrowDown);
-    expect(focused('多声道补偿'), isTrue);
-    await _press(tester, LogicalKeyboardKey.arrowDown);
-    expect(focused('HDR 与杜比视界'), isTrue);
-    await _press(tester, LogicalKeyboardKey.arrowLeft);
-    expect(focused('播放器设置'), isTrue);
-    await _press(tester, LogicalKeyboardKey.arrowDown);
-    await _press(tester, LogicalKeyboardKey.arrowDown);
-    await _press(tester, LogicalKeyboardKey.select);
-    await _press(tester, LogicalKeyboardKey.arrowRight);
-    expect(focused('弹幕开关'), isTrue);
-    final original = Pref.enableShowDanmaku;
-    await _press(tester, LogicalKeyboardKey.select);
-    expect(Pref.enableShowDanmaku, !original);
-    await _press(tester, LogicalKeyboardKey.arrowLeft);
-    expect(focused('弹幕设置'), isTrue);
-  });
+      await switchTo('zh');
+      final original = tester.getRect(find.text('播放器设置'));
+      final volume = tester.getRect(find.text('整体音量'));
+      await _press(tester, LogicalKeyboardKey.arrowUp);
+      expect(
+        Focus.of(tester.element(find.text('搜索设置'))).hasPrimaryFocus,
+        isTrue,
+      );
+      await _press(tester, LogicalKeyboardKey.arrowDown);
+      await switchTo('en');
+      expect(find.text('Master volume'), findsOneWidget);
+      expect(find.text('整体音量'), findsNothing);
+      await switchTo('zh');
+      expect(tester.getRect(find.text('播放器设置')), original);
+      expect(tester.getRect(find.text('整体音量')), volume);
+      expect(
+        Focus.of(tester.element(find.text('播放器设置'))).hasPrimaryFocus,
+        isTrue,
+      );
+      expect(find.text('Master volume'), findsNothing);
+    },
+  );
 
-  testWidgets('TV seek interval recovers from zero and preserves custom steps', (
-    tester,
-  ) async {
-    await GStorage.setting.put(SettingBoxKey.fastForBackwardDuration, 0);
-    expect(Pref.fastForBackwardDuration, 10);
-    await GStorage.setting.put(SettingBoxKey.fastForBackwardDuration, 12);
-    final entry = playSettings.singleWhere((item) => item.title == '左右键快进快退');
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: entry.widget)));
-    Focus.of(tester.element(find.text('左右键快进快退'))).requestFocus();
-    await tester.pumpAndSettle();
-    await _press(tester, LogicalKeyboardKey.select);
-    expect(find.text('12 秒'), findsOneWidget);
-    await _press(tester, LogicalKeyboardKey.arrowDown);
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(Pref.fastForBackwardDuration, 12);
-    await _press(tester, LogicalKeyboardKey.select);
-    await _press(tester, LogicalKeyboardKey.arrowDown);
-    await _press(tester, LogicalKeyboardKey.select);
-    expect(Pref.fastForBackwardDuration, 15);
-  });
+  testWidgets(
+    'TV settings return to the active category and skip inner switches',
+    (
+      tester,
+    ) async {
+      await tester.pumpWidget(const MaterialApp(home: SettingPage()));
+      await tester.pumpAndSettle();
+      bool focused(String title) =>
+          Focus.of(tester.element(find.text(title))).hasPrimaryFocus;
+      expect(focused('播放器设置'), isTrue);
+      await _press(tester, LogicalKeyboardKey.arrowRight);
+      expect(focused('整体音量'), isTrue);
+      await _press(tester, LogicalKeyboardKey.arrowDown);
+      await _press(tester, LogicalKeyboardKey.arrowDown);
+      expect(focused('多声道补偿'), isTrue);
+      await _press(tester, LogicalKeyboardKey.arrowDown);
+      expect(focused('HDR 与杜比视界'), isTrue);
+      await _press(tester, LogicalKeyboardKey.arrowLeft);
+      expect(focused('播放器设置'), isTrue);
+      await _press(tester, LogicalKeyboardKey.arrowDown);
+      await _press(tester, LogicalKeyboardKey.arrowDown);
+      await _press(tester, LogicalKeyboardKey.select);
+      await _press(tester, LogicalKeyboardKey.arrowRight);
+      expect(focused('弹幕开关'), isTrue);
+      final original = Pref.enableShowDanmaku;
+      await _press(tester, LogicalKeyboardKey.select);
+      expect(Pref.enableShowDanmaku, !original);
+      await _press(tester, LogicalKeyboardKey.arrowLeft);
+      expect(focused('弹幕设置'), isTrue);
+    },
+  );
+
+  testWidgets(
+    'TV seek interval recovers from zero and preserves custom steps',
+    (
+      tester,
+    ) async {
+      await GStorage.setting.put(SettingBoxKey.fastForBackwardDuration, 0);
+      expect(Pref.fastForBackwardDuration, 10);
+      await GStorage.setting.put(SettingBoxKey.fastForBackwardDuration, 12);
+      final entry = playSettings.singleWhere((item) => item.title == '左右键快进快退');
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: entry.widget)));
+      Focus.of(tester.element(find.text('左右键快进快退'))).requestFocus();
+      await tester.pumpAndSettle();
+      await _press(tester, LogicalKeyboardKey.select);
+      expect(find.text('12 秒'), findsOneWidget);
+      await _press(tester, LogicalKeyboardKey.arrowDown);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(Pref.fastForBackwardDuration, 12);
+      await _press(tester, LogicalKeyboardKey.select);
+      await _press(tester, LogicalKeyboardKey.arrowDown);
+      await _press(tester, LogicalKeyboardKey.select);
+      expect(Pref.fastForBackwardDuration, 15);
+    },
+  );
 
   test('TV hold speed defaults to 2 and honors saved speeds', () async {
     expect(Pref.longPressSpeedDefault, 2);
@@ -321,42 +391,44 @@ void main() {
     }
   });
 
-  testWidgets('remote edits hold speed independently and backs out of playback speed', (
-    tester,
-  ) async {
-    await GStorage.video.putAll({
-      VideoBoxKey.speedsList: [0, 1, 1.5, 2, 2, 3],
-      VideoBoxKey.playSpeedDefault: 0,
-      VideoBoxKey.longPressSpeedDefault: 2.5,
-    });
-    expect(Pref.speedList, [1, 1.5, 2, 3]);
-    expect(Pref.playSpeedDefault, 1);
-    await tester.pumpWidget(const MaterialApp(home: PlaySpeedPage()));
-    await tester.pumpAndSettle();
-    await _press(tester, LogicalKeyboardKey.select);
-    expect(find.byType(SimpleDialog), findsOneWidget);
-    await _press(tester, LogicalKeyboardKey.arrowUp);
-    await _press(tester, LogicalKeyboardKey.select);
-    expect(Pref.longPressSpeedDefault, 2);
-    await _press(tester, LogicalKeyboardKey.arrowDown);
-    await _press(tester, LogicalKeyboardKey.select);
-    await _press(tester, LogicalKeyboardKey.arrowDown);
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(Pref.playSpeedDefault, 1);
-    await _press(tester, LogicalKeyboardKey.select);
-    await _press(tester, LogicalKeyboardKey.arrowDown);
-    await _press(tester, LogicalKeyboardKey.select);
-    expect(Pref.playSpeedDefault, 1.5);
-    expect(Pref.longPressSpeedDefault, 2);
-  });
+  testWidgets(
+    'remote edits hold speed independently and backs out of playback speed',
+    (
+      tester,
+    ) async {
+      await GStorage.video.putAll({
+        VideoBoxKey.speedsList: [0, 1, 1.5, 2, 2, 3],
+        VideoBoxKey.playSpeedDefault: 0,
+        VideoBoxKey.longPressSpeedDefault: 2.5,
+      });
+      expect(Pref.speedList, [1, 1.5, 2, 3]);
+      expect(Pref.playSpeedDefault, 1);
+      await tester.pumpWidget(const MaterialApp(home: PlaySpeedPage()));
+      await tester.pumpAndSettle();
+      await _press(tester, LogicalKeyboardKey.select);
+      expect(find.byType(SimpleDialog), findsOneWidget);
+      await _press(tester, LogicalKeyboardKey.arrowUp);
+      await _press(tester, LogicalKeyboardKey.select);
+      expect(Pref.longPressSpeedDefault, 2);
+      await _press(tester, LogicalKeyboardKey.arrowDown);
+      await _press(tester, LogicalKeyboardKey.select);
+      await _press(tester, LogicalKeyboardKey.arrowDown);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(Pref.playSpeedDefault, 1);
+      await _press(tester, LogicalKeyboardKey.select);
+      await _press(tester, LogicalKeyboardKey.arrowDown);
+      await _press(tester, LogicalKeyboardKey.select);
+      expect(Pref.playSpeedDefault, 1.5);
+      expect(Pref.longPressSpeedDefault, 2);
+    },
+  );
 
   testWidgets('remote saves individual frame rates and cancels without edits', (
     tester,
   ) async {
     await _openSettings(tester);
-    final entry = Focus.of(tester.element(find.text('分辨率与编码')));
-    entry.requestFocus();
+    final entry = Focus.of(tester.element(find.text('分辨率与编码')))..requestFocus();
     await tester.pumpAndSettle();
     await _press(tester, LogicalKeyboardKey.select);
     expect(find.text('4K'), findsOneWidget);

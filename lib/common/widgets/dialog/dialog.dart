@@ -1,3 +1,4 @@
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -18,7 +19,7 @@ Future<bool> showConfirmDialog({
             TextButton(
               onPressed: Get.back,
               child: Text(
-                '取消',
+                trUi('取消', 'Cancel'),
                 style: TextStyle(color: ColorScheme.of(context).outline),
               ),
             ),
@@ -28,7 +29,7 @@ Future<bool> showConfirmDialog({
                 Get.back(result: true);
                 onConfirm?.call();
               },
-              child: const Text('确认'),
+              child: Text(trUi('确认', 'Confirm')),
             ),
           ],
         ),
@@ -47,7 +48,7 @@ Widget _statusItem({
     title: Padding(
       padding: const EdgeInsets.only(left: 10),
       child: Text(
-        '标记为 $text',
+        (isEnglish ? 'Mark as $text' : '标记为 $text'),
         style: const TextStyle(fontSize: 14),
       ),
     ),
@@ -68,10 +69,10 @@ void showPgcFollowDialog({
       clipBehavior: Clip.hardEdge,
       contentPadding: const EdgeInsets.symmetric(vertical: 12),
       children: [
-        ...const [
-          (followStatus: 3, title: '看过'),
-          (followStatus: 2, title: '在看'),
-          (followStatus: 1, title: '想看'),
+        ...[
+          (followStatus: 3, title: trUi('看过', 'Watched')),
+          (followStatus: 2, title: trUi('在看', 'Watching')),
+          (followStatus: 1, title: trUi('想看', 'Plan to watch')),
         ].map(
           (item) => _statusItem(
             enabled: followStatus != item.followStatus,
@@ -87,7 +88,7 @@ void showPgcFollowDialog({
           title: Padding(
             padding: const EdgeInsets.only(left: 10),
             child: Text(
-              '取消$type',
+              (isEnglish ? 'Unfollow' : '取消$type'),
               style: const TextStyle(fontSize: 14),
             ),
           ),

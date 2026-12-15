@@ -9,6 +9,7 @@ import 'package:PiliPlus/models_new/video/video_detail/dimension.dart';
 import 'package:PiliPlus/pages/article/view.dart';
 import 'package:PiliPlus/pages/common/multi_select/base.dart';
 import 'package:PiliPlus/pages/fav/tv_item_menu.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
@@ -48,10 +49,17 @@ class HistoryItem extends StatelessWidget {
 
     List<({String label, IconData icon, VoidCallback onTap})> actions() => [
       if (isTelevision && onLongPress != null)
-        (label: '多选', icon: Icons.checklist, onTap: onLongPress),
+        (
+          label: trUi('多选', 'Select multiple'),
+          icon: Icons.checklist,
+          onTap: onLongPress,
+        ),
       if (item.authorMid != null && item.authorName?.isNotEmpty == true)
         (
-          label: '访问：${item.authorName}',
+          label: trUi(
+            '访问：${item.authorName}',
+            'View profile: ${item.authorName}',
+          ),
           icon: MdiIcons.accountCircleOutline,
           onTap: () => Get.toNamed('/member?mid=${item.authorMid}'),
         ),
@@ -61,17 +69,19 @@ class HistoryItem extends StatelessWidget {
           business != 'live' &&
           business?.contains('article') != true)
         (
-          label: '稍后再看',
+          label: trUi('稍后再看', 'Watch later'),
           icon: Icons.watch_later_outlined,
           onTap: () => UserHttp.toViewLater(bvid: item.history.bvid),
         ),
       (
-        label: '删除记录',
+        label: trUi('删除记录', 'Remove from history'),
         icon: Icons.close_outlined,
         onTap: isTelevision
             ? () => showConfirmDialog(
                 context: context,
-                title: const Text('确定删除这条历史记录？'),
+                title: Text(
+                  trUi('确定删除这条历史记录？', 'Remove this item from history?'),
+                ),
                 onConfirm: deleteRecord,
               )
             : deleteRecord,
@@ -134,38 +144,38 @@ class HistoryItem extends StatelessWidget {
             ),
             if (!isTelevision)
               Positioned(
-              right: 12,
-              bottom: 0,
-              width: 29,
-              height: 29,
-              child: PopupMenuButton(
-                padding: EdgeInsets.zero,
-                tooltip: '功能菜单',
-                icon: Icon(
-                  Icons.more_vert_outlined,
-                  color: theme.colorScheme.outline,
-                  size: 18,
-                ),
-                position: PopupMenuPosition.under,
-                itemBuilder: (_) => [
-                  for (final action in actions())
-                    PopupMenuItem(
-                      onTap: action.onTap,
-                      height: 38,
-                      child: Row(
-                        children: [
-                          Icon(action.icon, size: 16),
-                          const SizedBox(width: 6),
-                          Text(
-                            action.label,
-                            style: const TextStyle(fontSize: 13),
-                          ),
-                        ],
+                right: 12,
+                bottom: 0,
+                width: 29,
+                height: 29,
+                child: PopupMenuButton(
+                  padding: EdgeInsets.zero,
+                  tooltip: trUi('功能菜单', 'More actions'),
+                  icon: Icon(
+                    Icons.more_vert_outlined,
+                    color: theme.colorScheme.outline,
+                    size: 18,
+                  ),
+                  position: PopupMenuPosition.under,
+                  itemBuilder: (_) => [
+                    for (final action in actions())
+                      PopupMenuItem(
+                        onTap: action.onTap,
+                        height: 38,
+                        child: Row(
+                          children: [
+                            Icon(action.icon, size: 16),
+                            const SizedBox(width: 6),
+                            Text(
+                              action.label,
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
-            ),
           ],
         ),
       ),
@@ -245,7 +255,7 @@ Future<void> onPushHistory(HistoryItemModel item) async {
     if (item.liveStatus == 1) {
       PageUtils.toLiveRoom(item.history.oid);
     } else {
-      SmartDialog.showToast('直播未开播');
+      SmartDialog.showToast(trUi('直播未开播', 'Stream is offline'));
     }
   } else if (business == 'pgc') {
     PageUtils.viewPgc(

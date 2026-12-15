@@ -46,6 +46,7 @@ import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/tv_player_focus.dart';
 import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/extension/size_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
@@ -580,7 +581,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
     child: Obx(() {
       if (liveController.onlineCount.value case final onlineCount?) {
         return Text(
-          '高能观众($onlineCount)',
+          trUi('高能观众($onlineCount)', 'Top viewers ($onlineCount)'),
           style: const TextStyle(fontSize: 12, color: Colors.white),
         );
       }
@@ -751,20 +752,24 @@ class _LiveRoomPageState extends State<LiveRoomPage>
               ),
             ),
           ),
-          child: label(Icons.favorite_border, '粉丝团', first: true),
+          child: label(
+            Icons.favorite_border,
+            trUi('粉丝团', 'Fan club'),
+            first: true,
+          ),
         ),
       PopupMenuItem(
         onTap: () => Utils.copyText(liveUrl),
-        child: label(Icons.copy, '复制链接', first: !showFans),
+        child: label(Icons.copy, trUi('复制链接', 'Copy link'), first: !showFans),
       ),
       if (PlatformUtils.isMobile)
         PopupMenuItem(
           onTap: () => ShareUtils.shareText(liveUrl),
-          child: label(Icons.share, '分享直播间'),
+          child: label(Icons.share, trUi('分享直播间', 'Share live stream')),
         ),
       PopupMenuItem(
         onTap: () => PageUtils.inAppWebview(liveUrl, off: true),
-        child: label(Icons.open_in_browser, '浏览器打开'),
+        child: label(Icons.open_in_browser, trUi('浏览器打开', 'Open in browser')),
       ),
       if (liveController.roomInfoH5.value != null)
         PopupMenuItem(
@@ -788,7 +793,10 @@ class _LiveRoomPageState extends State<LiveRoomPage>
               SmartDialog.showToast(e.toString());
             }
           },
-          child: label(Icons.forward_to_inbox, '分享至消息'),
+          child: label(
+            Icons.forward_to_inbox,
+            trUi('分享至消息', 'Send in a message'),
+          ),
         ),
     ];
   }
@@ -918,8 +926,11 @@ class _LiveRoomPageState extends State<LiveRoomPage>
                   },
                 ),
                 ?medalBtn,
-                const Expanded(
-                  child: Text('发送弹幕', style: TextStyle(color: baseWhite)),
+                Expanded(
+                  child: Text(
+                    trUi('发送弹幕', 'Send danmaku'),
+                    style: const TextStyle(color: baseWhite),
+                  ),
                 ),
                 Builder(
                   builder: (context) {

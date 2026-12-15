@@ -39,6 +39,7 @@ import 'package:PiliPlus/pages/member_video_web/archive/view.dart';
 import 'package:PiliPlus/pages/member_video_web/season_series/view.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/android/android_helper.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/cache_manager.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/extension/string_ext.dart';
@@ -198,7 +199,7 @@ class _MemberPageState extends State<MemberPage> {
         if (response == null)
           TextButton(
             onPressed: _userController.onReload,
-            child: Text(_userController.username ?? '重新加载'),
+            child: Text(_userController.username ?? trUi('重新加载', 'Reload')),
           ),
         if (response != null)
           Row(
@@ -221,7 +222,7 @@ class _MemberPageState extends State<MemberPage> {
         if (tabs != null && tabs.length > 1)
           TvPageTabs(
             controller: _userController.tabController!,
-            labels: [for (final tab in tabs) tab.title ?? ''],
+            labels: [for (final tab in tabs) _userController.tabLabel(tab)],
             onReselect: _userController.onTapTab,
           ),
       ],
@@ -237,7 +238,7 @@ class _MemberPageState extends State<MemberPage> {
 
   Widget _reserveBtn(List<ReservationCardItem> list, ColorScheme theme) {
     return IconButton(
-      tooltip: '预约',
+      tooltip: trUi('预约', 'Reminders'),
       onPressed: () => _showReserveList(list),
       icon: ReserveButton(
         count: list.length,
@@ -313,7 +314,10 @@ class _MemberPageState extends State<MemberPage> {
                         ),
                       ),
                       child: Text(
-                        '${e.isFollow ? '已' : ''}预约',
+                        trUi(
+                          '${e.isFollow ? '已' : ''}预约',
+                          e.isFollow ? 'Reminder set' : 'Remind me',
+                        ),
                         style: const TextStyle(fontSize: 13),
                       ),
                     );
@@ -323,7 +327,7 @@ class _MemberPageState extends State<MemberPage> {
                         mainAxisSize: .min,
                         children: [
                           iconButton(
-                            tooltip: '预约动态',
+                            tooltip: trUi('预约动态', 'View announcement'),
                             size: 32,
                             iconSize: 20,
                             iconColor: scheme.outline,
@@ -360,7 +364,7 @@ class _MemberPageState extends State<MemberPage> {
                               TextSpan(
                                 text:
                                     '${e.descText1 == null ? '' : '${e.descText1}  '}'
-                                    '${NumUtils.numFormat(e.total)}人预约',
+                                    '${trUi('${NumUtils.numFormat(e.total)}人预约', 'Reminders set: ${NumUtils.numFormat(e.total)}')}',
                               ),
                               if (e.lotteryPrizeInfo case final lottery?) ...[
                                 const TextSpan(text: '\n'),
@@ -405,7 +409,7 @@ class _MemberPageState extends State<MemberPage> {
       _reserveBtn(_userController.reserves!, theme),
     IconButton(
       autofocus: isTelevision,
-      tooltip: '搜索',
+      tooltip: trUi('搜索', 'Search'),
       onPressed: () => Get.toNamed(
         '/memberSearch?mid=$_mid&uname=${_userController.username}',
       ),
@@ -426,7 +430,11 @@ class _MemberPageState extends State<MemberPage> {
       children: [
         const Icon(Icons.share_outlined, size: 19),
         const SizedBox(width: 10),
-        Text(isOwner ? '分享我的主页' : '分享UP主'),
+        Text(
+          isOwner
+              ? trUi('分享我的主页', 'Share my profile')
+              : trUi('分享UP主', 'Share creator profile'),
+        ),
       ],
     );
     return [
@@ -440,7 +448,9 @@ class _MemberPageState extends State<MemberPage> {
                 const Icon(Icons.block, size: 19),
                 const SizedBox(width: 10),
                 Text(
-                  _userController.relation.value != 128 ? '加入黑名单' : '移除黑名单',
+                  _userController.relation.value != 128
+                      ? trUi('加入黑名单', 'Block')
+                      : trUi('移除黑名单', 'Unblock'),
                 ),
               ],
             ),
@@ -449,12 +459,12 @@ class _MemberPageState extends State<MemberPage> {
         if (_userController.account.isLogin && _userController.isFollowed == 1)
           PopupMenuItem(
             onTap: _userController.onRemoveFan,
-            child: const Row(
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.remove_circle_outline_outlined, size: 19),
-                SizedBox(width: 10),
-                Text('移除粉丝'),
+                const Icon(Icons.remove_circle_outline_outlined, size: 19),
+                const SizedBox(width: 10),
+                Text(trUi('移除粉丝', 'Remove follower')),
               ],
             ),
           ),
@@ -466,12 +476,12 @@ class _MemberPageState extends State<MemberPage> {
       if (PlatformUtils.isMobile)
         PopupMenuItem(
           onTap: _createShortcut,
-          child: const Row(
+          child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.add_box_outlined, size: 19),
-              SizedBox(width: 10),
-              Text('添加至桌面'),
+              const Icon(Icons.add_box_outlined, size: 19),
+              const SizedBox(width: 10),
+              Text(trUi('添加至桌面', 'Add to home screen')),
             ],
           ),
         ),
@@ -510,12 +520,12 @@ class _MemberPageState extends State<MemberPage> {
       if (Get.isRegistered<MemberContributeCtr>(tag: _heroTag))
         PopupMenuItem(
           onTap: _toWebArchive,
-          child: const Row(
+          child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.extension_outlined, size: 19),
-              SizedBox(width: 10),
-              Text('网页投稿'),
+              const Icon(Icons.extension_outlined, size: 19),
+              const SizedBox(width: 10),
+              Text(trUi('网页投稿', 'Uploads (web)')),
             ],
           ),
         ),
@@ -532,23 +542,23 @@ class _MemberPageState extends State<MemberPage> {
               0)
             PopupMenuItem(
               onTap: _userController.vipExpAdd,
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.upcoming_outlined, size: 19),
-                  SizedBox(width: 10),
-                  Text('大会员经验'),
+                  const Icon(Icons.upcoming_outlined, size: 19),
+                  const SizedBox(width: 10),
+                  Text(trUi('大会员经验', 'Premium XP')),
                 ],
               ),
             ),
           PopupMenuItem(
             onTap: () => Get.to(const LoginDevicesPage()),
-            child: const Row(
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.devices, size: 18),
-                SizedBox(width: 10),
-                Text('登录设备'),
+                const Icon(Icons.devices, size: 18),
+                const SizedBox(width: 10),
+                Text(trUi('登录设备', 'Signed-in devices')),
               ],
             ),
           ),
@@ -557,12 +567,12 @@ class _MemberPageState extends State<MemberPage> {
               const LogPage(),
               arguments: LoginLogController(),
             ),
-            child: const Row(
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.login, size: 18),
-                SizedBox(width: 10),
-                Text('登录记录'),
+                const Icon(Icons.login, size: 18),
+                const SizedBox(width: 10),
+                Text(trUi('登录记录', 'Sign-in history')),
               ],
             ),
           ),
@@ -571,12 +581,12 @@ class _MemberPageState extends State<MemberPage> {
               const LogPage(),
               arguments: CoinLogController(),
             ),
-            child: const Row(
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(FontAwesomeIcons.b, size: 16),
-                SizedBox(width: 10),
-                Text('硬币记录'),
+                const Icon(FontAwesomeIcons.b, size: 16),
+                const SizedBox(width: 10),
+                Text(trUi('硬币记录', 'Coin history')),
               ],
             ),
           ),
@@ -585,34 +595,34 @@ class _MemberPageState extends State<MemberPage> {
               const LogPage(),
               arguments: ExpLogController(),
             ),
-            child: const Row(
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.linear_scale, size: 18),
-                SizedBox(width: 10),
-                Text('经验记录'),
+                const Icon(Icons.linear_scale, size: 18),
+                const SizedBox(width: 10),
+                Text(trUi('经验记录', 'XP history')),
               ],
             ),
           ),
           PopupMenuItem(
             onTap: () => Get.toNamed('/fansMedal'),
-            child: const Row(
+            child: Row(
               spacing: 10,
               mainAxisSize: .min,
               children: [
-                Icon(MdiIcons.medalOutline, size: 18),
-                Text('粉丝勋章'),
+                const Icon(MdiIcons.medalOutline, size: 18),
+                Text(trUi('粉丝勋章', 'Fan badges')),
               ],
             ),
           ),
           PopupMenuItem(
             onTap: () => Get.toNamed('/spaceSetting'),
-            child: const Row(
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.settings_outlined, size: 19),
-                SizedBox(width: 10),
-                Text('空间设置'),
+                const Icon(Icons.settings_outlined, size: 19),
+                const SizedBox(width: 10),
+                Text(trUi('空间设置', 'Profile settings')),
               ],
             ),
           ),
@@ -620,12 +630,12 @@ class _MemberPageState extends State<MemberPage> {
           if (_userController.isFollow)
             PopupMenuItem(
               onTap: _showFollowTime,
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.more_time_outlined, size: 19),
-                  SizedBox(width: 10),
-                  Text('关注时间'),
+                  const Icon(Icons.more_time_outlined, size: 19),
+                  const SizedBox(width: 10),
+                  Text(trUi('关注时间', 'Followed on')),
                 ],
               ),
             ),
@@ -646,7 +656,7 @@ class _MemberPageState extends State<MemberPage> {
                 ),
                 const SizedBox(width: 10),
                 Text(
-                  '举报',
+                  trUi('举报', 'Report'),
                   style: TextStyle(color: theme.error),
                 ),
               ],
@@ -704,7 +714,7 @@ class _MemberPageState extends State<MemberPage> {
             TextButton(
               onPressed: Get.back,
               child: Text(
-                '关闭',
+                trUi('关闭', 'Close'),
                 style: TextStyle(color: ColorScheme.of(context).outline),
               ),
             ),
@@ -721,7 +731,7 @@ class _MemberPageState extends State<MemberPage> {
     if (res case Success(:final response)) {
       if (response.mtime == null) return;
       _cacheFollowTime =
-          '关注时间: ${DateFormatUtils.longFormatDs.format(
+          '${trUi('关注时间: ', 'Followed on: ')}${DateFormatUtils.longFormatDs.format(
             DateTime.fromMillisecondsSinceEpoch(response.mtime! * 1000),
           )}';
       onShow();

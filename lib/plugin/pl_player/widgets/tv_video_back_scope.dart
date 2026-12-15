@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:PiliPlus/common/widgets/custom_toast.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -137,8 +138,11 @@ class _TvVideoBackScopeState extends State<TvVideoBackScope> {
                 alignment: Alignment.centerLeft,
                 child: TvNotice(
                   _resume == null
-                      ? '再按一次返回键退出视频'
-                      : '已续播至 ${DurationUtils.formatDuration(_resume!.inSeconds)} · 按返回键从头播放',
+                      ? trUi('再按一次返回键退出视频', 'Press Back again to exit')
+                      : trUi(
+                          '已续播至 ${DurationUtils.formatDuration(_resume!.inSeconds)} · 按返回键从头播放',
+                          'Resumed at ${DurationUtils.formatDuration(_resume!.inSeconds)} · Back to restart',
+                        ),
                 ),
               ),
             ),

@@ -5,6 +5,7 @@ import 'package:PiliPlus/models_new/member/search_archive/data.dart';
 import 'package:PiliPlus/models_new/member/search_archive/slist.dart';
 import 'package:PiliPlus/models_new/member/search_archive/vlist.dart';
 import 'package:PiliPlus/pages/member_video_web/base/controller.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:get/get.dart';
 
 class MemberVideoWebCtr
@@ -44,7 +45,14 @@ class MemberVideoWebCtr
       final tags = data.list?.tags;
       if (tags?.isNotEmpty ?? false) {
         this.tags = tags!
-          ..insert(0, ListTag(tid: 0, name: '全部类型', count: _totalCount));
+          ..insert(
+            0,
+            ListTag(
+              tid: 0,
+              name: trUi('全部类型', 'All categories'),
+              count: _totalCount,
+            ),
+          );
       }
     }
     return false;

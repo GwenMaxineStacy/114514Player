@@ -2,6 +2,7 @@ import 'package:PiliPlus/pages/danmaku/tv_mask_data.dart';
 import 'package:PiliPlus/pages/danmaku/tv_mask_source.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_status.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
@@ -64,7 +65,12 @@ class _TvSmartMaskState extends State<TvSmartMask>
     try {
       final index = await source.index();
       if (_source != source) return;
-      player.logTvPlayback('防挡蒙版分段 ${index.times.length}');
+      player.logTvPlayback(
+        trUi(
+          '防挡蒙版分段 ${index.times.length}',
+          'Mask segments: ${index.times.length}',
+        ),
+      );
       _index = index;
       player
         ..addPositionListener(_sync)
@@ -72,7 +78,12 @@ class _TvSmartMaskState extends State<TvSmartMask>
       _status(player.playerStatus);
     } catch (error) {
       if (_source == source) {
-        player.logTvPlayback('防挡蒙版加载失败 ${error.runtimeType}');
+        player.logTvPlayback(
+          trUi(
+            '防挡蒙版加载失败 ${error.runtimeType}',
+            'Could not load mask: ${error.runtimeType}',
+          ),
+        );
         _stop(player);
       }
     }
@@ -138,7 +149,9 @@ class _TvSmartMaskState extends State<TvSmartMask>
     _shape.value = frame?.materialize();
     if (!_reported && _shape.value != null) {
       _reported = true;
-      widget.player.logTvPlayback('防挡蒙版已应用 $time ms');
+      widget.player.logTvPlayback(
+        trUi('防挡蒙版已应用 $time ms', 'Mask applied at $time ms'),
+      );
     }
   }
 
@@ -153,7 +166,12 @@ class _TvSmartMaskState extends State<TvSmartMask>
       result = await _source!.load(index, segment);
     } catch (error) {
       if (_index == index && !_reported) {
-        widget.player.logTvPlayback('防挡分段加载失败 ${error.runtimeType}');
+        widget.player.logTvPlayback(
+          trUi(
+            '防挡分段加载失败 ${error.runtimeType}',
+            'Could not load mask segment: ${error.runtimeType}',
+          ),
+        );
       }
       // Remember a failed segment until it leaves the playback window.
     }

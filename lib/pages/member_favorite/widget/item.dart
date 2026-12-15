@@ -5,6 +5,7 @@ import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/models_new/space/space_fav/list.dart';
 import 'package:PiliPlus/pages/member/widget/member_menu.dart';
 import 'package:PiliPlus/pages/subscription_detail/view.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
@@ -74,16 +75,16 @@ class MemberFavItem extends StatelessWidget {
                     ),
                   ),
                   if (item.type == 21)
-                    const PBadge(
+                    PBadge(
                       right: 6,
                       top: 6,
-                      text: '合集',
+                      text: trUi('合集', 'Collection'),
                     )
                   else if (item.type == 11)
-                    const PBadge(
+                    PBadge(
                       right: 6,
                       top: 6,
-                      text: '收藏夹',
+                      text: trUi('收藏夹', 'Folder'),
                     ),
                 ],
               ),
@@ -101,12 +102,24 @@ class MemberFavItem extends StatelessWidget {
                     const Spacer(),
                     Text(
                       item.type == 0
-                          ? '${item.mediaCount}个内容 · ${BiliUtils.isPublicFavText(item.attr)}'
+                          ? trUi(
+                              '${item.mediaCount}个内容 · ${BiliUtils.isPublicFavText(item.attr)}',
+                              'Items: ${item.mediaCount} · ${BiliUtils.isPublicFavText(item.attr)}',
+                            )
                           : item.type == 11
-                          ? '${item.mediaCount}个内容 · ${item.upper?.name}'
+                          ? trUi(
+                              '${item.mediaCount}个内容 · ${item.upper?.name}',
+                              'Items: ${item.mediaCount} · ${item.upper?.name}',
+                            )
                           : item.type == 21
-                          ? '创建者: ${item.upper?.name}\n${item.mediaCount}个视频 · ${NumUtils.numFormat(item.viewCount)}播放'
-                          : '${item.mediaCount}个内容',
+                          ? trUi(
+                              '创建者: ${item.upper?.name}\n${item.mediaCount}个视频 · ${NumUtils.numFormat(item.viewCount)}播放',
+                              'By ${item.upper?.name}\nVideos: ${item.mediaCount} · Views: ${NumUtils.numFormat(item.viewCount)}',
+                            )
+                          : trUi(
+                              '${item.mediaCount}个内容',
+                              'Items: ${item.mediaCount}',
+                            ),
                       style: TextStyle(
                         fontSize: 12,
                         color: theme.colorScheme.outline,

@@ -4,6 +4,7 @@ import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/models/common/badge_type.dart';
 import 'package:PiliPlus/models/dynamics/result.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -60,8 +61,8 @@ Widget liveRcmdPanel(
                 ),
               )
             else
-              const PBadge(
-                text: '直播结束',
+              PBadge(
+                text: trUi('直播结束', 'Stream ended'),
                 top: 6,
                 right: 6,
                 type: PBadgeType.gray,

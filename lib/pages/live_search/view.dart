@@ -3,6 +3,7 @@ import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/pages/live_search/child/view.dart';
 import 'package:PiliPlus/pages/live_search/controller.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,7 +27,7 @@ class _LiveSearchPageState extends State<LiveSearchPage> {
       appBar: AppBar(
         actions: [
           IconButton(
-            tooltip: '搜索',
+            tooltip: trUi('搜索', 'Search'),
             onPressed: _controller.submit,
             icon: const Icon(Icons.search, size: 22),
           ),
@@ -39,11 +40,11 @@ class _LiveSearchPageState extends State<LiveSearchPage> {
           textInputAction: TextInputAction.search,
           textAlignVertical: TextAlignVertical.center,
           decoration: InputDecoration(
-            hintText: '搜索房间或主播',
+            hintText: trUi('搜索房间或主播', 'Search channels or hosts'),
             visualDensity: .standard,
             border: InputBorder.none,
             suffixIcon: IconButton(
-              tooltip: '清空',
+              tooltip: trUi('清空', 'Clear'),
               icon: const Icon(Icons.clear, size: 22),
               onPressed: _controller.onClear,
             ),
@@ -67,14 +68,18 @@ class _LiveSearchPageState extends State<LiveSearchPage> {
                   tabs: [
                     Obx(
                       () => Tab(
-                        text:
-                            '正在直播 ${_controller.counts[0] != -1 ? _controller.counts[0] : ''}',
+                        text: trUi(
+                          '正在直播 ${_controller.counts[0] != -1 ? _controller.counts[0] : ''}',
+                          'Live ${_controller.counts[0] != -1 ? _controller.counts[0] : ''}',
+                        ),
                       ),
                     ),
                     Obx(
                       () => Tab(
-                        text:
-                            '主播 ${_controller.counts[1] != -1 ? _controller.counts[1] : ''}',
+                        text: trUi(
+                          '主播 ${_controller.counts[1] != -1 ? _controller.counts[1] : ''}',
+                          'Hosts ${_controller.counts[1] != -1 ? _controller.counts[1] : ''}',
+                        ),
                       ),
                     ),
                   ],

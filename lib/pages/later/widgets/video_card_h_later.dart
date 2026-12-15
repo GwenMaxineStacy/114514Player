@@ -8,6 +8,7 @@ import 'package:PiliPlus/models/common/stat_type.dart';
 import 'package:PiliPlus/models_new/later/list.dart';
 import 'package:PiliPlus/pages/fav/tv_item_menu.dart';
 import 'package:PiliPlus/pages/later/controller.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -92,8 +93,8 @@ class VideoCardHLater extends StatelessWidget {
       onLongPress == null
           ? null
           : () => showItemActions(context, {
-              '多选': onLongPress,
-              '移除': () => _confirmRemoval(context),
+              trUi('多选', 'Select multiple'): onLongPress,
+              trUi('移除', 'Remove'): () => _confirmRemoval(context),
             }),
     );
   }
@@ -179,7 +180,7 @@ class VideoCardHLater extends StatelessWidget {
             right: 0,
             bottom: -8,
             child: iconButton(
-              tooltip: '移除',
+              tooltip: trUi('移除', 'Remove'),
               onPressed: () => _confirmRemoval(context),
               icon: const Icon(Icons.clear),
               iconColor: theme.colorScheme.outline,

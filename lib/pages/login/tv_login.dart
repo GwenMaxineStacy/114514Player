@@ -1,21 +1,21 @@
 part of 'view.dart';
 
-const _tvMethods = [
-  (2, Icons.qr_code_scanner, '扫码'),
-  (0, Icons.lock_outline, '密码'),
-  (1, Icons.sms_outlined, '短信'),
+List<(int, IconData, String)> get _tvMethods => [
+  (2, Icons.qr_code_scanner, trUi('扫码', 'QR code')),
+  (0, Icons.lock_outline, trUi('密码', 'Password')),
+  (1, Icons.sms_outlined, trUi('短信', 'SMS')),
   (3, Icons.cookie_outlined, 'Cookie'),
 ];
 
-const _tvPolicies = [
+List<(IconData, String, String)> get _tvPolicies => [
   (
     Icons.description_outlined,
-    '用户协议',
+    trUi('用户协议', 'Terms of service'),
     'https://www.bilibili.com/blackboard/protocal/licence.html',
   ),
   (
     Icons.privacy_tip_outlined,
-    '隐私政策',
+    trUi('隐私政策', 'Privacy policy'),
     'https://www.bilibili.com/blackboard/privacy-h5.html',
   ),
 ];
@@ -119,11 +119,14 @@ extension _TvLogin on _LoginPageState {
               Row(
                 children: [
                   IconButton(
-                    tooltip: '关闭',
+                    tooltip: trUi('关闭', 'Close'),
                     onPressed: () => Navigator.maybePop(context),
                     icon: const Icon(Icons.close_outlined),
                   ),
-                  Text('登录', style: theme.textTheme.headlineSmall),
+                  Text(
+                    trUi('登录', 'Sign in'),
+                    style: theme.textTheme.headlineSmall,
+                  ),
                 ],
               ),
               for (final (index, icon, label) in _tvMethods)
@@ -226,7 +229,10 @@ extension _TvLogin on _LoginPageState {
                   child: Column(
                     crossAxisAlignment: .stretch,
                     children: [
-                      Text('用哔哩哔哩 App 扫码', style: theme.textTheme.titleLarge),
+                      Text(
+                        trUi('用哔哩哔哩 App 扫码', 'Scan with the Bilibili app'),
+                        style: theme.textTheme.titleLarge,
+                      ),
                       const SizedBox(height: 12),
                       _tvCodeStatus(),
                       const SizedBox(height: 28),
@@ -240,7 +246,7 @@ extension _TvLogin on _LoginPageState {
                         ),
                         onPressed: _loginPageCtr.refreshQRCode,
                         icon: const Icon(Icons.refresh),
-                        label: const Text('刷新二维码'),
+                        label: Text(trUi('刷新二维码', 'Refresh QR code')),
                       ),
                       const SizedBox(height: 8),
                       _tvCodeActions(),
@@ -301,10 +307,13 @@ extension _TvLogin on _LoginPageState {
       final status = _loginPageCtr.statusQRCode.value.trim();
       final state = _loginPageCtr.codeInfo.value;
       final message = switch (state) {
-        Loading() => '正在获取二维码',
-        Error() => '二维码加载失败',
-        Success() when left <= 0 => '二维码已过期',
-        Success() => status.isEmpty ? '在手机上确认登录' : status,
+        Loading() => trUi('正在获取二维码', 'Loading QR code…'),
+        Error() => trUi('二维码加载失败', 'Could not load QR code'),
+        Success() when left <= 0 => trUi('二维码已过期', 'QR code expired'),
+        Success() =>
+          status.isEmpty
+              ? trUi('在手机上确认登录', 'Confirm sign-in on your phone')
+              : status,
       };
       return Column(
         crossAxisAlignment: .start,
@@ -322,7 +331,9 @@ extension _TvLogin on _LoginPageState {
           ),
           const SizedBox(height: 8),
           Text(
-            state.isSuccess && left > 0 ? '$left 秒后过期' : '',
+            state.isSuccess && left > 0
+                ? trUi('$left 秒后过期', 'Expires in ${left}s')
+                : '',
             style: theme.textTheme.titleMedium!.copyWith(
               fontFeatures: const [FontFeature.tabularFigures()],
               color: theme.colorScheme.primary,
@@ -357,22 +368,22 @@ extension _TvLogin on _LoginPageState {
         itemBuilder: (_) => [
           PopupMenuItem(
             value: () => _saveQRCode(qr.authCode),
-            child: tvMenuAutofocus(const Text('保存至相册')),
+            child: tvMenuAutofocus(Text(trUi('保存至相册', 'Save to gallery'))),
           ),
           PopupMenuItem(
             value: () => Utils.copyText(qr.url),
-            child: const Text('复制扫码链接'),
+            child: Text(trUi('复制扫码链接', 'Copy QR link')),
           ),
           if (kDebugMode || PlatformUtils.isMobile)
             PopupMenuItem(
               value: () => _openQRCode(qr.url),
-              child: const Text('其他应用打开'),
+              child: Text(trUi('其他应用打开', 'Open in another app')),
             ),
         ],
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 14),
           child: Text(
-            '更多操作',
+            trUi('更多操作', 'More options'),
             textAlign: .center,
             style: theme.textTheme.titleMedium!.copyWith(
               color: theme.colorScheme.primary,

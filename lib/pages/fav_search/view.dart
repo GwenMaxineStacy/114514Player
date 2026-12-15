@@ -3,10 +3,12 @@ import 'package:PiliPlus/models_new/fav/fav_detail/data.dart';
 import 'package:PiliPlus/models_new/fav/fav_detail/media.dart';
 import 'package:PiliPlus/pages/common/search/common_search_page.dart';
 import 'package:PiliPlus/pages/dynamics_create/tv_form_focus.dart';
+import 'package:PiliPlus/pages/fav_detail/controller.dart' show FavOrderLabel;
 import 'package:PiliPlus/pages/fav_detail/widget/fav_video_card.dart';
 import 'package:PiliPlus/pages/fav_search/controller.dart';
 import 'package:PiliPlus/pages/main/tv_browse_focus.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/request_utils.dart';
 import 'package:PiliPlus/utils/tv.dart';
@@ -73,7 +75,7 @@ class _FavSearchPageState
           mediaId: controller.mediaId,
           mid: Accounts.main.mid,
         ),
-        child: Text('复制', style: textStyle),
+        child: Text(trUi('复制', 'Copy'), style: textStyle),
       ),
       TextButton(
         style: btnStyle,
@@ -84,7 +86,7 @@ class _FavSearchPageState
           mediaId: controller.mediaId,
           mid: Accounts.main.mid,
         ),
-        child: Text('移动', style: textStyle),
+        child: Text(trUi('移动', 'Move'), style: textStyle),
       ),
     ];
   }
@@ -97,7 +99,7 @@ class _FavSearchPageState
           icon: Icon(Icons.sort, key: controller.sortIconKey),
           requestFocus: isTelevision,
           initialValue: controller.order.value,
-          tooltip: '排序方式',
+          tooltip: trUi('排序方式', 'Sort by'),
           onSelected: (value) => controller
             ..order.value = value
             ..onReload(),
@@ -106,7 +108,7 @@ class _FavSearchPageState
                 (e) => formMenuItem(
                   value: e,
                   selected: controller.order.value,
-                  child: Text(e.label),
+                  child: Text(e.displayLabel),
                 ),
               )
               .toList(),

@@ -5,6 +5,7 @@ import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/models/common/badge_type.dart';
 import 'package:PiliPlus/models_new/pgc/pgc_index_result/list.dart';
 import 'package:PiliPlus/pages/search_panel/tv_cover_menu.dart';
+import 'package:PiliPlus/plugin/pl_player/player_label.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:material_ui/material_ui.dart';
@@ -47,7 +48,9 @@ class PgcCardVPgcIndex extends StatelessWidget {
                         height: maxHeight,
                       ),
                       PBadge(
-                        text: item.badge,
+                        text: item.badge == null
+                            ? null
+                            : playerLabel(item.badge!),
                         top: 6,
                         right: 6,
                         bottom: null,

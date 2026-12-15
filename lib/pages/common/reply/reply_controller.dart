@@ -9,6 +9,7 @@ import 'package:PiliPlus/models_new/dynamic/dyn_mention/item.dart';
 import 'package:PiliPlus/pages/common/common_list_controller.dart';
 import 'package:PiliPlus/pages/common/publish/publish_route.dart';
 import 'package:PiliPlus/pages/video/reply_new/view.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:PiliPlus/utils/reply_scheme_helper.dart';
 import 'package:PiliPlus/utils/reply_utils.dart';
@@ -112,6 +113,34 @@ abstract class ReplyController<R> extends CommonListController<R, ReplyInfo> {
 
   Int64? upMid;
   String? nextOffset;
+  bool loadMoreFailed = false;
+
+  @override
+  void onLoadMoreError() {
+    loadMoreFailed = true;
+    loadingState.refresh();
+  }
+
+  @override
+  Future<void> queryData([bool isRefresh = true]) async {
+    if (isLoading || (!isRefresh && isEnd)) return;
+    if (loadMoreFailed) {
+      loadMoreFailed = false;
+      if (!isRefresh) loadingState.refresh();
+    }
+    try {
+      await super.queryData(isRefresh);
+    } on Exception catch (error) {
+      if (isRefresh) {
+        loadingState.value = Error(error.toString());
+      } else {
+        onLoadMoreError();
+      }
+    } finally {
+      isLoading = false;
+    }
+  }
+
   SubjectControl? subjectControl;
   late bool hasUpTop = false;
 
@@ -319,15 +348,32 @@ abstract class ReplyController<R> extends CommonListController<R, ReplyInfo> {
         );
   }
 
+  void removeById(ReplyInfo item) {
+    final data = loadingState.rawValue.dataOrNull;
+    if (data == null) return;
+    final index = data.indexWhere((reply) => reply.id == item.id);
+    if (index >= 0) onRemove(index, data[index], null);
+  }
+
   void onRemove(int index, ReplyInfo item, int? subIndex) {
+    final data = loadingState.rawValue.dataOrNull;
+    if (data == null || index < 0 || index >= data.length) return;
+    final current = data[index];
+    if (current.id != item.id) return;
     if (subIndex == null) {
-      loadingState.value.data!.removeAt(index);
+      data.removeAt(index);
     } else {
-      item
+      if (subIndex < 0 ||
+          subIndex >= current.replies.length ||
+          subIndex >= item.replies.length ||
+          current.replies[subIndex].id != item.replies[subIndex].id) {
+        return;
+      }
+      current
         ..count -= 1
         ..replies.removeAt(subIndex);
     }
-    count.value -= 1;
+    if (count.rawValue != -1) count.value -= 1;
     loadingState.refresh();
   }
 
@@ -362,7 +408,11 @@ abstract class ReplyController<R> extends CommonListController<R, ReplyInfo> {
           ..insert(0, list.removeAt(index));
       }
       loadingState.refresh();
-      SmartDialog.showToast('${isUpTop ? '取消' : ''}置顶成功');
+      SmartDialog.showToast(
+        isUpTop
+            ? trUi('取消置顶成功', 'Comment unpinned')
+            : trUi('置顶成功', 'Comment pinned'),
+      );
     } else {
       res.toast();
     }

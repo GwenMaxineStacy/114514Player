@@ -1,3 +1,4 @@
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/common/skeleton/video_reply.dart';
 import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/style.dart';
@@ -18,6 +19,7 @@ import 'package:PiliPlus/pages/common/reply/reply_footer_mixin.dart';
 import 'package:PiliPlus/pages/common/reply/vote/reply_vote_item.dart';
 import 'package:PiliPlus/pages/video/reply/widgets/reply_item_grpc.dart';
 import 'package:PiliPlus/pages/video/reply_reply/view.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/extension/size_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
@@ -29,13 +31,16 @@ import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
 enum DynType implements EnumWithLabel {
-  repost('转发'),
-  reply('评论'),
-  like('赞');
+  repost,
+  reply,
+  like;
 
   @override
-  final String label;
-  const DynType(this.label);
+  String get label => switch (this) {
+    repost => trUi('转发', 'Repost'),
+    reply => trUi('评论', 'Comments'),
+    like => trUi('赞', 'Likes'),
+  };
 }
 
 mixin DynReplyLocateStateMixin<T extends StatefulWidget>
@@ -158,7 +163,10 @@ mixin CommonDynPageMixin<T extends StatefulWidget>
               () {
                 final count = controller.count.value;
                 return Text(
-                  '${count == -1 ? 0 : NumUtils.numFormat(count)}条回复',
+                  trUi(
+                    '${count == -1 ? 0 : NumUtils.numFormat(count)}条回复',
+                    '${count == -1 ? 0 : NumUtils.numFormat(count)} replies',
+                  ),
                 );
               },
             ),
@@ -218,7 +226,7 @@ mixin CommonDynPageMixin<T extends StatefulWidget>
         }
 
         final child = httpError(
-          errMsg: '还没有评论',
+          errMsg: trUi('还没有评论', 'No comments yet'),
           onReload: controller.onReload,
         );
         if (controller.voteCard case final voteCard?) {
@@ -280,6 +288,7 @@ mixin CommonDynPageMixin<T extends StatefulWidget>
         left: showBackBtn,
         right: showBackBtn,
         child: VideoReplyReplyPanel(
+          onRemoveRoot: controller.removeById,
           enableSlide: false,
           id: id,
           oid: replyItem.oid.toInt(),
@@ -290,10 +299,10 @@ mixin CommonDynPageMixin<T extends StatefulWidget>
           upMid: controller.upMid,
         ),
       );
-      if (showBackBtn) {
+      if (showBackBtn && !isTelevision) {
         return SimpleScaffold(
           appBar: AppBar(
-            title: const Text('评论详情'),
+            title: Text(trUi('评论详情', 'Comment thread')),
             shape: Border(
               bottom: BorderSide(
                 color: theme.colorScheme.outline.withValues(alpha: 0.1),
@@ -326,7 +335,7 @@ mixin CommonDynPageMixin<T extends StatefulWidget>
   }
 
   Widget ratioWidget(double maxWidth) => IconButton(
-    tooltip: '页面比例调节',
+    tooltip: trUi('页面比例调节', 'Adjust layout'),
     onPressed: () => showDialog(
       context: context,
       builder: (context) => Align(
@@ -389,7 +398,7 @@ mixin CommonDynPageMixin<T extends StatefulWidget>
         );
       } catch (_) {}
     },
-    tooltip: '评论',
+    tooltip: trUi('评论', 'Comments'),
     child: const Icon(Icons.reply),
   );
 }

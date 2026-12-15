@@ -1,3 +1,4 @@
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/models/common/enum_with_label.dart';
 
 enum ReplySortType implements EnumWithLabel {
@@ -9,6 +10,11 @@ enum ReplySortType implements EnumWithLabel {
   @override
   final String label;
   final String desc;
-  final String descShort;
-  const ReplySortType(this.desc, this.descShort, {this.label = ''});
+  final String _short;
+  String get descShort => trUi(_short, switch (this) {
+    time => 'Newest',
+    hot => 'Popular',
+    select => 'Featured',
+  });
+  const ReplySortType(this.desc, this._short, {this.label = ''});
 }

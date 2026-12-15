@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/common/widgets/fractionally_sized_box.dart';
 import 'package:PiliPlus/common/widgets/image_viewer/gallery_viewer.dart';
 import 'package:PiliPlus/common/widgets/image_viewer/hero_dialog_route.dart';
@@ -318,8 +319,13 @@ abstract final class PageUtils {
         break;
 
       case 'DYNAMIC_TYPE_PGC':
-        // if (kDebugMode) debugPrint('番剧');
-        SmartDialog.showToast('暂未支持的类型，请联系开发者');
+        // if (kDebugMode) debugPrint(trUi('番剧', 'Anime'));
+        SmartDialog.showToast(
+          trUi(
+            '暂未支持的类型，请联系开发者',
+            'Unsupported content type. Contact the developer.',
+          ),
+        );
         break;
 
       case 'DYNAMIC_TYPE_LIVE':
@@ -620,7 +626,7 @@ abstract final class PageUtils {
     bool viewLater = false,
   }) async {
     try {
-      SmartDialog.showLoading(msg: '资源获取中');
+      SmartDialog.showLoading(msg: trUi('资源获取中', 'Loading…'));
       final res = await SearchHttp.pgcInfo(seasonId: seasonId, epId: epId);
       SmartDialog.dismiss();
       if (res case Success(:final response)) {
@@ -647,7 +653,7 @@ abstract final class PageUtils {
             off: off,
           );
         } else {
-          SmartDialog.showToast('剧集为空');
+          SmartDialog.showToast(trUi('剧集为空', 'No episodes'));
         }
       } else {
         res.toast();
@@ -669,7 +675,7 @@ abstract final class PageUtils {
     bool viewLater = false,
   }) async {
     try {
-      SmartDialog.showLoading(msg: '资源获取中');
+      SmartDialog.showLoading(msg: trUi('资源获取中', 'Loading…'));
       final res = await SearchHttp.pugvInfo(seasonId: seasonId, epId: epId);
       SmartDialog.dismiss();
       if (res case Success(:final response)) {
@@ -702,7 +708,7 @@ abstract final class PageUtils {
             off: off,
           );
         } else {
-          SmartDialog.showToast('资源加载失败');
+          SmartDialog.showToast(trUi('资源加载失败', 'Could not load content'));
         }
       } else {
         res.toast();

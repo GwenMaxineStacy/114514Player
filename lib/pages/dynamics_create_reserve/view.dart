@@ -3,6 +3,7 @@ import 'package:PiliPlus/common/widgets/time_picker.dart';
 import 'package:PiliPlus/pages/dynamics_create/tv_form_focus.dart';
 import 'package:PiliPlus/pages/dynamics_create_reserve/controller.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/tv.dart';
 import 'package:PiliPlus/utils/utils.dart';
@@ -51,7 +52,7 @@ class _CreateReservePageState extends State<CreateReservePage> {
       const SizedBox(height: 10),
     ];
     return SimpleScaffold(
-      appBar: AppBar(title: const Text('添加直播预约')),
+      appBar: AppBar(title: Text(trUi('添加直播预约', 'Schedule a live stream'))),
       body: ListView(
         padding: EdgeInsets.only(
           top: 16,
@@ -65,7 +66,7 @@ class _CreateReservePageState extends State<CreateReservePage> {
             children: [
               SizedBox(
                 width: 65,
-                child: Text('类型', style: _leadingStyle),
+                child: Text(trUi('类型', 'Type'), style: _leadingStyle),
               ),
               Obx(
                 () => PopupMenuButton<int>(
@@ -77,17 +78,19 @@ class _CreateReservePageState extends State<CreateReservePage> {
                       formMenuItem(
                         value: 0,
                         selected: _controller.subType.value,
-                        child: const Text('公开直播'),
+                        child: Text(trUi('公开直播', 'Public stream')),
                       ),
                       formMenuItem(
                         value: 1,
                         selected: _controller.subType.value,
-                        child: const Text('大航海直播'),
+                        child: Text(trUi('大航海直播', 'Members-only stream')),
                       ),
                     ];
                   },
                   child: Text(
-                    _controller.subType.value == 0 ? '公开直播' : '大航海直播',
+                    _controller.subType.value == 0
+                        ? trUi('公开直播', 'Public stream')
+                        : trUi('大航海直播', 'Members-only stream'),
                   ),
                 ),
               ),
@@ -99,7 +102,7 @@ class _CreateReservePageState extends State<CreateReservePage> {
             children: [
               SizedBox(
                 width: 65,
-                child: Text('时间', style: _leadingStyle),
+                child: Text(trUi('时间', 'Time'), style: _leadingStyle),
               ),
               Expanded(
                 child: GestureDetector(
@@ -131,7 +134,12 @@ class _CreateReservePageState extends State<CreateReservePage> {
                             const Duration(minutes: 5)) {
                           _controller.date.value = newEndtime;
                         } else {
-                          SmartDialog.showToast('至少选择5分钟之后');
+                          SmartDialog.showToast(
+                            trUi(
+                              '至少选择5分钟之后',
+                              'Choose a time at least 5 minutes from now',
+                            ),
+                          );
                         }
                       }
                     }
@@ -159,8 +167,8 @@ class _CreateReservePageState extends State<CreateReservePage> {
               onChanged: (value) => _controller
                 ..title.value = value
                 ..updateCanCreate(),
-              desc: '标题',
-              hintText: '请填写标题，最多14字',
+              desc: trUi('标题', 'Title'),
+              hintText: trUi('请填写标题，最多14字', 'Title (up to 14 characters)'),
               inputFormatters: [LengthLimitingTextInputFormatter(14)],
             ),
           ),
@@ -171,7 +179,7 @@ class _CreateReservePageState extends State<CreateReservePage> {
               onPressed: _controller.canCreate.value
                   ? _controller.onCreate
                   : null,
-              child: const Text('添加预约'),
+              child: Text(trUi('添加预约', 'Add reminder')),
             );
           }),
         ],

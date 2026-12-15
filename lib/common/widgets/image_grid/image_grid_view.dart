@@ -15,6 +15,8 @@
  * along with PiliPlus.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import 'package:PiliPlus/utils/app_language.dart';
+
 import 'dart:io' show Platform;
 
 import 'package:PiliPlus/common/assets.dart';
@@ -153,25 +155,37 @@ class ImageGridView extends StatelessWidget {
           PopupMenuItem(
             height: 42,
             onTap: () => ImageUtils.onShareImg(item.url),
-            child: const Text('分享', style: TextStyle(fontSize: 14)),
+            child: Text(
+              trUi('分享', 'Share'),
+              style: const TextStyle(fontSize: 14),
+            ),
           ),
         PopupMenuItem(
           height: 42,
           onTap: () => ImageUtils.downloadImg([item.url]),
-          child: const Text('保存图片', style: TextStyle(fontSize: 14)),
+          child: Text(
+            trUi('保存图片', 'Save image'),
+            style: const TextStyle(fontSize: 14),
+          ),
         ),
         if (PlatformUtils.isDesktop)
           PopupMenuItem(
             height: 42,
             onTap: () => PageUtils.launchURL(item.url),
-            child: const Text('网页打开', style: TextStyle(fontSize: 14)),
+            child: Text(
+              trUi('网页打开', 'Open in browser'),
+              style: const TextStyle(fontSize: 14),
+            ),
           ),
         if (picArr.length > 1)
           PopupMenuItem(
             height: 42,
             onTap: () =>
                 ImageUtils.downloadImg(picArr.map((item) => item.url).toList()),
-            child: const Text('保存全部', style: TextStyle(fontSize: 14)),
+            child: Text(
+              trUi('保存全部', 'Save all'),
+              style: const TextStyle(fontSize: 14),
+            ),
           ),
         if (item.isLivePhoto)
           PopupMenuItem(
@@ -183,7 +197,9 @@ class ImageGridView extends StatelessWidget {
               height: item.height.toInt(),
             ),
             child: Text(
-              '保存${Platform.isIOS ? '实况' : '视频'}',
+              (isEnglish
+                  ? (Platform.isIOS ? 'Save Live Photo' : 'Save video')
+                  : '保存${Platform.isIOS ? '实况' : '视频'}'),
               style: const TextStyle(fontSize: 14),
             ),
           ),
@@ -246,14 +262,16 @@ class ImageGridView extends StatelessWidget {
                 if (item.isLivePhoto)
                   const PBadge(text: 'Live', right: 8, bottom: 8, type: .gray)
                 else if (item.isLongPic)
-                  const PBadge(text: '长图', right: 8, bottom: 8),
+                  PBadge(text: trUi('长图', 'Long image'), right: 8, bottom: 8),
               ],
             );
             if (!item.isLongPic) {
               child = Hero(tag: '${item.url}$hashCode', child: child);
             }
             child = Semantics(
-              label: '图片，第 ${index + 1} 张，共 ${picArr.length} 张',
+              label: (isEnglish
+                  ? 'Image ${index + 1} of ${picArr.length}'
+                  : '图片，第 ${index + 1} 张，共 ${picArr.length} 张'),
               button: true,
               onTap: onTap,
               child: child,

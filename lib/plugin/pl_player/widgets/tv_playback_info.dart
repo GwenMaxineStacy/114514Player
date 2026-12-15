@@ -1,5 +1,6 @@
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/tv_media3.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/video_utils.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -46,10 +47,10 @@ class _TvPlaybackInfoState extends State<TvPlaybackInfo> {
     final source = controller == null
         ? null
         : controller.isFileSource
-        ? '本地文件'
+        ? trUi('本地文件', 'Local file')
         : VideoUtils.isDirectCdn(controller.dataSource.videoSource)
-        ? '普通 CDN'
-        : '其他或未知';
+        ? trUi('普通 CDN', 'Standard CDN')
+        : trUi('其他或未知', 'Other or unknown');
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 36, vertical: 24),
       child: SizedBox(
@@ -61,7 +62,10 @@ class _TvPlaybackInfoState extends State<TvPlaybackInfo> {
             children: [
               Row(
                 children: [
-                  Text('播放信息', style: theme.textTheme.titleLarge),
+                  Text(
+                    trUi('播放信息', 'Playback info'),
+                    style: theme.textTheme.titleLarge,
+                  ),
                   const Spacer(),
                   Text(
                     ['Media3', ?source].join('  ·  '),
@@ -76,7 +80,10 @@ class _TvPlaybackInfoState extends State<TvPlaybackInfo> {
                   onKeyEvent: _onKey,
                   child: SingleChildScrollView(
                     controller: _scroll,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -86,7 +93,10 @@ class _TvPlaybackInfoState extends State<TvPlaybackInfo> {
                         ),
                         if (controller != null) ...[
                           const Divider(height: 24),
-                          Text('最近采样', style: theme.textTheme.titleMedium),
+                          Text(
+                            trUi('最近采样', 'Recent samples'),
+                            style: theme.textTheme.titleMedium,
+                          ),
                           for (final line in [
                             ...controller.tvSamples.reversed,
                             ...controller.tvPlaybackLog.reversed,
@@ -105,7 +115,10 @@ class _TvPlaybackInfoState extends State<TvPlaybackInfo> {
                 ),
               ),
               const SizedBox(height: 12),
-              Text('上下翻阅，确定或返回关闭', style: theme.textTheme.bodySmall),
+              Text(
+                trUi('上下翻阅，确定或返回关闭', 'Up/Down to scroll · OK or Back to close'),
+                style: theme.textTheme.bodySmall,
+              ),
             ],
           ),
         ),
@@ -119,22 +132,29 @@ class _TvPlaybackInfoState extends State<TvPlaybackInfo> {
     final buffer = (state.buffer - state.position).inMilliseconds;
     final values = <String, String>{
       if (!player.audioOnly) ...{
-        '视频源': [
+        trUi('视频源', 'Video source'): [
           if (state.width > 0) '${state.width} × ${state.height}',
           if (player.frameRate case final fps?) '${fps.toStringAsFixed(2)} fps',
           ?player.videoFormat,
         ].join('   '),
-        '解码器': player.videoDecoder ?? '—',
-        '输出帧数':
-            '${player.frames ?? '—'}     丢帧 ${player.droppedFrames ?? '—'}'
-            '     跳过 ${player.skippedFrames ?? '—'}',
+        trUi('解码器', 'Decoder'): player.videoDecoder ?? '—',
+        trUi('输出帧数', 'Frames'): trUi(
+          '${player.frames ?? '—'}     丢帧 ${player.droppedFrames ?? '—'}'
+              '     跳过 ${player.skippedFrames ?? '—'}',
+          '${player.frames ?? '—'}     Dropped ${player.droppedFrames ?? '—'}'
+              '     Skipped ${player.skippedFrames ?? '—'}',
+        ),
       },
-      '音频': [
+      trUi('音频', 'Audio'): [
         player.audioFormat ?? '—',
         if (rate != null && rate > 0) '$rate Hz',
       ].join('   '),
-      '播放器输出': player.audioOutput ?? '检测中',
-      '已缓冲': '${(buffer < 0 ? 0.0 : buffer / 1000).toStringAsFixed(1)} 秒',
+      trUi('播放器输出', 'Audio output'):
+          player.audioOutput ?? trUi('检测中', 'Detecting'),
+      trUi('已缓冲', 'Buffered'): trUi(
+        '${(buffer < 0 ? 0.0 : buffer / 1000).toStringAsFixed(1)} 秒',
+        '${(buffer < 0 ? 0.0 : buffer / 1000).toStringAsFixed(1)} s',
+      ),
     };
     return Column(
       children: [

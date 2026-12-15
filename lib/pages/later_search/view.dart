@@ -4,6 +4,7 @@ import 'package:PiliPlus/models_new/later/list.dart';
 import 'package:PiliPlus/pages/common/search/common_search_page.dart';
 import 'package:PiliPlus/pages/later/widgets/video_card_h_later.dart';
 import 'package:PiliPlus/pages/later_search/controller.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/request_utils.dart';
@@ -46,7 +47,7 @@ class _LaterSearchPageState
           mediaId: null,
           mid: controller.mid,
         ),
-        child: Text('复制', style: textStyle),
+        child: Text(trUi('复制', 'Copy'), style: textStyle),
       ),
       TextButton(
         style: btnStyle,
@@ -57,7 +58,7 @@ class _LaterSearchPageState
           mediaId: null,
           mid: controller.mid,
         ),
-        child: Text('移动', style: textStyle),
+        child: Text(trUi('移动', 'Move'), style: textStyle),
       ),
     ];
   }
@@ -87,7 +88,7 @@ class _LaterSearchPageState
                       'oid': item.aid,
                       'sourceType': SourceType.watchLater,
                       'count': controller.count,
-                      'favTitle': '稍后再看',
+                      'favTitle': trUi('稍后再看', 'Watch later'),
                       'mediaId': controller.mid,
                       'desc': false,
                       'isContinuePlaying': index != 0,

@@ -1,3 +1,4 @@
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/pages/common/multi_select/base.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -27,16 +28,22 @@ class MultiSelectAppBarWidget extends StatelessWidget
       return AppBar(
         bottom: child.bottom,
         leading: IconButton(
-          tooltip: '取消',
+          tooltip: trUi('取消', 'Cancel'),
           onPressed: ctr.handleSelect,
           icon: const Icon(Icons.close_outlined),
         ),
-        title: Obx(() => Text('已选: ${ctr.checkedCount}')),
+        title: Obx(
+          () => Text(
+            (isEnglish
+                ? 'Selected: ${ctr.checkedCount}'
+                : '已选: ${ctr.checkedCount}'),
+          ),
+        ),
         actions: [
           TextButton(
             style: style,
             onPressed: () => ctr.handleSelect(checked: true),
-            child: const Text('全选'),
+            child: Text(trUi('全选', 'Select all')),
           ),
           ...?actions,
           TextButton(
@@ -46,7 +53,7 @@ class MultiSelectAppBarWidget extends StatelessWidget
               ctr.onRemove();
             },
             child: Text(
-              '移除',
+              trUi('移除', 'Remove'),
               style: TextStyle(color: colorScheme.error),
             ),
           ),

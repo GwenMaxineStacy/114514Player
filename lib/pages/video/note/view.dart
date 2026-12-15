@@ -13,6 +13,7 @@ import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/pages/video/note/controller.dart';
 import 'package:PiliPlus/pages/webview/view.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:get/get.dart';
@@ -78,13 +79,16 @@ class _NoteListPageState extends State<NoteListPage>
                     child: Obx(() {
                       final count = _controller.count.value;
                       return Text(
-                        '笔记${count == -1 ? '' : '($count)'}',
+                        trUi(
+                          '笔记${count == -1 ? '' : '($count)'}',
+                          'Notes${count == -1 ? '' : ' ($count)'}',
+                        ),
                         style: const TextStyle(fontSize: 16),
                       );
                     }),
                   ),
                   IconButton(
-                    tooltip: '关闭',
+                    tooltip: trUi('关闭', 'Close'),
                     icon: const Icon(Icons.close, size: 20),
                     onPressed: Get.back,
                   ),
@@ -158,7 +162,7 @@ class _NoteListPageState extends State<NoteListPage>
                 ),
               ),
               onPressed: () => _onTakeNote(context),
-              child: const Text('开始记笔记'),
+              child: Text(trUi('开始记笔记', 'Write a note')),
             ),
           ),
         ),
@@ -277,7 +281,7 @@ class _NoteListPageState extends State<NoteListPage>
                         ),
                       ),
                       Text(
-                        '查看全部',
+                        trUi('查看全部', 'View all'),
                         style: TextStyle(
                           color: theme.colorScheme.primary,
                           height: 1.75,

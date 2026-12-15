@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:PiliPlus/pages/setting/models/setting_labels.dart';
 import 'package:PiliPlus/common/widgets/color_palette.dart';
 import 'package:PiliPlus/common/widgets/custom_toast.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
@@ -32,6 +33,7 @@ import 'package:PiliPlus/pages/setting/widgets/ordered_multi_select_dialog.dart'
 import 'package:PiliPlus/pages/setting/widgets/select_dialog.dart';
 import 'package:PiliPlus/pages/setting/widgets/slider_dialog.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/file_ext.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
@@ -53,16 +55,16 @@ import 'package:path/path.dart' as path;
 
 List<SettingsModel> get styleSettings => [
   if (PlatformUtils.isDesktop) ...[
-    const SwitchModel(
-      title: '显示窗口标题栏',
-      leading: Icon(Icons.window),
+    SwitchModel(
+      title: trUi('显示窗口标题栏', 'Show window title bar'),
+      leading: const Icon(Icons.window),
       setKey: SettingBoxKey.showWindowTitleBar,
       defaultVal: true,
       needReboot: true,
     ),
-    const SwitchModel(
-      title: '显示托盘图标',
-      leading: Icon(Icons.donut_large_rounded),
+    SwitchModel(
+      title: trUi('显示托盘图标', 'Show system tray icon'),
+      leading: const Icon(Icons.donut_large_rounded),
       setKey: SettingBoxKey.showTrayIcon,
       defaultVal: true,
       needReboot: true,
@@ -71,96 +73,114 @@ List<SettingsModel> get styleSettings => [
   if (!isTelevision && Platform.isLinux) _useSSDModel(),
   if (!isTelevision) ...[
     SwitchModel(
-      title: '横屏适配',
-      subtitle: '启用横屏布局与逻辑，平板、折叠屏等可开启；建议全屏方向设为【不改变当前方向】',
+      title: trUi('横屏适配', 'Landscape layout'),
+      subtitle: trUi(
+        '启用横屏布局与逻辑，平板、折叠屏等可开启；建议全屏方向设为【不改变当前方向】',
+        'Use a landscape layout on tablets and foldables. For full screen, choose Keep current orientation.',
+      ),
       leading: const Icon(Icons.phonelink_outlined),
       setKey: SettingBoxKey.horizontalScreen,
       defaultVal: Pref.horizontalScreen,
       onChanged: _onHorizontalScreenChanged,
     ),
-    const SwitchModel(
-      title: '改用侧边栏',
-      subtitle: '开启后底栏与顶栏被替换，且相关设置失效',
-      leading: Icon(Icons.chrome_reader_mode_outlined),
+    SwitchModel(
+      title: trUi('改用侧边栏', 'Use sidebar navigation'),
+      subtitle: trUi(
+        '开启后底栏与顶栏被替换，且相关设置失效',
+        'Replaces the top and bottom bars and disables their settings',
+      ),
+      leading: const Icon(Icons.chrome_reader_mode_outlined),
       setKey: SettingBoxKey.useSideBar,
       defaultVal: false,
       needReboot: true,
     ),
   ],
-  const SwitchModel(
-    title: '隐藏侧边栏文字',
-    subtitle: '仅显示图标，减少侧边栏占用宽度',
-    leading: Icon(Icons.label_off_outlined),
+  SwitchModel(
+    title: trUi('隐藏侧边栏文字', 'Hide sidebar labels'),
+    subtitle: trUi('仅显示图标，减少侧边栏占用宽度', 'Show icons only to narrow the sidebar'),
+    leading: const Icon(Icons.label_off_outlined),
     setKey: SettingBoxKey.hideSideBarLabel,
     defaultVal: false,
     needReboot: true,
   ),
   NormalModel(
-    title: 'App字体设置',
-    subtitle: '点击设置',
+    title: trUi('App字体设置', 'App font'),
+    subtitle: trUi('点击设置', 'Tap to configure'),
     leading: const Icon(Icons.text_fields),
     onTap: (context, setState) => Get.toNamed('/fontSetting'),
   ),
   NormalModel(
-    title: '界面缩放',
-    getSubtitle: () => '当前缩放比例：${Pref.uiScale.toStringAsFixed(2)}',
+    title: trUi('界面缩放', 'Interface scale'),
+    getSubtitle: () => trUi(
+      '当前缩放比例：${Pref.uiScale.toStringAsFixed(2)}',
+      'Current scale: ${Pref.uiScale.toStringAsFixed(2)}',
+    ),
     leading: const Icon(Icons.zoom_in_outlined),
     onTap: _showUiScaleDialog,
   ),
-  const SwitchModel(
-    title: '首页切换页面动画',
-    leading: Icon(Icons.home_outlined),
+  SwitchModel(
+    title: trUi('首页切换页面动画', 'Animate Home tab changes'),
+    leading: const Icon(Icons.home_outlined),
     setKey: SettingBoxKey.mainTabBarView,
     defaultVal: false,
     needReboot: true,
   ),
   if (PlatformUtils.isDesktop)
-    const SwitchModel(
-      title: '首页显示刷新按钮',
-      leading: Icon(Icons.refresh),
+    SwitchModel(
+      title: trUi('首页显示刷新按钮', 'Show refresh button on Home'),
+      leading: const Icon(Icons.refresh),
       setKey: SettingBoxKey.showRefreshFAB,
       defaultVal: true,
       needReboot: true,
     ),
   NormalModel(
-    title: '页面过渡动画',
+    title: trUi('页面过渡动画', 'Page transitions'),
     leading: const Icon(Icons.animation),
-    getSubtitle: () => '当前：${Pref.pageTransition.name}',
+    getSubtitle: () => trUi(
+      '当前：${Pref.pageTransition.name}',
+      'Current: ${Pref.pageTransition.name}',
+    ),
     onTap: _showTransitionDialog,
   ),
   if (!isTelevision) ...[
-    const SwitchModel(
-      title: '优化平板导航栏',
-      leading: Icon(Icons.auto_fix_high),
+    SwitchModel(
+      title: trUi('优化平板导航栏', 'Optimize navigation bar for tablets'),
+      leading: const Icon(Icons.auto_fix_high),
       setKey: SettingBoxKey.optTabletNav,
       defaultVal: true,
       needReboot: true,
     ),
-    const SwitchModel(
-      title: 'MD3样式底栏',
-      subtitle: 'Material You设计规范底栏，关闭可变窄',
-      leading: Icon(Icons.design_services_outlined),
+    SwitchModel(
+      title: trUi('MD3样式底栏', 'Material 3 navigation bar'),
+      subtitle: trUi(
+        'Material You设计规范底栏，关闭可变窄',
+        'Use the Material You bottom bar. Turn off for a slimmer bar.',
+      ),
+      leading: const Icon(Icons.design_services_outlined),
       setKey: SettingBoxKey.enableMYBar,
       defaultVal: true,
       needReboot: true,
     ),
-    const SwitchModel(
-      title: '悬浮底栏',
-      leading: Icon(MdiIcons.soundbar),
+    SwitchModel(
+      title: trUi('悬浮底栏', 'Floating bottom bar'),
+      leading: const Icon(MdiIcons.soundbar),
       setKey: SettingBoxKey.floatingNavBar,
       defaultVal: false,
       needReboot: true,
     ),
   ],
   SwitchModel(
-    title: '显示粉丝勋章',
+    title: trUi('显示粉丝勋章', 'Show fan badges'),
     leading: const Icon(MdiIcons.medalOutline),
     setKey: SettingBoxKey.showMedal,
     defaultVal: true,
     onChanged: (value) => GlobalData().showMedal = value,
   ),
   SwitchModel(
-    title: '展示头像/评论/动态装饰',
+    title: trUi(
+      '展示头像/评论/动态装饰',
+      'Show decorations on avatars, comments and posts',
+    ),
     leading: const Icon(MdiIcons.stickerCircleOutline),
     setKey: SettingBoxKey.showDecorate,
     defaultVal: true,
@@ -168,7 +188,7 @@ List<SettingsModel> get styleSettings => [
   ),
   if (Pref.showMobileFeatures)
     SwitchModel(
-      title: '点击表情显示 Tooltip',
+      title: trUi('点击表情显示 Tooltip', 'Tap emoji to show a tooltip'),
       leading: const Icon(Icons.emoji_emotions_outlined),
       setKey: SettingBoxKey.enableEmoteTooltip,
       defaultVal: false,
@@ -176,34 +196,36 @@ List<SettingsModel> get styleSettings => [
     ),
   NormalModel(
     leading: const Icon(Icons.calendar_view_week_outlined),
-    title: '列表宽度（dp）限制',
-    getSubtitle: () =>
-        '当前: 主页${Pref.recommendCardWidth.toInt()}dp 其他${Pref.smallCardWidth.toInt()}dp，屏幕宽度:${MediaQuery.widthOf(Get.context!).toPrecision(2)}dp。宽度越小列数越多。',
+    title: trUi('列表宽度（dp）限制', 'Column width limit (dp)'),
+    getSubtitle: () => trUi(
+      '当前: 主页${Pref.recommendCardWidth.toInt()}dp 其他${Pref.smallCardWidth.toInt()}dp，屏幕宽度:${MediaQuery.widthOf(Get.context!).toPrecision(2)}dp。宽度越小列数越多。',
+      'Home: ${Pref.recommendCardWidth.toInt()} dp. Other pages: ${Pref.smallCardWidth.toInt()} dp. Screen: ${MediaQuery.widthOf(Get.context!).toPrecision(2)} dp. Smaller widths fit more columns.',
+    ),
     onTap: _showCardWidthDialog,
   ),
   if (Pref.showMobileFeatures)
-    const SwitchModel(
-      title: '播放页移除安全边距',
-      leading: Icon(Icons.fit_screen_outlined),
+    SwitchModel(
+      title: trUi('播放页移除安全边距', 'Remove safe area padding on the player page'),
+      leading: const Icon(Icons.fit_screen_outlined),
       setKey: SettingBoxKey.removeSafeArea,
       defaultVal: false,
     ),
-  const SwitchModel(
-    title: '视频播放页使用深色主题',
-    leading: Icon(Icons.dark_mode_outlined),
+  SwitchModel(
+    title: trUi('视频播放页使用深色主题', 'Use dark theme on the video page'),
+    leading: const Icon(Icons.dark_mode_outlined),
     setKey: SettingBoxKey.darkVideoPage,
     defaultVal: false,
   ),
   SwitchModel(
-    title: '动态页启用瀑布流',
-    subtitle: '关闭会显示为单列',
+    title: trUi('动态页启用瀑布流', 'Use masonry layout for posts'),
+    subtitle: trUi('关闭会显示为单列', 'Turn off to show one column'),
     leading: const Icon(Icons.view_array_outlined),
     setKey: SettingBoxKey.dynamicsWaterfallFlow,
     defaultVal: Pref.horizontalScreen,
     needReboot: true,
   ),
   PopupModel(
-    title: '动态页UP主显示位置',
+    title: trUi('动态页UP主显示位置', 'Creator list position in the feed'),
     leading: const Icon(Icons.person_outlined),
     value: () => Pref.upPanelPosition,
     items: UpPanelPosition.values,
@@ -211,32 +233,32 @@ List<SettingsModel> get styleSettings => [
       GStorage.setting
           .put(SettingBoxKey.upPanelPosition, value.index)
           .whenComplete(setState);
-      SmartDialog.showToast('重启生效');
+      SmartDialog.showToast(trUi('重启生效', 'Restart to apply changes'));
     },
   ),
-  const SwitchModel(
-    title: '动态页显示所有已关注UP主',
-    leading: Icon(Icons.people_alt_outlined),
+  SwitchModel(
+    title: trUi('动态页显示所有已关注UP主', 'Show all followed creators in the feed'),
+    leading: const Icon(Icons.people_alt_outlined),
     setKey: SettingBoxKey.dynamicsShowAllFollowedUp,
     defaultVal: false,
     needReboot: true,
   ),
-  const SwitchModel(
-    title: '动态页展开正在直播UP列表',
-    leading: Icon(Icons.live_tv),
+  SwitchModel(
+    title: trUi('动态页展开正在直播UP列表', 'Expand the live creator list in the feed'),
+    leading: const Icon(Icons.live_tv),
     setKey: SettingBoxKey.expandDynLivePanel,
     defaultVal: false,
     needReboot: true,
   ),
   PopupModel(
-    title: '动态未读标记',
+    title: trUi('动态未读标记', 'Unread post indicator'),
     leading: const Icon(Icons.motion_photos_on_outlined),
     value: () => Pref.dynamicBadgeType,
     items: DynamicBadgeMode.values,
     onSelected: _setDynBadge,
   ),
   PopupModel(
-    title: '消息未读标记',
+    title: trUi('消息未读标记', 'Unread message indicator'),
     leading: const Icon(MdiIcons.bellBadgeOutline),
     value: () => Pref.msgBadgeMode,
     items: DynamicBadgeMode.values,
@@ -244,14 +266,16 @@ List<SettingsModel> get styleSettings => [
   ),
   NormalModel(
     onTap: _showMsgUnReadDialog,
-    title: '消息未读类型',
+    title: trUi('消息未读类型', 'Unread message types'),
     leading: const Icon(MdiIcons.bellCogOutline),
-    getSubtitle: () =>
-        '当前消息类型：${Pref.msgUnReadTypeV2.map((item) => item.title).join('、')}',
+    getSubtitle: () => trUi(
+      '当前消息类型：${Pref.msgUnReadTypeV2.map((item) => item.title).join('、')}',
+      'Current types: ${Pref.msgUnReadTypeV2.map((item) => settingLabel(item.title)).join(', ')}',
+    ),
   ),
   if (!isTelevision)
     PopupModel(
-      title: '顶/底栏收起类型',
+      title: trUi('顶/底栏收起类型', 'Top and bottom bar behavior'),
       leading: const Icon(MdiIcons.arrowExpandVertical),
       value: () => Pref.barHideType,
       items: BarHideType.values,
@@ -259,17 +283,20 @@ List<SettingsModel> get styleSettings => [
         GStorage.setting
             .put(SettingBoxKey.barHideType, value.index)
             .whenComplete(setState);
-        SmartDialog.showToast('重启生效');
+        SmartDialog.showToast(trUi('重启生效', 'Restart to apply changes'));
       },
     ),
   NormalModel(
-    title: '用户页默认展示TAB',
+    title: trUi('用户页默认展示TAB', 'Default profile tab'),
     leading: const Icon(Icons.tab),
-    getSubtitle: () => '当前优先展示「${Pref.memberTab.title}」',
+    getSubtitle: () => trUi(
+      '当前优先展示「${Pref.memberTab.title}」',
+      'Preferred tab: ${settingLabel(Pref.memberTab.title)}',
+    ),
     onTap: _showMemberTabDialog,
   ),
   SwitchModel(
-    title: '显示UP主页小店TAB',
+    title: trUi('显示UP主页小店TAB', 'Show Shop tab on creator profiles'),
     leading: const Icon(Icons.shop_outlined),
     setKey: SettingBoxKey.showMemberShop,
     defaultVal: false,
@@ -277,16 +304,22 @@ List<SettingsModel> get styleSettings => [
   ),
   if (!isTelevision) ...[
     SwitchModel(
-      title: '首页顶栏收起',
-      subtitle: '首页列表滑动时，收起顶栏',
+      title: trUi('首页顶栏收起', 'Hide Home top bar'),
+      subtitle: trUi(
+        '首页列表滑动时，收起顶栏',
+        'Hide the top bar while scrolling on Home',
+      ),
       leading: const Icon(Icons.vertical_align_top_outlined),
       setKey: SettingBoxKey.hideTopBar,
       defaultVal: PlatformUtils.isMobile,
       needReboot: true,
     ),
     SwitchModel(
-      title: '首页底栏收起',
-      subtitle: '首页列表滑动时，收起底栏',
+      title: trUi('首页底栏收起', 'Hide Home bottom bar'),
+      subtitle: trUi(
+        '首页列表滑动时，收起底栏',
+        'Hide the bottom bar while scrolling on Home',
+      ),
       leading: const Icon(Icons.vertical_align_bottom_outlined),
       setKey: SettingBoxKey.hideBottomBar,
       defaultVal: PlatformUtils.isMobile,
@@ -296,7 +329,7 @@ List<SettingsModel> get styleSettings => [
   NormalModel(
     onTap: (context, setState) => _showQualityDialog(
       context: context,
-      title: const Text('图片质量'),
+      title: Text(trUi('图片质量', 'Image quality')),
       initValue: Pref.picQuality,
       onChanged: (picQuality) async {
         GlobalData().imgQuality = picQuality;
@@ -304,8 +337,8 @@ List<SettingsModel> get styleSettings => [
         setState();
       },
     ),
-    title: '图片质量',
-    subtitle: '选择合适的图片清晰度，上限100%',
+    title: trUi('图片质量', 'Image quality'),
+    subtitle: trUi('选择合适的图片清晰度，上限100%', 'Choose image quality up to 100%'),
     leading: const Icon(Icons.image_outlined),
     getTrailing: (theme) => Text(
       '${Pref.picQuality}%',
@@ -315,15 +348,15 @@ List<SettingsModel> get styleSettings => [
   NormalModel(
     onTap: (context, setState) => _showQualityDialog(
       context: context,
-      title: const Text('查看大图质量'),
+      title: Text(trUi('查看大图质量', 'Full-size image quality')),
       initValue: Pref.previewQ,
       onChanged: (picQuality) async {
         await GStorage.setting.put(SettingBoxKey.previewQuality, picQuality);
         setState();
       },
     ),
-    title: '查看大图质量',
-    subtitle: '选择合适的图片清晰度，上限100%',
+    title: trUi('查看大图质量', 'Full-size image quality'),
+    subtitle: trUi('选择合适的图片清晰度，上限100%', 'Choose image quality up to 100%'),
     leading: const Icon(Icons.image_outlined),
     getTrailing: (theme) => Text(
       '${Pref.previewQ}%',
@@ -332,8 +365,11 @@ List<SettingsModel> get styleSettings => [
   ),
   NormalModel(
     onTap: _showReduceColorDialog,
-    title: '深色下图片颜色叠加',
-    subtitle: '显示颜色=图片原色x所选颜色，大图查看不受影响',
+    title: trUi('深色下图片颜色叠加', 'Dark mode image tint'),
+    subtitle: trUi(
+      '显示颜色=图片原色x所选颜色，大图查看不受影响',
+      'Multiply image colors by the selected color. Full-size images retain their original colors.',
+    ),
     leading: const Icon(Icons.format_color_fill_outlined),
     getTrailing: (theme) => Container(
       width: 20,
@@ -346,8 +382,11 @@ List<SettingsModel> get styleSettings => [
   ),
   NormalModel(
     leading: const Icon(Icons.opacity_outlined),
-    title: '气泡提示不透明度',
-    subtitle: '自定义气泡提示(Toast)不透明度',
+    title: trUi('气泡提示不透明度', 'Toast opacity'),
+    subtitle: trUi(
+      '自定义气泡提示(Toast)不透明度',
+      'Adjust the opacity of pop-up messages',
+    ),
     getTrailing: (theme) => Text(
       CustomToast.toastOpacity.toStringAsFixed(1),
       style: theme.textTheme.titleSmall,
@@ -356,14 +395,14 @@ List<SettingsModel> get styleSettings => [
   ),
   PopupModel(
     leading: const Icon(Icons.flashlight_on_outlined),
-    title: '主题模式',
+    title: trUi('主题模式', 'Theme mode'),
     value: () => Pref.themeType,
     items: ThemeType.values,
     onSelected: _setThemeType,
   ),
   SwitchModel(
     leading: const Icon(Icons.invert_colors),
-    title: '纯黑主题',
+    title: trUi('纯黑主题', 'Pure black theme'),
     setKey: SettingBoxKey.isPureBlackTheme,
     defaultVal: false,
     onChanged: (value) {
@@ -375,33 +414,38 @@ List<SettingsModel> get styleSettings => [
   NormalModel(
     onTap: (context, setState) => Get.toNamed('/colorSetting'),
     leading: const Icon(Icons.color_lens_outlined),
-    title: '应用主题',
-    getSubtitle: () => '当前主题：${Pref.dynamicColor ? '动态取色' : '指定颜色'}',
+    title: trUi('应用主题', 'App theme'),
+    getSubtitle: () => trUi(
+      '当前主题：${Pref.dynamicColor ? '动态取色' : '指定颜色'}',
+      'Current theme: ${Pref.dynamicColor ? 'Dynamic colors' : 'Selected color'}',
+    ),
     getTrailing: _themeTrailing,
   ),
   NormalModel(
     onTap: _showMineTabsDialog,
-    title: '我的页卡片',
+    title: trUi('我的页卡片', 'Profile cards'),
     leading: const Icon(Icons.person_outline),
-    getSubtitle: () =>
-        '当前显示：${Pref.mineTabs.map((item) => item.label).join('、')}',
+    getSubtitle: () => trUi(
+      '当前显示：${Pref.mineTabs.map((item) => item.label).join('、')}',
+      'Visible cards: ${Pref.mineTabs.map((item) => settingLabel(item.label)).join(', ')}',
+    ),
   ),
   PopupModel(
     leading: const Icon(Icons.home_outlined),
-    title: '默认启动页',
+    title: trUi('默认启动页', 'Startup page'),
     value: () => Pref.defaultHomePage,
     items: NavigationBarType.values,
     onSelected: (value, setState) {
       GStorage.setting
           .put(SettingBoxKey.defaultHomePage, value.index)
           .whenComplete(setState);
-      SmartDialog.showToast('重启生效');
+      SmartDialog.showToast(trUi('重启生效', 'Restart to apply changes'));
     },
   ),
   if (Pref.showMobileFeatures)
-    const NormalModel(
-      title: '滑动动画弹簧参数',
-      leading: Icon(Icons.chrome_reader_mode_outlined),
+    NormalModel(
+      title: trUi('滑动动画弹簧参数', 'Scroll spring settings'),
+      leading: const Icon(Icons.chrome_reader_mode_outlined),
       onTap: _showSpringDialog,
     ),
   NormalModel(
@@ -410,11 +454,11 @@ List<SettingsModel> get styleSettings => [
       arguments: {
         'key': SettingBoxKey.tabBarSort,
         'defaultBars': HomeTabType.values,
-        'title': '首页标签页',
+        'title': trUi('首页标签页', 'Home tabs'),
       },
     ),
-    title: '首页标签页',
-    subtitle: '删除或调换首页标签页',
+    title: trUi('首页标签页', 'Home tabs'),
+    subtitle: trUi('删除或调换首页标签页', 'Remove or reorder Home tabs'),
     leading: const Icon(Icons.toc_outlined),
   ),
   NormalModel(
@@ -423,16 +467,19 @@ List<SettingsModel> get styleSettings => [
       arguments: {
         'key': SettingBoxKey.navBarSort,
         'defaultBars': NavigationBarType.values,
-        'title': 'Navbar',
+        'title': trUi('Navbar', 'navigation bar'),
       },
     ),
-    title: 'Navbar编辑',
-    subtitle: '删除或调换Navbar',
+    title: trUi('Navbar编辑', 'Edit navigation bar'),
+    subtitle: trUi('删除或调换Navbar', 'Remove or reorder navigation items'),
     leading: const Icon(Icons.toc_outlined),
   ),
   SwitchModel(
-    title: '返回时直接退出',
-    subtitle: '开启后在主页任意tab按返回键都直接退出，关闭则先回到Navbar的第一个tab',
+    title: trUi('返回时直接退出', 'Exit immediately on Back'),
+    subtitle: trUi(
+      '开启后在主页任意tab按返回键都直接退出，关闭则先回到Navbar的第一个tab',
+      'Press Back on any Home tab to exit. When off, Back first returns to the first navigation tab.',
+    ),
     leading: const Icon(Icons.exit_to_app_outlined),
     setKey: SettingBoxKey.directExitOnBack,
     defaultVal: false,
@@ -441,7 +488,7 @@ List<SettingsModel> get styleSettings => [
   if (Platform.isAndroid)
     NormalModel(
       onTap: (context, setState) => Get.toNamed('/displayModeSetting'),
-      title: '屏幕帧率',
+      title: trUi('屏幕帧率', 'Display refresh rate'),
       leading: const Icon(Icons.autofps_select_outlined),
     ),
 ];
@@ -465,7 +512,7 @@ void _showQualityDialog({
     ),
   ).then((result) {
     if (result != null) {
-      SmartDialog.showToast('设置成功');
+      SmartDialog.showToast(trUi('设置成功', 'Settings saved'));
       onChanged(result.toInt());
     }
   });
@@ -486,7 +533,7 @@ void _showUiScaleDialog(
   showDialog(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text('界面缩放'),
+      title: Text(trUi('界面缩放', 'Interface scale')),
       contentPadding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
       content: StatefulBuilder(
         onDispose: textController.dispose,
@@ -514,10 +561,10 @@ void _showUiScaleDialog(
                 LengthLimitingTextInputFormatter(4),
                 FilteringTextInputFormatter.allow(RegExp(r'[\d.]+')),
               ],
-              decoration: const InputDecoration(
-                labelText: '缩放比例',
+              decoration: InputDecoration(
+                labelText: trUi('缩放比例', 'Scale factor'),
                 hintText: '0.50 - 2.00',
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
               ),
               onChanged: (value) {
                 final parsed = double.tryParse(value);
@@ -543,12 +590,12 @@ void _showUiScaleDialog(
               ScaledWidgetsFlutterBinding.instance.scaleFactor = 1.0;
             });
           },
-          child: const Text('重置'),
+          child: Text(trUi('重置', 'Reset')),
         ),
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: Text(
-            '取消',
+            trUi('取消', 'Cancel'),
             style: TextStyle(color: ColorScheme.of(context).outline),
           ),
         ),
@@ -563,7 +610,7 @@ void _showUiScaleDialog(
               },
             );
           },
-          child: const Text('确定'),
+          child: Text(trUi('确定', 'OK')),
         ),
       ],
     ),
@@ -611,7 +658,7 @@ void _showSpringDialog(BuildContext context, _) {
       title: Row(
         mainAxisAlignment: .spaceBetween,
         children: [
-          const Text('弹簧参数'),
+          Text(trUi('弹簧参数', 'Spring settings')),
           TextButton(
             style: TextButton.styleFrom(
               visualDensity: .compact,
@@ -630,7 +677,11 @@ void _showSpringDialog(BuildContext context, _) {
                 SmartDialog.showToast(e.toString());
               }
             },
-            child: Text(physicalMode ? '滑动时间' : '物理参数'),
+            child: Text(
+              physicalMode
+                  ? trUi('滑动时间', 'Scroll duration')
+                  : trUi('物理参数', 'Physics settings'),
+            ),
           ),
         ],
       ),
@@ -666,14 +717,16 @@ void _showSpringDialog(BuildContext context, _) {
           onPressed: () {
             Get.back();
             GStorage.setting.delete(SettingBoxKey.springDescription);
-            SmartDialog.showToast('重置成功，重启生效');
+            SmartDialog.showToast(
+              trUi('重置成功，重启生效', 'Reset complete. Restart to apply.'),
+            );
           },
-          child: const Text('重置'),
+          child: Text(trUi('重置', 'Reset')),
         ),
         TextButton(
           onPressed: Get.back,
           child: Text(
-            '取消',
+            trUi('取消', 'Cancel'),
             style: TextStyle(color: ColorScheme.of(context).outline),
           ),
         ),
@@ -691,12 +744,12 @@ void _showSpringDialog(BuildContext context, _) {
                 stiffness: res[1],
                 damping: res[2],
               );
-              SmartDialog.showToast('设置成功');
+              SmartDialog.showToast(trUi('设置成功', 'Settings saved'));
             } catch (e) {
               SmartDialog.showToast(e.toString());
             }
           },
-          child: const Text('确定'),
+          child: Text(trUi('确定', 'OK')),
         ),
       ],
     ),
@@ -710,7 +763,7 @@ Future<void> _showTransitionDialog(
   final res = await showDialog<Transition>(
     context: context,
     builder: (context) => SelectDialog<Transition>(
-      title: '页面过渡动画',
+      title: trUi('页面过渡动画', 'Page transitions'),
       value: Pref.pageTransition,
       values: Transition.values.map((e) => (e, e.name)).toList(),
     ),
@@ -729,11 +782,18 @@ Future<void> _showCardWidthDialog(
   final res = await showDialog<(double, double)>(
     context: context,
     builder: (context) => DualSliderDialog(
-      title: Text(isTelevision ? '卡片宽度（主页默认 300，其他 240）' : '列表最大列宽度（默认240dp）'),
+      title: Text(
+        isTelevision
+            ? trUi(
+                '卡片宽度（主页默认 300，其他 240）',
+                'Card width (defaults: Home 300, others 240)',
+              )
+            : trUi('列表最大列宽度（默认240dp）', 'Maximum column width (default 240 dp)'),
+      ),
       value1: Pref.recommendCardWidth,
       value2: Pref.smallCardWidth,
-      description1: const Text('主页推荐流'),
-      description2: const Text('其他'),
+      description1: Text(trUi('主页推荐流', 'Home recommendations')),
+      description2: Text(trUi('其他', 'Other pages')),
       min: 150.0,
       max: 500.0,
       divisions: 35,
@@ -745,7 +805,7 @@ Future<void> _showCardWidthDialog(
       SettingBoxKey.recommendCardWidth: res.$1,
       SettingBoxKey.smallCardWidth: res.$2,
     });
-    SmartDialog.showToast('重启生效');
+    SmartDialog.showToast(trUi('重启生效', 'Restart to apply changes'));
     setState();
   }
 }
@@ -777,9 +837,9 @@ Future<void> _showMsgUnReadDialog(
   final res = await showDialog<Set<MsgUnReadType>>(
     context: context,
     builder: (context) => MultiSelectDialog<MsgUnReadType>(
-      title: '消息未读类型',
+      title: trUi('消息未读类型', 'Unread message types'),
       initValues: Pref.msgUnReadTypeV2,
-      values: {for (final i in MsgUnReadType.values) i: i.title},
+      values: {for (final i in MsgUnReadType.values) i: settingLabel(i.title)},
     ),
   );
   if (res != null) {
@@ -791,7 +851,7 @@ Future<void> _showMsgUnReadDialog(
       SettingBoxKey.msgUnReadTypeV2,
       res.map((item) => item.index).toList()..sort(),
     );
-    SmartDialog.showToast('设置成功');
+    SmartDialog.showToast(trUi('设置成功', 'Settings saved'));
     setState();
   }
 }
@@ -814,7 +874,7 @@ void _showReduceColorDialog(
             if (color == Colors.white) {
               NetworkImgLayer.reduceLuxColor = null;
               GStorage.setting.delete(SettingBoxKey.reduceLuxColor);
-              SmartDialog.showToast('设置成功');
+              SmartDialog.showToast(trUi('设置成功', 'Settings saved'));
               setState();
             } else {
               void onConfirm() {
@@ -823,7 +883,7 @@ void _showReduceColorDialog(
                   SettingBoxKey.reduceLuxColor,
                   color.toARGB32(),
                 );
-                SmartDialog.showToast('设置成功');
+                SmartDialog.showToast(trUi('设置成功', 'Settings saved'));
                 setState();
               }
 
@@ -831,9 +891,17 @@ void _showReduceColorDialog(
                 showConfirmDialog(
                   context: context,
                   title: Text(
-                    '确认使用#${(color.toARGB32() & 0xFFFFFF).toRadixString(16).toUpperCase().padLeft(6)}？',
+                    trUi(
+                      '确认使用#${(color.toARGB32() & 0xFFFFFF).toRadixString(16).toUpperCase().padLeft(6)}？',
+                      'Use #${(color.toARGB32() & 0xFFFFFF).toRadixString(16).toUpperCase().padLeft(6)}?',
+                    ),
                   ),
-                  content: const Text('所选颜色过于昏暗，可能会影响图片观看'),
+                  content: Text(
+                    trUi(
+                      '所选颜色过于昏暗，可能会影响图片观看',
+                      'This color is very dark and may make images hard to see',
+                    ),
+                  ),
                   onConfirm: onConfirm,
                 );
               } else {
@@ -854,7 +922,7 @@ Future<void> _showToastDialog(
   final res = await showDialog<double>(
     context: context,
     builder: (context) => SliderDialog(
-      title: const Text('Toast不透明度'),
+      title: Text(trUi('Toast不透明度', 'Toast opacity')),
       value: CustomToast.toastOpacity,
       min: 0.0,
       max: 1.0,
@@ -864,7 +932,7 @@ Future<void> _showToastDialog(
   if (res != null) {
     CustomToast.toastOpacity = res;
     await GStorage.setting.put(SettingBoxKey.defaultToastOp, res);
-    SmartDialog.showToast('设置成功');
+    SmartDialog.showToast(trUi('设置成功', 'Settings saved'));
     setState();
   }
 }
@@ -885,7 +953,10 @@ NormalModel _useSSDModel() {
   }
 
   return NormalModel(
-    title: '使用SSD（Server-Side Decoration）',
+    title: trUi(
+      '使用SSD（Server-Side Decoration）',
+      'Use server-side decorations (SSD)',
+    ),
     leading: const Icon(Icons.web_asset),
     onTap: onChanged,
     getTrailing: (theme) => Builder(
@@ -937,9 +1008,9 @@ Future<void> _showMineTabsDialog(
   final res = await showDialog<List<MineTabType>>(
     context: context,
     builder: (context) => OrderedMultiSelectDialog<MineTabType>(
-      title: const Text('我的页卡片'),
+      title: Text(trUi('我的页卡片', 'Profile cards')),
       initValues: Pref.mineTabs,
-      values: {for (final i in MineTabType.values) i: i.label},
+      values: {for (final i in MineTabType.values) i: settingLabel(i.label)},
     ),
   );
   if (res != null) {
@@ -947,7 +1018,7 @@ Future<void> _showMineTabsDialog(
       SettingBoxKey.mineTabs,
       res.map((item) => item.index).toList(),
     );
-    SmartDialog.showToast('重启生效');
+    SmartDialog.showToast(trUi('重启生效', 'Restart to apply changes'));
     setState();
   }
 }
@@ -959,9 +1030,11 @@ Future<void> _showMemberTabDialog(
   final res = await showDialog<MemberTabType>(
     context: context,
     builder: (context) => SelectDialog<MemberTabType>(
-      title: '用户页默认展示TAB',
+      title: trUi('用户页默认展示TAB', 'Default profile tab'),
       value: Pref.memberTab,
-      values: MemberTabType.values.map((e) => (e, e.title)).toList(),
+      values: MemberTabType.values
+          .map((e) => (e, settingLabel(e.title)))
+          .toList(),
     ),
   );
   if (res != null) {

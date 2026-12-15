@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/build_config.dart';
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/http/loading_state.dart';
@@ -41,7 +42,8 @@ abstract final class SponsorBlock {
     Map<String, dynamic>? data,
   }) async {
     final preferred = SponsorBlockServers.normalize(Pref.blockServer);
-    if (preferred == null) return const Error('空降助手服务器地址无效');
+    if (preferred == null)
+      return Error(trUi('空降助手服务器地址无效', 'Invalid SponsorBlock server address'));
     // https://github.com/hanydd/BilibiliSponsorBlock/wiki/API#1-%E5%85%AC%E7%94%A8%E5%8F%82%E6%95%B0
     final options = Options(
       method: post ? 'POST' : 'GET',
@@ -69,9 +71,12 @@ abstract final class SponsorBlock {
         if (response.statusCode != 200) return getErrMsg(response);
         return Success<T>(decode(response.data));
       } on DioException {
-        return const Error('空降助手请求失败', code: -1);
+        return Error(trUi('空降助手请求失败', 'SponsorBlock request failed'), code: -1);
       } catch (_) {
-        return const Error('空降助手响应格式错误', code: 200);
+        return Error(
+          trUi('空降助手响应格式错误', 'Invalid SponsorBlock response'),
+          code: 200,
+        );
       } finally {
         timer.cancel();
       }
@@ -83,13 +88,13 @@ abstract final class SponsorBlock {
 
   static Error getErrMsg(Response res) {
     String statusMessage = switch (res.statusCode) {
-      200 => '意料之外的响应',
-      400 => '参数错误',
-      403 => '被自动审核机制拒绝',
-      404 => '未找到数据',
-      409 => '重复提交',
-      429 => '提交太快（触发速率控制）',
-      500 => '服务器无法获取信息',
+      200 => trUi('意料之外的响应', 'Unexpected response'),
+      400 => trUi('参数错误', 'Invalid parameters'),
+      403 => trUi('被自动审核机制拒绝', 'Rejected by automated moderation'),
+      404 => trUi('未找到数据', 'No data found'),
+      409 => trUi('重复提交', 'Already submitted'),
+      429 => trUi('提交太快（触发速率控制）', 'Too many submissions. Try again later.'),
+      500 => trUi('服务器无法获取信息', 'Server could not retrieve the data'),
       _ => res.statusMessage ?? res.statusCode.toString(),
     };
     if (res.statusCode != null && res.statusCode != -1) {

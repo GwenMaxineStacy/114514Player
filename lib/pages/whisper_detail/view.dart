@@ -23,6 +23,7 @@ import 'package:PiliPlus/pages/whisper/widgets/tv_message_columns.dart';
 import 'package:PiliPlus/pages/whisper_detail/controller.dart';
 import 'package:PiliPlus/pages/whisper_detail/widget/chat_item.dart';
 import 'package:PiliPlus/pages/whisper_link_setting/view.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/file_ext.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
@@ -148,14 +149,14 @@ class _WhisperDetailPageState
         return TvContextMenu(
           openMenu: openMenu,
           child: TvMessageColumns(
-            title: '私信',
+            title: trUi('私信', 'Direct messages'),
             header: Stack(
               alignment: Alignment.center,
               children: [
                 Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    '按菜单键查看更多功能',
+                    trUi('按菜单键查看更多功能', 'Press Menu for more options'),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),
@@ -183,7 +184,7 @@ class _WhisperDetailPageState
         ),
         actions: [
           IconButton(
-            tooltip: '设置',
+            tooltip: trUi('设置', 'Settings'),
             onPressed: openSettings,
             icon: Icon(
               size: 22,
@@ -292,13 +293,19 @@ class _WhisperDetailPageState
               msgType: .EN_MSG_TYPE_DRAW_BACK,
               index: index,
             ),
-            child: const Text('撤回', style: TextStyle(fontSize: 14)),
+            child: Text(
+              trUi('撤回', 'Unsend'),
+              style: const TextStyle(fontSize: 14),
+            ),
           )
         else
           PopupMenuItem(
             height: 42,
             onTap: () => onReport(item),
-            child: const Text('举报', style: TextStyle(fontSize: 14)),
+            child: Text(
+              trUi('举报', 'Report'),
+              style: const TextStyle(fontSize: 14),
+            ),
           ),
       ],
     );
@@ -336,7 +343,10 @@ class _WhisperDetailPageState
                   );
                 },
                 dense: true,
-                title: const Text('撤回', style: TextStyle(fontSize: 14)),
+                title: Text(
+                  trUi('撤回', 'Unsend'),
+                  style: const TextStyle(fontSize: 14),
+                ),
               )
             : ListTile(
                 autofocus: isTelevision,
@@ -345,7 +355,10 @@ class _WhisperDetailPageState
                   onReport(item);
                 },
                 dense: true,
-                title: const Text('举报', style: TextStyle(fontSize: 14)),
+                title: Text(
+                  trUi('举报', 'Report'),
+                  style: const TextStyle(fontSize: 14),
+                ),
               ),
       ),
     );
@@ -358,7 +371,7 @@ class _WhisperDetailPageState
           : () =>
                 updatePanelType(panelType.value == .emoji ? .keyboard : .emoji),
       icon: const Icon(Icons.emoji_emotions),
-      tooltip: '表情',
+      tooltip: trUi('表情', 'Emoji'),
     );
     final editor = RichTextField(
       autofocus: isTelevision,
@@ -372,7 +385,7 @@ class _WhisperDetailPageState
       textInputAction: TextInputAction.newline,
       decoration: InputDecoration(
         filled: true,
-        hintText: '发个消息聊聊呗~',
+        hintText: trUi('发个消息聊聊呗~', 'Write a message'),
         fillColor: theme.colorScheme.surface,
         border: const OutlineInputBorder(
           borderSide: BorderSide.none,
@@ -405,7 +418,9 @@ class _WhisperDetailPageState
                 );
                 if (pickedFile != null) {
                   final path = pickedFile.path;
-                  SmartDialog.showLoading(msg: '正在上传图片');
+                  SmartDialog.showLoading(
+                    msg: trUi('正在上传图片', 'Uploading image…'),
+                  );
                   final result = await MsgHttp.uploadBfs(
                     path: path,
                     biz: 'im',
@@ -424,7 +439,7 @@ class _WhisperDetailPageState
                       'original': 1,
                       'size': response.imgSize,
                     };
-                    SmartDialog.showLoading(msg: '正在发送');
+                    SmartDialog.showLoading(msg: trUi('正在发送', 'Sending…'));
                     await _whisperDetailController
                         .sendMsg(
                           picMsg: picMsg,
@@ -449,7 +464,7 @@ class _WhisperDetailPageState
           icon: Icon(
             enablePublish ? Icons.send : Icons.add_photo_alternate_outlined,
           ),
-          tooltip: enablePublish ? '发送' : '图片',
+          tooltip: enablePublish ? trUi('发送', 'Send') : trUi('图片', 'Image'),
         );
       },
     );

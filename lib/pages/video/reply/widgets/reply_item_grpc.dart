@@ -31,6 +31,7 @@ import 'package:PiliPlus/pages/video/reply/widgets/reply_threaded_indent_box.dar
 import 'package:PiliPlus/pages/video/reply/widgets/zan_grpc.dart';
 import 'package:PiliPlus/pages/video/reply_reply/tree.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/color_utils.dart';
@@ -59,7 +60,8 @@ import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:collection/collection.dart' show IterableExtension;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
-import 'package:flutter/services.dart' show KeyUpEvent;
+import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/services.dart' show KeyUpEvent, KeyDownEvent;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -418,6 +420,7 @@ class ReplyItemGrpc extends StatelessWidget {
     this.needDivider = true,
     this.onReply,
     this.onDelete,
+    this.onOpenSource,
     this.upMid,
     this.dialogueCallback,
     this.getReplyChain,
@@ -440,6 +443,7 @@ class ReplyItemGrpc extends StatelessWidget {
   final bool needDivider;
   final ValueChanged<ReplyInfo>? onReply;
   final void Function(ReplyInfo replyItem, int? subIndex)? onDelete;
+  final VoidCallback? onOpenSource;
   final Int64? upMid;
   final ValueChanged<ReplyInfo>? dialogueCallback;
   final ValueGetter<Iterable<ReplyInfo>>? getReplyChain;
@@ -459,21 +463,40 @@ class ReplyItemGrpc extends StatelessWidget {
   static bool enableWordRe = Pref.enableWordRe;
   static int? replyLengthLimit = Pref.replyLengthLimit;
 
-  void _showMore(BuildContext context) {
-    Widget panel(BuildContext dialog) => _morePanel(
-      context: dialog,
-      item: replyItem,
-      onDelete: onDelete == null ? null : () => onDelete!(replyItem, null),
-      isSubReply: false,
-      actions: actionsInMenu
-          ? _buttonAction(
-              context,
-              ColorScheme.of(context),
-              replyItem.replyControl,
-              true,
-            )
-          : null,
-    );
+  void _showMore(BuildContext context, {Route<void>? reader}) {
+    void closeReader() {
+      if (reader != null && reader.isActive) {
+        reader.navigator!.removeRoute(reader);
+      }
+    }
+
+    Widget panel(BuildContext dialog) {
+      void leaveMenu() {
+        Navigator.of(dialog).pop();
+        closeReader();
+      }
+
+      return _morePanel(
+        context: dialog,
+        item: replyItem,
+        onDelete: () {
+          closeReader();
+          onDelete?.call(replyItem, null);
+        },
+        leaveMenu: leaveMenu,
+        isSubReply: false,
+        actions: actionsInMenu
+            ? _buttonAction(
+                context,
+                ColorScheme.of(context),
+                replyItem.replyControl,
+                true,
+                leaveMenu: leaveMenu,
+              )
+            : null,
+      );
+    }
+
     if (tvDetail) {
       Navigator.of(context).push(
         RawDialogRoute<void>(
@@ -505,13 +528,14 @@ class ReplyItemGrpc extends StatelessWidget {
 
   Future<void> _readReply(BuildContext context) async {
     final scroll = ScrollController();
-    final route = RawDialogRoute<void>(
+    late final RawDialogRoute<void> route;
+    route = RawDialogRoute<void>(
       transitionDuration: Duration.zero,
       barrierDismissible: false,
       pageBuilder: (dialog, _, _) => Dialog(
         constraints: const BoxConstraints(maxWidth: 620),
         child: TvContextMenu(
-          openMenu: () => _showMore(dialog),
+          openMenu: () => _showMore(dialog, reader: route),
           child: Focus(
             autofocus: true,
             onKeyEvent: (node, event) {
@@ -530,7 +554,11 @@ class ReplyItemGrpc extends StatelessWidget {
               child: SingleChildScrollView(
                 controller: scroll,
                 padding: const EdgeInsets.all(16),
-                child: _buildCommon(dialog, ColorScheme.of(dialog), full: true),
+                child: _buildCommon(
+                  dialog,
+                  ColorScheme.of(dialog),
+                  reader: route,
+                ),
               ),
             ),
           ),
@@ -608,7 +636,9 @@ class ReplyItemGrpc extends StatelessWidget {
           noPad: true,
           leftButtons: [
             _replyTextButton(
-              label: collapsed == 0 ? '折叠' : '展开 $collapsed 条评论',
+              label: collapsed == 0
+                  ? trUi('折叠', 'Collapse')
+                  : trUi('展开 $collapsed 条评论', 'Show $collapsed more'),
               textStyle: _getActionStyle(colorScheme),
               onPressed: toggleCollapse,
             ),
@@ -621,7 +651,7 @@ class ReplyItemGrpc extends StatelessWidget {
   Widget _buildCommon(
     BuildContext context,
     ColorScheme colorScheme, {
-    bool full = false,
+    Route<void>? reader,
   }) {
     final replyControl = replyItem.replyControl;
     final noPad = replyLevel == 0 || depth >= 0;
@@ -630,7 +660,9 @@ class ReplyItemGrpc extends StatelessWidget {
       depth: depth,
       needDivider: needDivider,
       onTap: replyReply == null ? null : () => replyReply!(replyItem, null),
-      onLongPress: replyLevel == 0 ? null : () => _showMore(context),
+      onLongPress: replyLevel == 0
+          ? null
+          : () => _showMore(context, reader: reader),
       onTapLine: toggleCollapse,
       onScrollLeft: onScrollLeft,
       content: _replyContentLayout(
@@ -639,7 +671,12 @@ class ReplyItemGrpc extends StatelessWidget {
         voteOption: replyControl.hasVoteOption()
             ? _buildVoteOption(colorScheme, replyControl.voteOption)
             : null,
-        message: _buildMessageWidget(context, colorScheme, replyControl, full),
+        message: _buildMessageWidget(
+          context,
+          colorScheme,
+          replyControl,
+          reader != null,
+        ),
         pictures: _buildPictures(),
         actions: replyLevel == 0 || actionsInMenu
             ? null
@@ -762,15 +799,15 @@ class ReplyItemGrpc extends StatelessWidget {
         children: [
           switch (voteOption.labelKind) {
             .RED => TextSpan(
-              text: '红方  ',
+              text: trUi('红方  ', 'Red team  '),
               style: TextStyle(color: colorScheme.vipColor),
             ),
             .BLUE => TextSpan(
-              text: '蓝方  ',
+              text: trUi('蓝方  ', 'Blue team  '),
               style: TextStyle(color: colorScheme.blue),
             ),
             _ => TextSpan(
-              text: '投票  ',
+              text: trUi('投票  ', 'Poll  '),
               style: TextStyle(color: colorScheme.outline),
             ),
           },
@@ -785,17 +822,24 @@ class ReplyItemGrpc extends StatelessWidget {
     );
   }
 
+  // The card and its reader are mounted on separate routes.
+  static final _translations = Expando<ValueNotifier<bool>>();
+  static final _translating = Set<ReplyInfo>.identity();
+
+  ValueNotifier<bool> _translation(ReplyControl control) =>
+      _translations[replyItem] ??= ValueNotifier(control.showTranslation);
+
   Widget _buildMessageWidget(
     BuildContext context,
     ColorScheme colorScheme,
     ReplyControl replyControl,
     bool full,
   ) {
-    return TextMore.rich(
+    Widget message() => TextMore.rich(
       primary: colorScheme.primary,
       style: const TextStyle(height: 1.75, fontSize: 14),
-      maxLines: tvDetail && !full
-          ? 4
+      maxLines: tvDetail
+          ? (full ? null : 4)
           : replyLevel == 1
           ? replyLengthLimit
           : null,
@@ -826,6 +870,15 @@ class ReplyItemGrpc extends StatelessWidget {
         ],
       ),
     );
+    if (!tvDetail ||
+        replyControl.translationSwitch !=
+            .TRANSLATION_SWITCH_SHOW_TRANSLATION) {
+      return message();
+    }
+    return ValueListenableBuilder(
+      valueListenable: _translation(replyControl),
+      builder: (_, _, _) => message(),
+    );
   }
 
   Widget? _buildPictures() {
@@ -851,27 +904,32 @@ class ReplyItemGrpc extends StatelessWidget {
     ReplyControl replyControl,
     TextStyle textStyle,
   ) {
-    late bool isProcessing = false;
+    void showTranslation(bool show) {
+      replyControl.showTranslation = show;
+      if (tvDetail) {
+        _translation(replyControl).value = show;
+      } else if (context.mounted) {
+        (context as Element).markNeedsBuild();
+      }
+    }
+
     final color = replyControl.showTranslation
         ? colorScheme.primary
         : colorScheme.outline.withValues(alpha: 0.8);
     return _replyTranslateButton(
-      label: replyControl.showTranslation ? '原文' : '翻译',
+      label: replyControl.showTranslation
+          ? trUi('原文', 'Original')
+          : trUi('翻译', 'Translate'),
       color: color,
       textStyle: textStyle,
       onPressed: () async {
         if (actionsInMenu) Get.back();
-        if (replyControl.showTranslation) {
-          replyControl.showTranslation = false;
-          (context as Element).markNeedsBuild();
-        } else {
-          if (isProcessing) return;
-          if (replyItem.hasTranslatedContent()) {
-            replyControl.showTranslation = true;
-            (context as Element).markNeedsBuild();
-            return;
-          }
-          isProcessing = true;
+        if (replyControl.showTranslation || replyItem.hasTranslatedContent()) {
+          showTranslation(!replyControl.showTranslation);
+          return;
+        }
+        if (!_translating.add(replyItem)) return;
+        try {
           final res = await ReplyGrpc.translateReply(
             type: replyItem.type,
             oid: replyItem.oid,
@@ -880,18 +938,18 @@ class ReplyItemGrpc extends StatelessWidget {
           if (res case Success(:final response)) {
             final item = response.translatedReplies[replyItem.id];
             if (item != null && item.hasTranslatedContent()) {
-              replyControl.showTranslation = true;
               replyItem.translatedContent = item.translatedContent;
-              if (context.mounted) {
-                (context as Element).markNeedsBuild();
-              }
+              showTranslation(true);
             } else {
-              SmartDialog.showToast('翻译结果为空');
+              SmartDialog.showToast(trUi('翻译结果为空', 'No translation available'));
             }
           } else if (res case Error(:final errMsg)) {
-            SmartDialog.showToast('翻译失败: $errMsg');
+            SmartDialog.showToast(
+              trUi('翻译失败: $errMsg', 'Translation failed: $errMsg'),
+            );
           }
-          isProcessing = false;
+        } finally {
+          _translating.remove(replyItem);
         }
       },
     );
@@ -908,34 +966,40 @@ class ReplyItemGrpc extends StatelessWidget {
     BuildContext context,
     ColorScheme colorScheme,
     ReplyControl replyControl,
-    bool noPad,
-  ) {
+    bool noPad, {
+    VoidCallback? leaveMenu,
+  }) {
     final textStyle = _getActionStyle(colorScheme);
 
     Widget? dialogBtn;
     if (replyLevel == 2 && needDivider && replyItem.id != replyItem.dialog) {
       dialogBtn = _replyTextButton(
-        label: '查看对话',
+        label: trUi('查看对话', 'View thread'),
         textStyle: textStyle,
         onPressed: () {
-          if (actionsInMenu) Get.back();
+          leaveMenu?.call();
           dialogueCallback?.call(replyItem);
         },
       );
     } else if (replyLevel == 3 && replyItem.parent != replyItem.root) {
       dialogBtn = _replyTextButton(
-        label: '跳转回复',
+        label: trUi('跳转回复', 'Go to parent'),
         textStyle: textStyle,
         onPressed: () {
-          if (actionsInMenu) Get.back();
+          leaveMenu?.call();
           dialogueCallback?.call(replyItem);
         },
       );
     } else if (toggleCollapse != null) {
       dialogBtn = _replyTextButton(
-        label: collapsed == 0 ? '折叠' : '展开 $collapsed 条评论',
+        label: collapsed == 0
+            ? trUi('折叠', 'Collapse')
+            : trUi('展开 $collapsed 条评论', 'Show $collapsed more'),
         textStyle: textStyle,
-        onPressed: toggleCollapse,
+        onPressed: () {
+          leaveMenu?.call();
+          toggleCollapse!();
+        },
       );
     }
 
@@ -944,7 +1008,7 @@ class ReplyItemGrpc extends StatelessWidget {
       leftButtons: [
         if (onReply != null)
           _replyTextButton(
-            label: '回复',
+            label: trUi('回复', 'Reply'),
             autofocus: actionsInMenu,
             textStyle: textStyle,
             icon: Icon(
@@ -1107,13 +1171,16 @@ class ReplyItemGrpc extends StatelessWidget {
             children: [
               if (replyItem.replyControl.upReply)
                 TextSpan(
-                  text: 'UP主等人 ',
+                  text: trUi('UP主等人 ', 'Creator and others · '),
                   style: TextStyle(
                     color: colorScheme.onSurface.withValues(alpha: 0.85),
                   ),
                 ),
               TextSpan(
-                text: '共${replyItem.count}条回复',
+                text: trUi(
+                  '共${replyItem.count}条回复',
+                  'Replies: ${replyItem.count}',
+                ),
                 style: TextStyle(color: colorScheme.primary),
               ),
             ],
@@ -1177,7 +1244,7 @@ class ReplyItemGrpc extends StatelessWidget {
             ),
           ),
         TextSpan(
-          text: isCv ? '[笔记] ' : url.title,
+          text: isCv ? trUi('[笔记] ', '[Note] ') : url.title,
           style: TextStyle(color: colorScheme.primary),
           recognizer: NoDeadlineTapGestureRecognizer()
             ..onTap = () {
@@ -1268,7 +1335,10 @@ class ReplyItemGrpc extends StatelessWidget {
         } else if (_voteRegExp.hasMatch(matchStr)) {
           spanChildren.add(
             TextSpan(
-              text: '投票: ${content.vote.title}',
+              text: trUi(
+                '投票: ${content.vote.title}',
+                'Poll: ${content.vote.title}',
+              ),
               style: TextStyle(color: colorScheme.primary),
               recognizer: NoDeadlineTapGestureRecognizer()
                 ..onTap = () =>
@@ -1297,7 +1367,9 @@ class ReplyItemGrpc extends StatelessWidget {
                   ? (NoDeadlineTapGestureRecognizer()
                       ..onTap = () {
                         try {
-                          SmartDialog.showToast('跳转至：$matchStr');
+                          SmartDialog.showToast(
+                            trUi('跳转至：$matchStr', 'Opening $matchStr'),
+                          );
                           Get.find<VideoDetailController>(
                             tag: Get.arguments['heroTag'],
                           ).plPlayerController.seekTo(
@@ -1306,7 +1378,9 @@ class ReplyItemGrpc extends StatelessWidget {
                             ),
                           );
                         } catch (e) {
-                          SmartDialog.showToast('跳转失败: $e');
+                          SmartDialog.showToast(
+                            trUi('跳转失败: $e', 'Could not open link: $e'),
+                          );
                         }
                       })
                   : null,
@@ -1384,7 +1458,7 @@ class ReplyItemGrpc extends StatelessWidget {
       spanChildren.insert(
         0,
         TextSpan(
-          text: '[笔记] ',
+          text: trUi('[笔记] ', '[Note] '),
           style: TextStyle(color: color),
           recognizer: recognizer,
         ),
@@ -1399,6 +1473,7 @@ class ReplyItemGrpc extends StatelessWidget {
     required ReplyInfo item,
     required VoidCallback? onDelete,
     required bool isSubReply,
+    VoidCallback? leaveMenu,
     Widget? actions,
   }) {
     late final message = item.content.message;
@@ -1412,6 +1487,15 @@ class ReplyItemGrpc extends StatelessWidget {
       context: context,
       useDialog: actions != null,
       items: [
+        if (onOpenSource != null && leaveMenu != null)
+          ListTile(
+            leading: const Icon(Icons.open_in_new, size: 19),
+            title: Text(trUi('前往', 'Go to source')),
+            onTap: () {
+              leaveMenu();
+              onOpenSource!();
+            },
+          ),
         if (actions != null) ...[
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -1420,7 +1504,7 @@ class ReplyItemGrpc extends StatelessWidget {
           if (!item.mid.isZero)
             ListTile(
               leading: const Icon(Icons.person_outline, size: 19),
-              title: const Text('查看个人主页'),
+              title: Text(trUi('查看个人主页', 'View profile')),
               onTap: () {
                 Get.back();
                 _openMember();
@@ -1441,7 +1525,7 @@ class ReplyItemGrpc extends StatelessWidget {
               );
             },
             title: Text(
-              'save to local',
+              trUi('保存到本地', 'Save locally'),
               style: style.copyWith(color: colorScheme.primary),
             ),
           ),
@@ -1452,7 +1536,7 @@ class ReplyItemGrpc extends StatelessWidget {
               GStorage.reply!.delete(item.id.toString());
             },
             title: Text(
-              'remove from local',
+              trUi('删除本地副本', 'Remove local copy'),
               style: style.copyWith(color: colorScheme.primary),
             ),
           ),
@@ -1471,12 +1555,13 @@ class ReplyItemGrpc extends StatelessWidget {
               });
             },
             title: Text(
-              'save to local (x1000)',
+              trUi('保存到本地（1000 份）', 'Save locally (1,000 copies)'),
               style: style.copyWith(color: colorScheme.primary),
             ),
           ),
         ],
-        if (ownerMid == upMid || ownerMid == item.member.mid)
+        if (!ownerMid.isZero &&
+            (ownerMid == upMid || ownerMid == item.member.mid))
           ListTile(
             onTap: () async {
               Get.back();
@@ -1485,11 +1570,16 @@ class ReplyItemGrpc extends StatelessWidget {
                 builder: (context) {
                   final colorScheme = ColorScheme.of(context);
                   return AlertDialog(
-                    title: const Text('删除评论'),
+                    title: Text(trUi('删除评论', 'Delete comment')),
                     content: Text.rich(
                       TextSpan(
                         children: [
-                          const TextSpan(text: '确定删除这条评论吗？\n\n'),
+                          TextSpan(
+                            text: trUi(
+                              '确定删除这条评论吗？\n\n',
+                              'Delete this comment?\n\n',
+                            ),
+                          ),
                           if (ownerMid != item.member.mid) ...[
                             TextSpan(
                               text: '@${item.member.name}',
@@ -1505,13 +1595,13 @@ class ReplyItemGrpc extends StatelessWidget {
                       TextButton(
                         onPressed: () => Get.back(result: false),
                         child: Text(
-                          '取消',
+                          trUi('取消', 'Cancel'),
                           style: TextStyle(color: colorScheme.outline),
                         ),
                       ),
                       TextButton(
                         onPressed: () => Get.back(result: true),
-                        child: const Text('确定'),
+                        child: Text(trUi('确定', 'OK')),
                       ),
                     ],
                   );
@@ -1520,7 +1610,7 @@ class ReplyItemGrpc extends StatelessWidget {
               if (isDelete == null || !isDelete) {
                 return;
               }
-              SmartDialog.showLoading(msg: '删除中...');
+              SmartDialog.showLoading(msg: trUi('删除中...', 'Deleting…'));
               final res = await VideoHttp.replyDel(
                 type: item.type.toInt(),
                 oid: item.oid.toInt(),
@@ -1528,30 +1618,36 @@ class ReplyItemGrpc extends StatelessWidget {
               );
               SmartDialog.dismiss();
               if (res.isSuccess) {
-                SmartDialog.showToast('删除成功');
+                SmartDialog.showToast(trUi('删除成功', 'Deleted'));
                 onDelete?.call();
               } else {
-                SmartDialog.showToast('删除失败, $res');
+                SmartDialog.showToast(
+                  trUi('删除失败, $res', 'Delete failed: $res'),
+                );
               }
             },
             minLeadingWidth: 0,
             leading: Icon(Icons.delete_outlined, color: errorColor, size: 19),
-            title: Text('删除', style: style.copyWith(color: errorColor)),
+            title: Text(
+              trUi('删除', 'Delete'),
+              style: style.copyWith(color: errorColor),
+            ),
           ),
-        if (ownerMid.isZero ||
-            (isTelevision && item.mid != ownerMid && !item.mid.isZero))
+        if (!item.mid.isZero &&
+            item.mid != ownerMid &&
+            (ownerMid.isZero || isTelevision))
           ListTile(
             onTap: () {
               Get.back();
               Pref.setBlackMid(item.mid.toInt());
               onDelete?.call();
-              SmartDialog.showToast('屏蔽成功');
+              SmartDialog.showToast(trUi('屏蔽成功', 'Blocked'));
               return;
             },
             minLeadingWidth: 0,
             leading: Icon(Icons.error_outline, color: errorColor, size: 19),
             title: Text(
-              '屏蔽',
+              trUi('屏蔽', 'Block'),
               style: TextStyle(fontSize: 14, color: errorColor),
             ),
           ),
@@ -1572,24 +1668,21 @@ class ReplyItemGrpc extends StatelessWidget {
                 contentRequired: ReportOptions.contentRequiredReply,
                 reportUrl:
                     'https://www.bilibili.com/h5/comment/report?oid=$oid&pageType=${item.type}&rpid=$rpid&platform=android&build=8430300&${ThemeUtils.themeUrl(colorScheme.isDark)}',
-                (reasonType, reasonDesc, banUid) async {
-                  final res = await ReplyHttp.report(
-                    rpid: rpid,
-                    oid: oid,
-                    reasonType: reasonType,
-                    reasonDesc: reasonDesc,
-                    banUid: banUid,
-                  );
-                  if (res.isSuccess) {
-                    onDelete?.call();
-                  }
-                  return res;
-                },
+                (reasonType, reasonDesc, banUid) => ReplyHttp.report(
+                  rpid: rpid,
+                  oid: oid,
+                  reasonType: reasonType,
+                  reasonDesc: reasonDesc,
+                  banUid: banUid,
+                ),
               );
             },
             minLeadingWidth: 0,
             leading: Icon(Icons.error_outline, color: errorColor, size: 19),
-            title: Text('举报', style: style.copyWith(color: errorColor)),
+            title: Text(
+              trUi('举报', 'Report'),
+              style: style.copyWith(color: errorColor),
+            ),
           ),
         if (replyLevel == 1 && !isSubReply && ownerMid == upMid)
           ListTile(
@@ -1600,7 +1693,9 @@ class ReplyItemGrpc extends StatelessWidget {
             minLeadingWidth: 0,
             leading: const Icon(Icons.vertical_align_top, size: 19),
             title: Text(
-              '${replyItem.replyControl.isUpTop ? '取消' : ''}置顶',
+              replyItem.replyControl.isUpTop
+                  ? trUi('取消置顶', 'Unpin')
+                  : trUi('置顶', 'Pin'),
               style: style,
             ),
           ),
@@ -1611,7 +1706,7 @@ class ReplyItemGrpc extends StatelessWidget {
           },
           minLeadingWidth: 0,
           leading: const Icon(Icons.copy_all_outlined, size: 19),
-          title: Text('复制全部', style: style),
+          title: Text(trUi('复制全部', 'Copy all'), style: style),
         ),
         ListTile(
           onTap: () {
@@ -1620,7 +1715,7 @@ class ReplyItemGrpc extends StatelessWidget {
           },
           minLeadingWidth: 0,
           leading: const Icon(Icons.copy_outlined, size: 19),
-          title: Text('自由复制', style: style),
+          title: Text(trUi('自由复制', 'Select and copy'), style: style),
         ),
         ListTile(
           onTap: () {
@@ -1629,7 +1724,7 @@ class ReplyItemGrpc extends StatelessWidget {
           },
           minLeadingWidth: 0,
           leading: const Icon(Icons.save_alt, size: 19),
-          title: Text('保存评论', style: style),
+          title: Text(trUi('保存评论', 'Save comment'), style: style),
         ),
         if (getReplyChain != null && item.id != item.root)
           ListTile(
@@ -1639,7 +1734,7 @@ class ReplyItemGrpc extends StatelessWidget {
             },
             minLeadingWidth: 0,
             leading: const Icon(Icons.save_alt, size: 19),
-            title: Text('保存评论链', style: style),
+            title: Text(trUi('保存评论链', 'Save thread'), style: style),
           ),
         if (kDebugMode || item.mid == ownerMid)
           ListTile(
@@ -1649,7 +1744,7 @@ class ReplyItemGrpc extends StatelessWidget {
             },
             minLeadingWidth: 0,
             leading: const Icon(CustomIcons.shield_reply, size: 19),
-            title: Text('检查评论', style: style),
+            title: Text(trUi('检查评论', 'Check comment'), style: style),
           ),
       ],
     );

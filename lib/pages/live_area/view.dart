@@ -12,6 +12,8 @@ import 'package:PiliPlus/pages/live_area/controller.dart';
 import 'package:PiliPlus/pages/live_area_detail/view.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
+import 'package:PiliPlus/plugin/pl_player/player_label.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
 import 'package:PiliPlus/utils/tv.dart';
 import 'package:flutter_sortable_wrap/sortable_wrap.dart';
@@ -35,7 +37,7 @@ class _LiveAreaPageState extends State<LiveAreaPage> {
     final padding = MediaQuery.viewPaddingOf(context);
     return SimpleScaffold(
       appBar: AppBar(
-        title: const Text('全部标签'),
+        title: Text(trUi('全部标签', 'All tags')),
         actions: _controller.isLogin
             ? [
                 TextButton(
@@ -44,7 +46,11 @@ class _LiveAreaPageState extends State<LiveAreaPage> {
                     visualDensity: VisualDensity.compact,
                   ),
                   child: Obx(
-                    () => Text(_controller.isEditing.value ? '完成' : '编辑'),
+                    () => Text(
+                      _controller.isEditing.value
+                          ? trUi('完成', 'Done')
+                          : trUi('编辑', 'Edit'),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 16),
@@ -89,7 +95,15 @@ class _LiveAreaPageState extends State<LiveAreaPage> {
                     isScrollable: true,
                     tabAlignment: TabAlignment.start,
                     controller: _controller.tabController,
-                    tabs: response.map((e) => Tab(text: e.name)).toList(),
+                    tabs: response
+                        .map(
+                          (e) => Tab(
+                            text: e.name == null
+                                ? null
+                                : mediaFilterLabel(e.name!),
+                          ),
+                        )
+                        .toList(),
                   ),
                   Expanded(
                     child: tabBarView(
@@ -176,9 +190,9 @@ class _LiveAreaPageState extends State<LiveAreaPage> {
             Text.rich(
               TextSpan(
                 children: [
-                  const TextSpan(text: '我的常用标签  '),
+                  TextSpan(text: trUi('我的常用标签  ', 'My favorite tags  ')),
                   TextSpan(
-                    text: '点击进入标签',
+                    text: trUi('点击进入标签', 'Select a tag to browse'),
                     style: TextStyle(
                       fontSize: 13,
                       color: theme.colorScheme.outline,
@@ -197,7 +211,10 @@ class _LiveAreaPageState extends State<LiveAreaPage> {
                     for (final (index, item) in response.indexed)
                       PopupMenuButton<int>(
                         key: ValueKey(item.id),
-                        tooltip: '编辑${item.name}',
+                        tooltip: trUi(
+                          '编辑${item.name}',
+                          'Edit ${mediaFilterLabel(item.name ?? '')}',
+                        ),
                         onSelected: (delta) {
                           if (delta == 0) {
                             response.removeAt(index);
@@ -212,14 +229,23 @@ class _LiveAreaPageState extends State<LiveAreaPage> {
                         },
                         itemBuilder: (_) => [
                           if (index > 0)
-                            const PopupMenuItem(value: -1, child: Text('前移')),
+                            PopupMenuItem(
+                              value: -1,
+                              child: Text(trUi('前移', 'Move earlier')),
+                            ),
                           if (index + 1 < response.length)
-                            const PopupMenuItem(value: 1, child: Text('后移')),
-                          const PopupMenuItem(value: 0, child: Text('移除')),
+                            PopupMenuItem(
+                              value: 1,
+                              child: Text(trUi('后移', 'Move later')),
+                            ),
+                          PopupMenuItem(
+                            value: 0,
+                            child: Text(trUi('移除', 'Remove')),
+                          ),
                         ],
                         child: Padding(
                           padding: const EdgeInsets.all(8),
-                          child: Text(item.name!),
+                          child: Text(mediaFilterLabel(item.name!)),
                         ),
                       ),
                   ],
@@ -295,7 +321,7 @@ class _LiveAreaPageState extends State<LiveAreaPage> {
               ),
               const SizedBox(height: 4),
               Text(
-                item.name!,
+                mediaFilterLabel(item.name!),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 12),
@@ -357,7 +383,7 @@ class _LiveAreaPageState extends State<LiveAreaPage> {
             borderRadius: const BorderRadius.all(Radius.circular(4)),
           ),
           child: SearchText(
-            text: item.name!,
+            text: mediaFilterLabel(item.name!),
             fontSize: 14,
             bgColor: Colors.transparent,
             padding: const .symmetric(horizontal: 12, vertical: 4),

@@ -3,6 +3,7 @@ import 'package:PiliPlus/http/user.dart';
 import 'package:PiliPlus/models_new/login_log/data.dart';
 import 'package:PiliPlus/models_new/login_log/list.dart';
 import 'package:PiliPlus/pages/log_table/controller.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 
 class LoginLogController extends LogController<LoginLogData, LoginLogItem> {
   @override
@@ -19,12 +20,12 @@ class LoginLogController extends LogController<LoginLogData, LoginLogItem> {
   }
 
   @override
-  final LoginLogItem header = const LoginLogItem(
-    timeAt: '时间',
-    ip: '变化',
-    geo: '地理位置',
+  LoginLogItem get header => LoginLogItem(
+    timeAt: trUi('时间', 'Time'),
+    ip: trUi('变化', 'Change'),
+    geo: trUi('地理位置', 'Location'),
   );
 
   @override
-  final String title = '登录记录';
+  String get title => trUi('登录记录', 'Sign-in history');
 }

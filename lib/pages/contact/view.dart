@@ -5,6 +5,7 @@ import 'package:PiliPlus/pages/follow/child/child_view.dart';
 import 'package:PiliPlus/pages/follow_search/view.dart';
 import 'package:PiliPlus/pages/share/view.dart' show UserModel;
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -42,7 +43,7 @@ class _ContactPageState extends State<ContactPage>
   Widget build(BuildContext context) {
     return SimpleScaffold(
       appBar: AppBar(
-        title: const Text('通讯录'),
+        title: Text(trUi('通讯录', 'Contacts')),
         actions: [
           IconButton(
             onPressed: () async {
@@ -67,9 +68,9 @@ class _ContactPageState extends State<ContactPage>
         children: [
           TabBar(
             controller: _controller,
-            tabs: const [
-              Tab(text: '我的关注'),
-              Tab(text: '我的粉丝'),
+            tabs: [
+              Tab(text: trUi('我的关注', 'Following')),
+              Tab(text: trUi('我的粉丝', 'Followers')),
             ],
           ),
           Expanded(

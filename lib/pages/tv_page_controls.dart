@@ -1,3 +1,4 @@
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,12 +15,12 @@ Widget remoteReorderButtons({
   mainAxisSize: MainAxisSize.min,
   children: [
     IconButton(
-      tooltip: '上移',
+      tooltip: trUi('上移', 'Move up'),
       onPressed: index > firstMovable ? () => onMove(index, index - 1) : null,
       icon: const Icon(Icons.arrow_upward),
     ),
     IconButton(
-      tooltip: '下移',
+      tooltip: trUi('下移', 'Move down'),
       onPressed: index >= firstMovable && index + 1 < count
           ? () => onMove(index, index + 1)
           : null,

@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
@@ -124,7 +125,10 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
                 onPressed: controller.queryBySort,
                 icon: const Icon(Icons.sort, size: 16),
                 label: Text(
-                  '${NumUtils.numFormat(count)}条回复\n${controller.sortType.value.descShort}',
+                  trUi(
+                    '${NumUtils.numFormat(count)}条回复\n${controller.sortType.value.descShort}',
+                    '${NumUtils.numFormat(count)} replies\n${controller.sortType.value.descShort}',
+                  ),
                   textAlign: .center,
                 ),
               );
@@ -467,7 +471,7 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
       if (!isPortrait) ratioWidget(maxWidth),
       IconButton(
         autofocus: isTelevision,
-        tooltip: '浏览器打开',
+        tooltip: trUi('浏览器打开', 'Open in browser'),
         onPressed: () => PageUtils.inAppWebview(_articleUrl),
         icon: const Icon(Icons.open_in_browser_outlined, size: 19),
       ),
@@ -484,24 +488,24 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
     PopupMenuItem(
       onTap: () => ShareUtils.shareText(_articleUrl),
       child: tvMenuAutofocus(
-        const Row(
+        Row(
           spacing: 10,
           mainAxisSize: .min,
           children: [
-            Icon(Icons.share_outlined, size: 19),
-            Text('分享'),
+            const Icon(Icons.share_outlined, size: 19),
+            Text(trUi('分享', 'Share')),
           ],
         ),
       ),
     ),
     PopupMenuItem(
       onTap: () => Utils.copyText(_articleUrl),
-      child: const Row(
+      child: Row(
         spacing: 10,
         mainAxisSize: .min,
         children: [
-          Icon(Icons.copy_rounded, size: 19),
-          Text('复制链接'),
+          const Icon(Icons.copy_rounded, size: 19),
+          Text(trUi('复制链接', 'Copy link')),
         ],
       ),
     ),
@@ -522,7 +526,7 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
                 this.context,
                 content: {
                   "id": controller.commentId,
-                  "title": "- 哔哩哔哩专栏",
+                  "title": trUi("- 哔哩哔哩专栏", '- Bilibili article'),
                   "headline": summary.title!, // throw
                   "source": 6,
                   "thumb": summary.cover!,
@@ -535,12 +539,12 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
             SmartDialog.showToast(e.toString());
           }
         },
-        child: const Row(
+        child: Row(
           spacing: 10,
           mainAxisSize: .min,
           children: [
-            Icon(Icons.forward_to_inbox, size: 19),
-            Text('分享至消息'),
+            const Icon(Icons.forward_to_inbox, size: 19),
+            Text(trUi('分享至消息', 'Send in a message')),
           ],
         ),
       ),
@@ -634,7 +638,7 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
                       builder: (btnContext) {
                         final forward = stats.forward;
                         return textIconButton(
-                          text: '转发',
+                          text: trUi('转发', 'Repost'),
                           icon: FontAwesomeIcons.shareFromSquare,
                           stat: forward,
                           onPressed: () {
@@ -680,7 +684,7 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
                   ),
                   // Expanded(
                   //   child: textIconButton(
-                  //     text: '分享',
+                  //     text: trUi('分享', 'Share'),
                   //     icon: CustomIcons.share_node,
                   //     stat: null,
                   //     onPressed: () => ShareUtils.shareText(controller.url),
@@ -691,7 +695,7 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
                     child: textIconButton(
                       icon: FontAwesomeIcons.star,
                       activatedIcon: FontAwesomeIcons.solidStar,
-                      text: '收藏',
+                      text: trUi('收藏', 'Favorite'),
                       stat: stats.favorite,
                       onPressed: controller.onFav,
                     ),
@@ -700,7 +704,7 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
                     flex: isTelevision ? 0 : 1,
                     child: textIconButton(
                       icon: FontAwesomeIcons.comment,
-                      text: '评论',
+                      text: trUi('评论', 'Comments'),
                       stat: stats.comment,
                       onPressed: _jumpToComment,
                     ),
@@ -710,7 +714,7 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
                     child: textIconButton(
                       icon: FontAwesomeIcons.thumbsUp,
                       activatedIcon: FontAwesomeIcons.solidThumbsUp,
-                      text: '点赞',
+                      text: trUi('点赞', 'Like'),
                       stat: stats.like,
                       onPressed: controller.onLike,
                     ),
@@ -789,10 +793,10 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
                         placeholder: (_, _) => const SizedBox.shrink(),
                       ),
                       if (pic.isLongPic == true)
-                        const PBadge(
+                        PBadge(
                           right: 12,
                           bottom: 12,
-                          text: '长图',
+                          text: trUi('长图', 'Long image'),
                           type: .primary,
                         ),
                     ],

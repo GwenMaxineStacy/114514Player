@@ -8,6 +8,7 @@ import 'package:PiliPlus/models/dynamics/vote_model.dart';
 import 'package:PiliPlus/pages/dynamics_create/tv_form_focus.dart';
 import 'package:PiliPlus/pages/dynamics_create_vote/controller.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/extension/file_ext.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
@@ -59,7 +60,11 @@ class _CreateVotePageState extends State<CreateVotePage> {
     );
     return SimpleScaffold(
       appBar: AppBar(
-        title: Text('${_controller.voteId != null ? '' : '发起'}投票'),
+        title: Text(
+          _controller.voteId != null
+              ? trUi('投票', 'Poll')
+              : trUi('发起投票', 'Create poll'),
+        ),
       ),
       body: ListView(
         padding: EdgeInsets.only(
@@ -68,9 +73,9 @@ class _CreateVotePageState extends State<CreateVotePage> {
           bottom: padding.bottom + 100,
         ),
         children: [
-          const Text(
-            '投票类型',
-            style: TextStyle(fontSize: 14),
+          Text(
+            trUi('投票类型', 'Poll type'),
+            style: const TextStyle(fontSize: 14),
           ),
           const SizedBox(height: 12),
           _buildType(theme),
@@ -83,8 +88,8 @@ class _CreateVotePageState extends State<CreateVotePage> {
               onChanged: (value) => _controller
                 ..title.value = value
                 ..updateCanCreate(),
-              desc: '投票标题',
-              hintText: '请填写标题',
+              desc: trUi('投票标题', 'Poll title'),
+              hintText: trUi('请填写标题', 'Enter a title'),
               inputFormatters: [LengthLimitingTextInputFormatter(32)],
             ),
           ),
@@ -95,7 +100,7 @@ class _CreateVotePageState extends State<CreateVotePage> {
               key: ValueKey('${_controller.key}desc'),
               initialValue: _controller.desc.value,
               onChanged: _controller.desc.call,
-              desc: '投票说明',
+              desc: trUi('投票说明', 'Description'),
               inputFormatters: [LengthLimitingTextInputFormatter(100)],
             ),
           ),
@@ -129,8 +134,11 @@ class _CreateVotePageState extends State<CreateVotePage> {
                       onChanged: (value) => _controller
                         ..options[i].optDesc = value
                         ..updateCanCreate(),
-                      desc: '选项${i + 1}',
-                      hintText: '选项内容，最多20字',
+                      desc: trUi('选项${i + 1}', 'Option ${i + 1}'),
+                      hintText: trUi(
+                        '选项内容，最多20字',
+                        'Option (up to 20 characters)',
+                      ),
                       inputFormatters: [LengthLimitingTextInputFormatter(20)],
                     ),
                   )
@@ -159,13 +167,13 @@ class _CreateVotePageState extends State<CreateVotePage> {
                         foregroundColor: theme.colorScheme.onSurfaceVariant,
                         backgroundColor: theme.colorScheme.onInverseSurface,
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.add, size: 16),
+                          const Icon(Icons.add, size: 16),
                           Text(
-                            ' 添加选项',
-                            style: TextStyle(fontSize: 13),
+                            trUi(' 添加选项', ' Add option'),
+                            style: const TextStyle(fontSize: 13),
                           ),
                         ],
                       ),
@@ -183,7 +191,7 @@ class _CreateVotePageState extends State<CreateVotePage> {
             children: [
               SizedBox(
                 width: 100,
-                child: Text('投票截止时间', style: _leadingStyle),
+                child: Text(trUi('投票截止时间', 'Poll ends'), style: _leadingStyle),
               ),
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
@@ -214,7 +222,12 @@ class _CreateVotePageState extends State<CreateVotePage> {
                           const Duration(minutes: 5)) {
                         _controller.endtime.value = newEndtime;
                       } else {
-                        SmartDialog.showToast('至少选择5分钟之后');
+                        SmartDialog.showToast(
+                          trUi(
+                            '至少选择5分钟之后',
+                            'Choose a time at least 5 minutes from now',
+                          ),
+                        );
                       }
                     }
                   }
@@ -238,7 +251,7 @@ class _CreateVotePageState extends State<CreateVotePage> {
             final canCreate = _controller.canCreate.value;
             return FilledButton.tonal(
               onPressed: canCreate ? _controller.onCreate : null,
-              child: const Text('发起投票'),
+              child: Text(trUi('发起投票', 'Create poll')),
             );
           }),
         ],
@@ -250,14 +263,21 @@ class _CreateVotePageState extends State<CreateVotePage> {
     Widget row(Widget child) => Row(
       spacing: 12,
       children: [
-        SizedBox(width: 100, child: Text('单选/多选', style: _leadingStyle)),
+        SizedBox(
+          width: 100,
+          child: Text(trUi('单选/多选', 'Choices'), style: _leadingStyle),
+        ),
         child,
       ],
     );
 
     final selected = _controller.choiceCnt.value;
     final count = _controller.options.length;
-    final label = Text(selected == 1 ? '单选         ' : '最多选$selected项');
+    final label = Text(
+      selected == 1
+          ? trUi('单选         ', 'Single choice')
+          : trUi('最多选$selected项', 'Up to $selected'),
+    );
     final menu = PopupMenuButton<int>(
       initialValue: selected,
       requestFocus: isTelevision,
@@ -267,7 +287,11 @@ class _CreateVotePageState extends State<CreateVotePage> {
           formMenuItem(
             value: choice,
             selected: selected,
-            child: Text(choice == 1 ? '单选' : '最多选$choice项'),
+            child: Text(
+              choice == 1
+                  ? trUi('单选', 'Single choice')
+                  : trUi('最多选$choice项', 'Up to $choice'),
+            ),
           ),
       ],
       child: isTelevision ? row(label) : label,
@@ -342,7 +366,7 @@ class _CreateVotePageState extends State<CreateVotePage> {
           iconButton(
             size: 26,
             iconSize: 18,
-            tooltip: '移除',
+            tooltip: trUi('移除', 'Remove'),
             icon: const Icon(Icons.clear),
             onPressed: onDel,
             iconColor: theme.colorScheme.onSurfaceVariant,
@@ -384,7 +408,9 @@ class _CreateVotePageState extends State<CreateVotePage> {
                 ..type.value = index
                 ..updateCanCreate(),
               child: Text(
-                '${const ['文字', '图片'][index]}投票',
+                index == 0
+                    ? trUi('文字投票', 'Text poll')
+                    : trUi('图片投票', 'Image poll'),
                 style: const TextStyle(fontSize: 14, height: 1),
                 strutStyle: const StrutStyle(
                   height: 1,

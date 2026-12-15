@@ -1,5 +1,6 @@
 import 'dart:io' show Platform;
 
+import 'package:PiliPlus/pages/setting/models/setting_labels.dart';
 import 'package:PiliPlus/common/skeleton/video_card_h.dart';
 import 'package:PiliPlus/common/skeleton/video_card_v.dart';
 import 'package:PiliPlus/common/style.dart';
@@ -17,6 +18,7 @@ import 'package:PiliPlus/pages/setting/slide_color_picker.dart';
 import 'package:PiliPlus/pages/setting/widgets/popup_item.dart';
 import 'package:PiliPlus/pages/setting/widgets/select_dialog.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/storage.dart';
@@ -57,7 +59,9 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
   Future<void> _onChanged([bool? val]) async {
     val ??= !ctr.dynamicColor.value;
     if (val && !await MyApp.initPlatformState()) {
-      SmartDialog.showToast('设备可能不支持动态取色');
+      SmartDialog.showToast(
+        trUi('设备可能不支持动态取色', 'This device may not support dynamic colors'),
+      );
       if (kReleaseMode) {
         return;
       }
@@ -85,7 +89,7 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
       context,
     ).copyWith(top: 0, bottom: 0);
     return SimpleScaffold(
-      appBar: AppBar(title: const Text('选择应用主题')),
+      appBar: AppBar(title: Text(trUi('选择应用主题', 'Choose app theme'))),
       body: ListView(
         padding: .only(
           bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
@@ -96,9 +100,11 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
               final result = await showDialog<ThemeType>(
                 context: context,
                 builder: (context) => SelectDialog<ThemeType>(
-                  title: '主题模式',
+                  title: trUi('主题模式', 'Theme mode'),
                   value: ctr.themeType.value,
-                  values: ThemeType.values.map((e) => (e, e.label)).toList(),
+                  values: ThemeType.values
+                      .map((e) => (e, settingLabel(e.label)))
+                      .toList(),
                 ),
               );
               if (result != null) {
@@ -111,10 +117,13 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
               }
             },
             leading: const Icon(Icons.flashlight_on_outlined),
-            title: Text('主题模式', style: titleStyle),
+            title: Text(trUi('主题模式', 'Theme mode'), style: titleStyle),
             subtitle: Obx(
               () => Text(
-                '当前模式：${ctr.themeType.value.label}',
+                trUi(
+                  '当前模式：${ctr.themeType.value.label}',
+                  'Current mode: ${settingLabel(ctr.themeType.value.label)}',
+                ),
                 style: subTitleStyle,
               ),
             ),
@@ -123,7 +132,7 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
             () => PopupListTile<FlexSchemeVariant>(
               enabled: !ctr.dynamicColor.value,
               leading: const Icon(Icons.palette_outlined),
-              title: const Text('调色板风格'),
+              title: Text(trUi('调色板风格', 'Palette style')),
               value: () =>
                   (_dynamicSchemeVariant, _dynamicSchemeVariant.variantName),
               itemBuilder: (_) => FlexSchemeVariant.values
@@ -142,7 +151,7 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
           if (!Platform.isIOS)
             Obx(
               () => ListTile(
-                title: const Text('动态取色'),
+                title: Text(trUi('动态取色', 'Dynamic colors')),
                 leading: ExcludeFocus(
                   child: Checkbox(
                     value: ctr.dynamicColor.value,
@@ -221,7 +230,7 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
                       selected: isCurr,
                     ),
                     Text(
-                      '自定义',
+                      trUi('自定义', 'Custom'),
                       style: TextStyle(
                         fontSize: 12,
                         color: isCurr
@@ -257,7 +266,7 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
                       selected: isCurr,
                     ),
                     Text(
-                      e.label,
+                      settingLabel(e.label),
                       style: TextStyle(
                         fontSize: 12,
                         color: isCurr ? null : theme.colorScheme.outline,
@@ -354,7 +363,9 @@ class _Preview extends StatelessWidget {
             height: 42,
             child: TabBar(
               dividerHeight: 0,
-              tabs: HomeTabType.values.map((e) => Tab(text: e.label)).toList(),
+              tabs: HomeTabType.values
+                  .map((e) => Tab(text: settingLabel(e.label)))
+                  .toList(),
             ),
           ),
         ),
@@ -373,7 +384,7 @@ class _Preview extends StatelessWidget {
               .map(
                 (item) => NavigationDestination(
                   icon: item.icon,
-                  label: item.label,
+                  label: settingLabel(item.label),
                 ),
               )
               .toList(),

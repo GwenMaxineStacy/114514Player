@@ -3,11 +3,13 @@ import 'package:PiliPlus/common/widgets/custom_height_widget.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
 import 'package:PiliPlus/common/widgets/tv_tab_rail.dart';
+import 'package:PiliPlus/models/common/home_tab_type.dart';
 import 'package:PiliPlus/pages/common/common_page.dart';
 import 'package:PiliPlus/pages/home/controller.dart';
 import 'package:PiliPlus/pages/main/controller.dart';
 import 'package:PiliPlus/pages/mine/controller.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:PiliPlus/utils/tv.dart' show isTelevision;
@@ -61,7 +63,7 @@ class _HomePageState extends CommonPageState<HomePage>
           if (_homeController.tabs.length > 1)
             TvTabRail(
               controller: _homeController.tabController,
-              labels: _homeController.tabs.map((tab) => tab.label).toList(),
+              labels: _homeController.tabs.map((tab) => tab.uiLabel).toList(),
               onReselect: _homeController.animateToTop,
             ),
           Expanded(child: TvRailColumn(grid: true, child: pages)),
@@ -77,7 +79,9 @@ class _HomePageState extends CommonPageState<HomePage>
           width: double.infinity,
           child: TabBar(
             controller: _homeController.tabController,
-            tabs: _homeController.tabs.map((e) => Tab(text: e.label)).toList(),
+            tabs: _homeController.tabs
+                .map((e) => Tab(text: e.uiLabel))
+                .toList(),
             isScrollable: true,
             dividerColor: Colors.transparent,
             dividerHeight: 0,
@@ -188,7 +192,7 @@ class _HomePageState extends CommonPageState<HomePage>
                 Icon(
                   Icons.search_outlined,
                   color: _colorScheme.onSecondaryContainer,
-                  semanticLabel: '搜索',
+                  semanticLabel: trUi('搜索', 'Search'),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -216,7 +220,7 @@ Widget userAvatar({
   required MainController mainController,
 }) {
   return Semantics(
-    label: isTelevision ? '个人主页' : '我的',
+    label: isTelevision ? trUi('个人主页', 'Profile') : trUi('我的', 'Me'),
     child: Obx(
       () {
         if (mainController.accountService.isLogin.value) {
@@ -272,7 +276,7 @@ Widget userAvatar({
           width: 38,
           height: 38,
           child: IconButton(
-            tooltip: '点击登录',
+            tooltip: trUi('点击登录', 'Sign in'),
             style: IconButton.styleFrom(
               padding: .zero,
               backgroundColor: colorScheme.onInverseSurface,
@@ -297,7 +301,7 @@ Widget msgBadge(MainController mainController) {
         final count = mainController.msgUnReadCount.value;
         final isNumBadge = mainController.msgBadgeMode == .number;
         return IconButton(
-          tooltip: '消息',
+          tooltip: trUi('消息', 'Messages'),
           onPressed: () {
             mainController
               ..clearUnreadMsg()
@@ -318,4 +322,15 @@ Widget msgBadge(MainController mainController) {
       return const SizedBox.shrink();
     },
   );
+}
+
+extension on HomeTabType {
+  String get uiLabel => trUi(label, switch (this) {
+    HomeTabType.live => 'Live',
+    HomeTabType.rcmd => 'For you',
+    HomeTabType.hot => 'Trending',
+    HomeTabType.rank => 'Categories',
+    HomeTabType.bangumi => 'Anime',
+    HomeTabType.cinema => 'Film & TV',
+  });
 }

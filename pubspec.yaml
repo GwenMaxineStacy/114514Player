@@ -266,6 +266,7 @@ flutter:
     - path: assets/114514-portrait.svg
     - path: assets/fonts/digital_id_num.OFL.txt
     - path: assets/fonts/custom_icon.OFL.txt
+    - path: assets/fonts/Roboto.OFL.txt
     - path: assets/images/
     - path: assets/images/logo/
     - path: assets/images/logo/ico/
@@ -277,6 +278,9 @@ flutter:
     - path: assets/shaders/
 
   fonts:
+    - family: PlayerRoboto
+      fonts:
+        - asset: assets/fonts/Roboto.ttf
     - family: digital_id_num
       fonts:
         - asset: assets/fonts/digital_id_num.ttf

@@ -9,7 +9,9 @@ Widget dynTextMenuBuilder(
     ..insertOrAdd(
       3,
       ContextMenuButtonItem(
-        label: '文本',
+        label: Localizations.localeOf(state.context).languageCode == 'en'
+            ? 'Text'
+            : '文本',
         onPressed: () {
           state.hideAndClear();
           _showTextDialog(text);
@@ -19,7 +21,9 @@ Widget dynTextMenuBuilder(
     ..insertOrAdd(
       4,
       ContextMenuButtonItem(
-        label: '表情',
+        label: Localizations.localeOf(state.context).languageCode == 'en'
+            ? 'Emoji'
+            : '表情',
         onPressed: () {
           state.hideAndClear();
           _showEmoteDialog(moduleDynamic);

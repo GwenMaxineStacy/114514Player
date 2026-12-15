@@ -4,6 +4,7 @@ import 'package:PiliPlus/common/widgets/view_insets_safe_area.dart';
 import 'package:PiliPlus/http/pgc.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -128,12 +129,12 @@ class _PgcReviewPostPanelState extends State<PgcReviewPostPanel> {
               final score = _score.value;
               return Text(
                 switch (score) {
-                  1 => '很差',
-                  2 => '较差',
-                  3 => '还行',
-                  4 => '很好',
-                  5 => '佳作',
-                  _ => '轻触评分',
+                  1 => trUi('很差', 'Terrible'),
+                  2 => trUi('较差', 'Poor'),
+                  3 => trUi('还行', 'Fair'),
+                  4 => trUi('很好', 'Great'),
+                  5 => trUi('佳作', 'Masterpiece'),
+                  _ => trUi('轻触评分', 'Tap to rate'),
                 },
                 style: TextStyle(
                   fontSize: 16,
@@ -182,7 +183,10 @@ class _PgcReviewPostPanelState extends State<PgcReviewPostPanel> {
                             : Icons.check_box_outline_blank_outlined,
                         color: color,
                       ),
-                      Text(' 分享到动态', style: TextStyle(color: color)),
+                      Text(
+                        trUi(' 分享到动态', ' Share to feed'),
+                        style: TextStyle(color: color),
+                      ),
                     ],
                   );
                 },
@@ -217,7 +221,9 @@ class _PgcReviewPostPanelState extends State<PgcReviewPostPanel> {
                   ),
                 ),
                 onPressed: _enablePost.value ? _onPost : null,
-                child: _isMod ? const Text('编辑') : const Text('发布'),
+                child: _isMod
+                    ? Text(trUi('编辑', 'Edit'))
+                    : Text(trUi('发布', 'Publish')),
               ),
             ),
           ),
@@ -236,14 +242,14 @@ class _PgcReviewPostPanelState extends State<PgcReviewPostPanel> {
       );
       if (res.isSuccess) {
         Get.back();
-        SmartDialog.showToast('编辑成功');
+        SmartDialog.showToast(trUi('编辑成功', 'Changes saved'));
       } else {
         res.toast();
       }
       return;
     }
     if (!Accounts.main.isLogin) {
-      SmartDialog.showToast('账号未登录');
+      SmartDialog.showToast(trUi('账号未登录', 'Sign in first'));
       return;
     }
     final res = await PgcHttp.pgcReviewPost(
@@ -254,7 +260,7 @@ class _PgcReviewPostPanelState extends State<PgcReviewPostPanel> {
     );
     if (res.isSuccess) {
       Get.back();
-      SmartDialog.showToast('点评成功');
+      SmartDialog.showToast(trUi('点评成功', 'Review posted'));
     } else {
       res.toast();
     }

@@ -2,9 +2,11 @@ import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/stateful_builder.dart';
 import 'package:PiliPlus/models/common/account_type.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
+import 'package:PiliPlus/pages/setting/models/setting_labels.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/accounts/api_type.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/login_utils.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -13,13 +15,13 @@ import 'package:material_ui/material_ui.dart' hide StatefulBuilder;
 List<SettingsModel> get privacySettings => [
   NormalModel(
     onTap: (context, setState) => Get.toNamed('/blackListPage'),
-    title: '黑名单管理',
-    subtitle: '已拉黑用户',
+    title: trUi('黑名单管理', 'Manage blocklist'),
+    subtitle: trUi('已拉黑用户', 'Blocked users'),
     leading: const Icon(Icons.block),
   ),
-  const NormalModel(
-    title: 'buvid设置',
-    leading: Icon(CustomIcons.identifier_circle),
+  NormalModel(
+    title: trUi('buvid设置', 'BUVID settings'),
+    leading: const Icon(CustomIcons.identifier_circle),
     onTap: _showBuvidDialog,
   ),
   NormalModel(
@@ -27,7 +29,7 @@ List<SettingsModel> get privacySettings => [
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('账号模式详情'),
+          title: Text(trUi('账号模式详情', 'Account mode details')),
           content: SelectionArea(
             child: SingleChildScrollView(
               child: _getAccountDetail(context),
@@ -36,15 +38,18 @@ List<SettingsModel> get privacySettings => [
           actions: [
             TextButton(
               onPressed: Get.back,
-              child: const Text('确认'),
+              child: Text(trUi('确认', 'Confirm')),
             ),
           ],
         ),
       );
     },
     leading: const Icon(Icons.flag_outlined),
-    title: '了解账号模式',
-    subtitle: '查看各个账号模式作用的API列表',
+    title: trUi('了解账号模式', 'About account modes'),
+    subtitle: trUi(
+      '查看各个账号模式作用的API列表',
+      'View the APIs used by each account mode',
+    ),
   ),
 ];
 
@@ -56,7 +61,9 @@ Widget _getAccountDetail(BuildContext context) {
     if (url == null) continue;
 
     children
-      ..add(Center(child: Text(i.title, style: theme.titleMedium)))
+      ..add(
+        Center(child: Text(settingLabel(i.title), style: theme.titleMedium)),
+      )
       ..add(Text(url.join('\n')));
   }
   return Column(
@@ -111,7 +118,7 @@ void _showBuvidDialog(BuildContext context, VoidCallback setState) {
                           onPressed: () =>
                               i.$2.text = LoginUtils.generateBuvid(),
                           iconSize: 24,
-                          tooltip: '随机',
+                          tooltip: trUi('随机', 'Randomize'),
                           icon: const Icon(Icons.casino_outlined),
                         ),
                       ),
@@ -125,7 +132,7 @@ void _showBuvidDialog(BuildContext context, VoidCallback setState) {
             TextButton(
               onPressed: Get.back,
               child: Text(
-                '取消',
+                trUi('取消', 'Cancel'),
                 style: TextStyle(color: theme.colorScheme.outline),
               ),
             ),
@@ -138,7 +145,7 @@ void _showBuvidDialog(BuildContext context, VoidCallback setState) {
                   }
                 }
               },
-              child: const Text('确定'),
+              child: Text(trUi('确定', 'OK')),
             ),
           ],
         ),

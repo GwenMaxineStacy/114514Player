@@ -5,6 +5,7 @@ import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/models_new/sub/sub/list.dart';
 import 'package:PiliPlus/pages/fav/tv_item_menu.dart';
 import 'package:PiliPlus/pages/subscription_detail/view.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -25,7 +26,11 @@ class SubItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     String heroTag = Utils.makeHeroTag(item.id);
-    final label = item.type2Label;
+    final label = trUi(item.type2Label, switch (item.type) {
+      11 => 'Folder',
+      21 => 'Collection',
+      _ => 'Other (${item.type})',
+    });
     return Material(
       type: MaterialType.transparency,
       child: InkWell(
@@ -72,8 +77,9 @@ class SubItem extends StatelessWidget {
       ),
     ).withItemMenu(
       () => showItemActions(context, {
-        if (hasCoverActions(item.cover)) '查看封面': onLongPress,
-        '取消订阅': cancelSub,
+        if (hasCoverActions(item.cover))
+          trUi('查看封面', 'View cover'): onLongPress,
+        trUi('取消订阅', 'Unsubscribe'): cancelSub,
       }),
     );
   }
@@ -103,7 +109,10 @@ class SubItem extends StatelessWidget {
                 ),
               ),
               Text(
-                'UP主: ${item.upper!.name!}',
+                trUi(
+                  'UP主: ${item.upper!.name!}',
+                  'Creator: ${item.upper!.name!}',
+                ),
                 textAlign: TextAlign.start,
                 style: style,
                 maxLines: 1,
@@ -111,7 +120,7 @@ class SubItem extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                '${item.mediaCount}个视频',
+                trUi('${item.mediaCount}个视频', 'Videos: ${item.mediaCount}'),
                 textAlign: TextAlign.start,
                 style: style,
               ),
@@ -139,7 +148,7 @@ class SubItem extends StatelessWidget {
 
 Future<void>? onPushSub(String label, String heroTag, SubItemModel item) {
   if (item.state == 1) {
-    SmartDialog.showToast('该$label已失效');
+    SmartDialog.showToast(trUi('该$label已失效', 'This item is unavailable.'));
     return null;
   }
   if (item.type == 11) {

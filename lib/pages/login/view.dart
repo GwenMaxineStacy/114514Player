@@ -9,6 +9,7 @@ import 'package:PiliPlus/common/widgets/tv_tab_rail.dart';
 import 'package:PiliPlus/common/widgets/view_insets_safe_area.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/pages/login/controller.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/widget_ext.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
@@ -72,7 +73,7 @@ class _LoginPageState extends State<LoginPage> {
   Future<void> _saveQRCode(String authCode) async {
     final boundary = globalKey.currentContext?.findRenderObject();
     if (boundary is! RenderRepaintBoundary) return;
-    SmartDialog.showLoading(msg: '正在生成截图');
+    SmartDialog.showLoading(msg: trUi('正在生成截图', 'Creating screenshot…'));
     try {
       final image = await boundary.toImage(pixelRatio: 3);
       try {
@@ -100,11 +101,19 @@ class _LoginPageState extends State<LoginPage> {
     return Column(
       children: [
         const SizedBox(height: 20),
-        const Text('使用 bilibili 官方 App 扫码登录'),
+        Text(
+          trUi(
+            '使用 bilibili 官方 App 扫码登录',
+            'Scan with the official Bilibili app to sign in',
+          ),
+        ),
         const SizedBox(height: 20),
         Obx(
           () => Text(
-            '剩余有效时间: ${_loginPageCtr.qrCodeLeftTime} 秒',
+            trUi(
+              '剩余有效时间: ${_loginPageCtr.qrCodeLeftTime} 秒',
+              'Expires in ${_loginPageCtr.qrCodeLeftTime}s',
+            ),
             style: TextStyle(
               fontFeatures: const [FontFeature.tabularFigures()],
               color: theme.colorScheme.primaryFixedDim,
@@ -120,18 +129,18 @@ class _LoginPageState extends State<LoginPage> {
               TextButton.icon(
                 onPressed: _loginPageCtr.refreshQRCode,
                 icon: const Icon(Icons.refresh),
-                label: const Text('刷新二维码'),
+                label: Text(trUi('刷新二维码', 'Refresh QR code')),
               ),
               TextButton.icon(
                 onPressed: qr == null ? null : () => _saveQRCode(qr.authCode),
                 icon: const Icon(Icons.save),
-                label: const Text('保存至相册'),
+                label: Text(trUi('保存至相册', 'Save to gallery')),
               ),
               if (kDebugMode || PlatformUtils.isMobile)
                 TextButton.icon(
                   onPressed: qr == null ? null : () => _openQRCode(qr.url),
                   icon: const Icon(Icons.open_in_browser_outlined),
-                  label: const Text('其他应用打开'),
+                  label: Text(trUi('其他应用打开', 'Open in another app')),
                 ),
             ],
           );
@@ -178,7 +187,10 @@ class _LoginPageState extends State<LoginPage> {
           final url = _loginPageCtr.codeInfo.value.dataOrNull?.url ?? '';
           void copyUrl() => Utils.copyText(
             url,
-            toastText: '已复制到剪贴板，可粘贴至已登录的app私信处发送，然后点击已发送的链接打开',
+            toastText: trUi(
+              '已复制到剪贴板，可粘贴至已登录的app私信处发送，然后点击已发送的链接打开',
+              'Link copied. Send it in a private message in the app where you are signed in, then tap the sent link.',
+            ),
           );
           final label = Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
@@ -194,7 +206,10 @@ class _LoginPageState extends State<LoginPage> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Text(
-            '请务必在 ${Constants.appName} 开源仓库等可信渠道下载安装。',
+            trUi(
+              '请务必在 ${Constants.appName} 开源仓库等可信渠道下载安装。',
+              'Only install from trusted sources such as the ${Constants.appName} repository.',
+            ),
             style: theme.textTheme.labelSmall!.copyWith(
               color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
             ),
@@ -209,12 +224,20 @@ class _LoginPageState extends State<LoginPage> {
       mainAxisSize: MainAxisSize.min,
       children: [
         const SizedBox(height: 20),
-        if (!isTelevision) const Text('使用Cookie登录'),
+        if (!isTelevision) Text(trUi('使用Cookie登录', 'Sign in with a cookie')),
         const SizedBox(height: 10),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Text(
-            isTelevision ? '部分依赖 App 接口的功能将不可用' : '使用App端Api实现的功能将不可用',
+            isTelevision
+                ? trUi(
+                    '部分依赖 App 接口的功能将不可用',
+                    'Some features that use the app API will be unavailable',
+                  )
+                : trUi(
+                    '使用App端Api实现的功能将不可用',
+                    'Features that use the app API will be unavailable',
+                  ),
             style: isTelevision
                 ? theme.textTheme.bodyLarge
                 : theme.textTheme.labelMedium!.copyWith(
@@ -248,7 +271,7 @@ class _LoginPageState extends State<LoginPage> {
         OutlinedButton.icon(
           onPressed: _loginPageCtr.loginByCookie,
           icon: const Icon(Icons.login),
-          label: const Text('登录'),
+          label: Text(trUi('登录', 'Sign in')),
         ),
       ],
     );
@@ -258,7 +281,7 @@ class _LoginPageState extends State<LoginPage> {
     return Column(
       children: [
         const SizedBox(height: 20),
-        if (!isTelevision) const Text('使用账号密码登录'),
+        if (!isTelevision) Text(trUi('使用账号密码登录', 'Sign in with a password')),
         const SizedBox(height: 20),
         Padding(
           padding: const .symmetric(horizontal: 20),
@@ -279,8 +302,8 @@ class _LoginPageState extends State<LoginPage> {
                   decoration: InputDecoration(
                     prefixIcon: const Icon(Icons.account_box),
                     border: const UnderlineInputBorder(),
-                    labelText: '账号',
-                    hintText: '邮箱/手机号',
+                    labelText: trUi('账号', 'Account'),
+                    hintText: trUi('邮箱/手机号', 'Email or phone number'),
                     suffixIcon: IconButton(
                       onPressed: _loginPageCtr.usernameTextController.clear,
                       icon: const Icon(Icons.clear),
@@ -298,7 +321,7 @@ class _LoginPageState extends State<LoginPage> {
                   decoration: InputDecoration(
                     prefixIcon: const Icon(Icons.password),
                     border: const UnderlineInputBorder(),
-                    labelText: '密码',
+                    labelText: trUi('密码', 'Password'),
                     suffixIcon: IconButton(
                       onPressed: _loginPageCtr.passwordTextController.clear,
                       icon: const Icon(Icons.clear),
@@ -316,7 +339,7 @@ class _LoginPageState extends State<LoginPage> {
               value: showPassword,
               onChanged: (value) => setState(() => showPassword = value!),
             ),
-            const Text('显示密码'),
+            Text(trUi('显示密码', 'Show password')),
             const Spacer(),
             TextButton(
               onPressed: () {
@@ -326,16 +349,21 @@ class _LoginPageState extends State<LoginPage> {
                   context: context,
                   builder: (context) => SimpleDialog(
                     clipBehavior: Clip.hardEdge,
-                    title: const Text('忘记密码？'),
+                    title: Text(trUi('忘记密码？', 'Forgot your password?')),
                     contentPadding: const .only(top: 2, bottom: 16),
                     children: [
-                      const Padding(
-                        padding: .fromLTRB(25, 0, 25, 10),
-                        child: Text("试试扫码、手机号登录，或选择"),
+                      Padding(
+                        padding: const .fromLTRB(25, 0, 25, 10),
+                        child: Text(
+                          trUi(
+                            "试试扫码、手机号登录，或选择",
+                            "Try signing in with a QR code or phone number, or choose",
+                          ),
+                        ),
                       ),
                       ListTile(
-                        title: const Text(
-                          '找回密码（手机版）',
+                        title: Text(
+                          trUi('找回密码（手机版）', 'Reset password (mobile)'),
                         ),
                         leading: const Icon(Icons.smartphone_outlined),
                         subtitle: const Text(
@@ -349,12 +377,14 @@ class _LoginPageState extends State<LoginPage> {
                             parameters: {
                               'url': 'https://passport.bilibili.com/h5-app/passport/login/findPassword',
                               'type': 'url',
-                              'pageTitle': '忘记密码',
+                              'pageTitle': trUi('忘记密码', 'Forgot password'),
                             },
                           ),
                       ),
                       ListTile(
-                        title: const Text('找回密码（电脑版）'),
+                        title: Text(
+                          trUi('找回密码（电脑版）', 'Reset password (desktop)'),
+                        ),
                         leading: const Icon(Icons.desktop_windows_outlined),
                         subtitle: const Text(
                           'https://passport.bilibili.com/pc/passport/findPassword',
@@ -367,7 +397,7 @@ class _LoginPageState extends State<LoginPage> {
                             parameters: {
                               'url': 'https://passport.bilibili.com/pc/passport/findPassword',
                               'type': 'url',
-                              'pageTitle': '忘记密码',
+                              'pageTitle': trUi('忘记密码', 'Forgot password'),
                               'uaType': 'pc',
                             },
                           ),
@@ -376,7 +406,7 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                 );
               },
-              child: const Text('忘记密码'),
+              child: Text(trUi('忘记密码', 'Forgot password')),
             ),
             const SizedBox(width: 20),
           ],
@@ -384,17 +414,20 @@ class _LoginPageState extends State<LoginPage> {
         OutlinedButton.icon(
           onPressed: _loginPageCtr.loginByPassword,
           icon: const Icon(Icons.login),
-          label: const Text('登录'),
+          label: Text(trUi('登录', 'Sign in')),
         ),
         if (!isTelevision) ...[
           const SizedBox(height: 20),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Text(
-              '根据 bilibili 官方登录接口规范，密码将在本地加盐、加密后传输。\n'
-              '盐与公钥均由官方提供；以 RSA/ECB/PKCS1Padding 方式加密。\n'
-              '账号密码仅用于该登录接口，不予保存；本地仅存储登录凭证。\n'
-              '请务必在 ${Constants.appName} 开源仓库等可信渠道下载安装。',
+              trUi(
+                '根据 bilibili 官方登录接口规范，密码将在本地加盐、加密后传输。\n'
+                    '盐与公钥均由官方提供；以 RSA/ECB/PKCS1Padding 方式加密。\n'
+                    '账号密码仅用于该登录接口，不予保存；本地仅存储登录凭证。\n'
+                    '请务必在 ${Constants.appName} 开源仓库等可信渠道下载安装。',
+                'Your password is salted and encrypted locally before being sent to Bilibili.\nBilibili provides the salt and public key for RSA/ECB/PKCS1Padding encryption.\nYour username and password are used only to sign in. Only session credentials are stored locally.\nOnly install from trusted sources such as the ${Constants.appName} repository.',
+              ),
               textAlign: TextAlign.center,
               style: theme.textTheme.labelSmall!.copyWith(
                 color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
@@ -410,7 +443,7 @@ class _LoginPageState extends State<LoginPage> {
     return Column(
       children: [
         const SizedBox(height: 20),
-        if (!isTelevision) const Text('使用手机短信验证码登录'),
+        if (!isTelevision) Text(trUi('使用手机短信验证码登录', 'Sign in with SMS')),
         const SizedBox(height: 10),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
@@ -427,10 +460,12 @@ class _LoginPageState extends State<LoginPage> {
                   builder: (context) {
                     return PopupMenuButton(
                       padding: EdgeInsets.zero,
-                      tooltip:
-                          '选择国际冠码，'
-                          '当前为${_loginPageCtr.selectedCountryCodeId.cname}，'
-                          '+${_loginPageCtr.selectedCountryCodeId.countryId}',
+                      tooltip: trUi(
+                        '选择国际冠码，'
+                            '当前为${_loginPageCtr.selectedCountryCodeId.cname}，'
+                            '+${_loginPageCtr.selectedCountryCodeId.countryId}',
+                        'Select country code. Current: ${_loginPageCtr.selectedCountryCodeId.cname} +${_loginPageCtr.selectedCountryCodeId.countryId}',
+                      ),
                       onSelected: (item) {
                         _loginPageCtr.selectedCountryCodeId = item;
                         (context as Element).markNeedsBuild();
@@ -481,7 +516,7 @@ class _LoginPageState extends State<LoginPage> {
                     ],
                     decoration: InputDecoration(
                       border: InputBorder.none,
-                      labelText: '手机号',
+                      labelText: trUi('手机号', 'Phone number'),
                       suffixIcon: IconButton(
                         onPressed: _loginPageCtr.telTextController.clear,
                         icon: const Icon(Icons.clear),
@@ -506,10 +541,10 @@ class _LoginPageState extends State<LoginPage> {
                 Expanded(
                   child: TextField(
                     controller: _loginPageCtr.smsCodeTextController,
-                    decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.sms_outlined),
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.sms_outlined),
                       border: InputBorder.none,
-                      labelText: '验证码',
+                      labelText: trUi('验证码', 'Verification code'),
                     ),
                     keyboardType: TextInputType.number,
                     inputFormatters: <TextInputFormatter>[
@@ -525,8 +560,11 @@ class _LoginPageState extends State<LoginPage> {
                     icon: const Icon(Icons.send),
                     label: Text(
                       _loginPageCtr.smsSendCooldown > 0
-                          ? '等待${_loginPageCtr.smsSendCooldown}秒'
-                          : '获取验证码',
+                          ? trUi(
+                              '等待${_loginPageCtr.smsSendCooldown}秒',
+                              'Wait ${_loginPageCtr.smsSendCooldown}s',
+                            )
+                          : trUi('获取验证码', 'Get code'),
                     ),
                   ),
                 ),
@@ -538,16 +576,19 @@ class _LoginPageState extends State<LoginPage> {
         OutlinedButton.icon(
           onPressed: _loginPageCtr.loginBySmsCode,
           icon: const Icon(Icons.login),
-          label: const Text('登录'),
+          label: Text(trUi('登录', 'Sign in')),
         ),
         if (!isTelevision) ...[
           const SizedBox(height: 20),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Text(
-              '手机号仅用于 bilibili 官方发送验证码与登录接口，不予保存；\n'
-              '本地仅存储登录凭证。\n'
-              '请务必在 ${Constants.appName} 开源仓库等可信渠道下载安装。',
+              trUi(
+                '手机号仅用于 bilibili 官方发送验证码与登录接口，不予保存；\n'
+                    '本地仅存储登录凭证。\n'
+                    '请务必在 ${Constants.appName} 开源仓库等可信渠道下载安装。',
+                'Your phone number is used only for SMS verification and sign-in with Bilibili.\nOnly session credentials are stored locally.\nOnly install from trusted sources such as the ${Constants.appName} repository.',
+              ),
               textAlign: TextAlign.center,
               style: theme.textTheme.labelSmall!.copyWith(
                 color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
@@ -565,13 +606,13 @@ class _LoginPageState extends State<LoginPage> {
     return SimpleScaffold(
       appBar: AppBar(
         leading: IconButton(
-          tooltip: '关闭',
+          tooltip: trUi('关闭', 'Close'),
           icon: const Icon(Icons.close_outlined),
           onPressed: Get.back,
         ),
         title: Row(
           children: [
-            const Text('登录'),
+            Text(trUi('登录', 'Sign in')),
             if (!isPortrait)
               Expanded(
                 child: Align(
@@ -579,26 +620,35 @@ class _LoginPageState extends State<LoginPage> {
                   child: TabBar(
                     isScrollable: true,
                     dividerHeight: 0,
-                    tabs: const [
+                    tabs: [
                       Tab(
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
-                          children: [Icon(Icons.password), Text(' 密码')],
+                          children: [
+                            const Icon(Icons.password),
+                            Text(trUi(' 密码', ' Password')),
+                          ],
                         ),
                       ),
                       Tab(
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
-                          children: [Icon(Icons.sms_outlined), Text(' 短信')],
+                          children: [
+                            const Icon(Icons.sms_outlined),
+                            Text(trUi(' 短信', ' SMS')),
+                          ],
                         ),
                       ),
                       Tab(
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
-                          children: [Icon(Icons.qr_code), Text(' 扫码')],
+                          children: [
+                            const Icon(Icons.qr_code),
+                            Text(trUi(' 扫码', ' QR code')),
+                          ],
                         ),
                       ),
-                      Tab(
+                      const Tab(
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -619,11 +669,20 @@ class _LoginPageState extends State<LoginPage> {
         children: [
           if (isPortrait)
             TabBar(
-              tabs: const [
-                Tab(icon: Icon(Icons.password), text: '密码'),
-                Tab(icon: Icon(Icons.sms_outlined), text: '短信'),
-                Tab(icon: Icon(Icons.qr_code), text: '扫码'),
-                Tab(icon: Icon(Icons.cookie_outlined), text: 'Cookie'),
+              tabs: [
+                Tab(
+                  icon: const Icon(Icons.password),
+                  text: trUi('密码', 'Password'),
+                ),
+                Tab(
+                  icon: const Icon(Icons.sms_outlined),
+                  text: trUi('短信', 'SMS'),
+                ),
+                Tab(
+                  icon: const Icon(Icons.qr_code),
+                  text: trUi('扫码', 'QR code'),
+                ),
+                const Tab(icon: Icon(Icons.cookie_outlined), text: 'Cookie'),
               ],
               controller: _loginPageCtr.tabController,
             ),

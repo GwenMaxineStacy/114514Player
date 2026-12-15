@@ -11,6 +11,7 @@ import 'package:PiliPlus/models_new/msg/msg_sys/data.dart';
 import 'package:PiliPlus/pages/msg_feed_top/sys_msg/controller.dart';
 import 'package:PiliPlus/pages/whisper/widgets/tv_message_columns.dart';
 import 'package:PiliPlus/common/widgets/tv_focus.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
@@ -38,7 +39,7 @@ class _SysMsgPageState extends State<SysMsgPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return SimpleScaffold(
-      appBar: AppBar(title: const Text('系统通知')),
+      appBar: AppBar(title: Text(trUi('系统通知', 'System notifications'))),
       body: refreshIndicator(
         onRefresh: _sysMsgController.onRefresh,
         child: CustomScrollView(
@@ -94,7 +95,7 @@ class _SysMsgPageState extends State<SysMsgPage> {
               final item = response[index];
               void onLongPress() => showConfirmDialog(
                 context: context,
-                title: const Text('确定删除该通知?'),
+                title: Text(trUi('确定删除该通知?', 'Delete this notification?')),
                 onConfirm: () => _sysMsgController.onRemove(item.id, index),
               );
               final links = <({String label, VoidCallback open})>[];
@@ -103,7 +104,9 @@ class _SysMsgPageState extends State<SysMsgPage> {
                 final action = await showDialog<VoidCallback>(
                   context: context,
                   builder: (dialogContext) => SimpleDialog(
-                    title: Text(item.title ?? '系统通知'),
+                    title: Text(
+                      item.title ?? trUi('系统通知', 'System notifications'),
+                    ),
                     children: [
                       for (final (index, link) in links.indexed)
                         SimpleDialogOption(
@@ -116,13 +119,13 @@ class _SysMsgPageState extends State<SysMsgPage> {
                       SimpleDialogOption(
                         onPressed: () => Navigator.pop(dialogContext),
                         child: links.isEmpty
-                            ? tvMenuAutofocus(const Text('取消'))
-                            : const Text('取消'),
+                            ? tvMenuAutofocus(Text(trUi('取消', 'Cancel')))
+                            : Text(trUi('取消', 'Cancel')),
                       ),
                       SimpleDialogOption(
                         onPressed: () =>
                             Navigator.pop(dialogContext, onLongPress),
-                        child: const Text('删除通知'),
+                        child: Text(trUi('删除通知', 'Delete notification')),
                       ),
                     ],
                   ),
@@ -234,9 +237,13 @@ class _SysMsgPageState extends State<SysMsgPage> {
             spanChildren
               ..add(const TextSpan(text: '【'))
               ..add(
-                link(match[3]!, '查看视频 ${match[3]}', () {
-                  PiliScheme.videoPush(validAv, validBv);
-                }),
+                link(
+                  match[3]!,
+                  trUi('查看视频 ${match[3]}', 'View video ${match[3]}'),
+                  () {
+                    PiliScheme.videoPush(validAv, validBv);
+                  },
+                ),
               )
               ..add(const TextSpan(text: '】'));
           } catch (e) {
@@ -248,11 +255,15 @@ class _SysMsgPageState extends State<SysMsgPage> {
             spanChildren
               ..add(const TextSpan(text: '（'))
               ..add(
-                link('查看动态', '查看动态 $dynId', () {
-                  PageUtils.pushDynFromId(id: dynId).catchError(
-                    (err) => SmartDialog.showToast(err.toString()),
-                  );
-                }),
+                link(
+                  trUi('查看动态', 'View post'),
+                  trUi('查看动态 $dynId', 'View post $dynId'),
+                  () {
+                    PageUtils.pushDynFromId(id: dynId).catchError(
+                      (err) => SmartDialog.showToast(err.toString()),
+                    );
+                  },
+                ),
               )
               ..add(const TextSpan(text: '）'));
           } catch (e) {
@@ -260,7 +271,7 @@ class _SysMsgPageState extends State<SysMsgPage> {
           }
         } else {
           spanChildren.add(
-            link('\u{1F517}网页链接', matchStr, () {
+            link(trUi('\u{1F517}网页链接', '\u{1F517}Web link'), matchStr, () {
               PiliScheme.routePushFromUrl(matchStr);
             }),
           );

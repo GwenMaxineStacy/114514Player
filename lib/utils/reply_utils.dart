@@ -1,5 +1,6 @@
 import 'dart:io' show Platform;
 
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/common/widgets/selection_text.dart';
 import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
     show ReplyInfo;
@@ -127,13 +128,13 @@ abstract final class ReplyUtils {
                     },
                   );
                 },
-                child: const Text('申诉'),
+                child: Text(trUi('申诉', 'Appeal')),
               ),
             if (!isManual)
               TextButton(
                 onPressed: Get.back,
                 child: Text(
-                  '关闭',
+                  trUi('关闭', 'Close'),
                   style: TextStyle(color: colorScheme.outline),
                 ),
               ),
@@ -157,7 +158,7 @@ abstract final class ReplyUtils {
                           ),
                   ),
                   TextSpan(
-                    text: ' 评论检查结果',
+                    text: trUi(' 评论检查结果', ' Comment visibility'),
                     style: TextStyle(color: color),
                   ),
                 ],
@@ -183,14 +184,21 @@ abstract final class ReplyUtils {
       );
 
       if (res case Error(:final errMsg)) {
-        SmartDialog.showToast('获取评论主列表时发生错误：$errMsg');
+        SmartDialog.showToast(
+          trUi('获取评论主列表时发生错误：$errMsg', 'Could not load comments: $errMsg'),
+        );
         return;
       } else if (res case Success(:final response)) {
         final index =
             response.replies?.indexWhere((item) => item.rpid == id) ?? -1;
         if (index != -1) {
           // found
-          showReplyCheckResult('无账号状态下找到了你的评论，评论正常！\n\n你的评论：$message');
+          showReplyCheckResult(
+            trUi(
+              '无账号状态下找到了你的评论，评论正常！\n\n你的评论：$message',
+              'Your comment is visible when signed out.\n\n$message',
+            ),
+          );
         } else {
           // not found
 
@@ -205,7 +213,13 @@ abstract final class ReplyUtils {
 
           if (res1 is Error) {
             // not found
-            showReplyCheckResult('无法找到你的评论。\n\n你的评论：$message', isBan: true);
+            showReplyCheckResult(
+              trUi(
+                '无法找到你的评论。\n\n你的评论：$message',
+                'Comment not found.\n\n$message',
+              ),
+              isBan: true,
+            );
           } else {
             // found
 
@@ -223,15 +237,26 @@ abstract final class ReplyUtils {
               // not found
               showReplyCheckResult(
                 res2.errMsg?.startsWith('12022') == true
-                    ? '你的评论被shadow ban（仅自己可见）！\n\n你的评论: $message'
-                    : '评论不可见(${res2.errMsg}): $message',
+                    ? trUi(
+                        '你的评论被shadow ban（仅自己可见）！\n\n你的评论: $message',
+                        'Only you can see this comment.\n\n$message',
+                      )
+                    : trUi(
+                        '评论不可见(${res2.errMsg}): $message',
+                        'Comment hidden (${res2.errMsg}): $message',
+                      ),
                 isBan: true,
               );
             } else {
               // found
               showReplyCheckResult(
                 isManual
-                    ? '无账号状态下找到了你的评论，评论正常！\n\n你的评论：$message'
+                    ? trUi(
+                        '无账号状态下找到了你的评论，评论正常！\n\n你的评论：$message',
+                        'Your comment is visible when signed out.\n\n$message',
+                      )
+                    : isEnglish
+                    ? 'This comment is missing from the public list but can be retrieved directly.\n\n$message'
                     : '''
 你评论状态有点可疑，虽然无账号翻找评论区获取不到你的评论，但是无账号可通过
 https://api.bilibili.com/x/v2/reply/reply?oid=$oid&pn=1&ps=20&root=$id&type=$type
@@ -265,7 +290,12 @@ https://api.bilibili.com/x/v2/reply/reply?oid=$oid&pn=1&ps=20&root=$id&type=$typ
             // not found
           } else {
             // found
-            showReplyCheckResult('无账号状态下找到了你的评论，评论正常！\n\n你的评论：$message');
+            showReplyCheckResult(
+              trUi(
+                '无账号状态下找到了你的评论，评论正常！\n\n你的评论：$message',
+                'Your comment is visible when signed out.\n\n$message',
+              ),
+            );
             return;
           }
         }
@@ -293,7 +323,10 @@ https://api.bilibili.com/x/v2/reply/reply?oid=$oid&pn=1&ps=20&root=$id&type=$typ
           } else {
             // found
             showReplyCheckResult(
-              '你的评论被shadow ban（仅自己可见）！\n\n你的评论: $message',
+              trUi(
+                '你的评论被shadow ban（仅自己可见）！\n\n你的评论: $message',
+                'Only you can see this comment.\n\n$message',
+              ),
               isBan: true,
             );
             return;
@@ -301,7 +334,10 @@ https://api.bilibili.com/x/v2/reply/reply?oid=$oid&pn=1&ps=20&root=$id&type=$typ
         }
       }
 
-      showReplyCheckResult('评论不可见: $message', isBan: true);
+      showReplyCheckResult(
+        trUi('评论不可见: $message', 'Comment hidden: $message'),
+        isBan: true,
+      );
     }
   }
 }

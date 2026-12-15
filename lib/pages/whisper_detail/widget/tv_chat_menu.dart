@@ -1,3 +1,4 @@
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:material_ui/material_ui.dart';
 
 Future<void> showTvChatMenu({
@@ -31,11 +32,15 @@ Future<void> showTvChatMenu({
               mainAxisSize: MainAxisSize.min,
               children: [
                 option(profile, openProfile, first: true),
-                if (compose != null) option(const Text('写消息'), compose),
-                option(const Text('设置'), openSettings),
+                if (compose != null)
+                  option(Text(trUi('写消息', 'Write message')), compose),
+                option(Text(trUi('设置', 'Settings')), openSettings),
                 if (messageAction != null) ...[
                   const Divider(height: 1),
-                  option(Text(owner ? '撤回' : '举报'), messageAction),
+                  option(
+                    Text(owner ? trUi('撤回', 'Unsend') : trUi('举报', 'Report')),
+                    messageAction,
+                  ),
                 ],
               ],
             ),

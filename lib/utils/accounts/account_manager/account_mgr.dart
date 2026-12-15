@@ -1,6 +1,7 @@
 // edit from package:dio_cookie_manager
 import 'dart:io';
 
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/http/api.dart';
 import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/models/common/account_type.dart';
@@ -252,21 +253,30 @@ class AccountManager extends Interceptor {
   static Future<String> dioError(DioException error) async {
     switch (error.type) {
       case .badCertificate:
-        return '证书有误！';
+        return trUi('证书有误！', 'Invalid certificate');
       case .badResponse:
-        return '服务器异常，请稍后重试！';
+        return trUi('服务器异常，请稍后重试！', 'Server error. Try again later.');
       case .cancel:
-        return '请求已被取消，请重新请求';
+        return trUi('请求已被取消，请重新请求', 'Request cancelled. Try again.');
       case .connectionError:
-        return '连接错误，请检查网络设置';
+        return trUi(
+          '连接错误，请检查网络设置',
+          'Connection failed. Check network settings.',
+        );
       case .connectionTimeout:
-        return '网络连接超时，请检查网络设置';
+        return trUi(
+          '网络连接超时，请检查网络设置',
+          'Connection timed out. Check network settings.',
+        );
       case .receiveTimeout:
-        return '响应超时，请稍后重试！';
+        return trUi('响应超时，请稍后重试！', 'Response timed out. Try again later.');
       case .sendTimeout:
-        return '发送请求超时，请检查网络设置';
+        return trUi(
+          '发送请求超时，请检查网络设置',
+          'Request timed out. Check network settings.',
+        );
       case .transformTimeout:
-        return '转换响应数据超时！';
+        return trUi('转换响应数据超时！', 'Response processing timed out.');
       case .unknown:
         String desc;
         try {
@@ -276,11 +286,24 @@ class AccountManager extends Interceptor {
         } catch (_) {
           desc = '';
         }
-        return '$desc网络异常 ${error.error}';
+        return trUi(
+          '$desc网络异常 ${error.error}',
+          '$desc network error: ${error.error}',
+        );
     }
   }
 }
 
 extension _ConnectivityResultExt on ConnectivityResult {
-  String get desc => const ['蓝牙', 'Wi-Fi', '局域', '流量', '无', '代理', '其他'][index];
+  String get desc => isEnglish
+      ? const [
+          'Bluetooth',
+          'Wi-Fi',
+          'LAN',
+          'Mobile',
+          'No',
+          'Proxy',
+          'Other',
+        ][index]
+      : const ['蓝牙', 'Wi-Fi', '局域', '流量', '无', '代理', '其他'][index];
 }

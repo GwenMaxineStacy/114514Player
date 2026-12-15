@@ -22,6 +22,7 @@ import 'package:PiliPlus/pages/common/common_list_controller.dart';
 import 'package:PiliPlus/services/account_service.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
@@ -51,7 +52,7 @@ class MineController extends GetxController with AccountMixin {
 
   late final offline = (
     icon: CustomIcons.folderDownloadOutline,
-    title: '离线缓存',
+    title: trUi('离线缓存', 'Downloads'),
     onTap: () => Get.toNamed('/download'),
   );
 
@@ -59,7 +60,7 @@ class MineController extends GetxController with AccountMixin {
     offline,
     (
       icon: CustomIcons.history,
-      title: '观看记录',
+      title: trUi('观看记录', 'History'),
       onTap: () {
         if (isLogin) {
           Get.toNamed('/history');
@@ -68,7 +69,7 @@ class MineController extends GetxController with AccountMixin {
     ),
     (
       icon: CustomIcons.subscriptions_outlined,
-      title: '我的订阅',
+      title: trUi('我的订阅', 'Subscriptions'),
       onTap: () {
         if (isLogin) {
           Get.toNamed('/subscription');
@@ -77,7 +78,7 @@ class MineController extends GetxController with AccountMixin {
     ),
     (
       icon: CustomIcons.watch_later_outlined,
-      title: '稍后再看',
+      title: trUi('稍后再看', 'Watch later'),
       onTap: () {
         if (isLogin) {
           Get.toNamed('/later');
@@ -166,7 +167,7 @@ class MineController extends GetxController with AccountMixin {
 
   static void onChangeAnonymity() {
     if (Accounts.account.isEmpty) {
-      SmartDialog.showToast('请先登录');
+      SmartDialog.showToast(trUi('请先登录', 'Please sign in first'));
       return;
     }
     final newVal = !anonymity.value;
@@ -200,17 +201,23 @@ class MineController extends GetxController with AccountMixin {
                     children: <Widget>[
                       const Icon(MdiIcons.incognito, size: 20),
                       const SizedBox(width: 10),
-                      Text('已进入无痕模式', style: theme.textTheme.titleMedium),
+                      Text(
+                        trUi('已进入无痕模式', 'Incognito mode is on'),
+                        style: theme.textTheme.titleMedium,
+                      ),
                     ],
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    '搜索不携带身份信息\n'
-                    '不产生查询或播放记录\n'
-                    '点赞等其它操作不受影响\n'
-                    '播放进度信息跟随视频取流\n'
-                    '上次观看分p信息跟随主账号\n'
-                    '(前往隐私设置了解详情)',
+                    trUi(
+                      '搜索不携带身份信息\n'
+                          '不产生查询或播放记录\n'
+                          '点赞等其它操作不受影响\n'
+                          '播放进度信息跟随视频取流\n'
+                          '上次观看分p信息跟随主账号\n'
+                          '(前往隐私设置了解详情)',
+                      'Searches are anonymous.\nSearches and views are not recorded.\nLikes and other actions still work.\nPlayback progress follows the streaming account.\nThe last part watched follows the main account.\nSee Privacy settings for details.',
+                    ),
                     style: theme.textTheme.bodySmall,
                   ),
                   Row(
@@ -219,17 +226,27 @@ class MineController extends GetxController with AccountMixin {
                       TextButton(
                         onPressed: () {
                           SmartDialog.dismiss(result: true);
-                          SmartDialog.showToast('已设为永久无痕模式');
+                          SmartDialog.showToast(
+                            trUi('已设为永久无痕模式', 'Incognito mode will stay on'),
+                          );
                         },
-                        child: Text('保存为永久', style: style),
+                        child: Text(trUi('保存为永久', 'Keep on'), style: style),
                       ),
                       const SizedBox(width: 10),
                       TextButton(
                         onPressed: () {
                           SmartDialog.dismiss();
-                          SmartDialog.showToast('已设为临时无痕模式');
+                          SmartDialog.showToast(
+                            trUi(
+                              '已设为临时无痕模式',
+                              'Incognito mode is on for this session',
+                            ),
+                          );
                         },
-                        child: Text('仅本次（默认）', style: style),
+                        child: Text(
+                          trUi('仅本次（默认）', 'This session only (default)'),
+                          style: style,
+                        ),
                       ),
                     ],
                   ),
@@ -270,7 +287,10 @@ class MineController extends GetxController with AccountMixin {
                 children: [
                   const Icon(MdiIcons.incognitoOff, size: 20),
                   const SizedBox(width: 10),
-                  Text('已退出无痕模式', style: theme.textTheme.titleMedium),
+                  Text(
+                    trUi('已退出无痕模式', 'Incognito mode is off'),
+                    style: theme.textTheme.titleMedium,
+                  ),
                 ],
               ),
             ),

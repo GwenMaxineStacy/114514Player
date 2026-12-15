@@ -1,3 +1,4 @@
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/common/widgets/svg/level_icon.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -13,7 +14,7 @@ abstract final class BiliUtils {
     if (attr == null) {
       return '';
     }
-    return isPublicFav(attr) ? '公开' : '私密';
+    return isPublicFav(attr) ? trUi('公开', 'Public') : trUi('私密', 'Private');
   }
 
   static bool isPublicFav(int attr) {
@@ -55,14 +56,14 @@ abstract final class BiliUtils {
   };
 
   static String? pgcType2Label(int? pgcType) => switch (pgcType) {
-    -1 => '课程',
-    1 => '番剧',
-    2 => '电影',
-    3 => '纪录片',
-    4 => '国创',
-    5 => '电视剧',
-    6 => '漫画',
-    7 => '综艺',
+    -1 => trUi('课程', 'Courses'),
+    1 => trUi('番剧', 'Anime'),
+    2 => trUi('电影', 'Movies'),
+    3 => trUi('纪录片', 'Documentaries'),
+    4 => trUi('国创', 'Chinese animation'),
+    5 => trUi('电视剧', 'TV series'),
+    6 => trUi('漫画', 'Comics'),
+    7 => trUi('综艺', 'Variety'),
     _ => null,
   };
 

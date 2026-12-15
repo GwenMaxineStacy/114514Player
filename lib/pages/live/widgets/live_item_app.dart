@@ -6,6 +6,7 @@ import 'package:PiliPlus/models_new/live/live_feed_index/card_data_list_item.dar
 import 'package:PiliPlus/models_new/live/live_feed_index/feedback.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
 import 'package:PiliPlus/common/widgets/tv_focus.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/tv.dart' show isTelevision;
@@ -46,7 +47,11 @@ class LiveCardVApp extends StatelessWidget {
               TextButton.icon(
                 autofocus: true,
                 icon: const Icon(Icons.image_outlined),
-                label: Text(showFirstFrame ? '查看直播画面' : '查看封面'),
+                label: Text(
+                  showFirstFrame
+                      ? trUi('查看直播画面', 'Show live preview')
+                      : trUi('查看封面', 'Show cover'),
+                ),
                 onPressed: () {
                   Navigator.of(dialogContext).pop();
                   showCover();
@@ -93,7 +98,7 @@ class LiveCardVApp extends StatelessWidget {
                 style: FilledButton.styleFrom(
                   visualDensity: VisualDensity.compact,
                 ),
-                child: const Text('取消'),
+                child: Text(trUi('取消', 'Cancel')),
               ),
             ),
           ],
@@ -170,11 +175,11 @@ class LiveCardVApp extends StatelessWidget {
       reason.name?.isNotEmpty == true;
 
   static Future<void> _submitFeedback(int roomId, Reason reason) async {
-    SmartDialog.showLoading(msg: '正在提交');
+    SmartDialog.showLoading(msg: trUi('正在提交', 'Submitting…'));
     final res = await LiveHttp.liveFeedback(roomId, reason.id!, reason.idType!);
     SmartDialog.dismiss();
     if (res.isSuccess) {
-      SmartDialog.showToast('提交成功');
+      SmartDialog.showToast(trUi('提交成功', 'Submitted'));
     } else {
       res.toast();
     }

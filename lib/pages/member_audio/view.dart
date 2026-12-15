@@ -7,6 +7,7 @@ import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models_new/space/space_audio/item.dart';
 import 'package:PiliPlus/pages/member_audio/controller.dart';
 import 'package:PiliPlus/pages/member_audio/widgets/item.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -81,7 +82,10 @@ class _MemberAudioState extends State<MemberAudio>
                       child: Row(
                         children: [
                           Text(
-                            '共${_controller.totalSize ?? 0}首',
+                            trUi(
+                              '共${_controller.totalSize ?? 0}首',
+                              'Tracks: ${_controller.totalSize ?? 0}',
+                            ),
                             style: const TextStyle(fontSize: 13),
                           ),
                           Padding(
@@ -95,7 +99,7 @@ class _MemberAudioState extends State<MemberAudio>
                                 color: colorScheme.secondary,
                               ),
                               label: Text(
-                                '播放全部',
+                                trUi('播放全部', 'Play all'),
                                 style: TextStyle(
                                   fontSize: 13,
                                   color: colorScheme.secondary,

@@ -5,6 +5,7 @@ import 'package:PiliPlus/models_new/video/video_ai_conclusion/model_result.dart'
 import 'package:PiliPlus/models_new/video/video_ai_conclusion/part_outline.dart';
 import 'package:PiliPlus/pages/common/slide/common_slide_page.dart';
 import 'package:PiliPlus/pages/video/controller.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/tv.dart';
 import 'package:flutter/services.dart'
@@ -289,7 +290,7 @@ class _TvConclusionState extends State<_TvConclusion> {
               alignment: Alignment.centerRight,
               child: IconButton(
                 autofocus: true,
-                tooltip: '关闭AI总结',
+                tooltip: trUi('关闭AI总结', 'Close AI summary'),
                 onPressed: widget.onClose,
                 icon: const Icon(Icons.close),
               ),

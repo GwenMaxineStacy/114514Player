@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
@@ -66,7 +67,10 @@ class _DLNAPageState extends State<DLNAPage> {
         }
       }
     } catch (_) {
-      _searchError = '搜索设备失败，请检查网络后重试';
+      _searchError = trUi(
+        '搜索设备失败，请检查网络后重试',
+        'Device discovery failed. Check your network and try again.',
+      );
     } finally {
       _timer?.cancel();
       _timer = null;
@@ -94,10 +98,10 @@ class _DLNAPageState extends State<DLNAPage> {
     final colorScheme = ColorScheme.of(context);
     return SimpleScaffold(
       appBar: AppBar(
-        title: const Text('投屏'),
+        title: Text(trUi('投屏', 'Cast')),
         actions: [
           IconButton(
-            tooltip: '搜索',
+            tooltip: trUi('搜索', 'Search'),
             onPressed: _onSearch,
             icon: const Icon(Icons.refresh),
           ),
@@ -119,14 +123,22 @@ class _DLNAPageState extends State<DLNAPage> {
         final permanentlyDenied = status.isPermanentlyDenied;
         return HttpError(
           errMsg: permanentlyDenied
-              ? '局域网权限未授权，请在系统设置中允许附近的设备，返回后点击搜索'
-              : '需要局域网权限才能搜索投屏设备',
-          btnText: permanentlyDenied ? '前往设置' : '授予权限',
+              ? trUi(
+                  '局域网权限未授权，请在系统设置中允许附近的设备，返回后点击搜索',
+                  'Allow nearby devices in system settings, then search again.',
+                )
+              : trUi(
+                  '需要局域网权限才能搜索投屏设备',
+                  'Allow local network access to find devices.',
+                ),
+          btnText: permanentlyDenied
+              ? trUi('前往设置', 'Open settings')
+              : trUi('授予权限', 'Allow'),
           onReload: permanentlyDenied ? openAppSettings : _onSearch,
         );
       }
       return HttpError(
-        errMsg: _searchError ?? '没有设备',
+        errMsg: _searchError ?? trUi('没有设备', 'No devices found'),
         onReload: _onSearch,
       );
     }

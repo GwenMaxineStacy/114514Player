@@ -1,6 +1,8 @@
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/radio_widget.dart';
 import 'package:PiliPlus/http/loading_state.dart';
+import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/string_ext.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/utils.dart';
@@ -32,6 +34,9 @@ Future<void> autoWrapReportDialog(
   int? reasonType;
   String? reasonDesc;
   bool banUid = false;
+  final author = mid?.call();
+  final canBlock = author != null && author > 0 && author != Accounts.main.mid;
+  bool submitting = false;
   late final key = GlobalKey<FormFieldState<String>>();
 
   bool isWithContent = withContent(reasonType);
@@ -46,7 +51,7 @@ Future<void> autoWrapReportDialog(
     }
   }
 
-  Widget title = const Text('举报');
+  Widget title = Text(trUi('举报', 'Report'));
   if (reportUrl != null) {
     title = Row(
       mainAxisAlignment: .spaceBetween,
@@ -54,7 +59,7 @@ Future<void> autoWrapReportDialog(
         title,
         iconButton(
           iconSize: 21,
-          tooltip: '网页举报',
+          tooltip: trUi('网页举报', 'Report on the web'),
           onPressed: () =>
               Get.toNamed('/webview', parameters: {'url': reportUrl}),
           icon: const Icon(MdiIcons.web, size: 22),
@@ -82,9 +87,9 @@ Future<void> autoWrapReportDialog(
                   builder: (context) => Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Padding(
-                        padding: .only(left: 22, right: 22, bottom: 5),
-                        child: Text('请选择举报的理由：'),
+                      Padding(
+                        padding: const .only(left: 22, right: 22, bottom: 5),
+                        child: Text(trUi('请选择举报的理由：', 'Select a reason')),
                       ),
                       AppRadioGroup(
                         onChanged: (value) {
@@ -111,17 +116,20 @@ Future<void> autoWrapReportDialog(
                             maxLines: 4,
                             initialValue: reasonDesc,
                             autofocus: isContentRequired,
-                            decoration: const InputDecoration(
-                              labelText: '为帮助审核人员更快处理，请补充问题类型和出现位置等详细信息',
-                              border: OutlineInputBorder(),
-                              contentPadding: .all(10),
-                              labelStyle: TextStyle(fontSize: 14),
-                              floatingLabelStyle: TextStyle(fontSize: 14),
+                            decoration: InputDecoration(
+                              labelText: trUi(
+                                '为帮助审核人员更快处理，请补充问题类型和出现位置等详细信息',
+                                'Describe the issue and where it appears',
+                              ),
+                              border: const OutlineInputBorder(),
+                              contentPadding: const .all(10),
+                              labelStyle: const TextStyle(fontSize: 14),
+                              floatingLabelStyle: const TextStyle(fontSize: 14),
                             ),
                             onChanged: (value) => reasonDesc = value,
                             validator: (value) =>
                                 isContentRequired && value.isNullOrEmpty
-                                ? '理由不能为空'
+                                ? trUi('理由不能为空', 'Enter a reason')
                                 : null,
                           ),
                         ),
@@ -131,60 +139,69 @@ Future<void> autoWrapReportDialog(
               ),
             ),
           ),
-          if (mid != null)
+          if (canBlock)
             Padding(
               padding: const EdgeInsets.only(left: 14, top: 6),
               child: CheckBoxText(
-                text: '拉黑该用户',
+                text: trUi('拉黑该用户', 'Block this user'),
                 onChanged: (value) => banUid = value,
               ),
             ),
         ],
       ),
       actions: [
-        if (mid != null)
+        if (canBlock)
           TextButton(
             onPressed: () {
-              Get.back();
-              Pref.setBlackMid(mid());
+              if (submitting || author == Accounts.main.mid) return;
+              Navigator.of(context).pop();
+              Pref.setBlackMid(author);
               onRemove?.call();
             },
-            child: const Text('本地屏蔽'),
+            child: Text(trUi('本地屏蔽', 'Block on this device')),
           ),
         TextButton(
           onPressed: Get.back,
           child: Text(
-            '取消',
+            trUi('取消', 'Cancel'),
             style: TextStyle(color: ColorScheme.of(context).outline),
           ),
         ),
         TextButton(
           onPressed: () async {
-            if (reasonType == null ||
+            if (submitting ||
+                reasonType == null ||
                 (isContentRequired && key.currentState?.validate() != true)) {
               return;
             }
+            submitting = true;
             SmartDialog.showLoading();
             try {
               final res = await onReport(
                 reasonType!,
                 isWithContent ? reasonDesc : null,
-                banUid,
+                canBlock && author != Accounts.main.mid && banUid,
               );
               SmartDialog.dismiss();
               if (res.isSuccess) {
-                Get.back();
-                SmartDialog.showToast('举报成功');
+                if (context.mounted &&
+                    ModalRoute.isCurrentOf(context) == true) {
+                  Navigator.of(context).pop();
+                }
+                onRemove?.call();
+                SmartDialog.showToast(trUi('举报成功', 'Report submitted'));
               } else {
                 res.toast();
               }
             } catch (e, s) {
               SmartDialog.dismiss();
-              SmartDialog.showToast('提交失败：$e');
+              SmartDialog.showToast(trUi('提交失败：$e', 'Submission failed: $e'));
               Utils.reportError(e, s);
+            } finally {
+              submitting = false;
             }
           },
-          child: const Text('确定'),
+          child: Text(trUi('确定', 'OK')),
         ),
       ],
     ),
@@ -253,81 +270,94 @@ class _CheckBoxTextState extends State<CheckBoxText> {
 
 abstract final class ReportOptions {
   // from https://s1.hdslb.com/bfs/seed/jinkela/comment-h5/static/js/605.chunks.js
-  static Map<String, Map<int, String>> get commentReport => const {
-    '违反法律法规': {9: '违法违规', 2: '色情', 10: '低俗', 12: '赌博诈骗', 23: '违法信息外链'},
-    '谣言类不实信息': {19: '涉政谣言', 22: '虚假不实信息*', 20: '涉社会事件谣言'},
-    '侵犯个人权益': {7: '人身攻击', 15: '侵犯隐私'},
-    '有害社区环境': {
-      1: '垃圾广告',
-      4: '引战',
-      5: '剧透',
-      3: '刷屏',
-      8: '视频不相关',
-      18: '违规抽奖',
-      17: '青少年不良信息',
+  static Map<String, Map<int, String>> get commentReport => {
+    trUi('违反法律法规', 'Illegal activity'): {
+      9: trUi('违法违规', 'Illegal activity'),
+      2: trUi('色情', 'Pornography'),
+      10: trUi('低俗', 'Vulgar content'),
+      12: trUi('赌博诈骗', 'Gambling or fraud'),
+      23: trUi('违法信息外链', 'Links to illegal content'),
     },
-    '其他': {0: '其他*'},
+    trUi('谣言类不实信息', 'Misinformation'): {
+      19: trUi('涉政谣言', 'Political misinformation'),
+      22: trUi('虚假不实信息*', 'False information*'),
+      20: trUi('涉社会事件谣言', 'False claims about public events'),
+    },
+    trUi('侵犯个人权益', 'Personal rights'): {
+      7: trUi('人身攻击', 'Personal attacks'),
+      15: trUi('侵犯隐私', 'Privacy violation'),
+    },
+    trUi('有害社区环境', 'Community violations'): {
+      1: trUi('垃圾广告', 'Spam or advertising'),
+      4: trUi('引战', 'Provocation'),
+      5: trUi('剧透', 'Spoilers'),
+      3: trUi('刷屏', 'Flooding'),
+      8: trUi('视频不相关', 'Off topic'),
+      18: trUi('违规抽奖', 'Prohibited giveaway'),
+      17: trUi('青少年不良信息', 'Harmful to minors'),
+    },
+    trUi('其他', 'Other'): {0: trUi('其他*', 'Other*')},
   };
   static bool withContentReply(int? reasonType) => reasonType != null;
   static bool contentRequiredReply(int? reasonType) =>
       reasonType == 0 || reasonType == 22;
 
-  static Map<String, Map<int, String>> get dynamicReport => const {
+  static Map<String, Map<int, String>> get dynamicReport => {
     '': {
-      4: '垃圾广告',
-      8: '引战',
-      1: '色情',
-      5: '人身攻击',
-      3: '违法信息',
-      9: '涉政谣言',
-      10: '涉社会事件谣言',
-      12: '虚假不实信息',
-      13: '违法信息外链',
-      0: '其他*',
+      4: trUi('垃圾广告', 'Spam or advertising'),
+      8: trUi('引战', 'Provocation'),
+      1: trUi('色情', 'Pornography'),
+      5: trUi('人身攻击', 'Personal attacks'),
+      3: trUi('违法信息', 'Illegal content'),
+      9: trUi('涉政谣言', 'Political misinformation'),
+      10: trUi('涉社会事件谣言', 'False claims about public events'),
+      12: trUi('虚假不实信息', 'False information'),
+      13: trUi('违法信息外链', 'Links to illegal content'),
+      0: trUi('其他*', 'Other*'),
     },
   };
 
-  static Map<String, Map<int, String>> get danmakuReport => const {
+  static Map<String, Map<int, String>> get danmakuReport => {
     '': {
-      1: '违法违禁',
-      2: '色情低俗',
-      3: '赌博诈骗',
-      4: '人身攻击',
-      5: '侵犯隐私',
-      6: '垃圾广告',
-      7: '引战',
-      8: '剧透',
-      9: '恶意刷屏',
-      10: '视频无关',
-      12: '青少年不良信息',
-      13: '违法信息外链',
-      11: '其它*',
+      1: trUi('违法违禁', 'Prohibited content'),
+      2: trUi('色情低俗', 'Sexual or vulgar content'),
+      3: trUi('赌博诈骗', 'Gambling or fraud'),
+      4: trUi('人身攻击', 'Personal attacks'),
+      5: trUi('侵犯隐私', 'Privacy violation'),
+      6: trUi('垃圾广告', 'Spam or advertising'),
+      7: trUi('引战', 'Provocation'),
+      8: trUi('剧透', 'Spoilers'),
+      9: trUi('恶意刷屏', 'Flooding'),
+      10: trUi('视频无关', 'Off topic'),
+      12: trUi('青少年不良信息', 'Harmful to minors'),
+      13: trUi('违法信息外链', 'Links to illegal content'),
+      11: trUi('其它*', 'Other*'),
     },
   };
   static bool danmakuReportCheck(int? reasonType) => reasonType == 11;
 
-  static Map<String, Map<int, String>> get liveDanmakuReport => const {
+  static Map<String, Map<int, String>> get liveDanmakuReport => {
     '': {
-      1: '违法违规',
-      2: '低俗色情',
-      3: '垃圾广告',
-      4: '辱骂引战',
-      5: '政治敏感',
-      6: '青少年不良信息',
-      0: '其他',
+      1: trUi('违法违规', 'Illegal activity'),
+      2: trUi('低俗色情', 'Sexual or vulgar content'),
+      3: trUi('垃圾广告', 'Spam or advertising'),
+      4: trUi('辱骂引战', 'Abuse or provocation'),
+      5: trUi('政治敏感', 'Sensitive political content'),
+      6: trUi('青少年不良信息', 'Harmful to minors'),
+      0: trUi('其他', 'Other'),
     },
   };
   static bool liveDanmakuReportCheck(int? _) => false;
 
-  static Map<String, Map<int, String>> get imMsgReport => const {
+  static Map<String, Map<int, String>> get imMsgReport => {
     '': {
-      1: '色情低俗',
-      2: '政治敏感',
-      3: '违法有害',
-      4: '广告骚扰',
-      5: '人身攻击',
-      6: '诈骗',
-      0: '其他问题*',
+      1: trUi('色情低俗', 'Sexual or vulgar content'),
+      2: trUi('政治敏感', 'Sensitive political content'),
+      3: trUi('违法有害', 'Illegal or harmful content'),
+      4: trUi('广告骚扰', 'Advertising or harassment'),
+      5: trUi('人身攻击', 'Personal attacks'),
+      6: trUi('诈骗', 'Fraud'),
+      0: trUi('其他问题*', 'Other issue*'),
     },
   };
 }

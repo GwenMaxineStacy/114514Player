@@ -5,6 +5,7 @@ import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models_new/space/space/tab2.dart';
 import 'package:PiliPlus/pages/common/common_list_controller.dart';
 import 'package:PiliPlus/pages/member/controller.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:get/get.dart';
@@ -20,8 +21,8 @@ class MemberOpusController
   final int mid;
 
   String? next;
-  Rx<SpaceTabFilter> type = const SpaceTabFilter(
-    text: "全部图文",
+  Rx<SpaceTabFilter> type = SpaceTabFilter(
+    text: trUi('全部图文', 'All posts'),
     meta: "all",
     tabName: "图文",
   ).obs;

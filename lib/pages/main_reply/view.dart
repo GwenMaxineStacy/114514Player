@@ -1,3 +1,4 @@
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/common/skeleton/video_reply.dart';
 import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/style.dart';
@@ -14,6 +15,7 @@ import 'package:PiliPlus/pages/common/reply/reply_footer_mixin.dart';
 import 'package:PiliPlus/pages/main_reply/controller.dart';
 import 'package:PiliPlus/pages/video/reply/widgets/reply_item_grpc.dart';
 import 'package:PiliPlus/pages/video/reply_reply/view.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:PiliPlus/utils/extension/widget_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
@@ -66,7 +68,7 @@ class _MainReplyPageState extends State<MainReplyPage>
   @override
   Widget build(BuildContext context) {
     return SimpleScaffold(
-      appBar: AppBar(title: const Text('查看评论')),
+      appBar: AppBar(title: Text(trUi('查看评论', 'View comments'))),
       body: fabAnimWrapper(
         child: refreshIndicator(
           onRefresh: controller.onRefresh,
@@ -104,7 +106,7 @@ class _MainReplyPageState extends State<MainReplyPage>
                 );
               } catch (_) {}
             },
-            tooltip: '评论',
+            tooltip: trUi('评论', 'Comments'),
             child: const Icon(Icons.reply),
           ),
         ),
@@ -169,7 +171,10 @@ class _MainReplyPageState extends State<MainReplyPage>
               () {
                 final count = controller.count.value;
                 return Text(
-                  '${count == -1 ? 0 : NumUtils.numFormat(count)}条回复',
+                  trUi(
+                    '${count == -1 ? 0 : NumUtils.numFormat(count)}条回复',
+                    '${count == -1 ? 0 : NumUtils.numFormat(count)} replies',
+                  ),
                 );
               },
             ),
@@ -201,16 +206,19 @@ class _MainReplyPageState extends State<MainReplyPage>
   void replyReply(ReplyInfo replyItem, int? id) {
     Get.to(
       SimpleScaffold(
-        appBar: AppBar(
-          title: const Text('评论详情'),
-          shape: Border(
-            bottom: BorderSide(
-              color: colorScheme.outline.withValues(alpha: 0.1),
-            ),
-          ),
-        ),
+        appBar: isTelevision
+            ? null
+            : AppBar(
+                title: Text(trUi('评论详情', 'Comment thread')),
+                shape: Border(
+                  bottom: BorderSide(
+                    color: colorScheme.outline.withValues(alpha: 0.1),
+                  ),
+                ),
+              ),
         body: ViewSafeArea(
           child: VideoReplyReplyPanel(
+            onRemoveRoot: controller.removeById,
             enableSlide: false,
             id: id,
             oid: replyItem.oid.toInt(),

@@ -1,5 +1,6 @@
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
-import 'package:PiliPlus/common/widgets/video_card/video_card_h.dart' show pushVideoH;
+import 'package:PiliPlus/common/widgets/video_card/video_card_h.dart'
+    show pushVideoH;
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/models_new/pgc/pgc_info_model/episode.dart' as pgc;
@@ -10,6 +11,7 @@ import 'package:PiliPlus/pages/video/introduction/local/controller.dart';
 import 'package:PiliPlus/pages/video/introduction/pgc/controller.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/controller.dart';
 import 'package:PiliPlus/pages/video/related/controller.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:PiliPlus/utils/tv_focus_outline.dart';
 import 'package:cached_network_image_ce/cached_network_image.dart';
@@ -120,19 +122,21 @@ class TvEndScreen extends StatefulWidget {
             },
           ),
       ];
-      if (cards.isNotEmpty) rows['播放列表'] = cards;
+      if (cards.isNotEmpty) rows[trUi('播放列表', 'Playlist')] = cards;
     } else if (intro is PgcIntroController) {
-      addFollowing('接下来', intro.episodes, intro.cid.value);
+      addFollowing(trUi('接下来', 'Up next'), intro.episodes, intro.cid.value);
     } else if (intro is UgcIntroController) {
-      if (video.hasParts) addFollowing('分 P', video.pages!, intro.cid.value);
+      if (video.hasParts) {
+        addFollowing(trUi('分 P', 'Parts'), video.pages!, intro.cid.value);
+      }
       if (detail.isPlayAll) {
         addFollowing(
-          '播放列表',
+          trUi('播放列表', 'Playlist'),
           detail.mediaList,
           intro.seasonCid ?? intro.cid.value,
         );
       } else if (video.hasSeason) {
-        addFollowing('合集', [
+        addFollowing(trUi('合集', 'Collection'), [
           for (final section in video.ugcSeason!.sections ?? [])
             ...?section.episodes,
         ], intro.seasonCid ?? intro.cid.value);
@@ -174,7 +178,7 @@ class _TvEndScreenState extends State<TvEndScreen> {
       if (!mounted || cards.isEmpty) return;
       setState(() {
         if (rows.isEmpty && !interacted) column = 0;
-        rows['推荐视频'] = cards;
+        rows[trUi('推荐视频', 'Recommended')] = cards;
       });
     }, onError: (Object _) {});
   }
@@ -262,7 +266,7 @@ class _TvEndScreenState extends State<TvEndScreen> {
                     child: Icon(
                       Icons.replay_rounded,
                       size: compact ? 28 : 38,
-                      semanticLabel: '重播',
+                      semanticLabel: trUi('重播', 'Replay'),
                       color: replayFocused
                           ? Theme.of(context).colorScheme.onPrimary
                           : Colors.white,

@@ -1,5 +1,6 @@
 import 'package:PiliPlus/plugin/pl_player/legacy_playback.dart';
 import 'package:PiliPlus/plugin/pl_player/playback.dart';
+
 import 'dart:async' show Timer;
 import 'dart:convert' show utf8;
 import 'dart:io' show Platform;
@@ -39,12 +40,14 @@ import 'package:PiliPlus/pages/video/widgets/header_mixin.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/models/data_source.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_repeat.dart';
+import 'package:PiliPlus/plugin/pl_player/player_label.dart';
 import 'package:PiliPlus/plugin/pl_player/tv_media3.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/tv_playback_info.dart';
 import 'package:PiliPlus/services/shutdown_timer_service.dart'
     show shutdownTimerService, ShutdownPanel;
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/android/android_helper.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/connectivity_utils.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
@@ -75,7 +78,6 @@ import 'package:hive_ce/hive.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart' hide showBottomSheet;
-
 
 mixin TimeBatteryMixin<T extends StatefulWidget> on State<T> {
   PlPlayerController get plPlayerController;
@@ -201,7 +203,7 @@ class HeaderControl extends StatefulWidget {
 
   static Future<bool> likeDanmaku(VideoDanmaku extra, int cid) async {
     if (!Accounts.main.isLogin) {
-      SmartDialog.showToast('请先登录');
+      SmartDialog.showToast(trUi('请先登录', 'Sign in first'));
       return false;
     }
     final isLike = !extra.isLike;
@@ -217,7 +219,9 @@ class HeaderControl extends StatefulWidget {
       } else {
         extra.like--;
       }
-      SmartDialog.showToast('${isLike ? '' : '取消'}点赞成功');
+      SmartDialog.showToast(
+        trUi('${isLike ? '' : '取消'}点赞成功', isLike ? 'Liked' : 'Like removed'),
+      );
       return true;
     } else {
       res.toast();
@@ -241,7 +245,7 @@ class HeaderControl extends StatefulWidget {
       id: id,
     );
     if (res.isSuccess) {
-      SmartDialog.showToast('删除成功');
+      SmartDialog.showToast(trUi('删除成功', 'Deleted'));
       return true;
     } else {
       res.toast();
@@ -279,7 +283,7 @@ class HeaderControl extends StatefulWidget {
         },
       );
     } else {
-      return SmartDialog.showToast('请先登录');
+      return SmartDialog.showToast(trUi('请先登录', 'Sign in first'));
     }
   }
 
@@ -324,7 +328,7 @@ class HeaderControl extends StatefulWidget {
         },
       );
     } else {
-      return SmartDialog.showToast('请先登录');
+      return SmartDialog.showToast(trUi('请先登录', 'Sign in first'));
     }
   }
 }
@@ -398,9 +402,10 @@ class HeaderControlState extends State<HeaderControl>
       final code = item.lang?.trim();
       if (code == null || code.isEmpty) continue;
       final title = item.title?.trim();
-      languages[code] = title == null || title.isEmpty || title.startsWith('null')
+      languages[code] =
+          title == null || title.isEmpty || title.startsWith('null')
           ? code
-          : title;
+          : playerLabel(title);
     }
     return languages;
   }
@@ -415,10 +420,12 @@ class HeaderControlState extends State<HeaderControl>
       }
       final name = sub.lanDoc?.trim();
       tracks[index + 1] = name != null && name.isNotEmpty && name != 'null'
-          ? name
+          ? sub is LocalSubtitle
+                ? name
+                : playerLabel(name)
           : sub.lan.isNotEmpty
           ? sub.lan
-          : '字幕 ${index + 1}';
+          : trUi('字幕 ${index + 1}', 'Subtitle ${index + 1}');
     }
     return tracks;
   }
@@ -487,7 +494,12 @@ class HeaderControlState extends State<HeaderControl>
     if (result != null) {
       VideoUtils.cdnService = result;
       setting.put(SettingBoxKey.CDNService, result.name);
-      SmartDialog.showToast('已设置为 ${result.desc}，正在重载视频');
+      SmartDialog.showToast(
+        trUi(
+          '已设置为 ${result.desc}，正在重载视频',
+          'Switched to ${playerLabel(result.desc)}. Reloading video...',
+        ),
+      );
       videoDetailCtr.queryVideoUrl(fromReset: true);
     }
   }
@@ -517,7 +529,7 @@ class HeaderControlState extends State<HeaderControl>
         await videoDetailCtr.setSubtitle(length + 1);
       }
     } catch (e) {
-      SmartDialog.showToast('加载失败: $e');
+      SmartDialog.showToast(trUi('加载失败: $e', 'Could not load: $e'));
     }
   }
 
@@ -530,7 +542,9 @@ class HeaderControlState extends State<HeaderControl>
         ..playerInit(
           autoplay: player.state.playing,
         );
-    } else if (player is LegacyPlayback && onlyPlayAudio && player.native.state.tracks.video.length <= 2) {
+    } else if (player is LegacyPlayback &&
+        onlyPlayAudio &&
+        player.native.state.tracks.video.length <= 2) {
       videoDetailCtr.playerInit();
     } else if (player is LegacyPlayback) {
       player.native.setProperty(
@@ -568,7 +582,9 @@ class HeaderControlState extends State<HeaderControl>
     }) => ListTile(
       dense: true,
       leading: Icon(icon, size: 21),
-      title: fitValue && value != null
+      title: isEnglish && value != null
+          ? Text(label, maxLines: 2, overflow: .ellipsis)
+          : fitValue && value != null
           ? Row(
               children: [
                 Text(label),
@@ -583,7 +599,10 @@ class HeaderControlState extends State<HeaderControl>
               ],
             )
           : Text(label, maxLines: 1, overflow: .ellipsis),
-      trailing: value == null || fitValue
+      subtitle: isEnglish && value != null
+          ? Text(value, maxLines: 1, overflow: .ellipsis)
+          : null,
+      trailing: value == null || fitValue || isEnglish
           ? null
           : ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 116),
@@ -665,7 +684,8 @@ class HeaderControlState extends State<HeaderControl>
                     if (focused && index == current) {
                       Scrollable.ensureVisible(
                         row,
-                        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+                        alignmentPolicy:
+                            ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
                       );
                     }
                   },
@@ -697,7 +717,7 @@ class HeaderControlState extends State<HeaderControl>
                 children: [
                   Expanded(
                     child: Text(
-                      detail.title ?? '播放菜单',
+                      detail.title ?? trUi('播放菜单', 'Playback menu'),
                       maxLines: 2,
                       overflow: .ellipsis,
                       style: Theme.of(context).textTheme.titleMedium,
@@ -715,7 +735,7 @@ class HeaderControlState extends State<HeaderControl>
                               : NetworkImage(owner.face!),
                         ),
                         label: Text(
-                          owner.name ?? 'UP 主',
+                          owner.name ?? trUi('UP 主', 'Creator'),
                           maxLines: 1,
                           overflow: .ellipsis,
                         ),
@@ -734,32 +754,36 @@ class HeaderControlState extends State<HeaderControl>
               child: Row(
                 crossAxisAlignment: .stretch,
                 children: [
-                  section('视频', [
+                  section(trUi('视频', 'Video'), [
                     ...entries,
                     if (episodes.previous)
                       item(
                         Icons.skip_previous,
-                        '上一集',
+                        trUi('上一集', 'Previous episode'),
                         () => introController.prevPlay(),
                       ),
                     if (episodes.next)
                       item(
                         Icons.skip_next,
-                        '下一集',
+                        trUi('下一集', 'Next episode'),
                         () => introController.nextPlay(),
                       ),
-                    item(Icons.replay, '从头播放', () => player.play(repeat: true)),
+                    item(
+                      Icons.replay,
+                      trUi('从头播放', 'Restart'),
+                      () => player.play(repeat: true),
+                    ),
                     if (highlights.isNotEmpty)
                       item(
                         Icons.flag_outlined,
-                        '跳到精彩位置',
+                        trUi('跳到精彩位置', 'Jump to highlight'),
                         () {
                           if (highlights.length == 1) {
                             jumpToHighlight(0);
                             return;
                           }
                           options(
-                            '空降助手 · 精彩位置',
+                            trUi('空降助手 · 精彩位置', 'SponsorBlock · Highlights'),
                             highlights.map(timestamp).toList(),
                             highlights.indexWhere(
                               (ms) => ms > player.positionInMilliseconds,
@@ -769,12 +793,15 @@ class HeaderControlState extends State<HeaderControl>
                         },
                         value: highlights.length == 1
                             ? timestamp(highlights.first)
-                            : '${highlights.length} 处',
+                            : trUi(
+                                '${highlights.length} 处',
+                                '${highlights.length} highlights',
+                              ),
                       ),
-                    item(Icons.playlist_play, '播完后', () {
+                    item(Icons.playlist_play, trUi('播完后', 'When video ends'), () {
                       final active = introController.tvQueue;
                       options(
-                        '播完后 · 分别设置',
+                        trUi('播完后 · 分别设置', 'End behavior by video type'),
                         [
                           for (final queue in TvQueue.values)
                             '${queue.label}  ·  ${player.tvEndAction(queue).label}',
@@ -799,50 +826,59 @@ class HeaderControlState extends State<HeaderControl>
                     if (!isFileSource)
                       item(
                         Icons.watch_later_outlined,
-                        '稍后再看',
+                        trUi('稍后再看', 'Watch later'),
                         () => introController.viewLater(),
                       ),
-                    item(Icons.hourglass_top_outlined, '定时关闭', () {
-                      shutdownTimerService.showScheduleExitDialog(
-                        context,
-                        isFullScreen: isFullScreen,
-                      );
-                    }, value: shutdownTimerService.isActive ? '已开启' : null),
+                    item(
+                      Icons.hourglass_top_outlined,
+                      trUi('定时关闭', 'Sleep timer'),
+                      () {
+                        shutdownTimerService.showScheduleExitDialog(
+                          context,
+                          isFullScreen: isFullScreen,
+                        );
+                      },
+                      value: shutdownTimerService.isActive
+                          ? trUi('已开启', 'On')
+                          : null,
+                    ),
                     if (videoDetailCtr.epId == null)
                       item(
                         Icons.notes,
-                        '查看笔记',
+                        trUi('查看笔记', 'View notes'),
                         () => videoDetailCtr.showNoteList(context),
                       ),
                     if (!isFileSource)
                       item(
                         Icons.download_outlined,
-                        '离线缓存',
+                        trUi('离线缓存', 'Download'),
                         () => videoDetailCtr.onDownload(context),
                       ),
                     if (videoDetailCtr.cover.value.isNotEmpty)
                       item(
                         Icons.image_outlined,
-                        '保存封面',
+                        trUi('保存封面', 'Save cover'),
                         () => ImageUtils.downloadImg([
                           videoDetailCtr.cover.value,
                         ]),
                       ),
                   ]),
                   const VerticalDivider(width: 1),
-                  section('播放', [
+                  section(trUi('播放', 'Playback'), [
                     if (!isFileSource && _canChangeVideoQuality)
                       item(
                         Icons.hd_outlined,
-                        '画质',
+                        trUi('画质', 'Video quality'),
                         showSetVideoQa,
-                        value: videoDetailCtr.firstVideo.tvQualityLabel,
+                        value: playerLabel(
+                          videoDetailCtr.firstVideo.tvQualityLabel,
+                        ),
                         fitValue: true,
                       ),
                     if (speeds.any((speed) => speed != player.playbackSpeed))
-                      item(Icons.speed, '倍速', () {
+                      item(Icons.speed, trUi('倍速', 'Speed'), () {
                         options(
-                          '播放倍速',
+                          trUi('播放倍速', 'Playback speed'),
                           [for (final speed in speeds) '$speed×'],
                           speeds.indexOf(player.playbackSpeed),
                           (index) => player.setPlaybackSpeed(speeds[index]),
@@ -851,57 +887,81 @@ class HeaderControlState extends State<HeaderControl>
                     if (!isFileSource && _canChangeAudioQuality)
                       item(
                         Icons.headphones,
-                        '音质',
+                        trUi('音质', 'Audio quality'),
                         showSetAudioQa,
-                        value: videoDetailCtr.currentAudioQa!.desc,
+                        value: playerLabel(videoDetailCtr.currentAudioQa!.desc),
                       ),
                     if (!isFileSource && _canChangeCodec)
                       item(
                         Icons.memory,
-                        '解码格式',
+                        trUi('解码格式', 'Video codec'),
                         showSetDecodeFormats,
                         value: tvBaseCodec(videoDetailCtr.firstVideo.codecs!)
                             .name,
                       ),
                     if (!isFileSource && languages.isNotEmpty)
-                      item(Icons.translate, 'AI 配音', () {
-                        final codes = ['', ...languages.keys];
-                        options(
-                          'AI 配音',
-                          ['原声', ...languages.values],
-                          codes.indexOf(language),
-                          (index) => videoDetailCtr.setLanguage(codes[index]),
-                        );
-                      }, value: languages[language] ?? '原声'),
+                      item(
+                        Icons.translate,
+                        trUi('AI 配音', 'AI dubbing'),
+                        () {
+                          final codes = ['', ...languages.keys];
+                          options(
+                            trUi('AI 配音', 'AI dubbing'),
+                            [trUi('原声', 'Original audio'), ...languages.values],
+                            codes.indexOf(language),
+                            (index) => videoDetailCtr.setLanguage(codes[index]),
+                          );
+                        },
+                        value:
+                            languages[language] ?? trUi('原声', 'Original audio'),
+                      ),
                     if (tracks.isNotEmpty)
-                      item(Icons.subtitles_outlined, '字幕', () {
-                        final indices = [0, ...tracks.keys];
-                        options(
-                          '字幕',
-                          ['关闭字幕', ...tracks.values],
-                          indices.indexOf(subtitleIndex),
-                          (index) => videoDetailCtr.setSubtitle(indices[index]),
-                        );
-                      }, value: tracks[subtitleIndex] ?? '关'),
+                      item(
+                        Icons.subtitles_outlined,
+                        trUi('字幕', 'Subtitles'),
+                        () {
+                          final indices = [0, ...tracks.keys];
+                          options(
+                            trUi('字幕', 'Subtitles'),
+                            [
+                              trUi('关闭字幕', 'Turn off subtitles'),
+                              ...tracks.values,
+                            ],
+                            indices.indexOf(subtitleIndex),
+                            (index) =>
+                                videoDetailCtr.setSubtitle(indices[index]),
+                          );
+                        },
+                        value: tracks[subtitleIndex] ?? trUi('关', 'Off'),
+                      ),
                     if (tracks.isNotEmpty &&
                         (secondaryIndex > 0 ||
                             (tracks.containsKey(subtitleIndex) &&
                                 secondaryTracks.isNotEmpty)))
-                      item(Icons.closed_caption_outlined, '双语字幕', () {
-                        final indices = [0, ...secondaryTracks.keys];
-                        options(
-                          '双语字幕',
-                          ['关闭双语字幕', ...secondaryTracks.values],
-                          indices.indexOf(secondaryIndex),
-                          (index) => videoDetailCtr.setSecondarySubtitle(
-                            indices[index],
-                          ),
-                        );
-                      }, value: secondaryTracks[secondaryIndex] ?? '关'),
+                      item(
+                        Icons.closed_caption_outlined,
+                        trUi('双语字幕', 'Dual subtitles'),
+                        () {
+                          final indices = [0, ...secondaryTracks.keys];
+                          options(
+                            trUi('双语字幕', 'Dual subtitles'),
+                            [
+                              trUi('关闭双语字幕', 'Turn off dual subtitles'),
+                              ...secondaryTracks.values,
+                            ],
+                            indices.indexOf(secondaryIndex),
+                            (index) => videoDetailCtr.setSecondarySubtitle(
+                              indices[index],
+                            ),
+                          );
+                        },
+                        value:
+                            secondaryTracks[secondaryIndex] ?? trUi('关', 'Off'),
+                      ),
                     if (player.videoPlayerController case final activePlayer?)
                       item(
                         Icons.info_outline,
-                        '播放信息',
+                        trUi('播放信息', 'Playback info'),
                         () => showPlayerInfo(
                           context,
                           player: activePlayer,
@@ -911,97 +971,132 @@ class HeaderControlState extends State<HeaderControl>
                     if (!isFileSource) ...[
                       item(
                         Icons.refresh,
-                        '重载视频',
+                        trUi('重载视频', 'Reload video'),
                         () => videoDetailCtr.queryVideoUrl(fromReset: true),
                       ),
                       item(
                         Icons.dns_outlined,
-                        'CDN 设置',
+                        trUi('CDN 设置', 'CDN settings'),
                         _selectCdn,
-                        value: VideoUtils.cdnService.desc,
+                        value: playerLabel(VideoUtils.cdnService.desc),
                       ),
                     ],
                     if (player.dataSource.audioSource?.isNotEmpty == true &&
                         player.videoPlayerController != null)
                       item(
                         Icons.headphones_outlined,
-                        '听视频',
+                        trUi('听视频', 'Audio only'),
                         () => _toggleAudioOnly(player.onlyPlayAudio.value),
-                        value: player.onlyPlayAudio.value ? '开' : '关',
+                        value: player.onlyPlayAudio.value
+                            ? trUi('开', 'On')
+                            : trUi('关', 'Off'),
                       ),
                     item(
                       Icons.closed_caption_outlined,
-                      '字幕设置',
+                      trUi('字幕设置', 'Subtitle settings'),
                       showSetSubtitle,
                     ),
-                    item(Icons.file_open_outlined, '加载字幕', _importSubtitle),
+                    item(
+                      Icons.file_open_outlined,
+                      trUi('加载字幕', 'Load subtitles'),
+                      _importSubtitle,
+                    ),
                     if (!isFileSource && videoDetailCtr.subtitles.isNotEmpty)
-                      item(Icons.save_alt, '保存字幕', onExportSubtitle),
+                      item(
+                        Icons.save_alt,
+                        trUi('保存字幕', 'Save subtitles'),
+                        onExportSubtitle,
+                      ),
                     if (!isFileSource)
-                      item(Icons.link, '播放地址', videoDetailCtr.editPlayUrl),
+                      item(
+                        Icons.link,
+                        trUi('播放地址', 'Stream URL'),
+                        videoDetailCtr.editPlayUrl,
+                      ),
                   ]),
                   const VerticalDivider(width: 1),
-                  section('互动', [
-                    item(CustomIcons.dm_on, '弹幕', () {
-                      final enabled = !player.enableShowDanmaku.value;
-                      player.enableShowDanmaku.value = enabled;
-                      if (!player.tempPlayerConf) {
-                        setting.put(SettingBoxKey.enableShowDanmaku, enabled);
-                      }
-                    }, value: player.enableShowDanmaku.value ? '开' : '关'),
-                    item(Icons.settings_outlined, '弹幕设置', showSetDanmaku),
+                  section(trUi('互动', 'Interaction'), [
+                    item(
+                      CustomIcons.dm_on,
+                      trUi('弹幕', 'Danmaku'),
+                      () {
+                        final enabled = !player.enableShowDanmaku.value;
+                        player.enableShowDanmaku.value = enabled;
+                        if (!player.tempPlayerConf) {
+                          setting.put(SettingBoxKey.enableShowDanmaku, enabled);
+                        }
+                      },
+                      value: player.enableShowDanmaku.value
+                          ? trUi('开', 'On')
+                          : trUi('关', 'Off'),
+                    ),
+                    item(
+                      Icons.settings_outlined,
+                      trUi('弹幕设置', 'Danmaku settings'),
+                      showSetDanmaku,
+                    ),
                     if (!isFileSource) ...[
                       item(
                         Icons.edit_outlined,
-                        '发弹幕',
+                        trUi('发弹幕', 'Send danmaku'),
                         videoDetailCtr.showShootDanmakuSheet,
                       ),
                       item(
                         Icons.thumb_up_outlined,
-                        introController.hasLike.value ? '取消点赞' : '点赞',
+                        introController.hasLike.value
+                            ? trUi('取消点赞', 'Unlike')
+                            : trUi('点赞', 'Like'),
                         introController.actionLikeVideo,
                       ),
                       item(
                         Icons.monetization_on_outlined,
-                        '投币',
+                        trUi('投币', 'Send coins'),
                         introController.actionCoinVideo,
                       ),
                       item(
                         Icons.star_border,
-                        '收藏',
+                        trUi('收藏', 'Favorite'),
                         () => introController.showFavBottomSheet(context),
                       ),
                       item(
                         Icons.share_outlined,
-                        '分享',
+                        trUi('分享', 'Share'),
                         () => introController.actionShareVideo(context),
                       ),
                     ],
-                    item(Icons.list_alt, '弹幕列表', showDanmakuPool),
+                    item(
+                      Icons.list_alt,
+                      trUi('弹幕列表', 'Danmaku list'),
+                      showDanmakuPool,
+                    ),
                     if (Pref.showMobileFeatures) ...[
                       item(
                         Icons.flip,
-                        '水平翻转',
+                        trUi('水平翻转', 'Flip horizontally'),
                         player.flipX.toggle,
-                        value: player.flipX.value ? '开' : '关',
+                        value: player.flipX.value
+                            ? trUi('开', 'On')
+                            : trUi('关', 'Off'),
                       ),
                       item(
                         Icons.flip,
-                        '垂直翻转',
+                        trUi('垂直翻转', 'Flip vertically'),
                         player.flipY.toggle,
-                        value: player.flipY.value ? '开' : '关',
+                        value: player.flipY.value
+                            ? trUi('开', 'On')
+                            : trUi('关', 'Off'),
                       ),
                       if (PlatformUtils.isMobile)
                         item(
                           Icons.picture_in_picture_alt,
-                          '后台播放',
+                          trUi('后台播放', 'Background play'),
                           player.setContinuePlayInBackground,
                         ),
                     ],
                     if (!isFileSource)
-                      item(Icons.error_outline, '举报', () {
+                      item(Icons.error_outline, trUi('举报', 'Report'), () {
                         if (!Accounts.main.isLogin) {
-                          SmartDialog.showToast('账号未登录');
+                          SmartDialog.showToast(trUi('账号未登录', 'Sign in first'));
                           return;
                         }
                         PageUtils.reportVideo(videoDetailCtr.aid);
@@ -1041,7 +1136,10 @@ class HeaderControlState extends State<HeaderControl>
                     introController.viewLater();
                   },
                   leading: const Icon(Icons.watch_later_outlined, size: 20),
-                  title: const Text('添加至「稍后再看」', style: titleStyle),
+                  title: Text(
+                    trUi('添加至「稍后再看」', 'Add to Watch later'),
+                    style: titleStyle,
+                  ),
                 ),
                 if (videoDetailCtr.epId == null)
                   ListTile(
@@ -1051,7 +1149,7 @@ class HeaderControlState extends State<HeaderControl>
                       videoDetailCtr.showNoteList(context);
                     },
                     leading: const Icon(Icons.note_alt_outlined, size: 20),
-                    title: const Text('查看笔记', style: titleStyle),
+                    title: Text(trUi('查看笔记', 'View notes'), style: titleStyle),
                   ),
                 if (!isFileSource)
                   ListTile(
@@ -1064,7 +1162,7 @@ class HeaderControlState extends State<HeaderControl>
                       MdiIcons.folderDownloadOutline,
                       size: 20,
                     ),
-                    title: const Text('离线缓存', style: titleStyle),
+                    title: Text(trUi('离线缓存', 'Download'), style: titleStyle),
                   ),
                 if (widget.videoDetailCtr.cover.value.isNotEmpty)
                   ListTile(
@@ -1076,7 +1174,7 @@ class HeaderControlState extends State<HeaderControl>
                       ]);
                     },
                     leading: const Icon(Icons.image_outlined, size: 20),
-                    title: const Text('保存封面', style: titleStyle),
+                    title: Text(trUi('保存封面', 'Save cover'), style: titleStyle),
                   ),
                 ListTile(
                   dense: true,
@@ -1088,11 +1186,14 @@ class HeaderControlState extends State<HeaderControl>
                     );
                   },
                   leading: const Icon(Icons.hourglass_top_outlined, size: 20),
-                  title: const Text('定时关闭', style: titleStyle),
+                  title: Text(trUi('定时关闭', 'Sleep timer'), style: titleStyle),
                   subtitle: shutdownTimerService.isActive
                       ? ShutdownPanel(
-                          buildCountdownText: (text) =>
-                              Text(text == null ? '已结束' : '剩余 $text'),
+                          buildCountdownText: (text) => Text(
+                            text == null
+                                ? trUi('已结束', 'Finished')
+                                : trUi('剩余 $text', '$text left'),
+                          ),
                           builder: (
                             context,
                             countdown,
@@ -1113,7 +1214,7 @@ class HeaderControlState extends State<HeaderControl>
                       Icons.link,
                       size: 20,
                     ),
-                    title: const Text('播放地址', style: titleStyle),
+                    title: Text(trUi('播放地址', 'Stream URL'), style: titleStyle),
                   ),
                   ListTile(
                     dense: true,
@@ -1122,7 +1223,10 @@ class HeaderControlState extends State<HeaderControl>
                       videoDetailCtr.queryVideoUrl(fromReset: true);
                     },
                     leading: const Icon(Icons.refresh_outlined, size: 20),
-                    title: const Text('重载视频', style: titleStyle),
+                    title: Text(
+                      trUi('重载视频', 'Reload video'),
+                      style: titleStyle,
+                    ),
                   ),
                 ],
                 if (!isTelevision ||
@@ -1133,12 +1237,15 @@ class HeaderControlState extends State<HeaderControl>
                       Icons.stay_current_landscape_outlined,
                       size: 20,
                     ),
-                    title: const Text('超分辨率', style: titleStyle),
+                    title: Text(
+                      trUi('超分辨率', 'Super resolution'),
+                      style: titleStyle,
+                    ),
                     titleStyle: theme.textTheme.bodyLarge,
                     value: () {
                       final value =
                           plPlayerController.superResolutionType.value;
-                      return (value, value.label);
+                      return (value, playerLabel(value.label));
                     },
                     itemBuilder: (_) => enumItemBuilder(
                       SuperResolutionType.values,
@@ -1157,9 +1264,12 @@ class HeaderControlState extends State<HeaderControl>
                       builder: (context) => ListTile(
                         dense: true,
                         leading: const Icon(Icons.volume_up, size: 20),
-                        title: const Text('播放器音量'),
+                        title: Text(trUi('播放器音量', 'Player volume')),
                         subtitle: Text(
-                          '当前: ${Pref.playerVolume.toStringAsFixed(0)}%',
+                          trUi(
+                            '当前: ${Pref.playerVolume.toStringAsFixed(0)}%',
+                            'Current: ${Pref.playerVolume.toStringAsFixed(0)}%',
+                          ),
                         ),
                         onTap: () => showPlayerVolumeDialog(
                           context,
@@ -1171,10 +1281,16 @@ class HeaderControlState extends State<HeaderControl>
                 if (!isFileSource)
                   ListTile(
                     dense: true,
-                    title: const Text('CDN 设置', style: titleStyle),
+                    title: Text(
+                      trUi('CDN 设置', 'CDN settings'),
+                      style: titleStyle,
+                    ),
                     leading: const Icon(MdiIcons.cloudPlusOutline, size: 20),
                     subtitle: Text(
-                      '当前：${VideoUtils.cdnService.desc}，无法播放请切换',
+                      trUi(
+                        '当前：${VideoUtils.cdnService.desc}，无法播放请切换',
+                        'Current: ${playerLabel(VideoUtils.cdnService.desc)}. Switch if playback fails.',
+                      ),
                       style: subTitleStyle,
                     ),
                     onTap: () async {
@@ -1191,13 +1307,13 @@ class HeaderControlState extends State<HeaderControl>
                       if (Pref.showMobileFeatures &&
                           PlatformUtils.isDesktop) ...[
                         ActionIconItem(
-                          tooltip: '向左旋转',
+                          tooltip: trUi('向左旋转', 'Rotate left'),
                           onTap: () => videoDetailCtr.rotate = videoDetailCtr
                               .calcRotate(-90),
                           iconData: Icons.rotate_left,
                         ),
                         ActionIconItem(
-                          tooltip: '向右旋转',
+                          tooltip: trUi('向右旋转', 'Rotate right'),
                           onTap: () => videoDetailCtr.rotate = videoDetailCtr
                               .calcRotate(90),
                           iconData: Icons.rotate_right,
@@ -1206,7 +1322,7 @@ class HeaderControlState extends State<HeaderControl>
                       if (Pref.showMobileFeatures) ...[
                         Obx(
                           () => ActionRowLineItem(
-                            text: " 左右翻转 ",
+                            text: trUi(" 左右翻转 ", ' Flip horizontally '),
                             iconData: Icons.flip,
                             onTap: plPlayerController.flipX.toggle,
                             selectStatus: plPlayerController.flipX.value,
@@ -1214,7 +1330,7 @@ class HeaderControlState extends State<HeaderControl>
                         ),
                         Obx(
                           () => ActionRowLineItem(
-                            text: " 上下翻转 ",
+                            text: trUi(" 上下翻转 ", ' Flip vertically '),
                             iconData: CustomIcons.flip_rotate_90,
                             onTap: plPlayerController.flipY.toggle,
                             selectStatus: plPlayerController.flipY.value,
@@ -1243,7 +1359,7 @@ class HeaderControlState extends State<HeaderControl>
                               onTap: () {
                                 _toggleAudioOnly(onlyPlayAudio);
                               },
-                              text: " 听视频 ",
+                              text: trUi(" 听视频 ", ' Audio only '),
                               selectStatus: onlyPlayAudio,
                             );
                           },
@@ -1254,7 +1370,7 @@ class HeaderControlState extends State<HeaderControl>
                             iconData: Icons.play_circle_outline,
                             onTap:
                                 plPlayerController.setContinuePlayInBackground,
-                            text: " 后台播放 ",
+                            text: trUi(" 后台播放 ", ' Background play '),
                             selectStatus: plPlayerController
                                 .continuePlayInBackground
                                 .value,
@@ -1272,9 +1388,15 @@ class HeaderControlState extends State<HeaderControl>
                         showSetVideoQa();
                       },
                       leading: const Icon(Icons.play_circle_outline, size: 20),
-                      title: const Text('选择画质', style: titleStyle),
+                      title: Text(
+                        trUi('选择画质', 'Select video quality'),
+                        style: titleStyle,
+                      ),
                       subtitle: Text(
-                        '当前画质 ${videoDetailCtr.currentVideoQa.value?.desc}',
+                        trUi(
+                          '当前画质 ${videoDetailCtr.currentVideoQa.value?.desc}',
+                          'Video quality: ${playerLabel(videoDetailCtr.currentVideoQa.value?.desc ?? '—')}',
+                        ),
                         style: subTitleStyle,
                       ),
                     ),
@@ -1288,9 +1410,15 @@ class HeaderControlState extends State<HeaderControl>
                         showSetAudioQa();
                       },
                       leading: const Icon(Icons.album_outlined, size: 20),
-                      title: const Text('选择音质', style: titleStyle),
+                      title: Text(
+                        trUi('选择音质', 'Select audio quality'),
+                        style: titleStyle,
+                      ),
                       subtitle: Text(
-                        '当前音质 ${videoDetailCtr.currentAudioQa!.desc}',
+                        trUi(
+                          '当前音质 ${videoDetailCtr.currentAudioQa!.desc}',
+                          'Audio quality: ${playerLabel(videoDetailCtr.currentAudioQa!.desc)}',
+                        ),
                         style: subTitleStyle,
                       ),
                     ),
@@ -1302,9 +1430,15 @@ class HeaderControlState extends State<HeaderControl>
                         showSetDecodeFormats();
                       },
                       leading: const Icon(Icons.av_timer_outlined, size: 20),
-                      title: const Text('解码格式', style: titleStyle),
+                      title: Text(
+                        trUi('解码格式', 'Video codec'),
+                        style: titleStyle,
+                      ),
                       subtitle: Text(
-                        '当前解码格式 ${videoDetailCtr.currentDecodeFormats.description}',
+                        trUi(
+                          '当前解码格式 ${videoDetailCtr.currentDecodeFormats.description}',
+                          'Video codec: ${playerLabel(videoDetailCtr.currentDecodeFormats.description)}',
+                        ),
                         style: subTitleStyle,
                       ),
                     ),
@@ -1312,7 +1446,10 @@ class HeaderControlState extends State<HeaderControl>
                 PopupListTile(
                   dense: true,
                   leading: const Icon(Icons.repeat, size: 20),
-                  title: const Text('播放顺序', style: titleStyle),
+                  title: Text(
+                    trUi('播放顺序', 'Playback order'),
+                    style: titleStyle,
+                  ),
                   titleStyle: theme.textTheme.bodyLarge,
                   value: () {
                     final value = plPlayerController.playRepeat;
@@ -1333,7 +1470,7 @@ class HeaderControlState extends State<HeaderControl>
                     showDanmakuPool();
                   },
                   leading: const Icon(CustomIcons.dm_on, size: 20),
-                  title: const Text('弹幕列表', style: titleStyle),
+                  title: Text(trUi('弹幕列表', 'Danmaku list'), style: titleStyle),
                 ),
                 ListTile(
                   dense: true,
@@ -1342,7 +1479,10 @@ class HeaderControlState extends State<HeaderControl>
                     showSetDanmaku();
                   },
                   leading: const Icon(CustomIcons.dm_settings, size: 20),
-                  title: const Text('弹幕设置', style: titleStyle),
+                  title: Text(
+                    trUi('弹幕设置', 'Danmaku settings'),
+                    style: titleStyle,
+                  ),
                 ),
                 ListTile(
                   dense: true,
@@ -1351,7 +1491,10 @@ class HeaderControlState extends State<HeaderControl>
                     showSetSubtitle();
                   },
                   leading: const Icon(Icons.subtitles_outlined, size: 20),
-                  title: const Text('字幕设置', style: titleStyle),
+                  title: Text(
+                    trUi('字幕设置', 'Subtitle settings'),
+                    style: titleStyle,
+                  ),
                 ),
                 ListTile(
                   dense: true,
@@ -1360,7 +1503,10 @@ class HeaderControlState extends State<HeaderControl>
                     await _importSubtitle();
                   },
                   leading: const Icon(Icons.file_open_outlined, size: 20),
-                  title: const Text('加载字幕', style: titleStyle),
+                  title: Text(
+                    trUi('加载字幕', 'Load subtitles'),
+                    style: titleStyle,
+                  ),
                 ),
                 if (!videoDetailCtr.isFileSource &&
                     videoDetailCtr.subtitles.isNotEmpty)
@@ -1371,12 +1517,18 @@ class HeaderControlState extends State<HeaderControl>
                       onExportSubtitle();
                     },
                     leading: const Icon(Icons.download_outlined, size: 20),
-                    title: const Text('保存字幕', style: titleStyle),
+                    title: Text(
+                      trUi('保存字幕', 'Save subtitles'),
+                      style: titleStyle,
+                    ),
                   ),
                 if (plPlayerController.videoPlayerController case final player?)
                   ListTile(
                     dense: true,
-                    title: const Text('播放信息', style: titleStyle),
+                    title: Text(
+                      trUi('播放信息', 'Playback info'),
+                      style: titleStyle,
+                    ),
                     leading: const Icon(Icons.info_outline, size: 20),
                     onTap: () => showPlayerInfo(
                       context,
@@ -1388,14 +1540,14 @@ class HeaderControlState extends State<HeaderControl>
                   dense: true,
                   onTap: () {
                     if (!Accounts.main.isLogin) {
-                      SmartDialog.showToast('账号未登录');
+                      SmartDialog.showToast(trUi('账号未登录', 'Sign in first'));
                       return;
                     }
                     Get.back();
                     PageUtils.reportVideo(videoDetailCtr.aid);
                   },
                   leading: const Icon(Icons.error_outline, size: 20),
-                  title: const Text('举报', style: titleStyle),
+                  title: Text(trUi('举报', 'Report'), style: titleStyle),
                 ),
               ],
             ),
@@ -1419,16 +1571,14 @@ class HeaderControlState extends State<HeaderControl>
     }
     if (tvBuild || player is! LegacyPlayback) return;
     final hwdec = player.native.getProperty('hwdec-current');
-    final volume = !isTelevision
-        ? player.native.getProperty('volume')
-        : null;
+    final volume = !isTelevision ? player.native.getProperty('volume') : null;
     showDialog(
       context: context,
       builder: (context) {
         final state = player.native.state;
         final colorScheme = ColorScheme.of(context);
         return AlertDialog(
-          title: const Text('播放信息'),
+          title: Text(trUi('播放信息', 'Playback info')),
           contentPadding: const EdgeInsets.only(top: 16),
           content: Material(
             type: MaterialType.transparency,
@@ -1507,7 +1657,7 @@ class HeaderControlState extends State<HeaderControl>
             TextButton(
               onPressed: Get.back,
               child: Text(
-                '确定',
+                trUi('确定', 'OK'),
                 style: TextStyle(color: colorScheme.outline),
               ),
             ),
@@ -1520,7 +1670,9 @@ class HeaderControlState extends State<HeaderControl>
   /// 选择画质
   void showSetVideoQa() {
     if (videoInfo.dash == null) {
-      SmartDialog.showToast('当前视频不支持选择画质');
+      SmartDialog.showToast(
+        trUi('当前视频不支持选择画质', 'Video quality selection unavailable'),
+      );
       return;
     }
     final VideoQuality? currentVideoQa = videoDetailCtr.currentVideoQa.value;
@@ -1546,13 +1698,19 @@ class HeaderControlState extends State<HeaderControl>
                     height: 45,
                     child: GestureDetector(
                       onTap: () => SmartDialog.showToast(
-                        '标灰画质需要bilibili会员（已是会员？请关闭无痕模式）；4k和杜比视界播放效果可能不佳',
+                        trUi(
+                          '标灰画质需要bilibili会员（已是会员？请关闭无痕模式）；4k和杜比视界播放效果可能不佳',
+                          'Grayed-out options require membership. Members can turn off incognito mode. 4K and Dolby Vision may play poorly.',
+                        ),
                       ),
                       child: Row(
                         spacing: 8,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Text('选择画质', style: titleStyle),
+                          Text(
+                            trUi('选择画质', 'Select video quality'),
+                            style: titleStyle,
+                          ),
                           Icon(
                             Icons.info_outline,
                             size: 16,
@@ -1574,7 +1732,7 @@ class HeaderControlState extends State<HeaderControl>
                       return ListTile(
                         autofocus: selected,
                         dense: true,
-                        title: Text(track.tvQualityLabel),
+                        title: Text(playerLabel(track.tvQualityLabel)),
                         trailing: selected
                             ? Icon(Icons.done, color: theme.colorScheme.primary)
                             : null,
@@ -1585,7 +1743,10 @@ class HeaderControlState extends State<HeaderControl>
                             tvQuality: track.tvQuality,
                           );
                           SmartDialog.showToast(
-                            '画质已变为：${track.tvQualityLabel}',
+                            trUi(
+                              '画质已变为：${track.tvQualityLabel}',
+                              'Video quality: ${playerLabel(track.tvQualityLabel)}',
+                            ),
                           );
                         },
                       );
@@ -1607,7 +1768,12 @@ class HeaderControlState extends State<HeaderControl>
                           ..currentVideoQa.value = newQa
                           ..updatePlayer();
 
-                        SmartDialog.showToast("画质已变为：${newQa.desc}");
+                        SmartDialog.showToast(
+                          trUi(
+                            "画质已变为：${newQa.desc}",
+                            'Video quality: ${playerLabel(newQa.desc)}',
+                          ),
+                        );
 
                         // update
                         if (!plPlayerController.tempPlayerConf) {
@@ -1624,7 +1790,7 @@ class HeaderControlState extends State<HeaderControl>
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 20,
                       ),
-                      title: Text(item.newDesc!),
+                      title: Text(playerLabel(item.newDesc!)),
                       trailing: isCurr
                           ? Icon(
                               Icons.done,
@@ -1660,11 +1826,14 @@ class HeaderControlState extends State<HeaderControl>
             borderRadius: const BorderRadius.all(Radius.circular(12)),
             child: CustomScrollView(
               slivers: [
-                const SliverToBoxAdapter(
+                SliverToBoxAdapter(
                   child: SizedBox(
                     height: 45,
                     child: Center(
-                      child: Text('选择音质', style: titleStyle),
+                      child: Text(
+                        trUi('选择音质', 'Select audio quality'),
+                        style: titleStyle,
+                      ),
                     ),
                   ),
                 ),
@@ -1688,7 +1857,12 @@ class HeaderControlState extends State<HeaderControl>
                           ..currentAudioQa = newQa
                           ..updatePlayer();
 
-                        SmartDialog.showToast("音质已变为：${newQa.desc}");
+                        SmartDialog.showToast(
+                          trUi(
+                            "音质已变为：${newQa.desc}",
+                            'Audio quality: ${playerLabel(newQa.desc)}',
+                          ),
+                        );
 
                         // update
                         if (!plPlayerController.tempPlayerConf) {
@@ -1703,7 +1877,7 @@ class HeaderControlState extends State<HeaderControl>
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 20,
                       ),
-                      title: Text(item.quality),
+                      title: Text(playerLabel(item.quality)),
                       subtitle: Text(
                         item.codecs!,
                         style: subTitleStyle,
@@ -1735,7 +1909,9 @@ class HeaderControlState extends State<HeaderControl>
         ? _tvCodecs
         : videoFormat.firstWhere((e) => e.quality == firstCode).codecs;
     if (list == null) {
-      SmartDialog.showToast('当前视频不支持选择解码格式');
+      SmartDialog.showToast(
+        trUi('当前视频不支持选择解码格式', 'Codec selection unavailable'),
+      );
       return;
     }
 
@@ -1752,10 +1928,13 @@ class HeaderControlState extends State<HeaderControl>
             borderRadius: const BorderRadius.all(Radius.circular(12)),
             child: Column(
               children: [
-                const SizedBox(
+                SizedBox(
                   height: 45,
                   child: Center(
-                    child: Text('选择解码格式', style: titleStyle),
+                    child: Text(
+                      trUi('选择解码格式', 'Select video codec'),
+                      style: titleStyle,
+                    ),
                   ),
                 ),
                 Expanded(
@@ -1784,10 +1963,15 @@ class HeaderControlState extends State<HeaderControl>
                                   ..currentDecodeFormats = format
                                   ..updatePlayer();
                               }
-                              SmartDialog.showToast("解码已变为：${format.name}");
+                              SmartDialog.showToast(
+                                trUi(
+                                  "解码已变为：${format.name}",
+                                  'Video codec: ${format.name}',
+                                ),
+                              );
                             },
                             contentPadding: const .symmetric(horizontal: 20),
-                            title: Text(format.description),
+                            title: Text(playerLabel(format.description)),
                             subtitle: Text(item, style: subTitleStyle),
                             trailing: isCurr
                                 ? Icon(Icons.done, color: colorScheme.primary)
@@ -1819,8 +2003,11 @@ class HeaderControlState extends State<HeaderControl>
           titlePadding: const .fromLTRB(20, 20, 20, 12),
           title: Row(
             children: [
-              const Expanded(child: Text('保存字幕')),
-              const Text('格式: ', style: TextStyle(fontSize: 14)),
+              Expanded(child: Text(trUi('保存字幕', 'Save subtitles'))),
+              Text(
+                trUi('格式: ', 'Format: '),
+                style: const TextStyle(fontSize: 14),
+              ),
               Builder(
                 builder: (context) => PopupMenuButton<SubtitleFormat>(
                   tooltip: '',
@@ -1909,7 +2096,7 @@ class HeaderControlState extends State<HeaderControl>
                   SmartDialog.showToast(e.toString());
                 }
               },
-              child: Text(item.lanDoc ?? item.lan),
+              child: Text(playerLabel(item.lanDoc ?? item.lan)),
             );
           }),
         );
@@ -2006,16 +2193,24 @@ class HeaderControlState extends State<HeaderControl>
                 child: ListView(
                   padding: EdgeInsets.zero,
                   children: [
-                    const SizedBox(
+                    SizedBox(
                       height: 45,
-                      child: Center(child: Text('字幕设置', style: titleStyle)),
+                      child: Center(
+                        child: Text(
+                          trUi('字幕设置', 'Subtitle settings'),
+                          style: titleStyle,
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 10),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          '字体大小 ${(subtitleFontScale * 100).toStringAsFixed(1)}%',
+                          trUi(
+                            '字体大小 ${(subtitleFontScale * 100).toStringAsFixed(1)}%',
+                            'Font size ${(subtitleFontScale * 100).toStringAsFixed(1)}%',
+                          ),
                         ),
                         resetBtn(theme, '100.0%', () => updateFontScale(1.0)),
                       ],
@@ -2036,7 +2231,10 @@ class HeaderControlState extends State<HeaderControl>
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          '全屏字体大小 ${(subtitleFontScaleFS * 100).toStringAsFixed(1)}%',
+                          trUi(
+                            '全屏字体大小 ${(subtitleFontScaleFS * 100).toStringAsFixed(1)}%',
+                            'Full-screen font size ${(subtitleFontScaleFS * 100).toStringAsFixed(1)}%',
+                          ),
                         ),
                         resetBtn(theme, '150.0%', () => updateFontScaleFS(1.5)),
                       ],
@@ -2056,7 +2254,12 @@ class HeaderControlState extends State<HeaderControl>
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('字体粗细 ${subtitleFontWeight + 1}（可能无法精确调节）'),
+                        Text(
+                          trUi(
+                            '字体粗细 ${subtitleFontWeight + 1}（可能无法精确调节）',
+                            'Font weight ${subtitleFontWeight + 1} (approx.)',
+                          ),
+                        ),
                         resetBtn(theme, 6, () => updateFontWeight(5)),
                       ],
                     ),
@@ -2074,7 +2277,12 @@ class HeaderControlState extends State<HeaderControl>
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('描边粗细 $subtitleStrokeWidth'),
+                        Text(
+                          trUi(
+                            '描边粗细 $subtitleStrokeWidth',
+                            'Outline width $subtitleStrokeWidth',
+                          ),
+                        ),
                         resetBtn(theme, 2.0, () => updateStrokeWidth(2.0)),
                       ],
                     ),
@@ -2092,7 +2300,12 @@ class HeaderControlState extends State<HeaderControl>
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('左右边距 $subtitlePaddingH'),
+                        Text(
+                          trUi(
+                            '左右边距 $subtitlePaddingH',
+                            'Side margins $subtitlePaddingH',
+                          ),
+                        ),
                         resetBtn(theme, 24, () => updateHorizontalPadding(24)),
                       ],
                     ),
@@ -2110,7 +2323,12 @@ class HeaderControlState extends State<HeaderControl>
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('底部边距 $subtitlePaddingB'),
+                        Text(
+                          trUi(
+                            '底部边距 $subtitlePaddingB',
+                            'Bottom margin $subtitlePaddingB',
+                          ),
+                        ),
                         resetBtn(theme, 24, () => updateBottomPadding(24)),
                       ],
                     ),
@@ -2129,7 +2347,10 @@ class HeaderControlState extends State<HeaderControl>
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          '背景不透明度 ${(subtitleBgOpacity * 100).toStringAsFixed(1)}%',
+                          trUi(
+                            '背景不透明度 ${(subtitleBgOpacity * 100).toStringAsFixed(1)}%',
+                            'Background opacity ${(subtitleBgOpacity * 100).toStringAsFixed(1)}%',
+                          ),
                         ),
                         resetBtn(theme, '67%', () => updateOpacity(0.67)),
                       ],
@@ -2180,7 +2401,7 @@ class HeaderControlState extends State<HeaderControl>
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('弹幕列表'),
+                  Text(trUi('弹幕列表', 'Danmaku list')),
                   iconButton(
                     onPressed: () => setState(() {}),
                     icon: const Icon(Icons.refresh),
@@ -2351,7 +2572,10 @@ class HeaderControlState extends State<HeaderControl>
             title,
             Obx(
               () => Text(
-                '${introController.total.value}人正在看',
+                trUi(
+                  '${introController.total.value}人正在看',
+                  '${introController.total.value} watching',
+                ),
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 11,
@@ -2376,7 +2600,7 @@ class HeaderControlState extends State<HeaderControl>
                   width: btnWidth,
                   height: btnHeight,
                   child: IconButton(
-                    tooltip: '返回',
+                    tooltip: trUi('返回', 'Back'),
                     style: btnStyle,
                     icon: const Icon(
                       FontAwesomeIcons.arrowLeft,
@@ -2393,7 +2617,7 @@ class HeaderControlState extends State<HeaderControl>
                     width: btnWidth,
                     height: btnHeight,
                     child: IconButton(
-                      tooltip: '返回主页',
+                      tooltip: trUi('返回主页', 'Home'),
                       style: btnStyle,
                       icon: const Icon(
                         FontAwesomeIcons.house,
@@ -2419,7 +2643,10 @@ class HeaderControlState extends State<HeaderControl>
                       height: btnHeight,
                       child: IconButton(
                         style: btnStyle,
-                        tooltip: '${isAlwaysOnTop ? '取消' : ''}置顶',
+                        tooltip: trUi(
+                          '${isAlwaysOnTop ? '取消' : ''}置顶',
+                          isAlwaysOnTop ? 'Unpin' : 'Always on top',
+                        ),
                         onPressed: () =>
                             plPlayerController.setAlwaysOnTop(!isAlwaysOnTop),
                         icon: isAlwaysOnTop
@@ -2443,7 +2670,7 @@ class HeaderControlState extends State<HeaderControl>
                         width: btnWidth,
                         height: btnHeight,
                         child: IconButton(
-                          tooltip: '听音频',
+                          tooltip: trUi('听音频', 'Audio only'),
                           style: btnStyle,
                           onPressed: videoDetailCtr.toAudioPage,
                           icon: const Icon(
@@ -2457,7 +2684,7 @@ class HeaderControlState extends State<HeaderControl>
                       width: btnWidth,
                       height: btnHeight,
                       child: IconButton(
-                        tooltip: '投屏',
+                        tooltip: trUi('投屏', 'Cast'),
                         style: btnStyle,
                         onPressed: videoDetailCtr.onCast,
                         icon: const Icon(
@@ -2473,7 +2700,7 @@ class HeaderControlState extends State<HeaderControl>
                       width: btnWidth,
                       height: btnHeight,
                       child: IconButton(
-                        tooltip: '提交片段',
+                        tooltip: trUi('提交片段', 'Submit segment'),
                         style: btnStyle,
                         onPressed: () => videoDetailCtr.onBlock(context),
                         icon: const Icon(
@@ -2491,7 +2718,7 @@ class HeaderControlState extends State<HeaderControl>
                             width: btnWidth,
                             height: btnHeight,
                             child: IconButton(
-                              tooltip: '片段信息',
+                              tooltip: trUi('片段信息', 'Segment info'),
                               style: btnStyle,
                               onPressed: videoDetailCtr.showSBDetail,
                               icon: const Icon(
@@ -2508,7 +2735,7 @@ class HeaderControlState extends State<HeaderControl>
                     width: btnWidth,
                     height: btnHeight,
                     child: IconButton(
-                      tooltip: '发弹幕',
+                      tooltip: trUi('发弹幕', 'Send danmaku'),
                       style: btnStyle,
                       onPressed: videoDetailCtr.showShootDanmakuSheet,
                       icon: const Icon(
@@ -2526,7 +2753,10 @@ class HeaderControlState extends State<HeaderControl>
                         final enableShowDanmaku =
                             plPlayerController.enableShowDanmaku.value;
                         return IconButton(
-                          tooltip: "${enableShowDanmaku ? '关闭' : '开启'}弹幕",
+                          tooltip: trUi(
+                            "${enableShowDanmaku ? '关闭' : '开启'}弹幕",
+                            enableShowDanmaku ? 'Hide danmaku' : 'Show danmaku',
+                          ),
                           style: btnStyle,
                           onPressed: () {
                             final newVal = !enableShowDanmaku;
@@ -2558,7 +2788,7 @@ class HeaderControlState extends State<HeaderControl>
                   width: btnWidth,
                   height: btnHeight,
                   child: IconButton(
-                    tooltip: '弹幕设置',
+                    tooltip: trUi('弹幕设置', 'Danmaku settings'),
                     style: btnStyle,
                     onPressed: showSetDanmaku,
                     icon: const Icon(
@@ -2576,7 +2806,7 @@ class HeaderControlState extends State<HeaderControl>
                     width: btnWidth,
                     height: btnHeight,
                     child: IconButton(
-                      tooltip: '画中画',
+                      tooltip: trUi('画中画', 'Picture in picture'),
                       style: btnStyle,
                       onPressed: () {
                         if (PlatformUtils.isDesktop) {
@@ -2597,7 +2827,7 @@ class HeaderControlState extends State<HeaderControl>
                     width: btnWidth,
                     height: btnHeight,
                     child: IconButton(
-                      tooltip: "更多设置",
+                      tooltip: trUi("更多设置", 'More settings'),
                       style: btnStyle,
                       onPressed: showSettingSheet,
                       icon: const Icon(
@@ -2628,7 +2858,7 @@ class HeaderControlState extends State<HeaderControl>
                       ),
                       selectIcon: const Icon(FontAwesomeIcons.solidThumbsUp),
                       selectStatus: introController.hasLike.value,
-                      semanticsLabel: '点赞',
+                      semanticsLabel: trUi('点赞', 'Like'),
                       animation: introController.tripleAnimation,
                       onStartTriple: () {
                         plPlayerController.tripling = true;
@@ -2657,7 +2887,7 @@ class HeaderControlState extends State<HeaderControl>
                       selectIcon: const Icon(FontAwesomeIcons.b),
                       onTap: introController.actionCoinVideo,
                       selectStatus: introController.hasCoin,
-                      semanticsLabel: '投币',
+                      semanticsLabel: trUi('投币', 'Send coins'),
                     ),
                   ),
                 ),
@@ -2679,7 +2909,7 @@ class HeaderControlState extends State<HeaderControl>
                         isLongPress: true,
                       ),
                       selectStatus: introController.hasFav.value,
-                      semanticsLabel: '收藏',
+                      semanticsLabel: trUi('收藏', 'Favorite'),
                     ),
                   ),
                 ),
@@ -2690,8 +2920,8 @@ class HeaderControlState extends State<HeaderControl>
                     expand: false,
                     icon: const Icon(CustomIcons.download, color: Colors.white),
                     onTap: () => videoDetailCtr.onDownload(context),
-                    text: '缓存',
-                    semanticsLabel: '缓存',
+                    text: trUi('缓存', 'Download'),
+                    semanticsLabel: trUi('缓存', 'Download'),
                   ),
                 ),
                 SizedBox(
@@ -2704,7 +2934,7 @@ class HeaderControlState extends State<HeaderControl>
                       color: Colors.white,
                     ),
                     onTap: () => introController.actionShareVideo(context),
-                    semanticsLabel: '分享',
+                    semanticsLabel: trUi('分享', 'Share'),
                   ),
                 ),
                 if (isTelevision)

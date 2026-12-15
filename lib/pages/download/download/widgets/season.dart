@@ -8,6 +8,7 @@ import 'package:PiliPlus/pages/common/multi_select/base.dart';
 import 'package:PiliPlus/pages/download/download_menu.dart';
 import 'package:PiliPlus/pages/download/page/view.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:get/get_core/src/get_main.dart';
 import 'package:get/get_navigation/src/extension_navigation.dart';
@@ -46,6 +47,7 @@ class SeasonInfoItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = ColorScheme.of(context);
+    final videoCount = season.pages.fold(0, (a, b) => a + b.entries.length);
 
     return Material(
       type: MaterialType.transparency,
@@ -62,11 +64,14 @@ class SeasonInfoItem extends StatelessWidget {
                 }
               },
         managementOptions: () => {
-          '更新弹幕': () => updateSeasonDm(season),
-          '更新片段': () => updateSeasonSeg(season),
-          '更新合集信息': () => updateSeasonSeasonInfo(season),
-          '更新音量均衡': () => updateSeasonVolume(season),
-          '更新字幕、分段信息': () => updateSeasonPlayInfo(season),
+          trUi('更新弹幕', 'Update danmaku'): () => updateSeasonDm(season),
+          trUi('更新片段', 'Update segments'): () => updateSeasonSeg(season),
+          trUi('更新合集信息', 'Update collection info'): () =>
+              updateSeasonSeasonInfo(season),
+          trUi('更新音量均衡', 'Update volume normalization'): () =>
+              updateSeasonVolume(season),
+          trUi('更新字幕、分段信息', 'Update subtitles and chapters'): () =>
+              updateSeasonPlayInfo(season),
         },
         onTap: () {
           if (controller.enableMultiSelect.value) {
@@ -101,10 +106,9 @@ class SeasonInfoItem extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const PBadge(text: '合集', top: 6.0, right: 6.0),
+                  PBadge(text: trUi('合集', 'Collection'), top: 6.0, right: 6.0),
                   PBadge(
-                    text:
-                        '${season.pages.fold(0, (a, b) => a + b.entries.length)}个视频',
+                    text: trUi('$videoCount个视频', 'Videos: $videoCount'),
                     right: 6.0,
                     bottom: 6.0,
                     isBold: false,

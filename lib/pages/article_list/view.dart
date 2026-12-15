@@ -1,3 +1,4 @@
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
@@ -169,12 +170,25 @@ class _ArticleListPageState extends State<ArticleListPage> with GridMixin {
                     TextSpan(
                       children: [
                         TextSpan(
-                          text: '${NumUtils.numFormat(item.articlesCount)}篇专栏',
+                          text: trUi(
+                            '${NumUtils.numFormat(item.articlesCount)}篇专栏',
+                            '${NumUtils.numFormat(item.articlesCount)} articles',
+                          ),
                         ),
                         divider,
-                        TextSpan(text: '${NumUtils.numFormat(item.words)}个字'),
+                        TextSpan(
+                          text: trUi(
+                            '${NumUtils.numFormat(item.words)}个字',
+                            '${NumUtils.numFormat(item.words)} characters',
+                          ),
+                        ),
                         divider,
-                        TextSpan(text: '${NumUtils.numFormat(item.read)}次阅读'),
+                        TextSpan(
+                          text: trUi(
+                            '${NumUtils.numFormat(item.read)}次阅读',
+                            '${NumUtils.numFormat(item.read)} reads',
+                          ),
+                        ),
                       ],
                       style: style,
                     ),
@@ -183,11 +197,18 @@ class _ArticleListPageState extends State<ArticleListPage> with GridMixin {
                     TextSpan(
                       children: [
                         TextSpan(
-                          text:
-                              '${DateFormatUtils.dateFormat(item.updateTime)}更新',
+                          text: trUi(
+                            '${DateFormatUtils.dateFormat(item.updateTime)}更新',
+                            'Updated ${DateFormatUtils.dateFormat(item.updateTime)}',
+                          ),
                         ),
                         divider,
-                        TextSpan(text: '文集号: ${item.id}'),
+                        TextSpan(
+                          text: trUi(
+                            '文集号: ${item.id}',
+                            'Collection ID: ${item.id}',
+                          ),
+                        ),
                       ],
                       style: style,
                     ),
@@ -204,15 +225,15 @@ class _ArticleListPageState extends State<ArticleListPage> with GridMixin {
               ? const Icon(MdiIcons.sortNumericDescending)
               : const Icon(MdiIcons.sortNumericAscending),
           initialValue: _reverse,
-          tooltip: '排序方式',
+          tooltip: trUi('排序方式', 'Sort by'),
           onSelected: (value) => setState(() => _reverse = value),
-          itemBuilder: (context) => const [
-            PopupMenuItem(value: false, child: Text('正序')),
-            PopupMenuItem(value: true, child: Text('倒序')),
+          itemBuilder: (context) => [
+            PopupMenuItem(value: false, child: Text(trUi('正序', 'Ascending'))),
+            PopupMenuItem(value: true, child: Text(trUi('倒序', 'Descending'))),
           ],
         ),
         IconButton(
-          tooltip: '浏览器打开',
+          tooltip: trUi('浏览器打开', 'Open in browser'),
           onPressed: () => PageUtils.inAppWebview(
             '${HttpString.baseUrl}/read/mobile-readlist/rl${_controller.id}',
           ),

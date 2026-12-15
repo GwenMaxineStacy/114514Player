@@ -17,7 +17,9 @@ import 'package:PiliPlus/pages/download/download/view.dart';
 import 'package:PiliPlus/pages/video/controller.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/controller.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/widgets/page.dart';
+import 'package:PiliPlus/plugin/pl_player/player_label.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
@@ -121,7 +123,7 @@ class _DownloadPanelState extends State<DownloadPanel> {
             child: Row(
               spacing: 12,
               children: [
-                Text('画质', style: textStyle),
+                Text(trUi('画质', 'Video quality'), style: textStyle),
                 Builder(
                   builder: (context) => PopupMenuButton<VideoQuality>(
                     initialValue: _quality,
@@ -133,14 +135,14 @@ class _DownloadPanelState extends State<DownloadPanel> {
                         .map(
                           (e) => PopupMenuItem(
                             value: e,
-                            child: Text(e.desc),
+                            child: Text(playerLabel(e.desc)),
                           ),
                         )
                         .toList(),
-                    child: _buildPopupMenuChild(_quality.desc),
+                    child: _buildPopupMenuChild(playerLabel(_quality.desc)),
                   ),
                 ),
-                Text('音质', style: textStyle),
+                Text(trUi('音质', 'Audio quality'), style: textStyle),
                 Builder(
                   builder: (context) => PopupMenuButton<AudioQuality>(
                     initialValue: _audioQuality,
@@ -152,11 +154,13 @@ class _DownloadPanelState extends State<DownloadPanel> {
                         .map(
                           (e) => PopupMenuItem(
                             value: e,
-                            child: Text(e.desc),
+                            child: Text(playerLabel(e.desc)),
                           ),
                         )
                         .toList(),
-                    child: _buildPopupMenuChild(_audioQuality.desc),
+                    child: _buildPopupMenuChild(
+                      playerLabel(_audioQuality.desc),
+                    ),
                   ),
                 ),
               ],
@@ -166,7 +170,7 @@ class _DownloadPanelState extends State<DownloadPanel> {
             builder: (context) => iconButton(
               size: 34,
               iconSize: 20,
-              tooltip: '缓存字幕/分段',
+              tooltip: trUi('缓存字幕/分段', 'Download subtitles and chapters'),
               onPressed: () {
                 _downloadService.toggleCachePlayInfo();
                 (context as Element).markNeedsBuild();
@@ -481,15 +485,17 @@ class _DownloadPanelState extends State<DownloadPanel> {
                                 type: PBadgeType.gray,
                               ),
                             if (isCharging == true)
-                              const PBadge(
-                                text: '充电专属',
+                              PBadge(
+                                text: trUi('充电专属', 'Supporters only'),
                                 top: 6,
                                 right: 6,
                                 type: PBadgeType.error,
                               )
                             else if (episode.badge != null)
                               PBadge(
-                                text: episode.badge,
+                                text: episode.badge == null
+                                    ? null
+                                    : playerLabel(episode.badge!),
                                 top: 6,
                                 right: 6,
                                 type: episode.badgeType,
@@ -502,7 +508,7 @@ class _DownloadPanelState extends State<DownloadPanel> {
                           color: primary,
                           height: 12,
                           cacheHeight: 12.cacheSize(context),
-                          semanticLabel: '正在播放：',
+                          semanticLabel: trUi('正在播放：', 'Now playing: '),
                         ),
                       Expanded(
                         child: Stack(
@@ -592,11 +598,11 @@ class _DownloadPanelState extends State<DownloadPanel> {
       child: Row(
         children: [
           _buildBottomBtn(
-            text: '缓存全部',
+            text: trUi('缓存全部', 'Download all'),
             onTap: () {
               showConfirmDialog(
                 context: context,
-                title: const Text('确定缓存全部？'),
+                title: Text(trUi('确定缓存全部？', 'Download all videos?')),
                 onConfirm: () {
                   for (int i = 0; i < widget.episodes.length; i++) {
                     _onDownload(
@@ -618,7 +624,7 @@ class _DownloadPanelState extends State<DownloadPanel> {
             ),
           ),
           _buildBottomBtn(
-            text: '查看缓存',
+            text: trUi('查看缓存', 'View downloads'),
             onTap: () => Navigator.of(context).push(
               GetPageRoute(page: () => const DownloadPage()),
             ),

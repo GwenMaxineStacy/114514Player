@@ -3,6 +3,7 @@ import 'dart:io' show File;
 import 'dart:typed_data';
 import 'dart:ui' show loadFontFromList;
 
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
 import 'package:PiliPlus/utils/fontconfig.g.dart';
 import 'package:PiliPlus/utils/path_utils.dart';
@@ -124,7 +125,7 @@ abstract final class FontUtils {
       _ => true,
     }) {
       // TODO: ios/macos CTFontManagerCopyAvailableFontFamilyNames
-      SmartDialog.showToast('加载系统字体失败');
+      SmartDialog.showToast(trUi('加载系统字体失败', 'Could not load system fonts'));
     }
     return _fonts;
   }

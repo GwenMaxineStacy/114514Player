@@ -7,7 +7,9 @@ import 'package:PiliPlus/models/common/sponsor_block/segment_type.dart';
 import 'package:PiliPlus/models/common/sponsor_block/skip_type.dart';
 import 'package:PiliPlus/models_new/sponsor_block/user_info.dart';
 import 'package:PiliPlus/pages/setting/slide_color_picker.dart';
+import 'package:PiliPlus/plugin/pl_player/player_label.dart';
 import 'package:PiliPlus/utils/accounts/account_manager/account_mgr.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/filtering_text.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
@@ -106,7 +108,10 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
           showDialog(
             context: context,
             builder: (_) => AlertDialog(
-              title: Text('最短片段时长', style: titleStyle),
+              title: Text(
+                trUi('最短片段时长', 'Minimum segment duration'),
+                style: titleStyle,
+              ),
               content: TextFormField(
                 keyboardType: const .numberWithOptions(decimal: true),
                 controller: _textController,
@@ -118,7 +123,7 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
                 TextButton(
                   onPressed: Get.back,
                   child: Text(
-                    '取消',
+                    trUi('取消', 'Cancel'),
                     style: TextStyle(color: theme.colorScheme.outline),
                   ),
                 ),
@@ -133,15 +138,18 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
                       SmartDialog.showToast(e.toString());
                     }
                   },
-                  child: const Text('确定'),
+                  child: Text(trUi('确定', 'OK')),
                 ),
               ],
             ),
           );
         },
-        title: Text('最短片段时长', style: titleStyle),
+        title: Text(
+          trUi('最短片段时长', 'Minimum segment duration'),
+          style: titleStyle,
+        ),
         subtitle: Text(
-          '忽略短于此时长的片段',
+          trUi('忽略短于此时长的片段', 'Ignore segments shorter than this duration'),
           style: subTitleStyle,
         ),
         trailing: Text(
@@ -154,7 +162,7 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
 
   Widget _aboutItem(TextStyle titleStyle, TextStyle subTitleStyle) => ListTile(
     dense: true,
-    title: Text('关于空降助手', style: titleStyle),
+    title: Text(trUi('关于空降助手', 'About SponsorBlock'), style: titleStyle),
     subtitle: Text(_url, style: subTitleStyle),
     onTap: () => PageUtils.launchURL(_url),
   );
@@ -167,7 +175,7 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
     builder: (context) {
       return ListTile(
         dense: true,
-        title: Text('用户ID', style: titleStyle),
+        title: Text(trUi('用户ID', 'User ID'), style: titleStyle),
         subtitle: Text(_userId, style: subTitleStyle),
         onTap: () {
           final key = GlobalKey<FormFieldState<String>>();
@@ -176,7 +184,7 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
             context: context,
             builder: (_) {
               return AlertDialog(
-                title: Text('用户ID', style: titleStyle),
+                title: Text(trUi('用户ID', 'User ID'), style: titleStyle),
                 content: TextFormField(
                   key: key,
                   minLines: 1,
@@ -189,7 +197,10 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
                   decoration: const InputDecoration(errorMaxLines: 2),
                   validator: (value) {
                     if ((value?.length ?? -1) < 30) {
-                      return '用户ID要求至少为30个字符长度的纯字符串';
+                      return trUi(
+                        '用户ID要求至少为30个字符长度的纯字符串',
+                        'User ID must be a string of at least 30 characters',
+                      );
                     }
                     return null;
                   },
@@ -204,12 +215,12 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
                       setting.put(SettingBoxKey.blockUserID, _userId);
                       (context as Element).markNeedsBuild();
                     },
-                    child: const Text('随机'),
+                    child: Text(trUi('随机', 'Random')),
                   ),
                   TextButton(
                     onPressed: Get.back,
                     child: Text(
-                      '取消',
+                      trUi('取消', 'Cancel'),
                       style: TextStyle(
                         color: theme.colorScheme.outline,
                       ),
@@ -224,7 +235,7 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
                         (context as Element).markNeedsBuild();
                       }
                     },
-                    child: const Text('确定'),
+                    child: Text(trUi('确定', 'OK')),
                   ),
                 ],
               );
@@ -247,7 +258,7 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
         dense: true,
         onTap: update,
         title: Text(
-          '显示跳过Toast',
+          trUi('显示跳过Toast', 'Show a message when skipping'),
           style: titleStyle,
         ),
         trailing: Transform.scale(
@@ -277,12 +288,15 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
         dense: true,
         onTap: update,
         title: Text(
-          '跳过次数统计跟踪',
+          trUi('跳过次数统计跟踪', 'Track skip counts'),
           style: titleStyle,
         ),
         subtitle: Text(
           // from origin extension
-          '此功能追踪您跳过了哪些片段，让用户知道他们提交的片段帮助了多少人。同时点赞会作为依据，确保垃圾信息不会污染数据库。在您每次跳过片段时，我们都会向服务器发送一条消息。希望大家开启此项设置，以便得到更准确的统计数据。:)',
+          trUi(
+            '此功能追踪您跳过了哪些片段，让用户知道他们提交的片段帮助了多少人。同时点赞会作为依据，确保垃圾信息不会污染数据库。在您每次跳过片段时，我们都会向服务器发送一条消息。希望大家开启此项设置，以便得到更准确的统计数据。:)',
+            'Each time you skip a segment, we send a message to the server. This lets contributors see how many people they helped. Votes also help keep spam out of the database. Enable this option for more accurate statistics. :)',
+          ),
           style: subTitleStyle,
         ),
         trailing: Transform.scale(
@@ -310,7 +324,7 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
           _getUserInfo();
         },
         title: Text(
-          '您的信息',
+          trUi('您的信息', 'Your information'),
           style: titleStyle,
         ),
         subtitle: switch (_userInfo.value) {
@@ -320,7 +334,7 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
             style: subTitleStyle,
           ),
           Error(:final errMsg) => Text(
-            errMsg ?? '服务器错误',
+            errMsg ?? trUi('服务器错误', 'Server error'),
             style: subTitleStyle.copyWith(color: theme.colorScheme.error),
           ),
         },
@@ -341,7 +355,7 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
           showDialog(
             context: context,
             builder: (_) => AlertDialog(
-              title: Text('服务器地址', style: titleStyle),
+              title: Text(trUi('服务器地址', 'Server URL'), style: titleStyle),
               content: TextFormField(
                 keyboardType: TextInputType.url,
                 controller: _textController,
@@ -353,12 +367,12 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
                     Get.back();
                     _saveServer(null);
                   },
-                  child: const Text('重置'),
+                  child: Text(trUi('重置', 'Reset')),
                 ),
                 TextButton(
                   onPressed: Get.back,
                   child: Text(
-                    '取消',
+                    trUi('取消', 'Cancel'),
                     style: TextStyle(
                       color: theme.colorScheme.outline,
                     ),
@@ -370,24 +384,32 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
                       _textController.text,
                     );
                     if (server == null) {
-                      SmartDialog.showToast('请输入有效的 HTTP 或 HTTPS 服务器地址');
+                      SmartDialog.showToast(
+                        trUi(
+                          '请输入有效的 HTTP 或 HTTPS 服务器地址',
+                          'Enter a valid HTTP or HTTPS server URL',
+                        ),
+                      );
                       return;
                     }
                     Get.back();
                     _saveServer(server);
                   },
-                  child: const Text('确定'),
+                  child: Text(trUi('确定', 'OK')),
                 ),
               ],
             ),
           );
         },
         title: Text(
-          '服务器地址',
+          trUi('服务器地址', 'Server URL'),
           style: titleStyle,
         ),
         subtitle: Text(
-          '$_blockServer\n公开查询失败时自动切换节点',
+          trUi(
+            '$_blockServer\n公开查询失败时自动切换节点',
+            '$_blockServer\nSwitch servers automatically if a public query fails',
+          ),
           style: subTitleStyle,
         ),
       );
@@ -402,10 +424,10 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
         case null:
           status = '——';
         case true:
-          status = '正常';
+          status = trUi('正常', 'Online');
           color = theme.colorScheme.primary;
         case false:
-          status = '错误';
+          status = trUi('错误', 'Error');
           color = theme.colorScheme.error;
       }
       return ListTile(
@@ -414,7 +436,10 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
           _serverStatus.value = null;
           _checkServerStatus();
         },
-        title: Text('公开查询服务状态', style: titleStyle),
+        title: Text(
+          trUi('公开查询服务状态', 'Public query service status'),
+          style: titleStyle,
+        ),
         trailing: Text(
           status,
           style: TextStyle(fontSize: 13, color: color),
@@ -454,7 +479,7 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
                 style: const TextStyle(fontSize: 13, height: 1),
               ),
               TextSpan(
-                text: ' ${item.first.title}',
+                text: ' ${playerLabel(item.first.title)}',
                 style: const TextStyle(fontSize: 13, height: 1),
               ),
             ],
@@ -504,7 +529,7 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
     );
 
     return SimpleScaffold(
-      appBar: AppBar(title: const Text('空降助手')),
+      appBar: AppBar(title: Text(trUi('空降助手', 'SponsorBlock'))),
       body: CustomScrollView(
         slivers: [
           dividerL,
@@ -581,7 +606,7 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
                       style: const TextStyle(fontSize: 14, height: 1),
                     ),
                     TextSpan(
-                      text: ' ${item.first.title}',
+                      text: ' ${playerLabel(item.first.title)}',
                       style: const TextStyle(fontSize: 14, height: 1),
                     ),
                   ],
@@ -608,7 +633,7 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
                         .map(
                           (item) => PopupMenuItem<SkipType>(
                             value: item,
-                            child: Text(item.label),
+                            child: Text(playerLabel(item.label)),
                           ),
                         )
                         .toList(),
@@ -631,7 +656,7 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
                         ),
                         TextSpan(
                           children: [
-                            TextSpan(text: item.second.label),
+                            TextSpan(text: playerLabel(item.second.label)),
                             WidgetSpan(
                               alignment: .middle,
                               child: Icon(
@@ -654,7 +679,7 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
             ],
           ),
           subtitle: Text(
-            item.first.description,
+            item.first.localizedDescription,
             style: TextStyle(
               fontSize: 12,
               color: isDisable ? null : theme.colorScheme.outline,
@@ -664,4 +689,24 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
       },
     );
   }
+}
+
+extension on SegmentType {
+  String get localizedDescription => trUi(description, switch (this) {
+    SegmentType.sponsor => 'Paid promotions, endorsements and direct ads. Excludes self-promotion and unpaid mentions of favorite products, creators or websites.',
+    SegmentType.selfpromo => 'Unpaid or personal promotions, including merchandise, donations and information about collaborators.',
+    SegmentType.exclusive_access => 'Whole videos only. The creator received free or discounted access to a featured product, service or venue.',
+    SegmentType.interaction => 'Brief reminders to like, send coins, save or follow. Use self-promotion for longer or more detailed appeals.',
+    SegmentType.poi_highlight => 'The moment most viewers are looking for, such as the scene shown in the thumbnail.',
+    SegmentType.intro => 'Breaks, still frames or repeated animations without substantive content. Excludes transitions that add information.',
+    SegmentType.outro => 'Credits or end screens without additional content.',
+    SegmentType.preview =>
+      'A montage of scenes that appear again later in the video or series.',
+    SegmentType.padding => 'Unrelated footage or black frames added to the beginning or end of a reposted video.',
+    SegmentType.filler => 'Optional jokes or tangents that add no context. Skipping these can remove much of the entertainment.',
+    SegmentType.music_offtopic =>
+      'Non-music sections of music videos that do not fit another category.',
+    SegmentType.jumpscare =>
+      'Sudden loud sounds, frightening effects or unexpected scares.',
+  });
 }

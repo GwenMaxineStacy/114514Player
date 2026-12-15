@@ -1,5 +1,6 @@
 import 'package:PiliPlus/plugin/pl_player/legacy_playback.dart';
 import 'package:PiliPlus/plugin/pl_player/playback.dart';
+
 import 'dart:io' show Platform;
 import 'dart:math' as math;
 
@@ -12,10 +13,12 @@ import 'package:PiliPlus/pages/setting/models/play_settings.dart'
     show showPlayerVolumeDialog;
 import 'package:PiliPlus/pages/video/widgets/header_control.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
+import 'package:PiliPlus/plugin/pl_player/player_label.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/common_btn.dart';
 import 'package:PiliPlus/services/shutdown_timer_service.dart'
     show shutdownTimerService;
 import 'package:PiliPlus/utils/android/android_helper.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/string_ext.dart';
 import 'package:PiliPlus/utils/ios/pip_helper.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
@@ -28,7 +31,6 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
-
 
 class LiveHeaderControl extends StatefulWidget {
   const LiveHeaderControl({
@@ -123,7 +125,7 @@ class _LiveHeaderControlState extends State<LiveHeaderControl>
           if (isFullScreen || plPlayerController.isDesktopPip)
             ComBtn(
               height: btnHeight,
-              tooltip: '返回',
+              tooltip: trUi('返回', 'Back'),
               icon: const Icon(FontAwesomeIcons.arrowLeft, size: 15),
               onTap: () {
                 if (plPlayerController.isDesktopPip) {
@@ -141,7 +143,10 @@ class _LiveHeaderControlState extends State<LiveHeaderControl>
               final isAlwaysOnTop = plPlayerController.isAlwaysOnTop.value;
               return ComBtn(
                 height: btnHeight,
-                tooltip: '${isAlwaysOnTop ? '取消' : ''}置顶',
+                tooltip: trUi(
+                  '${isAlwaysOnTop ? '取消' : ''}置顶',
+                  isAlwaysOnTop ? 'Unpin window' : 'Always on top',
+                ),
                 icon: isAlwaysOnTop
                     ? const Icon(
                         size: 18,
@@ -159,7 +164,7 @@ class _LiveHeaderControlState extends State<LiveHeaderControl>
           if (isFullScreen || PlatformUtils.isDesktop)
             ComBtn(
               height: btnHeight,
-              tooltip: '发弹幕',
+              tooltip: trUi('发弹幕', 'Send danmaku'),
               icon: const Icon(
                 size: 18,
                 Icons.comment_outlined,
@@ -173,7 +178,7 @@ class _LiveHeaderControlState extends State<LiveHeaderControl>
                   (PlatformUtils.isDesktop && !isFullScreen)))
             ComBtn(
               height: btnHeight,
-              tooltip: '画中画',
+              tooltip: trUi('画中画', 'Picture in picture'),
               onTap: () {
                 if (PlatformUtils.isDesktop) {
                   plPlayerController.toggleDesktopPip();
@@ -190,7 +195,7 @@ class _LiveHeaderControlState extends State<LiveHeaderControl>
           Obx(
             () => ComBtn(
               height: btnHeight,
-              tooltip: '仅播放音频',
+              tooltip: trUi('仅播放音频', 'Audio only'),
               onTap: () {
                 plPlayerController.onlyPlayAudio.toggle();
                 widget.onPlayAudio();
@@ -214,7 +219,12 @@ class _LiveHeaderControlState extends State<LiveHeaderControl>
                   plPlayerController.continuePlayInBackground.value;
               return ComBtn(
                 height: btnHeight,
-                tooltip: '${continuePlayInBackground ? '关闭' : ''}后台播放',
+                tooltip: trUi(
+                  '${continuePlayInBackground ? '关闭' : ''}后台播放',
+                  continuePlayInBackground
+                      ? 'Disable background playback'
+                      : 'Enable background playback',
+                ),
                 onTap: plPlayerController.setContinuePlayInBackground,
                 icon: continuePlayInBackground
                     ? const Icon(
@@ -231,7 +241,7 @@ class _LiveHeaderControlState extends State<LiveHeaderControl>
             }),
           ComBtn(
             height: btnHeight,
-            tooltip: '定时关闭',
+            tooltip: trUi('定时关闭', 'Sleep timer'),
             onTap: () => shutdownTimerService.showScheduleExitDialog(
               context,
               isFullScreen: isFullScreen,
@@ -273,28 +283,38 @@ List<PopupMenuEntry> livePlaybackMenuItems(
     height: 35,
     onTap: () => _showLiveStreamDialog(context, controller),
     child: tvMenuAutofocus(
-      const Row(
+      Row(
         spacing: 8,
         children: [
-          Icon(Icons.alt_route, size: 17),
-          Text('切换路线', style: TextStyle(fontSize: 14)),
+          const Icon(Icons.alt_route, size: 17),
+          Text(
+            trUi('切换路线', 'Switch stream'),
+            style: const TextStyle(fontSize: 14),
+          ),
         ],
       ),
     ),
   ),
   PopupMenuItem(
     height: 35,
-    child: const Row(
+    child: Row(
       spacing: 8,
       children: [
-        Icon(Icons.info_outline, size: 17),
-        Text('播放信息', style: TextStyle(fontSize: 14)),
+        const Icon(Icons.info_outline, size: 17),
+        Text(
+          trUi('播放信息', 'Playback info'),
+          style: const TextStyle(fontSize: 14),
+        ),
       ],
     ),
     onTap: () {
       if (controller.plPlayerController.videoPlayerController
           case final currentPlayer?) {
-        HeaderControlState.showPlayerInfo(context, player: currentPlayer, controller: controller.plPlayerController);
+        HeaderControlState.showPlayerInfo(
+          context,
+          player: currentPlayer,
+          controller: controller.plPlayerController,
+        );
       }
     },
   ),
@@ -306,7 +326,7 @@ List<PopupMenuEntry> livePlaybackMenuItems(
         children: [
           const Icon(Icons.volume_up, size: 17),
           Text(
-            '播放器音量: ${player.native.getProperty('volume').subLength(3)}%',
+            '${trUi('播放器音量', 'Player volume')}: ${player.native.getProperty('volume').subLength(3)}%',
             style: const TextStyle(fontSize: 14),
           ),
         ],
@@ -417,7 +437,7 @@ void _showLiveStreamDialog(
                               iconColor: codecColor,
                               collapsedIconColor: codecColor,
                               title: Text(
-                                '${codec.codecName ?? ci.toString()} (${codec.currentQn.desc})',
+                                '${codec.codecName ?? ci.toString()} (${playerLabel(codec.currentQn.desc)})',
                                 style: isCurrCodec
                                     ? currStyle
                                     : const TextStyle(fontSize: 14),

@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/tv_focus.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/tv.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -24,7 +25,7 @@ extension TvNotificationMenu on Widget {
                     dialogContext,
                     () => Get.toNamed('/member?mid=$mid'),
                   ),
-                  child: tvMenuAutofocus(const Text('查看主页')),
+                  child: tvMenuAutofocus(Text(trUi('查看主页', 'View profile'))),
                 ),
               if (onNotice != null)
                 SimpleDialogOption(
@@ -34,12 +35,12 @@ extension TvNotificationMenu on Widget {
               SimpleDialogOption(
                 onPressed: () => Navigator.pop(dialogContext),
                 child: mid == null
-                    ? tvMenuAutofocus(const Text('取消'))
-                    : const Text('取消'),
+                    ? tvMenuAutofocus(Text(trUi('取消', 'Cancel')))
+                    : Text(trUi('取消', 'Cancel')),
               ),
               SimpleDialogOption(
                 onPressed: () => Navigator.pop(dialogContext, onDelete),
-                child: const Text('删除通知'),
+                child: Text(trUi('删除通知', 'Delete notification')),
               ),
             ],
           ),

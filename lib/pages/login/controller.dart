@@ -13,6 +13,7 @@ import 'package:PiliPlus/models/login/model.dart';
 import 'package:PiliPlus/pages/login/geetest/geetest_webview_dialog.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/theme_utils.dart';
 import 'package:PiliPlus/utils/tv.dart' show isTelevision;
@@ -111,7 +112,9 @@ class LoginPageController extends GetxController
       codeInfo.value = res;
       _startPolling(res.data.authCode);
     } catch (_) {
-      if (isTelevision && !isClosed) codeInfo.value = const Error('二维码加载失败');
+      if (isTelevision && !isClosed) {
+        codeInfo.value = Error(trUi('二维码加载失败', 'Could not load QR code'));
+      }
     } finally {
       _refreshingQR = false;
     }
@@ -120,7 +123,10 @@ class LoginPageController extends GetxController
   void _expireQRCode(Timer timer) {
     timer.cancel();
     qrCodeLeftTime.value = 0;
-    statusQRCode.value = '二维码已过期，请刷新';
+    statusQRCode.value = trUi(
+      '二维码已过期，请刷新',
+      'QR code expired. Refresh to try again.',
+    );
   }
 
   void _startPolling(String authCode) {
@@ -139,7 +145,9 @@ class LoginPageController extends GetxController
       try {
         value = await pollQRCode(authCode);
       } catch (_) {
-        if (timer.isActive && isTelevision) statusQRCode.value = '网络异常，正在重试';
+        if (timer.isActive && isTelevision) {
+          statusQRCode.value = trUi('网络异常，正在重试', 'Network error. Retrying…');
+        }
         return;
       } finally {
         polling = false;
@@ -147,7 +155,7 @@ class LoginPageController extends GetxController
       if (!timer.isActive || isClosed || !_canPoll) return;
       if (value['status'] == true) {
         timer.cancel();
-        statusQRCode.value = '扫码成功';
+        statusQRCode.value = trUi('扫码成功', 'QR code scanned');
         await setAccount(
           value['data'],
           value['data']['cookie_info']['cookies'],
@@ -206,7 +214,12 @@ class LoginPageController extends GetxController
         );
         if (isClosed) return;
         if (resolved == null) {
-          SmartDialog.showToast('验证码服务暂时不可用，请稍后重试或使用扫码登录');
+          SmartDialog.showToast(
+            trUi(
+              '验证码服务暂时不可用，请稍后重试或使用扫码登录',
+              'Verification is temporarily unavailable. Try again later or scan the QR code.',
+            ),
+          );
           return;
         }
         session = resolved;
@@ -226,7 +239,9 @@ class LoginPageController extends GetxController
           seccode.isEmpty ||
           challenge is! String ||
           challenge.isEmpty) {
-        SmartDialog.showToast('验证结果不完整，请重试');
+        SmartDialog.showToast(
+          trUi('验证结果不完整，请重试', 'Incomplete verification. Please try again.'),
+        );
         return;
       }
       captchaData
@@ -235,10 +250,15 @@ class LoginPageController extends GetxController
         ..seccode = seccode
         ..geetest = GeetestData(challenge: challenge, gt: session.gt);
       succeeded = true;
-      SmartDialog.showToast('验证成功');
+      SmartDialog.showToast(trUi('验证成功', 'Verified'));
     } catch (_) {
       if (!isClosed) {
-        SmartDialog.showToast('加载验证码失败，请稍后重试或使用扫码登录');
+        SmartDialog.showToast(
+          trUi(
+            '加载验证码失败，请稍后重试或使用扫码登录',
+            'Could not load verification. Try again later or scan the QR code.',
+          ),
+        );
       }
     } finally {
       _isVerifyingCaptcha = false;
@@ -263,7 +283,7 @@ class LoginPageController extends GetxController
   // cookie登录
   Future<void> loginByCookie() async {
     if (cookieTextController.text.isEmpty) {
-      SmartDialog.showToast('cookie不能为空');
+      SmartDialog.showToast(trUi('cookie不能为空', 'Enter a cookie'));
       return;
     }
     try {
@@ -291,16 +311,26 @@ class LoginPageController extends GetxController
             null,
           ).onChange();
           if (!Accounts.main.isLogin) await switchAccountDialog(Get.context!);
-          SmartDialog.showToast('登录成功');
+          SmartDialog.showToast(trUi('登录成功', 'Signed in'));
           Get.back();
         } catch (e) {
-          SmartDialog.showToast("登录失败: $e");
+          SmartDialog.showToast(trUi("登录失败: $e", "Sign-in failed: $e"));
         }
       } else {
-        SmartDialog.showToast("哔哩哔哩登录已失效，请重新登录");
+        SmartDialog.showToast(
+          trUi(
+            "哔哩哔哩登录已失效，请重新登录",
+            "Your Bilibili session expired. Please sign in again.",
+          ),
+        );
       }
     } catch (e) {
-      SmartDialog.showToast("获取哔哩哔哩用户信息失败，可前往账号管理重试");
+      SmartDialog.showToast(
+        trUi(
+          "获取哔哩哔哩用户信息失败，可前往账号管理重试",
+          "Could not load your Bilibili profile. Try again in account management.",
+        ),
+      );
     }
   }
 
@@ -309,7 +339,9 @@ class LoginPageController extends GetxController
     String username = usernameTextController.text;
     String password = passwordTextController.text;
     if (username.isEmpty || password.isEmpty) {
-      SmartDialog.showToast('用户名或密码不能为空');
+      SmartDialog.showToast(
+        trUi('用户名或密码不能为空', 'Enter your username and password'),
+      );
       return;
     }
     // if ((passwordFormKey.currentState as FormState).validate()) {
@@ -333,7 +365,12 @@ class LoginPageController extends GetxController
     if (res['status']) {
       final data = res['data'];
       if (data == null) {
-        SmartDialog.showToast('登录异常，接口未返回数据：${res["msg"]}');
+        SmartDialog.showToast(
+          trUi(
+            '登录异常，接口未返回数据：${res["msg"]}',
+            'Sign-in failed. No data returned: ${res["msg"]}',
+          ),
+        );
         return;
       }
       if (data['status'] == 2) {
@@ -348,7 +385,7 @@ class LoginPageController extends GetxController
         //{"code":0,"message":"0","ttl":1,"data":{"account_info":{"hide_tel":"111*****111","hide_mail":"aaa*****aaaa.aaa","bind_mail":true,"bind_tel":true,"tel_verify":true,"mail_verify":true,"unneeded_check":false,"bind_safe_question":false,"mid":1111111},"member_info":{"nickname":"xxxxxxx","face":"https://i0.hdslb.com/bfs/face/xxxxxxx.jpg","realname_status":false},"sns_info":{"bind_google":false,"bind_fb":false,"bind_apple":false,"bind_qq":true,"bind_weibo":true,"bind_wechat":false},"account_safe":{"score":80}}}
         if (!safeCenterRes['status']) {
           SmartDialog.showToast(
-            "获取安全验证信息失败，请尝试其它登录方式\n"
+            '${trUi("获取安全验证信息失败，请尝试其它登录方式\n", "Could not load security details. Try another sign-in method.\n")}'
             "(${safeCenterRes['code']}) ${safeCenterRes['msg']}",
           );
           return;
@@ -358,7 +395,12 @@ class LoginPageController extends GetxController
           "hindMail": safeCenterRes['data']['account_info']!["hide_mail"],
         };
         if (!safeCenterRes['data']['account_info']!['tel_verify']) {
-          SmartDialog.showToast("当前账号未支持手机号验证，请尝试其它登录方式");
+          SmartDialog.showToast(
+            trUi(
+              "当前账号未支持手机号验证，请尝试其它登录方式",
+              "Phone verification is unavailable for this account. Try another sign-in method.",
+            ),
+          );
           return;
         }
 
@@ -370,12 +412,16 @@ class LoginPageController extends GetxController
             titlePadding: const .only(left: 16, top: 18, right: 16, bottom: 12),
             contentPadding: const .symmetric(horizontal: 16),
             actionsPadding: const .symmetric(horizontal: 16, vertical: 12),
-            title: const Text("本次登录需要验证您的手机号", textAlign: .center),
+            title: Text(
+              trUi("本次登录需要验证您的手机号", "Verify your phone number to sign in"),
+              textAlign: .center,
+            ),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  accountInfo['hindTel'] ?? '未能获取手机号',
+                  accountInfo['hindTel'] ??
+                      trUi('未能获取手机号', 'Could not retrieve phone number'),
                   style: const TextStyle(fontSize: 18),
                 ),
                 // 带有清空按钮的输入框
@@ -384,7 +430,7 @@ class LoginPageController extends GetxController
                   controller: textFieldController,
                   textAlign: TextAlign.center,
                   decoration: InputDecoration(
-                    hintText: "请输入短信验证码",
+                    hintText: trUi("请输入短信验证码", "Enter the SMS code"),
                     hintStyle: const TextStyle(fontSize: 15),
                     suffixIcon: iconButton(
                       icon: const Icon(Icons.clear),
@@ -401,13 +447,13 @@ class LoginPageController extends GetxController
             ),
             actions: <Widget>[
               TextButton(
-                child: const Text("发送验证码"),
+                child: Text(trUi("发送验证码", "Send code")),
                 onPressed: () async {
                   final preCaptureRes = await LoginHttp.preCapture();
                   if (!preCaptureRes['status'] ||
                       preCaptureRes['data'] == null) {
                     SmartDialog.showToast(
-                      "获取验证码失败，请尝试其它登录方式\n"
+                      '${trUi("获取验证码失败，请尝试其它登录方式\n", "Could not get a verification code. Try another sign-in method.\n")}'
                       "(${preCaptureRes['code']}) ${preCaptureRes['msg']} ${preCaptureRes['data']}",
                     );
                     return;
@@ -417,7 +463,7 @@ class LoginPageController extends GetxController
                   captchaData.token = preCaptureRes['data']['recaptcha_token'];
                   if (!isGeeArgumentValid(geeGt, geeChallenge)) {
                     SmartDialog.showToast(
-                      "获取极验参数为空，请尝试其它登录方式\n"
+                      '${trUi("获取极验参数为空，请尝试其它登录方式\n", "Missing Geetest parameters. Try another sign-in method.\n")}'
                       "(${preCaptureRes['code']}) ${preCaptureRes['msg']} ${preCaptureRes['data']}",
                     );
                     return;
@@ -438,12 +484,17 @@ class LoginPageController extends GetxController
                           );
                       if (!safeCenterSendSmsCodeRes['status']) {
                         SmartDialog.showToast(
-                          "发送短信验证码失败，请尝试其它登录方式\n"
+                          '${trUi("发送短信验证码失败，请尝试其它登录方式\n", "Could not send the SMS code. Try another sign-in method.\n")}'
                           "(${safeCenterSendSmsCodeRes['code']}) ${safeCenterSendSmsCodeRes['msg']}",
                         );
                         return;
                       }
-                      SmartDialog.showToast("短信验证码已发送，请查收");
+                      SmartDialog.showToast(
+                        trUi(
+                          "短信验证码已发送，请查收",
+                          "Check your phone for the SMS code",
+                        ),
+                      );
                       captchaKey =
                           safeCenterSendSmsCodeRes['data']['captcha_key'];
                     },
@@ -454,7 +505,7 @@ class LoginPageController extends GetxController
               TextButton(
                 onPressed: Get.back,
                 child: Text(
-                  "取消",
+                  trUi("取消", "Cancel"),
                   style: TextStyle(color: ThemeUtils.theme.colorScheme.outline),
                 ),
               ),
@@ -462,7 +513,9 @@ class LoginPageController extends GetxController
                 onPressed: () async {
                   String? code = textFieldController.text;
                   if (code.isEmpty) {
-                    SmartDialog.showToast("请输入短信验证码");
+                    SmartDialog.showToast(
+                      trUi("请输入短信验证码", "Enter the SMS code"),
+                    );
                     return;
                   }
                   final safeCenterSmsVerifyRes =
@@ -476,19 +529,21 @@ class LoginPageController extends GetxController
                       );
                   if (!safeCenterSmsVerifyRes['status']) {
                     SmartDialog.showToast(
-                      "验证短信验证码失败，请尝试其它登录方式\n"
+                      '${trUi("验证短信验证码失败，请尝试其它登录方式\n", "Could not verify the SMS code. Try another sign-in method.\n")}'
                       "(${safeCenterSmsVerifyRes['code']}) ${safeCenterSmsVerifyRes['msg']}",
                     );
                     return;
                   }
-                  SmartDialog.showToast("验证成功，正在登录");
+                  SmartDialog.showToast(
+                    trUi("验证成功，正在登录", "Verified. Signing in…"),
+                  );
                   final oauth2AccessTokenRes =
                       await LoginHttp.oauth2AccessToken(
                         code: safeCenterSmsVerifyRes['data']['code'],
                       );
                   if (!oauth2AccessTokenRes['status']) {
                     SmartDialog.showToast(
-                      "登录失败，请尝试其它登录方式\n"
+                      '${trUi("登录失败，请尝试其它登录方式\n", "Sign-in failed. Try another sign-in method.\n")}'
                       "(${oauth2AccessTokenRes['code']}) ${oauth2AccessTokenRes['msg']}",
                     );
                     return;
@@ -497,12 +552,17 @@ class LoginPageController extends GetxController
                   if (data['token_info'] == null ||
                       data['cookie_info'] == null) {
                     SmartDialog.showToast(
-                      '登录异常，接口未返回身份信息，可能是因为账号风控，请尝试其它登录方式。\n${oauth2AccessTokenRes["msg"]}，\n $data',
+                      trUi(
+                        '登录异常，接口未返回身份信息，可能是因为账号风控，请尝试其它登录方式。\n${oauth2AccessTokenRes["msg"]}，\n $data',
+                        'Sign-in failed. No credentials returned, possibly due to account restrictions. Try another method.\n${oauth2AccessTokenRes["msg"]}\n $data',
+                      ),
                     );
                     return;
                   }
                   Get.back();
-                  SmartDialog.showToast('正在保存身份信息');
+                  SmartDialog.showToast(
+                    trUi('正在保存身份信息', 'Saving credentials…'),
+                  );
                   TextInput.finishAutofillContext();
                   await setAccount(
                     data['token_info'],
@@ -510,7 +570,7 @@ class LoginPageController extends GetxController
                   );
                   Get.back();
                 },
-                child: const Text("确认"),
+                child: Text(trUi("确认", "Confirm")),
               ),
             ],
           ),
@@ -520,11 +580,14 @@ class LoginPageController extends GetxController
       }
       if (data['token_info'] == null || data['cookie_info'] == null) {
         SmartDialog.showToast(
-          '登录异常，接口未返回身份信息，可能是因为账号风控，请尝试其它登录方式。\n${res["msg"]}，\n $data',
+          trUi(
+            '登录异常，接口未返回身份信息，可能是因为账号风控，请尝试其它登录方式。\n${res["msg"]}，\n $data',
+            'Sign-in failed. No credentials returned, possibly due to account restrictions. Try another method.\n${res["msg"]}\n $data',
+          ),
         );
         return;
       }
-      SmartDialog.showToast('正在保存身份信息');
+      SmartDialog.showToast(trUi('正在保存身份信息', 'Saving credentials…'));
       TextInput.finishAutofillContext();
       await setAccount(data['token_info'], data['cookie_info']['cookies']);
       Get.back();
@@ -555,20 +618,22 @@ class LoginPageController extends GetxController
   // 短信验证码登录
   Future<void> loginBySmsCode() async {
     if (telTextController.text.isEmpty) {
-      SmartDialog.showToast('手机号不能为空');
+      SmartDialog.showToast(trUi('手机号不能为空', 'Enter your phone number'));
       return;
     }
     if (captchaKey.isEmpty) {
-      SmartDialog.showToast('请先点击获取验证码');
+      SmartDialog.showToast(trUi('请先点击获取验证码', 'Request a code first'));
       return;
     }
     if (smsCodeTextController.text.isEmpty) {
-      SmartDialog.showToast('验证码不能为空');
+      SmartDialog.showToast(trUi('验证码不能为空', 'Enter the verification code'));
       return;
     }
     if (DateTime.now().millisecondsSinceEpoch - smsSendTimestamp >
         1000 * 60 * 5) {
-      SmartDialog.showToast('验证码已过期，请重新获取');
+      SmartDialog.showToast(
+        trUi('验证码已过期，请重新获取', 'Code expired. Request a new one.'),
+      );
       return;
     }
     final webKeyRes = await LoginHttp.getWebKey();
@@ -585,7 +650,7 @@ class LoginPageController extends GetxController
       key: key,
     );
     if (res['status']) {
-      SmartDialog.showToast('登录成功');
+      SmartDialog.showToast(trUi('登录成功', 'Signed in'));
       final data = res['data'];
       await setAccount(data['token_info'], data['cookie_info']['cookies']);
       Get.back();
@@ -597,7 +662,7 @@ class LoginPageController extends GetxController
   // app端验证码
   Future<void> sendSmsCode() async {
     if (telTextController.text.isEmpty) {
-      SmartDialog.showToast('手机号不能为空');
+      SmartDialog.showToast(trUi('手机号不能为空', 'Enter your phone number'));
       return;
     }
     // String? guestId;
@@ -652,7 +717,7 @@ class LoginPageController extends GetxController
       recaptchaToken: captchaData.token,
     );
     if (res['status']) {
-      SmartDialog.showToast('发送成功');
+      SmartDialog.showToast(trUi('发送成功', 'Sent'));
       smsSendTimestamp = DateTime.now().millisecondsSinceEpoch;
       smsSendCooldown.value = 60;
       captchaKey = res['data']['captcha_key'];
@@ -683,13 +748,16 @@ class LoginPageController extends GetxController
           if (!isGeeArgumentValid(geeGt, geeChallenge)) {
             if (kDebugMode) {
               debugPrint(
-                '验证信息错误：${res["msg"]}\n返回内容：${res["data"]}，尝试另一个验证码接口',
+                trUi(
+                  '验证信息错误：${res["msg"]}\n返回内容：${res["data"]}，尝试另一个验证码接口',
+                  'Verification error: ${res["msg"]}\nResponse: ${res["data"]}. Trying another verification endpoint.',
+                ),
               );
             }
             final preCaptureRes = await LoginHttp.preCapture();
             if (!preCaptureRes['status'] || preCaptureRes['data'] == null) {
               SmartDialog.showToast(
-                "获取验证码失败，请尝试其它登录方式\n"
+                '${trUi("获取验证码失败，请尝试其它登录方式\n", "Could not get a verification code. Try another sign-in method.\n")}'
                 "(${preCaptureRes['code']}) ${preCaptureRes['msg']} ${preCaptureRes['data']}",
               );
               return;
@@ -700,7 +768,12 @@ class LoginPageController extends GetxController
           }
 
           if (!isGeeArgumentValid(geeGt, geeChallenge)) {
-            SmartDialog.showToast("获取验证码失败，请尝试其它登录方式\n");
+            SmartDialog.showToast(
+              trUi(
+                "获取验证码失败，请尝试其它登录方式\n",
+                "Could not get a verification code. Try another sign-in method.\n",
+              ),
+            );
             return;
           }
 
@@ -737,9 +810,11 @@ class LoginPageController extends GetxController
       }
     }
     if (Accounts.main.isLogin) {
-      SmartDialog.showToast('登录成功');
+      SmartDialog.showToast(trUi('登录成功', 'Signed in'));
     } else {
-      SmartDialog.showToast('登录成功, 请先设置账号模式');
+      SmartDialog.showToast(
+        trUi('登录成功, 请先设置账号模式', 'Signed in. Choose an account mode.'),
+      );
       await switchAccountDialog(Get.context!);
     }
   }
@@ -769,9 +844,12 @@ class LoginPageController extends GetxController
                 style: const TextStyle(height: 1.5),
                 TextSpan(
                   children: [
-                    const TextSpan(text: '账号切换'),
+                    TextSpan(text: trUi('账号切换', 'Switch accounts')),
                     TextSpan(
-                      text: '\nmid为0时使用匿名',
+                      text: trUi(
+                        '\nmid为0时使用匿名',
+                        '\nUse MID 0 for anonymous access',
+                      ),
                       style: TextStyle(
                         fontSize: 14,
                         color: colorScheme.outline,
@@ -790,11 +868,13 @@ class LoginPageController extends GetxController
                   quickSelect = !quickSelect;
                   (context as Element).markNeedsBuild();
                 },
-                child: Text(quickSelect ? '详细' : '快速'),
+                child: Text(
+                  quickSelect ? trUi('详细', 'Advanced') : trUi('快速', 'Quick'),
+                ),
               ),
               IconButton(
                 visualDensity: .compact,
-                tooltip: '登录',
+                tooltip: trUi('登录', 'Sign in'),
                 onPressed: () async {
                   Get.back();
                   await Get.toNamed('/loginPage');
@@ -856,7 +936,7 @@ class LoginPageController extends GetxController
                                   (context as Element).markNeedsBuild();
                                 },
                                 child: WrapRadioOptionsGroup<Account>(
-                                  groupTitle: e.title,
+                                  groupTitle: e.uiLabel,
                                   options: options,
                                 ),
                               ),
@@ -869,7 +949,10 @@ class LoginPageController extends GetxController
           actions: [
             TextButton(
               onPressed: Get.back,
-              child: Text('取消', style: TextStyle(color: colorScheme.outline)),
+              child: Text(
+                trUi('取消', 'Cancel'),
+                style: TextStyle(color: colorScheme.outline),
+              ),
             ),
             TextButton(
               onPressed: () {
@@ -884,11 +967,20 @@ class LoginPageController extends GetxController
                   }
                 }
               },
-              child: const Text('确定'),
+              child: Text(trUi('确定', 'OK')),
             ),
           ],
         );
       },
     );
   }
+}
+
+extension on AccountType {
+  String get uiLabel => trUi(title, switch (this) {
+    AccountType.main => 'Main account',
+    AccountType.heartbeat => 'Watch history',
+    AccountType.recommend => 'Recommendations',
+    AccountType.video => 'Video streaming',
+  });
 }

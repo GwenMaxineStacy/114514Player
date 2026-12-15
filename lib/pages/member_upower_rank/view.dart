@@ -10,6 +10,7 @@ import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/image_type.dart';
 import 'package:PiliPlus/models_new/upower_rank/rank_info.dart';
 import 'package:PiliPlus/pages/member_upower_rank/controller.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/widget_ext.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart' hide ListTile;
@@ -89,7 +90,12 @@ class _UpowerRankPageState extends State<UpowerRankPage>
     if (widget.privilegeType == null) {
       return SimpleScaffold(
         appBar: AppBar(
-          title: Text('$_name的充电排行榜${_count == null ? '' : '($_count)'}'),
+          title: Text(
+            trUi(
+              '$_name的充电排行榜${_count == null ? '' : '($_count)'}',
+              'Top supporters of $_name${_count == null ? '' : ' ($_count)'}',
+            ),
+          ),
           actions: [
             TextButton(
               onPressed: () => Get.toNamed(
@@ -100,7 +106,7 @@ class _UpowerRankPageState extends State<UpowerRankPage>
                 },
               ),
               style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-              child: const Text('充电'),
+              child: Text(trUi('充电', 'Support')),
             ),
             const SizedBox(width: 12),
           ],
@@ -238,9 +244,9 @@ class _UpowerRankPageState extends State<UpowerRankPage>
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
-                            const TextSpan(
-                              text: ' 天',
-                              style: TextStyle(fontSize: 13),
+                            TextSpan(
+                              text: trUi(' 天', ' days'),
+                              style: const TextStyle(fontSize: 13),
                             ),
                           ],
                         ),

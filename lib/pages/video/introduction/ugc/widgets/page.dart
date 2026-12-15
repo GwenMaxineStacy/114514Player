@@ -2,6 +2,7 @@ import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/models_new/video/video_detail/episode.dart';
 import 'package:PiliPlus/models_new/video/video_detail/page.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/controller.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/scroll_offset_helper.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -156,10 +157,13 @@ class _PagePanelState extends State<PagePanel> {
         child: Row(
           mainAxisAlignment: .spaceBetween,
           children: [
-            const Text('视频选集 '),
+            Text(trUi('视频选集 ', 'Parts ')),
             Expanded(
               child: Text(
-                ' 正在播放：${_parts[_index].part}',
+                trUi(
+                  ' 正在播放：${_parts[_index].part}',
+                  ' Now playing: ${_parts[_index].part}',
+                ),
                 overflow: .ellipsis,
                 style: TextStyle(fontSize: 12, color: colorScheme.outline),
               ),
@@ -173,7 +177,7 @@ class _PagePanelState extends State<PagePanel> {
                 ),
                 onPressed: () => widget.showEpisodes!(type: .part),
                 child: Text(
-                  '共${_parts.length}集',
+                  trUi('共${_parts.length}集', '${_parts.length} parts'),
                   style: const TextStyle(fontSize: 13),
                 ),
               ),
@@ -269,7 +273,7 @@ class _PagePanelState extends State<PagePanel> {
                                 color: colorScheme.primary,
                                 height: 12,
                                 cacheHeight: 12.cacheSize(context),
-                                semanticLabel: "正在播放：",
+                                semanticLabel: trUi("正在播放：", 'Now playing: '),
                               ),
                             ),
                           )

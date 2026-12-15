@@ -1,8 +1,10 @@
 import 'package:PiliPlus/plugin/pl_player/playback.dart';
+
 import 'dart:ui' as ui;
 
 import 'package:PiliPlus/models/common/audio_normalization.dart';
 import 'package:PiliPlus/models/common/video/tv_codec.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/tv.dart';
 import 'package:flutter/foundation.dart';
@@ -10,8 +12,9 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-
-class TvMedia3 extends PlaybackPublisher with TvAudioSettings implements Playback {
+class TvMedia3 extends PlaybackPublisher
+    with TvAudioSettings
+    implements Playback {
   TvMedia3({this.audioOnly = false}) {
     if (isTelevision) watchTvAudioSettings();
   }
@@ -121,7 +124,11 @@ class TvMedia3 extends PlaybackPublisher with TvAudioSettings implements Playbac
     await _channel.invokeMethod<void>('underlay', {'id': id, 'bounds': bounds});
   }
 
-  Future<void> openUrl(String uri, {Duration? startAt, bool play = true}) async {
+  Future<void> openUrl(
+    String uri, {
+    Duration? startAt,
+    bool play = true,
+  }) async {
     await start({
       'video': uri,
       'audioOnly': audioOnly,
@@ -171,6 +178,7 @@ class TvMedia3 extends PlaybackPublisher with TvAudioSettings implements Playbac
     _clearCompletion();
     return send('play');
   }
+
   @override
   Future<void> pause() => send('pause');
   @override
@@ -187,7 +195,11 @@ class TvMedia3 extends PlaybackPublisher with TvAudioSettings implements Playbac
   }
 
   @override
-  void updateTvAudio(double gain, {required bool leveling, double? measuredGain}) {
+  void updateTvAudio(
+    double gain, {
+    required bool leveling,
+    double? measuredGain,
+  }) {
     if (!active) return;
     final multichannelDb = isTelevision ? Pref.tvMultichannelDb : 0;
     if (_gain == gain &&
@@ -239,7 +251,9 @@ class TvMedia3 extends PlaybackPublisher with TvAudioSettings implements Playbac
     if (!active || data['id'] != id) return;
     if (call.method == 'failed') {
       errorController.add(
-        data['missingFirstFrame'] == true ? firstFrameError : 'Media3 播放失败',
+        data['missingFirstFrame'] == true
+            ? firstFrameError
+            : trUi('Media3 播放失败', 'Media3 playback failed'),
       );
       return;
     }
@@ -278,11 +292,16 @@ class TvMedia3 extends PlaybackPublisher with TvAudioSettings implements Playbac
         ? fps
         : (_options['sourceFps'] as num?)?.toDouble() ?? 0.0;
     frameRate = rate.isFinite && rate > 0 ? rate : null;
-    summary =
-        'Media3 ${videoFormat ?? '—'} ${current.width}×${current.height} '
-        '${frameRate == null ? '' : '${frameRate!.toStringAsFixed(2)} fps '}'
-        '${position.inSeconds}s 缓存 ${(current.buffer - position).inMilliseconds}ms '
-        '输出 ${frames ?? '—'} 丢帧 ${droppedFrames ?? '—'} 跳过 ${skippedFrames ?? '—'}';
+    summary = trUi(
+      'Media3 ${videoFormat ?? '—'} ${current.width}×${current.height} '
+          '${frameRate == null ? '' : '${frameRate!.toStringAsFixed(2)} fps '}'
+          '${position.inSeconds}s 缓存 ${(current.buffer - position).inMilliseconds}ms '
+          '输出 ${frames ?? '—'} 丢帧 ${droppedFrames ?? '—'} 跳过 ${skippedFrames ?? '—'}',
+      'Media3 ${videoFormat ?? '—'} ${current.width}×${current.height} '
+          '${frameRate == null ? '' : '${frameRate!.toStringAsFixed(2)} fps '}'
+          '${position.inSeconds}s buffer ${(current.buffer - position).inMilliseconds}ms '
+          'Rendered ${frames ?? '—'} dropped ${droppedFrames ?? '—'} skipped ${skippedFrames ?? '—'}',
+    );
     if (duration > Duration.zero) {
       current.duration = duration;
       durationController.add(duration);

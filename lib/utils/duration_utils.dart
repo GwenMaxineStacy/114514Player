@@ -1,3 +1,5 @@
+import 'package:PiliPlus/utils/app_language.dart';
+
 import 'dart:math' show pow;
 
 abstract final class DurationUtils {
@@ -44,11 +46,11 @@ abstract final class DurationUtils {
 
     final format = StringBuffer();
 
-    if (years > 0) format.write('$years年');
-    if (months > 0) format.write('$months月');
-    if (days > 0) format.write('$days天');
-    if (hours > 0) format.write('$hours小时');
-    if (minutes > 0) format.write('$minutes分钟');
+    if (years > 0) format.write(trUi('$years年', '${years}y '));
+    if (months > 0) format.write(trUi('$months月', '${months}mo '));
+    if (days > 0) format.write(trUi('$days天', '${days}d '));
+    if (hours > 0) format.write(trUi('$hours小时', '${hours}h '));
+    if (minutes > 0) format.write(trUi('$minutes分钟', '${minutes}m'));
 
     return format.toString();
   }

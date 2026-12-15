@@ -6,6 +6,7 @@ import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models_new/login_devices/device.dart';
 import 'package:PiliPlus/pages/login_devices/controller.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/widget_ext.dart';
 import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:get/get.dart';
@@ -26,12 +27,12 @@ class LoginDevicesPageState extends State<LoginDevicesPage> {
     final colorScheme = Theme.of(context).colorScheme;
     return SimpleScaffold(
       appBar: AppBar(
-        title: const Text('登录设备'),
+        title: Text(trUi('登录设备', 'Signed-in devices')),
         actions: [
           if (isTelevision)
             IconButton(
               autofocus: true,
-              tooltip: '刷新登录设备',
+              tooltip: trUi('刷新登录设备', 'Refresh devices'),
               icon: const Icon(Icons.refresh),
               onPressed: _controller.onRefresh,
             ),
@@ -96,7 +97,7 @@ class LoginDevicesPageState extends State<LoginDevicesPage> {
         style: style,
       ),
       trailing: item.isCurrentDevice == true
-          ? Text('(本机)', style: style)
+          ? Text(trUi('(本机)', '(This device)'), style: style)
           : null,
     );
   }

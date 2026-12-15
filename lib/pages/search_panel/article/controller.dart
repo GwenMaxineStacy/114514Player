@@ -5,6 +5,7 @@ import 'package:PiliPlus/models/search/result.dart';
 import 'package:PiliPlus/pages/article/view.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
 import 'package:PiliPlus/pages/search_panel/controller.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -60,7 +61,7 @@ class SearchArticleController
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: 10),
-              const Text('排序', style: TextStyle(fontSize: 16)),
+              Text(trUi('排序', 'Sort by'), style: const TextStyle(fontSize: 16)),
               const SizedBox(height: 10),
               Wrap(
                 spacing: 8,
@@ -70,11 +71,11 @@ class SearchArticleController
                     final isCurr = e == articleOrderType.value;
                     return SearchText(
                       autofocus: isTelevision && isCurr,
-                      text: e.label,
+                      text: e.uiLabel,
                       onTap: (_) {
                         articleOrderType.value = e;
                         order = e.order;
-                        onSortSearch(label: e.label);
+                        onSortSearch(label: e.uiLabel);
                       },
                       bgColor: isCurr
                           ? theme.colorScheme.secondaryContainer
@@ -87,7 +88,10 @@ class SearchArticleController
                 ).toList(),
               ),
               const SizedBox(height: 20),
-              const Text('分区', style: TextStyle(fontSize: 16)),
+              Text(
+                trUi('分区', 'Category'),
+                style: const TextStyle(fontSize: 16),
+              ),
               const SizedBox(height: 10),
               Wrap(
                 spacing: 8,
@@ -96,10 +100,10 @@ class SearchArticleController
                   (e) {
                     final isCurr = e == articleZoneType!.value;
                     return SearchText(
-                      text: e.label,
+                      text: e.uiLabel,
                       onTap: (_) {
                         articleZoneType!.value = e;
-                        onSortSearch(label: e.label);
+                        onSortSearch(label: e.uiLabel);
                       },
                       bgColor: isCurr
                           ? theme.colorScheme.secondaryContainer
@@ -117,4 +121,28 @@ class SearchArticleController
       },
     );
   }
+}
+
+extension ArticleOrderTypeLabels on ArticleOrderType {
+  String get uiLabel => trUi(label, switch (this) {
+    ArticleOrderType.totalrank => 'Relevance',
+    ArticleOrderType.pubdate => 'Newest',
+    ArticleOrderType.click => 'Most viewed',
+    ArticleOrderType.attention => 'Most liked',
+    ArticleOrderType.scores => 'Most comments',
+  });
+}
+
+extension ArticleZoneTypeLabels on ArticleZoneType {
+  String get uiLabel => trUi(label, switch (this) {
+    ArticleZoneType.all => 'All categories',
+    ArticleZoneType.douga => 'Animation',
+    ArticleZoneType.game => 'Gaming',
+    ArticleZoneType.cinephile => 'Film & TV',
+    ArticleZoneType.life => 'Lifestyle',
+    ArticleZoneType.interest => 'Hobbies',
+    ArticleZoneType.novel => 'Light novels',
+    ArticleZoneType.tech => 'Tech',
+    ArticleZoneType.note => 'Notes',
+  });
 }

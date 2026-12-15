@@ -1,7 +1,29 @@
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/tv.dart';
 import 'package:material_ui/material_ui.dart';
+
+Widget? mineBadge(Widget? widget) {
+  if (widget is! PBadge) return widget;
+  final text = switch (widget.text) {
+    '已看完' => trUi('已看完', 'Finished'),
+    '已收藏' => trUi('已收藏', 'Saved'),
+    '充电专属' => trUi('充电专属', 'Supporters only'),
+    '合作' => trUi('合作', 'Collab'),
+    '课堂' => trUi('课堂', 'Course'),
+    _ => widget.text,
+  };
+  if (text == widget.text) return widget;
+  return PBadge(
+    text: text,
+    top: widget.top,
+    bottom: widget.bottom,
+    right: widget.right,
+    type: widget.type,
+  );
+}
 
 class MineCard extends StatelessWidget {
   const MineCard({
@@ -59,7 +81,7 @@ class MineCard extends StatelessWidget {
               crossAxisAlignment: .start,
               children: [
                 Text(
-                  title ?? '无标题',
+                  title ?? trUi('无标题', 'Untitled'),
                   maxLines: lines,
                   overflow: .ellipsis,
                   style: const TextStyle(

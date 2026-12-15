@@ -17,7 +17,9 @@ import 'package:PiliPlus/pages/article/view.dart';
 import 'package:PiliPlus/pages/pgc_review/child/controller.dart';
 import 'package:PiliPlus/pages/pgc_review/post/view.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
+import 'package:PiliPlus/plugin/pl_player/player_label.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
@@ -137,7 +139,10 @@ class _PgcReviewChildPageState extends State<PgcReviewChildPage>
         children: [
           if (author.mid == Accounts.main.mid) ...[
             DialogOption(
-              child: const Text('编辑', style: TextStyle(fontSize: 14)),
+              child: Text(
+                trUi('编辑', 'Edit'),
+                style: const TextStyle(fontSize: 14),
+              ),
               onPressed: () {
                 Get.back();
                 showModalBottomSheet(
@@ -157,19 +162,30 @@ class _PgcReviewChildPageState extends State<PgcReviewChildPage>
               },
             ),
             DialogOption(
-              child: const Text('删除', style: TextStyle(fontSize: 14)),
+              child: Text(
+                trUi('删除', 'Delete'),
+                style: const TextStyle(fontSize: 14),
+              ),
               onPressed: () {
                 Get.back();
                 showConfirmDialog(
                   context: context,
-                  title: const Text('删除短评，同时删除评分？'),
+                  title: Text(
+                    trUi(
+                      '删除短评，同时删除评分？',
+                      'Delete your rating along with this review?',
+                    ),
+                  ),
                   onConfirm: () => _controller.onDel(index, item.reviewId!),
                 );
               },
             ),
           ],
           DialogOption(
-            child: const Text('举报', style: TextStyle(fontSize: 14)),
+            child: Text(
+              trUi('举报', 'Report'),
+              style: const TextStyle(fontSize: 14),
+            ),
             onPressed: () => Get
               ..back()
               ..toNamed(
@@ -392,7 +408,10 @@ class _PgcReviewChildPageState extends State<PgcReviewChildPage>
               return count == null
                   ? const SizedBox.shrink()
                   : Text(
-                      '${NumUtils.numFormat(count)}条点评',
+                      trUi(
+                        '${NumUtils.numFormat(count)}条点评',
+                        'Reviews: ${NumUtils.numFormat(count)}',
+                      ),
                       style: const TextStyle(fontSize: 13),
                     );
             },
@@ -407,7 +426,7 @@ class _PgcReviewChildPageState extends State<PgcReviewChildPage>
             ),
             label: Obx(
               () => Text(
-                _controller.sortType.value.label,
+                playerLabel(_controller.sortType.value.label),
                 style: TextStyle(
                   fontSize: 13,
                   color: theme.colorScheme.secondary,

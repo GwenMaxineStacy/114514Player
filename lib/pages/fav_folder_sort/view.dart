@@ -6,6 +6,7 @@ import 'package:PiliPlus/models_new/fav/fav_folder/list.dart';
 import 'package:PiliPlus/pages/fav/video/controller.dart';
 import 'package:PiliPlus/pages/fav/video/widgets/item.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/tv.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
@@ -32,7 +33,7 @@ class _FavFolderSortPageState extends State<FavFolderSortPage>
   Widget build(BuildContext context) {
     return SimpleScaffold(
       appBar: AppBar(
-        title: const Text('收藏夹排序'),
+        title: Text(trUi('收藏夹排序', 'Reorder folders')),
         actions: [
           TextButton(
             onPressed: () async {
@@ -40,7 +41,7 @@ class _FavFolderSortPageState extends State<FavFolderSortPage>
                 sort: sortList.map((item) => item.id).join(','),
               );
               if (res.isSuccess) {
-                SmartDialog.showToast('排序完成');
+                SmartDialog.showToast(trUi('排序完成', 'Order saved'));
                 _favController.loadingState.value = Success(sortList);
                 if (mounted) {
                   Get.back();
@@ -49,7 +50,7 @@ class _FavFolderSortPageState extends State<FavFolderSortPage>
                 res.toast();
               }
             },
-            child: const Text('完成'),
+            child: Text(trUi('完成', 'Done')),
           ),
           const SizedBox(width: 16),
         ],
@@ -60,7 +61,9 @@ class _FavFolderSortPageState extends State<FavFolderSortPage>
 
   void onReorderItem(int oldIndex, int newIndex) {
     if (oldIndex == 0 || newIndex == 0) {
-      SmartDialog.showToast('默认收藏夹不支持排序');
+      SmartDialog.showToast(
+        trUi('默认收藏夹不支持排序', 'The default folder cannot be moved.'),
+      );
       return;
     }
 
@@ -89,7 +92,9 @@ class _FavFolderSortPageState extends State<FavFolderSortPage>
             heroTag: key,
             item: item,
             onLongPress: index == 0
-                ? () => SmartDialog.showToast('默认收藏夹不支持排序')
+                ? () => SmartDialog.showToast(
+                    trUi('默认收藏夹不支持排序', 'The default folder cannot be moved.'),
+                  )
                 : null,
           ),
         );

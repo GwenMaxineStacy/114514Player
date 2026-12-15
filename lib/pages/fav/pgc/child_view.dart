@@ -10,6 +10,7 @@ import 'package:PiliPlus/pages/fav/pgc/controller.dart';
 import 'package:PiliPlus/pages/fav/pgc/pgc_layout.dart';
 import 'package:PiliPlus/pages/fav/pgc/widget/item.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -84,7 +85,7 @@ class _FavPgcChildPageState extends State<FavPgcChildPage>
                 const SizedBox(width: 16),
                 iconButton(
                   size: 32,
-                  tooltip: '取消',
+                  tooltip: trUi('取消', 'Cancel'),
                   context: context,
                   icon: const Icon(Icons.clear),
                   onPressed: _favPgcController.onDisable,
@@ -107,20 +108,20 @@ class _FavPgcChildPageState extends State<FavPgcChildPage>
                     checked: !_favPgcController.allSelected.value,
                     disableSelect: false,
                   ),
-                  child: const Padding(
-                    padding: EdgeInsets.only(
+                  child: Padding(
+                    padding: const EdgeInsets.only(
                       top: 14,
                       bottom: 14,
                       right: 12,
                     ),
-                    child: Text('全选'),
+                    child: Text(trUi('全选', 'Select all')),
                   ),
                 ).withRemoteFocus(),
                 const Spacer(),
-                ...const [
-                      (followStatus: 1, title: '想看'),
-                      (followStatus: 2, title: '在看'),
-                      (followStatus: 3, title: '看过'),
+                ...[
+                      (followStatus: 1, title: trUi('想看', 'Plan to watch')),
+                      (followStatus: 2, title: trUi('在看', 'Watching')),
+                      (followStatus: 3, title: trUi('看过', 'Watched')),
                     ]
                     .where(
                       (item) => item.followStatus != widget.followStatus,
@@ -143,7 +144,7 @@ class _FavPgcChildPageState extends State<FavPgcChildPage>
                               horizontal: 5,
                             ),
                             child: Text(
-                              '标记为${item.title}',
+                              trUi('标记为${item.title}', 'Mark as ${item.title}'),
                               style: TextStyle(
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
@@ -185,7 +186,9 @@ class _FavPgcChildPageState extends State<FavPgcChildPage>
                     onSelect: () => _favPgcController.onSelect(item),
                     onUpdateStatus: () => showPgcFollowDialog(
                       context: context,
-                      type: widget.type == 0 ? '追番' : '追剧',
+                      type: widget.type == 0
+                          ? trUi('追番', 'Anime')
+                          : trUi('追剧', 'TV shows'),
                       followStatus: widget.followStatus,
                       onUpdateStatus: (followStatus) {
                         if (followStatus == -1) {

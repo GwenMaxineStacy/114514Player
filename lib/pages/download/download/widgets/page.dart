@@ -7,6 +7,7 @@ import 'package:PiliPlus/pages/common/multi_select/base.dart';
 import 'package:PiliPlus/pages/download/detail/view.dart';
 import 'package:PiliPlus/pages/download/download_menu.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/storage.dart';
@@ -63,11 +64,14 @@ class PageInfoItem<T extends MultiSelectData> extends StatelessWidget {
                 downloadService.deletePage(pageDirPath: pageInfo.dirPath);
               },
         managementOptions: () => {
-          '更新弹幕': () => updatePageDm(pageInfo),
-          '更新片段': () => updatePageSeg(pageInfo),
-          '更新合集信息': () => updatePageSeasonInfo(pageInfo),
-          '更新音量均衡': () => updatePageVolume(pageInfo),
-          '更新字幕、分段信息': () => updatePagePlayInfo(pageInfo),
+          trUi('更新弹幕', 'Update danmaku'): () => updatePageDm(pageInfo),
+          trUi('更新片段', 'Update segments'): () => updatePageSeg(pageInfo),
+          trUi('更新合集信息', 'Update collection info'): () =>
+              updatePageSeasonInfo(pageInfo),
+          trUi('更新音量均衡', 'Update volume normalization'): () =>
+              updatePageVolume(pageInfo),
+          trUi('更新字幕、分段信息', 'Update subtitles and chapters'): () =>
+              updatePagePlayInfo(pageInfo),
         },
         onTap: () {
           if (controller.enableMultiSelect.value) {
@@ -104,7 +108,10 @@ class PageInfoItem<T extends MultiSelectData> extends StatelessWidget {
                     ),
                   ),
                   PBadge(
-                    text: '${pageInfo.entries.length}个视频',
+                    text: trUi(
+                      '${pageInfo.entries.length}个视频',
+                      'Videos: ${pageInfo.entries.length}',
+                    ),
                     right: 6.0,
                     bottom: 6.0,
                     isBold: false,

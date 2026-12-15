@@ -1,3 +1,4 @@
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/image/image_save.dart';
@@ -224,9 +225,10 @@ class VideoCardV extends StatelessWidget {
     final owner = videoItem.owner.name ?? '';
     final date = videoItem.pubdate;
     final reason = switch (videoItem.goto) {
-      'bangumi' => videoItem.pgcBadge ?? '番剧',
-      'picture' => '动态',
-      _ => videoItem.isFollowed ? '已关注' : videoItem.rcmdReason,
+      'bangumi' => videoItem.pgcBadge ?? trUi('番剧', 'Anime'),
+      'picture' => trUi('动态', 'Post'),
+      _ =>
+        videoItem.isFollowed ? trUi('已关注', 'Following') : videoItem.rcmdReason,
     };
     return Expanded(
       child: Padding(
@@ -326,16 +328,16 @@ class VideoCardV extends StatelessWidget {
                     type: .secondary,
                   ),
                 if (videoItem.goto == 'picture')
-                  const PBadge(
-                    text: '动态',
+                  PBadge(
+                    text: trUi('动态', 'Post'),
                     isStack: false,
                     size: .small,
                     type: .line_primary,
                     fontSize: 9,
                   ),
                 if (videoItem.isFollowed)
-                  const PBadge(
-                    text: '已关注',
+                  PBadge(
+                    text: trUi('已关注', 'Following'),
                     isStack: false,
                     size: .small,
                     type: .secondary,

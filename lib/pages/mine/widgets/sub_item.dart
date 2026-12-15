@@ -3,6 +3,7 @@ import 'package:PiliPlus/models_new/sub/sub/list.dart';
 import 'package:PiliPlus/pages/mine/widgets/mine_cover.dart';
 import 'package:PiliPlus/pages/subscription/widgets/item.dart' show onPushSub;
 import 'package:PiliPlus/pages/tv_page_controls.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -32,7 +33,15 @@ class MineSubItem extends StatelessWidget {
               tag: heroTag,
               child: MineCover(src: item.cover),
             ),
-            PBadge(right: 6, top: 6, text: label),
+            PBadge(
+              right: 6,
+              top: 6,
+              text: trUi(label, switch (item.type) {
+                11 => 'Favorites folder',
+                21 => 'Collection',
+                _ => 'Other (${item.type})',
+              }),
+            ),
           ],
         ),
       ),

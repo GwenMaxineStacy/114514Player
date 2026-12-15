@@ -20,6 +20,7 @@ class CommonSetting extends StatefulWidget {
 class _CommonSettingState extends State<CommonSetting> {
   late EdgeInsets padding;
   late List<SettingsModel> settings;
+  Locale? _locale;
 
   void _initSetting() {
     settings = widget.settingType.settings;
@@ -42,6 +43,9 @@ class _CommonSettingState extends State<CommonSetting> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final locale = Localizations.localeOf(context);
+    if (_locale != null && _locale != locale) _initSetting();
+    _locale = locale;
     padding = MediaQuery.viewPaddingOf(context);
   }
 

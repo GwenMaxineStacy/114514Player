@@ -1,3 +1,4 @@
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/http/dynamics.dart';
 import 'package:PiliPlus/http/fav.dart';
 import 'package:PiliPlus/http/loading_state.dart';
@@ -201,7 +202,12 @@ class ArticleController extends CommonDynController
         ..status = !isFav
         ..count = (favorite.count ?? 0) + (isFav ? -1 : 1);
       stats.refresh();
-      SmartDialog.showToast('${isFav ? '取消' : ''}收藏成功');
+      SmartDialog.showToast(
+        trUi(
+          '${isFav ? trUi('取消', 'Cancel') : ''}收藏成功',
+          '${isFav ? 'Removed from favorites' : 'Added to favorites'}',
+        ),
+      );
     } else {
       res.toast();
     }
@@ -220,7 +226,9 @@ class ArticleController extends CommonDynController
         ..status = !isLike
         ..count = (like.count ?? 0) + (isLike ? -1 : 1);
       stats.refresh();
-      SmartDialog.showToast(!isLike ? '点赞成功' : '取消赞');
+      SmartDialog.showToast(
+        !isLike ? trUi('点赞成功', 'Liked') : trUi('取消赞', 'Like removed'),
+      );
     } else {
       res.toast();
     }

@@ -22,6 +22,7 @@ import 'package:PiliPlus/pages/music/video/view.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/android/android_helper.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
@@ -300,7 +301,7 @@ class _MusicDetailPageState extends CommonDynPageState<MusicDetailPage> {
                 Expanded(
                   child: textIconButton(
                     icon: CustomIcons.share_node,
-                    text: '分享',
+                    text: trUi('分享', 'Share'),
                     onPressed: () => ShareUtils.shareText(controller.shareUrl),
                   ),
                 ),
@@ -309,12 +310,12 @@ class _MusicDetailPageState extends CommonDynPageState<MusicDetailPage> {
                     builder: (context) => textIconButton(
                       icon: FontAwesomeIcons.thumbsUp,
                       activatedIcon: FontAwesomeIcons.solidThumbsUp,
-                      text: '点赞',
+                      text: trUi('点赞', 'Like'),
                       count: item.wishCount,
                       status: item.wishListen ?? false,
                       onPressed: () async {
                         if (!Accounts.main.isLogin) {
-                          SmartDialog.showToast('请先登录');
+                          SmartDialog.showToast(trUi('请先登录', 'Sign in first'));
                           return;
                         }
                         final hasLike = item.wishListen ?? false;
@@ -467,7 +468,10 @@ class _MusicDetailPageState extends CommonDynPageState<MusicDetailPage> {
                                 _buildArtist(artist, textTheme.bodySmall),
                             if (!item.musicPublish.isNullOrEmpty)
                               Text(
-                                '发行日期：${item.musicPublish}',
+                                trUi(
+                                  '发行日期：${item.musicPublish}',
+                                  'Released: ${item.musicPublish}',
+                                ),
                                 style: textTheme.bodySmall!.copyWith(
                                   color: theme.colorScheme.outline,
                                 ),
@@ -516,7 +520,7 @@ class _MusicDetailPageState extends CommonDynPageState<MusicDetailPage> {
                                               .onSecondaryContainer,
                                         ),
                                         Text(
-                                          '看MV',
+                                          trUi('看MV', 'Watch MV'),
                                           style: TextStyle(
                                             color: theme
                                                 .colorScheme
@@ -549,21 +553,32 @@ class _MusicDetailPageState extends CommonDynPageState<MusicDetailPage> {
                 [
                   if (!(item.originArtist ?? item.originArtistList)
                       .isNullOrEmpty)
-                    '原唱：${item.originArtist ?? item.originArtistList}',
-                  if (!item.album.isNullOrEmpty) '专辑：${item.album}',
-                  if (!item.musicSource.isNullOrEmpty) '出处：${item.musicSource}',
+                    trUi(
+                      '原唱：${item.originArtist ?? item.originArtistList}',
+                      'Original artist: ${item.originArtist ?? item.originArtistList}',
+                    ),
+                  if (!item.album.isNullOrEmpty)
+                    trUi('专辑：${item.album}', 'Album: ${item.album}'),
+                  if (!item.musicSource.isNullOrEmpty)
+                    trUi(
+                      '出处：${item.musicSource}',
+                      'Source: ${item.musicSource}',
+                    ),
                 ].join('\n'),
               ),
               const Divider(),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('热歌榜排名'),
-                  _buildRank(item.hotSongHeat?.lastHeat, '热度'),
-                  _buildRank(item.listenPv, '总播放量'),
+                  Text(trUi('热歌榜排名', 'Trending songs ranking')),
+                  _buildRank(
+                    item.hotSongHeat?.lastHeat,
+                    trUi('热度', 'Popularity'),
+                  ),
+                  _buildRank(item.listenPv, trUi('总播放量', 'Total plays')),
                   _buildRank(
                     item.musicRelation,
-                    '使用稿件量',
+                    trUi('使用稿件量', 'Videos using this song'),
                     () => Get.to(
                       const MusicRecommendPage(),
                       arguments: (id: controller.musicId, item: item),
@@ -594,7 +609,13 @@ class _MusicDetailPageState extends CommonDynPageState<MusicDetailPage> {
       child: Column(
         spacing: 8,
         children: [
-          Text('近${heat.length}日热度趋势', style: theme.textTheme.titleMedium),
+          Text(
+            trUi(
+              '近${heat.length}日热度趋势',
+              'Popularity over the last ${heat.length} days',
+            ),
+            style: theme.textTheme.titleMedium,
+          ),
           SizedBox(
             width: maxWidth,
             height: maxWidth * 0.5,

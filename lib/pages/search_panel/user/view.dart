@@ -5,6 +5,7 @@ import 'package:PiliPlus/models/search/result.dart';
 import 'package:PiliPlus/pages/search_panel/user/controller.dart';
 import 'package:PiliPlus/pages/search_panel/user/widgets/item.dart';
 import 'package:PiliPlus/pages/search_panel/view.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart'
@@ -52,7 +53,7 @@ class _SearchUserPanelState
       () => tvFilterButton(
         () => controller.onShowFilterDialog(context),
         summary:
-            '${controller.userOrderType!.value.label} · ${controller.userType!.value.label}',
+            '${controller.userOrderType!.value.uiLabel} · ${controller.userType!.value.uiLabel}',
       ),
     ),
   ];
@@ -67,7 +68,10 @@ class _SearchUserPanelState
           children: [
             Obx(
               () => Text(
-                '排序: ${controller.userOrderType!.value.label}',
+                trUi(
+                  '排序: ${controller.userOrderType!.value.uiLabel}',
+                  'Sort: ${controller.userOrderType!.value.uiLabel}',
+                ),
                 maxLines: 1,
                 style: TextStyle(color: colorScheme.outline),
               ),
@@ -75,7 +79,10 @@ class _SearchUserPanelState
             const Spacer(),
             Obx(
               () => Text(
-                '用户类型: ${controller.userType!.value.label}',
+                trUi(
+                  '用户类型: ${controller.userType!.value.uiLabel}',
+                  'User type: ${controller.userType!.value.uiLabel}',
+                ),
                 maxLines: 1,
                 style: TextStyle(color: colorScheme.outline),
               ),
@@ -85,7 +92,7 @@ class _SearchUserPanelState
               width: 32,
               height: 32,
               child: IconButton(
-                tooltip: '筛选',
+                tooltip: trUi('筛选', 'Filters'),
                 style: const ButtonStyle(
                   padding: WidgetStatePropertyAll(EdgeInsets.zero),
                 ),

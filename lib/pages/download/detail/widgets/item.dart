@@ -14,6 +14,7 @@ import 'package:PiliPlus/pages/common/multi_select/base.dart';
 import 'package:PiliPlus/pages/download/download_menu.dart';
 import 'package:PiliPlus/pages/download/downloading/view.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
@@ -65,7 +66,10 @@ class DetailItem extends StatelessWidget {
               title: Text(SegmentType.values.byName(item.category).title),
               contentPadding: const .only(left: 16, right: 8),
               subtitle: Text(
-                '${DurationUtils.formatDuration(item.segment.first / 1000)} 至 ${DurationUtils.formatDuration(item.segment[1] / 1000)}',
+                trUi(
+                  '${DurationUtils.formatDuration(item.segment.first / 1000)} 至 ${DurationUtils.formatDuration(item.segment[1] / 1000)}',
+                  '${DurationUtils.formatDuration(item.segment.first / 1000)} to ${DurationUtils.formatDuration(item.segment[1] / 1000)}',
+                ),
                 style: const TextStyle(fontSize: 13),
               ),
             ),
@@ -77,9 +81,9 @@ class DetailItem extends StatelessWidget {
   Future<void> _onUpdate(Future<bool> Function() onUpdate) async {
     final res = await onUpdate();
     if (res) {
-      SmartDialog.showToast('更新成功');
+      SmartDialog.showToast(trUi('更新成功', 'Updated'));
     } else {
-      SmartDialog.showToast('更新失败');
+      SmartDialog.showToast(trUi('更新失败', 'Update failed'));
     }
   }
 
@@ -96,29 +100,34 @@ class DetailItem extends StatelessWidget {
         autofocus: autofocus,
         entry: entry.isCompleted ? entry : null,
         onDelete: enableMultiSelect ? null : onDelete,
-        deleteTitle: '确定删除该视频？',
+        deleteTitle: trUi('确定删除该视频？', 'Delete this video?'),
         managementOptions: () => {
-          '更新弹幕': () => _onUpdate(
+          trUi('更新弹幕', 'Update danmaku'): () => _onUpdate(
             () => downloadService.downloadDanmaku(entry: entry, isUpdate: true),
           ),
-          if (entry.segments != null) '空降片段': () => showSegmentsDetail(context),
+          if (entry.segments != null)
+            trUi('空降片段', 'Skippable segments'): () =>
+                showSegmentsDetail(context),
           if (entry.isCompleted) ...{
             if (entry.ep != null)
-              '更新空降、音量均衡': () => _onUpdate(
+              trUi(
+                '更新空降、音量均衡',
+                'Update skip segments and volume normalization',
+              ): () => _onUpdate(
                 () => downloadService.updatePgcSegmentsAndVolume(entry),
               )
             else ...{
-              '更新合集信息': () => _onUpdate(
+              trUi('更新合集信息', 'Update collection info'): () => _onUpdate(
                 () => downloadService.updateUgcSeasonInfo(entry, refresh: true),
               ),
-              '更新空降片段': () => _onUpdate(
+              trUi('更新空降片段', 'Update skip segments'): () => _onUpdate(
                 () => downloadService.updateUgcSegments(entry),
               ),
-              '更新音量均衡': () => _onUpdate(
+              trUi('更新音量均衡', 'Update volume normalization'): () => _onUpdate(
                 () => downloadService.updateUgcVolume(entry),
               ),
             },
-            '更新字幕、分段信息': () =>
+            trUi('更新字幕、分段信息', 'Update subtitles and chapters'): () =>
                 _onUpdate(() => downloadService.updatePlayInfo(entry)),
           },
         },
@@ -240,7 +249,7 @@ class DetailItem extends StatelessWidget {
                                   child: PBadge(
                                     isStack: false,
                                     text: progress >= entry.totalTimeMilli - 400
-                                        ? '已看完'
+                                        ? trUi('已看完', 'Watched')
                                         : '${DurationUtils.formatDuration(
                                                 progress ~/ 1000,
                                               )}/'

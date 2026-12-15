@@ -1,6 +1,7 @@
 // ignore_for_file: constant_identifier_names
 
 abstract final class SettingBoxKey {
+  static const appLanguage = 'appLanguage';
   static const showMobileFeatures = 'showMobileFeatures';
   static const tvResolutionCodecs = 'tvResolutionCodecs';
   static const tvEnableHdr = 'tvEnableHdr';

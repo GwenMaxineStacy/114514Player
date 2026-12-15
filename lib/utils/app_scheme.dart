@@ -2,6 +2,7 @@
 
 import 'dart:async' show StreamSubscription;
 
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/grpc/bilibili/app/listener/v1.pbenum.dart'
@@ -389,7 +390,7 @@ abstract final class PiliScheme {
           case 'livearea':
             Get.to(
               SimpleScaffold(
-                appBar: AppBar(title: const Text('直播')),
+                appBar: AppBar(title: Text(trUi('直播', 'Live'))),
                 body: const ViewSafeArea(child: LivePage()),
               ),
             );
@@ -397,7 +398,7 @@ abstract final class PiliScheme {
           case 'rank':
             Get.to(
               SimpleScaffold(
-                appBar: AppBar(title: const Text('排行榜')),
+                appBar: AppBar(title: Text(trUi('排行榜', 'Rankings'))),
                 body: const ViewSafeArea(child: RankPage()),
               ),
             );
@@ -426,7 +427,12 @@ abstract final class PiliScheme {
           default:
             if (!selfHandle) {
               // if (kDebugMode) debugPrint('$uri');
-              SmartDialog.showToast('未知路径:$uri，请截图反馈给开发者');
+              SmartDialog.showToast(
+                trUi(
+                  '未知路径:$uri，请截图反馈给开发者',
+                  'Unsupported link $uri. Send a screenshot to the developer.',
+                ),
+              );
             }
             return false;
         }
@@ -450,7 +456,12 @@ abstract final class PiliScheme {
         }
         if (!selfHandle) {
           // if (kDebugMode) debugPrint('$uri');
-          SmartDialog.showToast('未知路径:$uri，请截图反馈给开发者');
+          SmartDialog.showToast(
+            trUi(
+              '未知路径:$uri，请截图反馈给开发者',
+              'Unsupported link $uri. Send a screenshot to the developer.',
+            ),
+          );
         }
         return false;
     }
@@ -658,7 +669,7 @@ abstract final class PiliScheme {
                 // title: res.title,
                 extraArguments: {
                   'sourceType': SourceType.playlist,
-                  'favTitle': '播放列表',
+                  'favTitle': trUi('播放列表', 'Playlist'),
                   'mediaId': mediaId,
                   'desc': true,
                   'isContinuePlaying': true,
@@ -674,7 +685,7 @@ abstract final class PiliScheme {
         return false;
       case 'bangumi':
         // www.bilibili.com/bangumi/play/ep{eid}?start_progress={offset}&thumb_up_dm_id={dmid}
-        // if (kDebugMode) debugPrint('番剧');
+        // if (kDebugMode) debugPrint(trUi('番剧', 'Anime'));
         bool hasMatch = PageUtils.viewPgcFromUri(
           path,
           progress: _videoProgress(uri.queryParameters),
@@ -932,7 +943,7 @@ abstract final class PiliScheme {
       aid ??= IdUtils.bv2av(bvid!);
       bvid ??= IdUtils.av2bv(aid);
       if (showDialog) {
-        SmartDialog.showLoading<dynamic>(msg: '获取中...');
+        SmartDialog.showLoading<dynamic>(msg: trUi('获取中...', 'Loading…'));
       }
       final res = await SearchHttp.ab2cWithDimension(
         bvid: bvid,
@@ -958,7 +969,7 @@ abstract final class PiliScheme {
       }
     } catch (e) {
       SmartDialog.dismiss();
-      SmartDialog.showToast('video获取失败: $e');
+      SmartDialog.showToast(trUi('video获取失败: $e', 'Could not load video: $e'));
     }
   }
 }

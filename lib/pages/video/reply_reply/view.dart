@@ -16,6 +16,7 @@ import 'package:PiliPlus/pages/common/reply/reply_footer_mixin.dart';
 import 'package:PiliPlus/pages/common/slide/common_slide_page.dart';
 import 'package:PiliPlus/pages/video/reply/widgets/reply_item_grpc.dart';
 import 'package:PiliPlus/pages/video/reply_reply/controller.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/extension/widget_ext.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
@@ -42,6 +43,8 @@ class VideoReplyReplyPanel extends CommonSlidePage {
     required this.replyType,
     this.isNested = false,
     this.upMid,
+    this.onRemoveRoot,
+    this.onOpenSource,
   });
   final int? id;
   final int oid;
@@ -52,6 +55,17 @@ class VideoReplyReplyPanel extends CommonSlidePage {
   final int replyType;
   final bool isNested;
   final Int64? upMid;
+  final ValueChanged<ReplyInfo>? onRemoveRoot;
+  final VoidCallback? onOpenSource;
+
+  VideoReplyReplyController createController() => VideoReplyReplyController(
+    hasRoot: firstFloor != null,
+    id: id,
+    oid: oid,
+    rpid: rpid,
+    dialog: dialog,
+    replyType: replyType,
+  );
 
   static Future<void>? toReply({
     required int oid,
@@ -69,18 +83,20 @@ class VideoReplyReplyPanel extends CommonSlidePage {
         'enterUri': ?uri?.toString(), // save panel
       },
       () => SimpleScaffold(
-        appBar: AppBar(
-          title: const Text('评论详情'),
-          actions: [
-            IconButton(
-              tooltip: '前往',
-              onPressed: uri == null
-                  ? null
-                  : () => PiliScheme.routePush(uri, businessId: type),
-              icon: const Icon(Icons.open_in_browser),
-            ),
-          ],
-        ),
+        appBar: isTelevision
+            ? null
+            : AppBar(
+                title: Text(trUi('评论详情', 'Comment thread')),
+                actions: [
+                  IconButton(
+                    tooltip: trUi('前往', 'Go to source'),
+                    onPressed: uri == null
+                        ? null
+                        : () => PiliScheme.routePush(uri, businessId: type),
+                    icon: const Icon(Icons.open_in_browser),
+                  ),
+                ],
+              ),
         body: ViewSafeArea(
           child: VideoReplyReplyPanel(
             enableSlide: false,
@@ -90,6 +106,9 @@ class VideoReplyReplyPanel extends CommonSlidePage {
             replyType: type,
             firstFloor: null,
             id: rpId,
+            onOpenSource: uri == null
+                ? null
+                : () => PiliScheme.routePush(uri, businessId: type),
           ),
         ).constraintWidth(),
       ),
@@ -113,7 +132,9 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final scrollSontroller = PrimaryScrollController.of(context);
+    final scrollSontroller = isTelevision
+        ? null
+        : PrimaryScrollController.maybeOf(context);
     controller
       ..didChangeDependencies(context)
       ..nestedController = scrollSontroller is ExtendedNestedScrollController
@@ -124,29 +145,28 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
   @override
   void initState() {
     super.initState();
-    controller = Get.put(
-      VideoReplyReplyController(
-        hasRoot: widget.firstFloor != null,
-        id: widget.id,
-        oid: widget.oid,
-        rpid: widget.rpid,
-        dialog: widget.dialog,
-        replyType: widget.replyType,
-      ),
+    controller = Get.put<VideoReplyReplyController>(
+      widget.createController(),
       tag: _tag,
     );
     if (isTelevision) {
-      // A persistent sheet shares its route with the already focused list.
-      // Claim focus explicitly so remote keys cannot move the covered cards.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
-        final scope = _readerScope!;
-        final first = scope.traversalDescendants
-            .where(_isReplyCard)
-            .firstOrNull;
-        (first ?? scope).requestFocus();
-      });
+      _readerScope = FocusScopeNode(directionalTraversalEdgeBehavior: .stop);
+      _restoreReaderFocus(initial: true);
     }
+  }
+
+  // The first frame can contain only skeletons. Retry after data, an error
+  // or a replacement footer arrives, without stealing focus from a dialog.
+  void _restoreReaderFocus({bool initial = false}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
+      final scope = _readerScope!;
+      if (!initial && !scope.hasPrimaryFocus) return;
+      final target = scope.traversalDescendants
+          .where(_isReaderTarget)
+          .firstOrNull;
+      (target ?? scope).requestFocus();
+    });
   }
 
   @override
@@ -161,14 +181,16 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
     Widget child() => enableSlide ? slideList() : buildList();
     if (isTelevision) {
       return FocusScope(
-        node: _readerScope ??= FocusScopeNode(
-          directionalTraversalEdgeBehavior: .stop,
-        ),
+        node: _readerScope,
         child: Material(
           color: theme.canvasColor,
           child: MiniScaffold(
             body: TvReadOnlyHeader(
-              title: Text(isDialogue ? '对话列表' : '评论详情'),
+              title: Text(
+                isDialogue
+                    ? trUi('对话列表', 'Conversation')
+                    : trUi('评论详情', 'Comment thread'),
+              ),
               body: TvReplyReader(child: buildList()),
             ),
           ),
@@ -195,9 +217,13 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: <Widget>[
-                        Text(isDialogue ? '对话列表' : '评论详情'),
+                        Text(
+                          isDialogue
+                              ? trUi('对话列表', 'Conversation')
+                              : trUi('评论详情', 'Comment thread'),
+                        ),
                         IconButton(
-                          tooltip: '关闭',
+                          tooltip: trUi('关闭', 'Close'),
                           icon: const Icon(Icons.close, size: 20),
                           onPressed: Get.back,
                         ),
@@ -221,7 +247,7 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
   Widget buildList() {
     return refreshIndicator(
       onRefresh: controller.onRefresh,
-      isClampingScrollPhysics: widget.isNested,
+      isClampingScrollPhysics: !isTelevision && widget.isNested,
       child: CustomScrollView(
         key: ValueKey(scrollController.hashCode),
         controller: scrollController,
@@ -257,6 +283,16 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
             tvDetail: isTelevision,
             actionsInMenu: isTelevision,
             replyItem: firstFloor,
+            onOpenSource: widget.onOpenSource,
+            onDelete: isTelevision
+                ? (item, _) {
+                    if (!mounted) return;
+                    widget.onRemoveRoot?.call(item);
+                    if (ModalRoute.isCurrentOf(context) == true) {
+                      Navigator.of(context).pop();
+                    }
+                  }
+                : null,
             replyLevel: 2,
             needDivider: false,
             onReply: (replyItem) => controller.onReply(replyItem, index: -1),
@@ -289,7 +325,10 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
                 final count = controller.count.value;
                 return count != -1
                     ? Text(
-                        '相关回复共${NumUtils.numFormat(count)}条',
+                        trUi(
+                          '相关回复共${NumUtils.numFormat(count)}条',
+                          'Related replies: ${NumUtils.numFormat(count)}',
+                        ),
                         style: const TextStyle(fontSize: 13),
                       )
                     : const SizedBox.shrink();
@@ -308,7 +347,9 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
                 if (controller.isEnd && controller.foldCard == null) {
                   controller.buildTree();
                 } else if (controller.inFetchReply) {
-                  SmartDialog.showToast('正在拉取评论，请稍后');
+                  SmartDialog.showToast(
+                    trUi('正在拉取评论，请稍后', 'Loading comments…'),
+                  );
                 } else {
                   if (controller.foldCard != null) {
                     controller.nextReplyRound();
@@ -325,8 +366,18 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
                   }
                   showConfirmDialog(
                     context: context,
-                    title: const Text('是否加载全部评论以显示线程化评论？'),
-                    content: const Text('这将消耗一定流量\n且可能导致IP或账号风控'),
+                    title: Text(
+                      trUi(
+                        '是否加载全部评论以显示线程化评论？',
+                        'Load all comments for threaded view?',
+                      ),
+                    ),
+                    content: Text(
+                      trUi(
+                        '这将消耗一定流量\n且可能导致IP或账号风控',
+                        'This uses data and may trigger restrictions on your IP address or account.',
+                      ),
+                    ),
                     onConfirm: controller.nextReplyRound,
                   );
                 }
@@ -336,7 +387,7 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
                 size: 22,
               ),
               color: colorScheme.outline,
-              tooltip: '线程化展示',
+              tooltip: trUi('线程化展示', 'Threaded view'),
             ),
             Expanded(
               child: Obx(
@@ -355,7 +406,10 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
               icon: Icon(Icons.sort, size: 16, color: colorScheme.secondary),
               label: Obx(
                 () => Text(
-                  controller.sortType.value.label,
+                  trUi(
+                    controller.sortType.value.label,
+                    controller.sortType.value.localizedTitle,
+                  ),
                   style: TextStyle(fontSize: 13, color: colorScheme.secondary),
                 ),
               ),
@@ -367,6 +421,7 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
   }
 
   Widget _buildBody(LoadingState<List<ReplyInfo>?> loadingState) {
+    if (isTelevision) _restoreReaderFocus();
     final jumpIndex = controller.index.value;
     switch (loadingState) {
       case Loading():
@@ -445,6 +500,8 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
     return ReplyItemGrpc(
       tvDetail: isTelevision,
       actionsInMenu: isTelevision,
+      key: ValueKey(replyItem.id),
+      onOpenSource: widget.onOpenSource,
       replyItem: replyItem,
       replyLevel: isDialogue ? 3 : 2,
       onReply: (replyItem) => controller.onReply(replyItem, index: index),
@@ -458,10 +515,39 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
     );
   }
 
-  void _onJumpToParent(ReplyInfo replyItem) {
-    if (!controller.setIndexById(replyItem.parent)) {
-      SmartDialog.showToast('评论可能已被删除');
+  Future<void> _onJumpToParent(ReplyInfo replyItem) async {
+    final result = await controller.jumpToParent(replyItem.parent);
+    if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
+    switch (result) {
+      case ParentJumpResult.failed:
+        SmartDialog.showToast(
+          trUi('加载失败，请重试', 'Could not load replies. Try again.'),
+        );
+      case ParentJumpResult.unavailable:
+        SmartDialog.showToast(
+          trUi('评论可能已被删除', 'This comment may have been deleted'),
+        );
+      case ParentJumpResult.found:
+        if (isTelevision) _focusReply(replyItem.parent);
+      case ParentJumpResult.cancelled:
+        return;
     }
+  }
+
+  void _focusReply(Int64 id) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
+      for (final node in _readerScope!.traversalDescendants) {
+        if (!_isReplyCard(node)) continue;
+        final card = node.context!
+            .findAncestorWidgetOfExactType<ReplyItemGrpc>();
+        if (card?.replyItem.id == id) {
+          FocusTraversalPolicy.defaultTraversalRequestFocusCallback(node);
+          return;
+        }
+      }
+    });
+    WidgetsBinding.instance.scheduleFrame();
   }
 
   void _showDialogue(BuildContext context, ReplyInfo replyItem) {
@@ -471,6 +557,7 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
         oid: replyItem.oid.toInt(),
         rpid: replyItem.root.toInt(),
         dialog: replyItem.dialog.toInt(),
+        onOpenSource: widget.onOpenSource,
         replyType: widget.replyType,
         isVideoDetail: true,
         isNested: widget.isNested,

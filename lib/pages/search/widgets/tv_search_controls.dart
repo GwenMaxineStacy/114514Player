@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/tv_tab_rail.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:material_ui/material_ui.dart';
 
 class TvSearchControls extends StatelessWidget {
@@ -54,7 +55,7 @@ class TvSearchQuery extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                text.isEmpty ? hint ?? '输入关键词' : text,
+                text.isEmpty ? hint ?? trUi('输入关键词', 'Enter keywords') : text,
                 maxLines: 2,
                 overflow: .ellipsis,
                 style: TextStyle(

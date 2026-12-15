@@ -1,6 +1,7 @@
 import 'dart:io' show File;
 import 'dart:typed_data' show Uint8List;
 
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -16,7 +17,7 @@ abstract final class StorageUtils {
         bytes: PlatformUtils.isDesktop ? Uint8List(0) : bytes,
       );
       if (path == null) {
-        SmartDialog.showToast("取消保存");
+        SmartDialog.showToast(trUi("取消保存", 'Save cancelled'));
         return;
       }
       if (PlatformUtils.isDesktop) {

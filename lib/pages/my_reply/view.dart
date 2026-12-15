@@ -10,6 +10,7 @@ import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
 import 'package:PiliPlus/pages/article/view.dart';
 import 'package:PiliPlus/pages/video/reply/widgets/reply_item_grpc.dart';
 import 'package:PiliPlus/pages/video/reply_reply/view.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
@@ -56,14 +57,14 @@ class _MyReplyState extends State<MyReply> with DynMixin {
   Widget build(BuildContext context) {
     return SimpleScaffold(
       appBar: AppBar(
-        title: const Text('我的评论'),
+        title: Text(trUi('我的评论', 'My comments')),
         actions: [
           if (kDebugMode) ...[
             IconButton(
-              tooltip: 'Clear',
+              tooltip: trUi('清空', 'Clear'),
               onPressed: () => showConfirmDialog(
                 context: context,
-                title: const Text('Clear Local Storage?'),
+                title: Text(trUi('清空本地存储？', 'Clear local storage?')),
                 onConfirm: () {
                   GStorage.reply!.clear();
                   _replies.clear();
@@ -73,18 +74,18 @@ class _MyReplyState extends State<MyReply> with DynMixin {
               icon: const Icon(Icons.clear_all),
             ),
             IconButton(
-              tooltip: 'Refresh',
+              tooltip: trUi('刷新', 'Refresh'),
               onPressed: () => setState(_initReply),
               icon: const Icon(Icons.refresh),
             ),
           ],
           IconButton(
-            tooltip: '导出',
+            tooltip: trUi('导出', 'Export'),
             onPressed: _showExportDialog,
             icon: const Icon(Icons.file_upload_outlined),
           ),
           IconButton(
-            tooltip: '导入',
+            tooltip: trUi('导入', 'Import'),
             onPressed: _showImportDialog,
             icon: const Icon(Icons.file_download_outlined),
           ),
@@ -197,7 +198,7 @@ class _MyReplyState extends State<MyReply> with DynMixin {
         children: [
           ListTile(
             dense: true,
-            title: const Text('导出至剪贴板', style: style),
+            title: Text(trUi('导出至剪贴板', 'Copy to clipboard'), style: style),
             onTap: () {
               Get.back();
               exportToClipBoard(onExport: _onExport);
@@ -205,7 +206,7 @@ class _MyReplyState extends State<MyReply> with DynMixin {
           ),
           ListTile(
             dense: true,
-            title: const Text('导出文件至本地', style: style),
+            title: Text(trUi('导出文件至本地', 'Export to file'), style: style),
             onTap: () {
               Get.back();
               exportToLocalFile(
@@ -237,12 +238,12 @@ class _MyReplyState extends State<MyReply> with DynMixin {
         children: [
           ListTile(
             dense: true,
-            title: const Text('从剪贴板导入', style: style),
+            title: Text(trUi('从剪贴板导入', 'Import from clipboard'), style: style),
             onTap: () {
               Get.back();
               importFromClipBoard<List<dynamic>>(
                 context,
-                title: '评论',
+                title: trUi('评论', 'Comments'),
                 onExport: _onExport,
                 onImport: _onImport,
                 showConfirmDialog: false,
@@ -251,7 +252,7 @@ class _MyReplyState extends State<MyReply> with DynMixin {
           ),
           ListTile(
             dense: true,
-            title: const Text('从本地文件导入', style: style),
+            title: Text(trUi('从本地文件导入', 'Import from file'), style: style),
             onTap: () {
               Get.back();
               importFromLocalFile<List<dynamic>>(onImport: _onImport);

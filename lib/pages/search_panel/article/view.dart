@@ -3,6 +3,7 @@ import 'package:PiliPlus/models/search/result.dart';
 import 'package:PiliPlus/pages/search_panel/article/controller.dart';
 import 'package:PiliPlus/pages/search_panel/article/widgets/item.dart';
 import 'package:PiliPlus/pages/search_panel/view.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -50,7 +51,7 @@ class _SearchArticlePanelState
       () => tvFilterButton(
         () => controller.onShowFilterDialog(context),
         summary:
-            '${controller.articleOrderType.value.label} · ${controller.articleZoneType!.value.label}',
+            '${controller.articleOrderType.value.uiLabel} · ${controller.articleZoneType!.value.uiLabel}',
       ),
     ),
   ];
@@ -65,7 +66,10 @@ class _SearchArticlePanelState
           children: [
             Obx(
               () => Text(
-                '排序: ${controller.articleOrderType.value.label}',
+                trUi(
+                  '排序: ${controller.articleOrderType.value.uiLabel}',
+                  'Sort: ${controller.articleOrderType.value.uiLabel}',
+                ),
                 maxLines: 1,
                 style: TextStyle(color: colorScheme.outline),
               ),
@@ -73,7 +77,10 @@ class _SearchArticlePanelState
             const Spacer(),
             Obx(
               () => Text(
-                '分区: ${controller.articleZoneType!.value.label}',
+                trUi(
+                  '分区: ${controller.articleZoneType!.value.uiLabel}',
+                  'Category: ${controller.articleZoneType!.value.uiLabel}',
+                ),
                 maxLines: 1,
                 style: TextStyle(color: colorScheme.outline),
               ),
@@ -83,7 +90,7 @@ class _SearchArticlePanelState
               width: 32,
               height: 32,
               child: IconButton(
-                tooltip: '筛选',
+                tooltip: trUi('筛选', 'Filters'),
                 style: const ButtonStyle(
                   padding: WidgetStatePropertyAll(EdgeInsets.zero),
                 ),

@@ -1,3 +1,4 @@
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/http/member.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
@@ -7,9 +8,20 @@ import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
-const _reason = ['头像违规', '昵称违规', '签名违规'];
+List<String> get _reason => [
+  trUi('头像违规', 'Inappropriate avatar'),
+  trUi('昵称违规', 'Inappropriate name'),
+  trUi('签名违规', 'Inappropriate bio'),
+];
 
-const _reasonV2 = ['色情低俗', '不实信息', '违禁', '人身攻击', '赌博诈骗', '违规引流外链'];
+List<String> get _reasonV2 => [
+  trUi('色情低俗', 'Sexual content'),
+  trUi('不实信息', 'False information'),
+  trUi('违禁', 'Prohibited'),
+  trUi('人身攻击', 'Personal attacks'),
+  trUi('赌博诈骗', 'Gambling or fraud'),
+  trUi('违规引流外链', 'Prohibited links'),
+];
 
 Future<void> showMemberReportDialog(
   BuildContext context, {
@@ -36,7 +48,7 @@ Future<void> showMemberReportDialog(
                 crossAxisAlignment: .start,
                 children: [
                   Text(
-                    '举报: $name',
+                    (isEnglish ? 'Report: $name' : '举报: $name'),
                     style: const TextStyle(fontSize: 18),
                   ),
                   Text('uid: $mid'),
@@ -45,7 +57,7 @@ Future<void> showMemberReportDialog(
             ),
             iconButton(
               iconSize: 21,
-              tooltip: '网页举报',
+              tooltip: trUi('网页举报', 'Report on website'),
               onPressed: () => Get.toNamed(
                 '/webview',
                 parameters: {
@@ -62,9 +74,14 @@ Future<void> showMemberReportDialog(
             mainAxisSize: .min,
             crossAxisAlignment: .start,
             children: [
-              const Padding(
-                padding: .only(left: 18),
-                child: Text('举报内容（必选，可多选）'),
+              Padding(
+                padding: const .only(left: 18),
+                child: Text(
+                  trUi(
+                    '举报内容（必选，可多选）',
+                    'What are you reporting? Select one or more',
+                  ),
+                ),
               ),
               ...List.generate(
                 3,
@@ -108,9 +125,11 @@ Future<void> showMemberReportDialog(
                   },
                 ),
               ),
-              const Padding(
-                padding: .only(left: 18),
-                child: Text('举报理由（单选，非必选）'),
+              Padding(
+                padding: const .only(left: 18),
+                child: Text(
+                  trUi('举报理由（单选，非必选）', 'Reason (optional, select one)'),
+                ),
               ),
               Builder(
                 builder: (context) => Column(
@@ -164,14 +183,16 @@ Future<void> showMemberReportDialog(
           TextButton(
             onPressed: Get.back,
             child: Text(
-              '取消',
+              trUi('取消', 'Cancel'),
               style: TextStyle(color: theme.colorScheme.outline),
             ),
           ),
           TextButton(
             onPressed: () {
               if (reason.isEmpty) {
-                SmartDialog.showToast('至少选择一项作为举报内容');
+                SmartDialog.showToast(
+                  trUi('至少选择一项作为举报内容', 'Select at least one item'),
+                );
               } else {
                 Get.back();
                 MemberHttp.reportMember(
@@ -181,7 +202,7 @@ Future<void> showMemberReportDialog(
                 );
               }
             },
-            child: const Text('确定'),
+            child: Text(trUi('确定', 'OK')),
           ),
         ],
       );

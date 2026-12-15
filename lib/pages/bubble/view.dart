@@ -1,3 +1,4 @@
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/keep_alive_wrapper.dart';
@@ -90,7 +91,7 @@ class _BubblePageState extends State<BubblePage>
               );
               if (item != null) {
                 return FloatingActionButton.extended(
-                  tooltip: '排序',
+                  tooltip: trUi('排序', 'Sort'),
                   onPressed: () => showDialog(
                     context: context,
                     builder: (context) => SimpleDialog(
@@ -137,7 +138,7 @@ class _BubblePageState extends State<BubblePage>
           if (tribeName == null) {
             return const SizedBox.shrink();
           }
-          return Text('$tribeName小站');
+          return Text(trUi('$tribeName小站', '$tribeName hub'));
         }),
       ),
       body: Padding(

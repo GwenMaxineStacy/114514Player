@@ -14,6 +14,7 @@ import 'package:PiliPlus/pages/main/controller.dart';
 import 'package:PiliPlus/pages/main/tv_main_focus.dart';
 import 'package:PiliPlus/pages/main/tv_resume_button.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/desktop/tray_controller.dart';
 import 'package:PiliPlus/utils/desktop/window_controller.dart';
@@ -176,7 +177,7 @@ class _MainAppState extends PopScopeState<MainApp>
         SystemNavigator.pop();
       } else {
         SmartDialog.showToast(
-          '再按一次返回键退出应用',
+          trUi('再按一次返回键退出应用', 'Press Back again to exit'),
           displayTime: TvExitConfirmation.duration,
         );
       }
@@ -208,7 +209,7 @@ class _MainAppState extends PopScopeState<MainApp>
             destinations: _mainController.navigationBars
                 .map(
                   (e) => FloatingNavigationDestination(
-                    label: e.label,
+                    label: e.uiLabel,
                     icon: _buildIcon(type: e),
                     selectedIcon: _buildIcon(type: e, selected: true),
                   ),
@@ -225,7 +226,7 @@ class _MainAppState extends PopScopeState<MainApp>
             destinations: _mainController.navigationBars
                 .map(
                   (e) => NavigationDestination(
-                    label: e.label,
+                    label: e.uiLabel,
                     icon: _buildIcon(type: e),
                     selectedIcon: _buildIcon(type: e, selected: true),
                   ),
@@ -245,7 +246,7 @@ class _MainAppState extends PopScopeState<MainApp>
             items: _mainController.navigationBars
                 .map(
                   (e) => BottomNavigationBarItem(
-                    label: e.label,
+                    label: e.uiLabel,
                     icon: _buildIcon(type: e),
                     activeIcon: _buildIcon(type: e, selected: true),
                   ),
@@ -360,9 +361,9 @@ class _MainAppState extends PopScopeState<MainApp>
                                               ),
                                               if (!_mainController
                                                   .hideSideBarLabel)
-                                                Text(page.label)
+                                                Text(page.uiLabel)
                                               else
-                                                Semantics(label: page.label),
+                                                Semantics(label: page.uiLabel),
                                             ],
                                           ),
                                         ),
@@ -419,10 +420,10 @@ class _MainAppState extends PopScopeState<MainApp>
                         (e) => NavigationDrawerDestination(
                           label: _mainController.hideSideBarLabel
                               ? Semantics(
-                                  label: e.label,
+                                  label: e.uiLabel,
                                   child: const SizedBox.shrink(),
                                 )
-                              : Text(e.label),
+                              : Text(e.uiLabel),
                           icon: _buildIcon(type: e),
                           selectedIcon: _buildIcon(
                             type: e,
@@ -448,7 +449,7 @@ class _MainAppState extends PopScopeState<MainApp>
           destinations: _mainController.navigationBars
               .map(
                 (e) => NavigationRailDestination(
-                  label: Text(e.label),
+                  label: Text(e.uiLabel),
                   icon: _buildIcon(type: e),
                   selectedIcon: _buildIcon(type: e, selected: true),
                 ),
@@ -565,20 +566,28 @@ class _MainAppState extends PopScopeState<MainApp>
         msgBadge(_mainController),
         IconButton(
           autofocus: isTelevision,
-          tooltip: '搜索',
-          icon: const Icon(
+          tooltip: trUi('搜索', 'Search'),
+          icon: Icon(
             Icons.search_outlined,
-            semanticLabel: '搜索',
+            semanticLabel: trUi('搜索', 'Search'),
           ),
           onPressed: () => Get.toNamed('/search'),
         ),
         if (isTelevision)
           IconButton(
-            tooltip: '设置',
+            tooltip: trUi('设置', 'Settings'),
             icon: const Icon(Icons.settings_outlined),
             onPressed: () => Get.toNamed('/setting'),
           ),
       ],
     );
   }
+}
+
+extension on NavigationBarType {
+  String get uiLabel => trUi(label, switch (this) {
+    NavigationBarType.home => 'Home',
+    NavigationBarType.dynamics => 'Feed',
+    NavigationBarType.mine => 'Me',
+  });
 }

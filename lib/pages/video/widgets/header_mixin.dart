@@ -2,6 +2,7 @@ import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/widgets/menu_row.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/danmaku_options.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/theme_utils.dart';
@@ -41,7 +42,7 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
 
   Widget resetBtn(ThemeData theme, Object def, VoidCallback onPressed) {
     return iconButton(
-      tooltip: '默认值: $def',
+      tooltip: trUi('默认值: $def', 'Default: $def'),
       icon: const Icon(Icons.refresh),
       onPressed: onPressed,
       iconColor: theme.colorScheme.outline,
@@ -53,12 +54,12 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
   /// 弹幕功能
   void showSetDanmaku({bool isLive = false}) {
     // 屏蔽类型
-    const blockTypesList = [
-      (value: 2, label: '滚动'),
-      (value: 5, label: '顶部'),
-      (value: 4, label: '底部'),
-      (value: 6, label: '彩色'),
-      (value: 7, label: '高级'),
+    final blockTypesList = [
+      (value: 2, label: trUi('滚动', 'Scrolling')),
+      (value: 5, label: trUi('顶部', 'Top')),
+      (value: 4, label: trUi('底部', 'Bottom')),
+      (value: 6, label: trUi('彩色', 'Colored')),
+      (value: 7, label: trUi('高级', 'Advanced')),
     ];
 
     final danmakuController = plPlayerController.danmakuController;
@@ -174,10 +175,13 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                 child: ListView(
                   padding: EdgeInsets.zero,
                   children: [
-                    const SizedBox(
+                    SizedBox(
                       height: 45,
                       child: Center(
-                        child: Text('弹幕设置', style: TextStyle(fontSize: 14)),
+                        child: Text(
+                          trUi('弹幕设置', 'Danmaku settings'),
+                          style: const TextStyle(fontSize: 14),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -187,8 +191,14 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                         children: [
                           Text(
                             isTelevision
-                                ? '智能云屏蔽最低 ${DanmakuOptions.danmakuWeight} 级'
-                                : '智能云屏蔽 ${DanmakuOptions.danmakuWeight} 级',
+                                ? trUi(
+                                    '智能云屏蔽最低 ${DanmakuOptions.danmakuWeight} 级',
+                                    'Minimum smart filter level: ${DanmakuOptions.danmakuWeight}',
+                                  )
+                                : trUi(
+                                    '智能云屏蔽 ${DanmakuOptions.danmakuWeight} 级',
+                                    'Smart filter level: ${DanmakuOptions.danmakuWeight}',
+                                  ),
                           ),
                           TextButton(
                             style: TextButton.styleFrom(
@@ -203,14 +213,20 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                                 arguments: plPlayerController,
                               ),
                             child: Text(
-                              "屏蔽管理(${plPlayerController.filters.count})",
+                              trUi(
+                                "屏蔽管理(${plPlayerController.filters.count})",
+                                'Manage filters (${plPlayerController.filters.count})',
+                              ),
                             ),
                           ),
                         ],
                       ),
                       if (isTelevision)
                         Text(
-                          '以 60 帧为目标，自动调节屏蔽等级和同屏数量，保留自己发送的弹幕。',
+                          trUi(
+                            '以 60 帧为目标，自动调节屏蔽等级和同屏数量，保留自己发送的弹幕。',
+                            'Adjust filtering and density to target 60 fps. Your own danmaku stay visible.',
+                          ),
                           style: theme.textTheme.bodySmall,
                         ),
                       Padding(
@@ -225,7 +241,7 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                         ),
                       ),
                     ],
-                    const Text('按类型屏蔽'),
+                    Text(trUi('按类型屏蔽', 'Block by type')),
                     SingleChildScrollView(
                       scrollDirection: .horizontal,
                       padding: const .symmetric(vertical: 10),
@@ -245,7 +261,7 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                         ).toList(),
                       ),
                     ),
-                    const Text('其他'),
+                    Text(trUi('其他', 'Other')),
                     SingleChildScrollView(
                       scrollDirection: .horizontal,
                       padding: const .symmetric(vertical: 10),
@@ -260,7 +276,7 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                               setState(() {});
                               setOptions();
                             },
-                            text: '海量弹幕',
+                            text: trUi('海量弹幕', 'High density'),
                           ),
                           ActionRowLineItem(
                             selectStatus: DanmakuOptions.danmakuStatic2Scroll,
@@ -270,7 +286,7 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                               setState(() {});
                               setOptions();
                             },
-                            text: '固定转滚动',
+                            text: trUi('固定转滚动', 'Scroll fixed danmaku'),
                           ),
                           ActionRowLineItem(
                             selectStatus: DanmakuOptions.danmakuFixedV,
@@ -280,7 +296,7 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                               setState(() {});
                               setOptions();
                             },
-                            text: '滚动弹幕固定速度',
+                            text: trUi('滚动弹幕固定速度', 'Constant scroll speed'),
                           ),
                         ],
                       ),
@@ -289,7 +305,10 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          '显示区域 ${(DanmakuOptions.danmakuShowArea * 100).toStringAsFixed(1)}%',
+                          trUi(
+                            '显示区域 ${(DanmakuOptions.danmakuShowArea * 100).toStringAsFixed(1)}%',
+                            'Display area ${(DanmakuOptions.danmakuShowArea * 100).toStringAsFixed(1)}%',
+                          ),
                         ),
                         resetBtn(theme, '50.0%', () => updateShowArea(0.5)),
                       ],
@@ -309,7 +328,10 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          '不透明度 ${(plPlayerController.danmakuOpacity * 100).toStringAsFixed(1)}%',
+                          trUi(
+                            '不透明度 ${(plPlayerController.danmakuOpacity * 100).toStringAsFixed(1)}%',
+                            'Opacity ${(plPlayerController.danmakuOpacity * 100).toStringAsFixed(1)}%',
+                          ),
                         ),
                         resetBtn(theme, '100.0%', () => updateOpacity(1.0)),
                       ],
@@ -330,7 +352,10 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          '字体粗细 ${DanmakuOptions.danmakuFontWeight + 1}（可能无法精确调节）',
+                          trUi(
+                            '字体粗细 ${DanmakuOptions.danmakuFontWeight + 1}（可能无法精确调节）',
+                            'Font weight ${DanmakuOptions.danmakuFontWeight + 1} (approx.)',
+                          ),
                         ),
                         resetBtn(theme, 6, () => updateFontWeight(5)),
                       ],
@@ -349,7 +374,12 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('描边粗细 ${DanmakuOptions.danmakuStrokeWidth}'),
+                        Text(
+                          trUi(
+                            '描边粗细 ${DanmakuOptions.danmakuStrokeWidth}',
+                            'Outline width ${DanmakuOptions.danmakuStrokeWidth}',
+                          ),
+                        ),
                         resetBtn(theme, 1.5, () => updateStrokeWidth(1.5)),
                       ],
                     ),
@@ -368,7 +398,10 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          '字体大小 ${(DanmakuOptions.danmakuFontScale * 100).toStringAsFixed(1)}%',
+                          trUi(
+                            '字体大小 ${(DanmakuOptions.danmakuFontScale * 100).toStringAsFixed(1)}%',
+                            'Font size ${(DanmakuOptions.danmakuFontScale * 100).toStringAsFixed(1)}%',
+                          ),
                         ),
                         resetBtn(theme, '100.0%', () => updateFontSize(1.0)),
                       ],
@@ -389,7 +422,10 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          '全屏字体大小 ${(DanmakuOptions.danmakuFontScaleFS * 100).toStringAsFixed(1)}%',
+                          trUi(
+                            '全屏字体大小 ${(DanmakuOptions.danmakuFontScaleFS * 100).toStringAsFixed(1)}%',
+                            'Full-screen font size ${(DanmakuOptions.danmakuFontScaleFS * 100).toStringAsFixed(1)}%',
+                          ),
                         ),
                         resetBtn(theme, '120.0%', () => updateFontSizeFS(1.2)),
                       ],
@@ -409,7 +445,12 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('滚动弹幕时长 ${DanmakuOptions.danmakuDuration} 秒'),
+                        Text(
+                          trUi(
+                            '滚动弹幕时长 ${DanmakuOptions.danmakuDuration} 秒',
+                            'Scroll duration ${DanmakuOptions.danmakuDuration} s',
+                          ),
+                        ),
                         resetBtn(theme, 7.0, () => updateDuration(7.0)),
                       ],
                     ),
@@ -428,7 +469,10 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          '静态弹幕时长 ${DanmakuOptions.danmakuStaticDuration} 秒',
+                          trUi(
+                            '静态弹幕时长 ${DanmakuOptions.danmakuStaticDuration} 秒',
+                            'Fixed duration ${DanmakuOptions.danmakuStaticDuration} s',
+                          ),
                         ),
                         resetBtn(theme, 4.0, () => updateStaticDuration(4.0)),
                       ],
@@ -447,7 +491,12 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('弹幕行高 ${DanmakuOptions.danmakuLineHeight}'),
+                        Text(
+                          trUi(
+                            '弹幕行高 ${DanmakuOptions.danmakuLineHeight}',
+                            'Line height ${DanmakuOptions.danmakuLineHeight}',
+                          ),
+                        ),
                         resetBtn(theme, 1.6, () => updateLineHeight(1.6)),
                       ],
                     ),

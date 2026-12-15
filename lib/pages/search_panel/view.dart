@@ -5,6 +5,7 @@ import 'package:PiliPlus/models/common/search/search_type.dart';
 import 'package:PiliPlus/models/search/result.dart';
 import 'package:PiliPlus/pages/member/widget/tv_page_columns.dart';
 import 'package:PiliPlus/pages/search_panel/controller.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -102,7 +103,9 @@ abstract class CommonSearchPanelState<
         onPressed: onPressed,
         icon: const Icon(Icons.filter_list_outlined, size: 18),
         label: Text(
-          summary == null ? '筛选' : '筛选\n$summary',
+          summary == null
+              ? trUi('筛选', 'Filters')
+              : trUi('筛选\n$summary', 'Filters\n$summary'),
           textAlign: .center,
         ),
       );

@@ -29,6 +29,7 @@ import 'package:PiliPlus/pages/video/introduction/ugc/controller.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/widgets/action_item.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/widgets/page.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/widgets/season.dart';
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/bili_colors.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
@@ -169,7 +170,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
                                   videoDetailCtr.queryVideoUrl();
                                 }
                               },
-                              label: const Text("点此重新加载"),
+                              label: Text(trUi("点此重新加载", 'Retry')),
                             ),
                           ),
                   ),
@@ -395,7 +396,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
           ],
           if (videoDetail.isUpowerExclusive == true) ...[
             _labelWidget(
-              '充电专属',
+              trUi('充电专属', 'Supporters only'),
               colorScheme.isDark
                   ? colorScheme.error
                   : colorScheme.errorContainer,
@@ -406,7 +407,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
             const TextSpan(text: ' '),
           ] else if (videoDetail.rights?.isSteinGate == 1) ...[
             _labelWidget(
-              '互动视频',
+              trUi('互动视频', 'Interactive video'),
               colorScheme.secondaryContainer,
               colorScheme.onSecondaryContainer,
             ),
@@ -453,12 +454,12 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
           ),
           child: Text(
             switch (attr) {
-              1 => '悄悄关注',
-              2 => '已关注',
-              4 || 6 => '已互关',
-              128 => '已拉黑',
-              -10 => '特别关注',
-              _ => ' 关注 ',
+              1 => trUi('悄悄关注', 'Following privately'),
+              2 => trUi('已关注', 'Following'),
+              4 || 6 => trUi('已互关', 'Mutuals'),
+              128 => trUi('已拉黑', 'Blocked'),
+              -10 => trUi('特别关注', 'Starred'),
+              _ => trUi(' 关注 ', ' Follow '),
             },
             style: const TextStyle(fontSize: 13),
           ),
@@ -484,7 +485,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
               icon: const Icon(FontAwesomeIcons.thumbsUp),
               selectIcon: const Icon(FontAwesomeIcons.solidThumbsUp),
               selectStatus: introController.hasLike.value,
-              semanticsLabel: '点赞',
+              semanticsLabel: trUi('点赞', 'Like'),
               text: !isLoading ? NumUtils.numFormat(stat!.like) : null,
               onStartTriple: introController.onStartTriple,
               onCancelTriple: introController.onCancelTriple,
@@ -498,8 +499,8 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
                 introController.actionDislikeVideo,
               ),
               selectStatus: introController.hasDislike.value,
-              semanticsLabel: '点踩',
-              text: "点踩",
+              semanticsLabel: trUi('点踩', 'Dislike'),
+              text: trUi("点踩", 'Dislike'),
             ),
           ),
           Obx(
@@ -509,7 +510,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
               selectIcon: const Icon(FontAwesomeIcons.b),
               onTap: introController.actionCoinVideo,
               selectStatus: introController.hasCoin,
-              semanticsLabel: '投币',
+              semanticsLabel: trUi('投币', 'Send coins'),
               text: !isLoading ? NumUtils.numFormat(stat!.coin) : null,
             ),
           ),
@@ -524,15 +525,15 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
                 isLongPress: true,
               ),
               selectStatus: introController.hasFav.value,
-              semanticsLabel: '收藏',
+              semanticsLabel: trUi('收藏', 'Favorite'),
               text: !isLoading ? NumUtils.numFormat(stat!.favorite) : null,
             ),
           ),
           ActionItem(
             icon: const Icon(CustomIcons.download),
             onTap: () => videoDetailCtr.onDownload(context),
-            text: '缓存',
-            semanticsLabel: '缓存',
+            text: trUi('缓存', 'Download'),
+            semanticsLabel: trUi('缓存', 'Download'),
           ),
           Obx(
             () => ActionItem(
@@ -541,15 +542,15 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
               onTap: () =>
                   introController.handleAction(introController.viewLater),
               selectStatus: introController.hasLater.value,
-              semanticsLabel: '再看',
-              text: '再看',
+              semanticsLabel: trUi('再看', 'Watch later'),
+              text: trUi('再看', 'Watch later'),
             ),
           ),
           ActionItem(
             icon: const Icon(FontAwesomeIcons.shareFromSquare),
             onTap: () => introController.actionShareVideo(context),
             selectStatus: false,
-            semanticsLabel: '分享',
+            semanticsLabel: trUi('分享', 'Share'),
             text: !isLoading ? NumUtils.numFormat(stat!.share!) : null,
           ),
         ],
@@ -615,9 +616,19 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
                               if (!mounted) return;
                               final confirmed = await showConfirmDialog(
                                 context: context,
-                                title: const Text('空降助手：搬运视频同步'),
+                                title: Text(
+                                  trUi(
+                                    '空降助手：搬运视频同步',
+                                    'SponsorBlock: Sync reuploads',
+                                  ),
+                                ),
                                 content: Text(
-                                  '${hasPortVideo ? "" : "是否将"}该视频${hasPortVideo ? "已" : ""}绑定到此YouTube视频($ytbId)',
+                                  trUi(
+                                    '${hasPortVideo ? "" : "是否将"}该视频${hasPortVideo ? "已" : ""}绑定到此YouTube视频($ytbId)',
+                                    hasPortVideo
+                                        ? 'Linked to YouTube video $ytbId'
+                                        : 'Link this video to YouTube video $ytbId?',
+                                  ),
                                 ),
                               );
                               if (!hasPortVideo && confirmed) {
@@ -628,7 +639,12 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
                                   videoDuration: (duration / 1000).round(),
                                 );
                                 SmartDialog.showToast(
-                                  '提交搬运视频${res.isSuccess ? "成功" : "失败: $res"}',
+                                  trUi(
+                                    '提交搬运视频${res.isSuccess ? "成功" : "失败: $res"}',
+                                    res.isSuccess
+                                        ? 'Reupload submitted'
+                                        : 'Submission failed: $res',
+                                  ),
                                 );
                                 return;
                               }
@@ -934,7 +950,10 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
                   ),
                 ),
                 Text(
-                  '${NumUtils.numFormat(userStat.follower)}粉丝    ${'${NumUtils.numFormat(userStat.archiveCount)}视频'}',
+                  trUi(
+                    '${NumUtils.numFormat(userStat.follower)}粉丝    ${'${NumUtils.numFormat(userStat.archiveCount)}视频'}',
+                    '${NumUtils.numFormat(userStat.follower)} followers    ${NumUtils.numFormat(userStat.archiveCount)} videos',
+                  ),
                   style: TextStyle(fontSize: 12, color: colorScheme.outline),
                 ),
               ],
@@ -971,12 +990,15 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
             MdiIcons.incognito,
             size: 15,
             color: colorScheme.outline,
-            semanticLabel: '无痕',
+            semanticLabel: trUi('无痕', 'Incognito'),
           ),
         if (introController.isShowOnlineTotal)
           Obx(
             () => Text(
-              '${introController.total.value}人在看',
+              trUi(
+                '${introController.total.value}人在看',
+                '${introController.total.value} watching',
+              ),
               style: TextStyle(fontSize: 12, color: colorScheme.outline),
             ),
           ),
@@ -1004,7 +1026,9 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
       if (summary?.isNotEmpty == true || outline?.isNotEmpty == true) {
         widget.showAiBottomSheet();
       } else {
-        SmartDialog.showToast("当前视频不支持AI视频总结");
+        SmartDialog.showToast(
+          trUi("当前视频不支持AI视频总结", 'AI summary unavailable for this video'),
+        );
       }
     }
   }
@@ -1017,7 +1041,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
           behavior: .opaque,
           onTap: _openAiConclusion,
           child: Image.asset(
-            semanticLabel: 'AI总结',
+            semanticLabel: trUi('AI总结', 'AI summary'),
             Assets.ai,
             height: 18,
             width: 18,

@@ -26,8 +26,13 @@ class MineLaterItem extends StatelessWidget {
           clipBehavior: .none,
           children: [
             MineCover(src: item.pic),
-            ?item.label,
-            ...item.progressIndicator(ColorScheme.of(context)),
+            ?(item.pgcLabel != null &&
+                    item.isCharging != true &&
+                    item.rights?.isCooperation != 1
+                ? item.label
+                : mineBadge(item.label)),
+            for (final part in item.progressIndicator(ColorScheme.of(context)))
+              ?mineBadge(part),
           ],
         ),
       ),

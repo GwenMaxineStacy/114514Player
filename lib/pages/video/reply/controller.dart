@@ -67,6 +67,7 @@ class VideoReplyController extends ReplyController<MainListReply>
       constraints: const BoxConstraints(),
       (context) => VideoReplyReplyPanel(
         id: id,
+        onRemoveRoot: removeById,
         oid: replyItem.oid.toInt(),
         rpid: replyItem.id.toInt(),
         firstFloor: replyItem.replyControl.isNote ? null : replyItem,

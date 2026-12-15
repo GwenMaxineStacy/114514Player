@@ -1,3 +1,4 @@
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/grpc/bilibili/app/im/v1.pb.dart'
     show ThreeDotItem, ThreeDotItemType, IMSettingType;
@@ -47,15 +48,17 @@ extension ThreeDotItemTypeExt on ThreeDotItemType {
       case ThreeDotItemType.THREE_DOT_ITEM_TYPE_READ_ALL:
         showConfirmDialog(
           context: context,
-          title: const Text('一键已读'),
-          content: const Text('是否清除全部新消息提醒？'),
+          title: Text(trUi('一键已读', 'Mark all as read')),
+          content: Text(trUi('是否清除全部新消息提醒？', 'Clear all new message alerts?')),
           onConfirm: controller.onClearUnread,
         );
       case ThreeDotItemType.THREE_DOT_ITEM_TYPE_CLEAR_LIST:
         showConfirmDialog(
           context: context,
-          title: const Text('清空列表'),
-          content: const Text('清空后所有消息将被删除，无法恢复'),
+          title: Text(trUi('清空列表', 'Clear list')),
+          content: Text(
+            trUi('清空后所有消息将被删除，无法恢复', 'This permanently deletes all messages.'),
+          ),
           onConfirm: controller.onDeleteList,
         );
       case ThreeDotItemType.THREE_DOT_ITEM_TYPE_MSG_SETTING:
