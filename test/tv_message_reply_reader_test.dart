@@ -1,11 +1,14 @@
+import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/bottom_sheet.dart';
 import 'package:PiliPlus/common/widgets/scaffold/mini_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
-    show Content, Member, ReplyInfo;
+    show Content, FoldCard, Member, ReplyInfo;
 import 'package:PiliPlus/http/loading_state.dart' show Success;
 import 'package:PiliPlus/models/common/account_type.dart';
+import 'package:PiliPlus/pages/common/reply/fold/reply_fold_mixin.dart';
+import 'package:PiliPlus/pages/common/reply/reply_footer_mixin.dart';
 import 'package:PiliPlus/pages/setting/models/play_settings.dart';
 import 'package:PiliPlus/pages/video/reply/widgets/reply_item_grpc.dart';
 import 'package:PiliPlus/pages/video/reply_reply/view.dart';
@@ -24,6 +27,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:super_sliver_list/super_sliver_list.dart';
 
 class _ReaderAccount extends Fake implements LoginAccount {
   @override
@@ -31,6 +35,67 @@ class _ReaderAccount extends Fake implements LoginAccount {
 
   @override
   bool get isLogin => true;
+}
+
+class _FoldController extends Fake implements BaseReplyFoldMixin<void> {
+  @override
+  FoldCard? foldCard = FoldCard(bottomText: '展开折叠评论');
+
+  @override
+  bool get isEnd => true;
+
+  @override
+  Future<void> onLoadMore() async {}
+
+  @override
+  Future<void> loadFoldList({bool toast = true}) async {
+    foldCard = null;
+    replies.value = [...replies.value, _comment(2)];
+  }
+
+  final replies = ValueNotifier([_comment(1)]);
+}
+
+class _FoldThread extends StatefulWidget {
+  const _FoldThread();
+
+  @override
+  State<_FoldThread> createState() => _FoldThreadState();
+}
+
+class _FoldThreadState extends State<_FoldThread>
+    with ReplyFooterMixin<_FoldThread, void> {
+  @override
+  final _FoldController controller = _FoldController();
+
+  @override
+  ColorScheme get colorScheme => ColorScheme.of(context);
+
+  @override
+  void dispose() {
+    controller.replies.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: controller.replies,
+    builder: (context, replies, _) => CustomScrollView(
+      slivers: [
+        SuperSliverList.builder(
+          itemCount: replies.length + 1,
+          itemBuilder: (context, index) => index == replies.length
+              ? buildFooter()
+              : ReplyItemGrpc(
+                  replyItem: replies[index],
+                  replyLevel: 2,
+                  tvDetail: true,
+                  actionsInMenu: true,
+                ),
+        ),
+      ],
+    ),
+  );
 }
 
 ReplyInfo _comment(int id, {int author = 17}) => ReplyInfo(
@@ -333,6 +398,10 @@ void main() {
       final original = _cardFocus(tester, find.byType(ReplyItemGrpc).at(1))
         ..requestFocus();
       await tester.pumpAndSettle();
+      await _press(tester, .contextMenu);
+      _expectInstant(tester, find.byType(SimpleDialog));
+      await _back(tester);
+      expect(primaryFocus, same(original));
       await _press(tester, .select);
       final sheet = find.byType(BottomSheet_);
       final animation = tester.widget<BottomSheet_>(sheet).animationController!;
@@ -355,6 +424,82 @@ void main() {
       expect(primaryFocus, same(original));
     },
   );
+
+  testWidgets('thread skips error text and unrelated buttons on retry', (
+    tester,
+  ) async {
+    var retries = 0;
+    await _show(
+      tester,
+      Scaffold(
+        body: TvReplyReader(
+          child: CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: ReplyItemGrpc(
+                  replyItem: _comment(1),
+                  replyLevel: 2,
+                  tvDetail: true,
+                  actionsInMenu: true,
+                ),
+              ),
+              HttpError(errMsg: '跟评加载失败', onReload: () => retries++),
+              SliverToBoxAdapter(
+                child: FilledButton(onPressed: () {}, child: const Text('其他')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final card = _cardFocus(tester, find.byType(ReplyItemGrpc))..requestFocus();
+    await tester.pumpAndSettle();
+    expect(find.byType(SelectionArea), findsOneWidget);
+    await _press(tester, .arrowDown);
+    final retry = Focus.of(tester.element(find.text('点击重试')));
+    expect(primaryFocus, same(retry));
+    await _press(tester, .arrowDown);
+    expect(primaryFocus, same(retry));
+    await _press(tester, .select);
+    expect(retries, 1);
+    await _press(tester, .arrowUp);
+    expect(primaryFocus, same(card));
+  });
+
+  testWidgets('removing the fold footer restores the card before new replies', (
+    tester,
+  ) async {
+    await _show(
+      tester,
+      Scaffold(
+        body: TvReadOnlyHeader(
+          title: TextButton(onPressed: () {}, child: const Text('评论详情')),
+          body: const TvReplyReader(child: _FoldThread()),
+        ),
+      ),
+    );
+    final card = _cardFocus(tester, find.byType(ReplyItemGrpc))..requestFocus();
+    await tester.pumpAndSettle();
+    await _press(tester, .arrowUp);
+    expect(primaryFocus, same(card));
+    await _press(tester, .arrowDown);
+    final footer = Focus.of(tester.element(find.text('展开折叠评论')));
+    expect(primaryFocus, same(footer));
+    await _press(tester, .arrowDown);
+    expect(primaryFocus, same(footer));
+    await _press(tester, .select);
+    expect(find.text('展开折叠评论'), findsNothing);
+    expect(find.text('没有更多了'), findsOneWidget);
+    expect(footer.parent, isNull);
+    expect(primaryFocus, same(card));
+    final added = _cardFocus(tester, find.byType(ReplyItemGrpc).last);
+    await _press(tester, .arrowDown);
+    expect(primaryFocus, same(added));
+    await _press(tester, .arrowDown);
+    expect(primaryFocus, same(added));
+    await _press(tester, .arrowUp);
+    expect(primaryFocus, same(card));
+  });
 
   testWidgets(
     'thread cards open instantly, scroll both ways and restore focus',

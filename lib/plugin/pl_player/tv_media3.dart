@@ -94,7 +94,8 @@ class TvMedia3 extends PlaybackPublisher with TvAudioSettings implements Playbac
       final session = _sessions[(call.arguments as Map)['id']];
       await session?._receive(call);
     });
-    _options = options;
+    // Each open must invalidate pending dub selections, even for reused options.
+    _options = {...options};
     switchingAudio = false;
     summary = 'Media3';
     videoDecoder = videoFormat = audioFormat = audioOutput = null;
@@ -144,6 +145,8 @@ class TvMedia3 extends PlaybackPublisher with TvAudioSettings implements Playbac
       _options = {...options, 'audioIndex': index};
       return true;
     } on PlatformException {
+      return false;
+    } on MissingPluginException {
       return false;
     }
   }

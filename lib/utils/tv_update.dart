@@ -163,7 +163,7 @@ class TvUpdate {
   final progress = ValueNotifier<int?>(null);
   CancelToken? _request;
   bool _installing = false;
-  AppLifecycleListener? _permission;
+  AppLifecycleListener? _pendingInstall;
 
   static Future<void> saveToken(String value) =>
       _channel.invokeMethod<void>('updateToken', value);
@@ -197,8 +197,9 @@ class TvUpdate {
             .toSet();
         if (name != null &&
             names.contains(name) &&
-            names.contains('SHA256SUMS'))
+            names.contains('SHA256SUMS')) {
           tags.add(tag);
+        }
       }
     }
     return tags.toList()..sort(
@@ -357,8 +358,8 @@ class TvUpdate {
 
   void disable() {
     _request?.cancel();
-    _permission?.dispose();
-    _permission = null;
+    _pendingInstall?.dispose();
+    _pendingInstall = null;
     progress.value = null;
   }
 
@@ -526,8 +527,8 @@ class TvUpdate {
       }
       final name = assetName(tag, abi);
       if (name == null) throw const FormatException('Unsupported ABI');
-      _permission?.dispose();
-      _permission = null;
+      _pendingInstall?.dispose();
+      _pendingInstall = null;
       _expected = tag.replaceFirst(RegExp('^v'), '');
       _rollback = history;
       final base = '$releases/download/$tag';
@@ -605,30 +606,39 @@ class TvUpdate {
     }
   }
 
+  void _installOnResume({required bool askPermission}) {
+    _pendingInstall = AppLifecycleListener(
+      onResume: () => install(askPermission: askPermission),
+    );
+  }
+
   Future<void> install({bool askPermission = true}) async {
     if (_installing ||
         (!Pref.autoUpdate && !_rollback) ||
-        progress.value != 100)
+        progress.value != 100) {
       return;
+    }
+    _pendingInstall?.dispose();
+    _pendingInstall = null;
     _installing = true;
+    AppLifecycleListener? permissionReturn;
+    var resumedBeforeReply = false;
+    bool? opened;
     try {
       if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+        _installOnResume(askPermission: askPermission);
         return;
       }
-      final opened = await _channel.invokeMethod<bool>(
+      // Android can resume the activity before the channel delivers its reply.
+      if (askPermission) {
+        permissionReturn = AppLifecycleListener(
+          onResume: () => resumedBeforeReply = true,
+        );
+      }
+      opened = await _channel.invokeMethod<bool>(
         'installUpdate',
         {..._verification, 'askPermission': askPermission},
       );
-      if (opened == false && askPermission && (Pref.autoUpdate || _rollback)) {
-        _permission?.dispose();
-        _permission = AppLifecycleListener(
-          onResume: () {
-            _permission?.dispose();
-            _permission = null;
-            install(askPermission: false);
-          },
-        );
-      }
     } on PlatformException catch (error) {
       if (error.code == 'invalid_apk') {
         progress.value = null;
@@ -637,7 +647,18 @@ class TvUpdate {
       }
       SmartDialog.showToast('无法启动安装，请检查电视的应用安装权限');
     } finally {
+      permissionReturn?.dispose();
       _installing = false;
+    }
+    if (opened == false &&
+        askPermission &&
+        progress.value == 100 &&
+        (Pref.autoUpdate || _rollback)) {
+      if (resumedBeforeReply) {
+        await install(askPermission: false);
+      } else {
+        _installOnResume(askPermission: false);
+      }
     }
   }
 }

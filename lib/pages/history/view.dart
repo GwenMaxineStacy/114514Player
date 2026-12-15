@@ -174,7 +174,7 @@ class _HistoryPageState extends State<HistoryPage>
     return switch (item.history.business) {
       'article' || 'article-list' => .item,
       'live' when item.liveStatus != 1 => .item,
-      'cheese' when item.uri?.isNotEmpty != true => .item,
+      'cheese' when !hasHistoryCourseLink(item) => .item,
       _ => .playable,
     };
   }

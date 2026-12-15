@@ -227,6 +227,12 @@ class HistoryItem extends StatelessWidget {
   }
 }
 
+// Match the episode or season identifier consumed by PageUtils.viewPgcFromUri.
+bool hasHistoryCourseLink(HistoryItemModel item) {
+  final id = RegExp(r'(?:ep|ss)(\d+)').firstMatch(item.uri ?? '')?.group(1);
+  return id != null && (int.tryParse(id) ?? 0) > 0;
+}
+
 Future<void> onPushHistory(HistoryItemModel item) async {
   final business = item.history.business;
   if (business?.contains('article') == true) {
@@ -248,7 +254,7 @@ Future<void> onPushHistory(HistoryItemModel item) async {
       fromHistory: true,
     );
   } else if (business == 'cheese') {
-    if (item.uri?.isNotEmpty == true) {
+    if (hasHistoryCourseLink(item)) {
       PageUtils.viewPgcFromUri(
         item.uri!,
         isPgc: false,

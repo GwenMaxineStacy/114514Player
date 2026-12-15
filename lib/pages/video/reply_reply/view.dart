@@ -484,6 +484,18 @@ bool _isReplyCard(FocusNode node) =>
     node.context?.findAncestorWidgetOfExactType<ReplyItemGrpc>()?.tvDetail ==
         true;
 
+bool _isReaderTarget(FocusNode node) {
+  if (_isReplyCard(node)) return true;
+  final context = node.context;
+  if (context == null || node is FocusScopeNode) return false;
+  if (context.findAncestorWidgetOfExactType<ReplyFoldButton>() != null) {
+    return true;
+  }
+  // HttpError also contains selectable text with its own focus node.
+  return context.findAncestorWidgetOfExactType<FilledButton>() != null &&
+      context.findAncestorWidgetOfExactType<HttpError>()?.onReload != null;
+}
+
 class TvReplyReader extends StatelessWidget {
   const TvReplyReader({super.key, required this.child});
 
@@ -503,7 +515,7 @@ class TvReplyReader extends StatelessWidget {
       FocusNode? next;
       var distance = double.infinity;
       for (final candidate in node.traversalDescendants) {
-        if (candidate == current || !_isReplyCard(candidate)) continue;
+        if (candidate == current || !_isReaderTarget(candidate)) continue;
         final box = candidate.context?.findRenderObject();
         if (box is! RenderBox || !box.attached || !box.hasSize) continue;
         final delta =

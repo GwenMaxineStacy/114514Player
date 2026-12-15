@@ -82,9 +82,23 @@ private fun exercise(root: File) {
     check(result { installer.verify(it, "1.0.4") } == false)
     manager.candidate = valid.copy(versionName = "1.0.1")
     check(result { installer.verify(it, "1.0.1", true) } == true)
+    check(result { installer.install(it, true, null, true) } == "invalid_apk")
     check(result { installer.install(it, true, "1.0.0", true) } == "invalid_apk")
     Build.VERSION.SDK_INT = 27
     check(result { installer.verify(it, "1.0.1", true) } == false)
+    check(result { installer.install(it, true, "1.0.1", true) } == "invalid_apk")
+    check(activity.launches.isEmpty())
+    Build.VERSION.SDK_INT = 28
+    check(result { installer.verify(it, "1.0.1", true) } == true)
+    manager.candidate = valid
+    check(result { installer.install(it, true, "1.0.1", true) } == "invalid_apk")
+    check(result { installer.install(it, true, "1.0.3", true) } == "invalid_apk")
+    check(activity.launches.isEmpty())
+    manager.candidate = valid.copy(versionName = "1.0.1")
+    check(result { installer.install(it, true, "1.0.1", true) } == true)
+    check(activity.launches == listOf("VIEW"))
+    println("rollback sdk=27 blocked; sdk=28 exact older version only launches=${activity.launches}")
+    activity.launches.clear()
     Build.VERSION.SDK_INT = 33
     manager.candidate = valid
     Process.arm64 = true

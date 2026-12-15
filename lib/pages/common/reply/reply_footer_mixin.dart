@@ -4,6 +4,35 @@ import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
 import 'package:PiliPlus/pages/common/reply/fold/reply_fold_mixin.dart';
 import 'package:material_ui/material_ui.dart';
 
+class ReplyFoldButton extends StatelessWidget {
+  const ReplyFoldButton({
+    super.key,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    child: SizedBox(
+      width: .infinity,
+      child: Padding(
+        padding: const .symmetric(vertical: 12),
+        child: Text(
+          label,
+          textAlign: .center,
+          style: TextStyle(fontSize: 12, color: color),
+        ),
+      ),
+    ),
+  );
+}
+
 mixin ReplyFooterMixin<T extends StatefulWidget, R> on State<T> {
   late EdgeInsets padding;
   ColorScheme get colorScheme;
@@ -30,19 +59,10 @@ mixin ReplyFooterMixin<T extends StatefulWidget, R> on State<T> {
       margin: .only(bottom: padding.bottom),
       child: Material(
         type: .transparency,
-        child: InkWell(
+        child: ReplyFoldButton(
+          label: fold.bottomText,
+          color: colorScheme.outline,
           onTap: controller.loadFoldList,
-          child: SizedBox(
-            width: .infinity,
-            child: Padding(
-              padding: const .symmetric(vertical: 12),
-              child: Text(
-                fold.bottomText,
-                textAlign: .center,
-                style: TextStyle(fontSize: 12, color: colorScheme.outline),
-              ),
-            ),
-          ),
         ),
       ),
     );

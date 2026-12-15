@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:PiliPlus/plugin/pl_player/tv_media3.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -72,7 +74,7 @@ void main() {
     });
   }
 
-  for (final failure in ['rejected', 'exception']) {
+  for (final failure in ['rejected', 'exception', 'missing plugin']) {
     test('failed dub switch keeps last track on reload and allows retry: $failure', () async {
       final opens = <Map>[];
       var attempts = 0;
@@ -80,6 +82,7 @@ void main() {
         if (call.method == 'open') opens.add(call.arguments as Map);
         if (call.method == 'selectAudioTrack') {
           if (call.arguments['index'] == 2 && ++attempts == 1) {
+            if (failure == 'missing plugin') throw MissingPluginException();
             if (failure == 'exception') throw PlatformException(code: 'unavailable');
             return false;
           }
@@ -98,6 +101,7 @@ void main() {
       expect(await native.selectAudioTrack(1), isTrue);
       native.state.position = const Duration(milliseconds: 143250);
       expect(await native.selectAudioTrack(2), isFalse);
+      expect(native.state.position.inMilliseconds, 143250);
       expect(opens, hasLength(1));
       await native.reload();
       expect(opens.last['audioIndex'], 1);
@@ -106,6 +110,93 @@ void main() {
       await native.reload();
       expect(opens.last['audioIndex'], 2);
       expect(attempts, 2);
+    });
+  }
+
+  test('late dub success cannot change a reopened source', () async {
+    final pending = Completer<bool>();
+    final opens = <Map>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'open') opens.add(call.arguments as Map);
+      if (call.method == 'selectAudioTrack') return pending.future;
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final native = TvMedia3();
+    addTearDown(native.dispose);
+    const source = {
+      'video': 'picture',
+      'audio': 'original',
+      'alternateAudio': ['english'],
+    };
+    await native.start(source);
+    final previous = native.selectAudioTrack(1);
+    await native.start(source);
+    pending.complete(true);
+    expect(await previous, isFalse);
+    await native.reload();
+    expect(opens.last['audioIndex'], isNull);
+  });
+
+  for (final playing in [true, false]) {
+    test('dub rejection preserves latest progress and retry, playing=$playing', () async {
+      final pending = Completer<bool>();
+      final calls = <MethodCall>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call);
+        if (call.method == 'selectAudioTrack') {
+          if (!pending.isCompleted) return pending.future;
+          return true;
+        }
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      final native = TvMedia3();
+      addTearDown(native.dispose);
+      await native.start({
+        'video': 'picture',
+        'audio': 'original',
+        'alternateAudio': ['english'],
+      });
+      const initial = 143250;
+      final latest = playing ? initial + 527 : initial;
+      native.state
+        ..playing = playing
+        ..position = const Duration(milliseconds: initial)
+        ..rate = 1.25;
+      final selection = native.selectAudioTrack(1);
+      final update = MethodCall('state', {
+        'id': native.id,
+        'position': latest,
+        'duration': 300000,
+        'buffer': 158000,
+        'playing': playing,
+        'ended': false,
+        'buffering': false,
+        'width': 1920,
+        'height': 1080,
+      });
+      await messenger.handlePlatformMessage(
+        channel.name,
+        channel.codec.encodeMethodCall(update),
+        (_) {},
+      );
+      pending.complete(false);
+      expect(await selection, isFalse);
+      expect(native.state.position.inMilliseconds, latest);
+      expect(native.state.playing, playing);
+      expect(await native.selectAudioTrack(1), isTrue);
+      expect(await native.selectAudioTrack(0), isTrue);
+      expect(native.state.position.inMilliseconds, latest);
+      expect(native.state.playing, playing);
+      expect(native.state.rate, 1.25);
+      expect(calls.map((call) => call.method), [
+        'open',
+        'selectAudioTrack',
+        'selectAudioTrack',
+        'selectAudioTrack',
+      ]);
+      expect(calls.skip(1).map((call) => call.arguments['index']), [1, 1, 0]);
     });
   }
 

@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:PiliPlus/http/user.dart';
+import 'package:PiliPlus/http/api.dart';
+import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/models_new/history/data.dart';
 import 'package:PiliPlus/models_new/history/list.dart';
 import 'package:PiliPlus/pages/history/widgets/item.dart';
@@ -8,7 +9,7 @@ import 'package:PiliPlus/services/account_service.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
-import 'package:dio/dio.dart' show CancelToken;
+import 'package:dio/dio.dart' show CancelToken, Options;
 import 'package:get/get.dart' show Get, Inst;
 import 'package:material_ui/material_ui.dart';
 
@@ -18,7 +19,7 @@ HistoryItemModel? latestTvVideo(Iterable<HistoryItemModel> items) {
     final playable = switch (video.business) {
       'archive' => (video.oid ?? 0) > 0,
       'pgc' => (video.epid ?? 0) > 0,
-      'cheese' => item.uri?.isNotEmpty == true,
+      'cheese' => hasHistoryCourseLink(item),
       _ => false,
     };
     if (playable) return item;
@@ -32,13 +33,28 @@ Duration resumeDelay(Duration elapsed) {
 }
 
 Future<HistoryData?> _loadHistory(Account account, CancelToken token) async {
-  final result = await UserHttp.historyList(
-    type: 'all',
-    account: account,
+  // historyList().dataOrNull loses the distinction between an expired
+  // login and a transport failure. Only the latter can reuse the preview.
+  final response = await Request().get(
+    Api.historyList,
+    queryParameters: {'type': 'all', 'ps': 20, 'max': 0, 'view_at': 0},
+    options: Options(extra: {'account': account, 'silentHistoryRefresh': true}),
     cancelToken: token,
-    silentRefresh: true,
   );
-  return result.dataOrNull;
+  final status = response.statusCode;
+  if (status == -1 ||
+      status == 408 ||
+      status == 429 ||
+      (status != null && status >= 500)) {
+    return null;
+  }
+  final body = response.data;
+  if (body is Map &&
+      body['code'] == 0 &&
+      body['data'] is Map<String, dynamic>) {
+    return HistoryData.fromJson(body['data']);
+  }
+  return HistoryData();
 }
 
 class TvResumeButton extends StatefulWidget {
@@ -133,30 +149,24 @@ class _TvResumeButtonState extends State<TvResumeButton>
   void _request(CancelToken token) {
     if (!_isCurrent(token)) return;
     final elapsed = Stopwatch()..start();
-    _pending = widget
-        .loadHistory(_owner!, token)
-        .then<void>((data) {
-          if (!_isCurrent(token)) return;
-          setState(() {
-            _item = latestTvVideo(data?.list ?? const []);
-            _message = data == null ? '获取失败，正在重试' : '暂无可续播的视频';
-          });
-        })
-        .catchError((Object error) {
-          if (!_isCurrent(token)) return;
-          setState(() {
-            _item = null;
-            _message = '获取失败，正在重试';
-          });
-        })
-        .whenComplete(() {
-          if (token.isCancelled) return;
-          _pending = null;
-          _timer = Timer(
-            resumeDelay(elapsed.elapsed),
-            () => _request(token),
-          );
-        });
+    _pending =
+        Future<HistoryData?>.sync(() => widget.loadHistory(_owner!, token))
+            .catchError((Object error) => null)
+            .then<void>((data) {
+              if (!_isCurrent(token)) return;
+              setState(() {
+                if (data != null) _item = latestTvVideo(data.list ?? const []);
+                _message = data?.list == null ? '获取失败，正在重试' : '暂无可续播的视频';
+              });
+            })
+            .whenComplete(() {
+              if (token.isCancelled) return;
+              _pending = null;
+              _timer = Timer(
+                resumeDelay(elapsed.elapsed),
+                () => _request(token),
+              );
+            });
   }
 
   Future<void> _open() async {
@@ -164,6 +174,11 @@ class _TvResumeButtonState extends State<TvResumeButton>
     if (session == null || !_isCurrent(session) || _opening == session) return;
     _opening = session;
     try {
+      // Progress can change on another device between two polling ticks.
+      if (_pending == null && _item != null) {
+        _timer?.cancel();
+        _request(session);
+      }
       await _pending;
       final item = _item;
       if (!_isCurrent(session) || !_focused || item == null) return;

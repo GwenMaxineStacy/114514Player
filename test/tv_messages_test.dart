@@ -294,6 +294,39 @@ void main() {
     }
   });
 
+  testWidgets('page actions return to the same entry in either column', (
+    tester,
+  ) async {
+    inbox.load(2);
+    inbox.threeDotItems.value!.add(
+      ThreeDotItem(
+        title: '清空列表',
+        type: ThreeDotItemType.THREE_DOT_ITEM_TYPE_CLEAR_LIST,
+      ),
+    );
+    await _open(tester, const WhisperPage());
+    await tester.pumpAndSettle();
+    await _press(tester, .arrowDown);
+    for (final label in ['会话1', '回复我的']) {
+      if (label == '回复我的') await _press(tester, .arrowLeft);
+      _focused(tester, label);
+      final original = primaryFocus;
+      await _press(tester, .contextMenu);
+      expect(find.byType(SimpleDialog), findsOneWidget);
+      expect(find.text('一键已读'), findsOneWidget);
+      expect(find.text('清空列表'), findsOneWidget);
+      for (var i = 0; i < 7; i++) {
+        if (Focus.of(tester.element(find.text('清空列表'))).hasFocus) break;
+        await _press(tester, .arrowDown);
+      }
+      _focused(tester, '清空列表');
+      expect(await tester.binding.handlePopRoute(), isTrue);
+      await tester.pumpAndSettle();
+      expect(find.byType(SimpleDialog), findsNothing);
+      expect(primaryFocus, same(original));
+    }
+  });
+
   testWidgets('blocked words use a left add action and confirm removal', (
     tester,
   ) async {

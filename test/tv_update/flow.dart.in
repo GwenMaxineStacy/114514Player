@@ -114,9 +114,15 @@ class _Fixture {
   final corruptHosts = <String>{};
   bool valid = true;
   bool rejectInstall = false;
+  bool needsPermission = false;
+  Completer<bool>? firstInstallReply;
+  bool retrySecondPage = false;
+  String version = '1.1.0';
+  final verification = <Map>[];
+  final installation = <Map>[];
   String get name => testAbi == Abi.androidArm
-      ? 'io.github.gwenmaxinestacy.player114514.tv-114514-1.1.0-arm32.apk'
-      : 'io.github.gwenmaxinestacy.player114514.tv-114514-1.1.0-arm64.apk';
+      ? 'io.github.gwenmaxinestacy.player114514.tv-114514-$version-arm32.apk'
+      : 'io.github.gwenmaxinestacy.player114514.tv-114514-$version-arm64.apk';
   File get ready => File('${root.path}/tv-update/ready.apk');
   File get partial => File('${root.path}/tv-update/download.part');
 
@@ -126,10 +132,15 @@ class _Fixture {
       case 'updateToken':
         return 'synthetic';
       case 'verifyUpdate':
+        verification.add(call.arguments as Map);
         return valid;
       case 'installUpdate':
+        installation.add(call.arguments as Map);
         if (rejectInstall) throw PlatformException(code: 'invalid_apk');
-        return true;
+        if (installation.length == 1 && firstInstallReply != null) {
+          return firstInstallReply!.future;
+        }
+        return !needsPermission;
       default:
         throw StateError(call.method);
     }
@@ -142,9 +153,32 @@ class _Fixture {
     final proxy = client.findProxy!(uri);
     routes.add(client.connectionFactory == null ? proxy : 'factory:$proxy');
     authorized.add(request.headers.values.containsKey('authorization'));
-    if (uri.toString() == '${Api.latestApp}?per_page=100&page=1') {
+    const page = '${Api.latestApp}?per_page=100&page=';
+    if (uri.toString() == '${page}1' && retrySecondPage) {
+      return _Response(
+        jsonEncode(List.filled(100, {'draft': true})),
+        type: 'application/json',
+      );
+    }
+    if (uri.toString() == '$page${retrySecondPage ? 2 : 1}') {
       if (request.followRedirects) throw StateError('API redirects enabled');
-      return _Response('[{"tag_name":"v1.1.0","draft":false,"prerelease":false,"assets":[{"name":"$name"},{"name":"SHA256SUMS"}]}]', type: 'application/json');
+      if (retrySecondPage && authorized.last) {
+        return _Response('[]', statusCode: 401, type: 'application/json');
+      }
+      return _Response(
+        jsonEncode([
+          {
+            'tag_name': 'v$version',
+            'draft': false,
+            'prerelease': false,
+            'assets': [
+              {'name': name},
+              {'name': 'SHA256SUMS'},
+            ],
+          },
+        ]),
+        type: 'application/json',
+      );
     }
     if (uri.path.endsWith('/SHA256SUMS')) {
       return _Response('${sha256.convert(utf8.encode(payload))}  $name\n');
@@ -155,14 +189,26 @@ class _Fixture {
     throw StateError('Unexpected resource');
   }
 
-  Future<void> check(TvUpdate update) => HttpOverrides.runZoned(
-    () => update.check(startup: true),
+  Future<void> check(TvUpdate update, {BuildContext? history}) => HttpOverrides.runZoned(
+    () => update.check(startup: history == null, historyContext: history),
     createHttpClient: (_) => _Client(this),
   );
 }
 
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
+  void pause() {
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+  }
+
+  void resume() {
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+  }
+
   const channel = MethodChannel('piliplus/tv');
   final messenger = binding.defaultBinaryMessenger;
   late _Fixture fixture;
@@ -244,17 +290,144 @@ void main() {
     );
   }
 
-  test('431 paused restart keeps ready state until foreground install', () async {
+  test('431 paused restart installs once on resume without a manual tap', () async {
     await fixture.ready.create(recursive: true);
     await fixture.ready.writeAsString(_Fixture.payload);
-    binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    pause();
     await fixture.check(update);
     expect(fixture.calls, ['verifyUpdate']);
     expect(update.progress.value, 100);
-    binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await update.install();
+    resume();
+    await Future<void>.delayed(Duration.zero);
+    pause();
+    resume();
+    await Future<void>.delayed(Duration.zero);
     expect(fixture.calls, ['verifyUpdate', 'installUpdate']);
     expect(fixture.requests, isEmpty);
+  });
+
+  test('431 disabling updates cancels pending foreground install', () async {
+    await fixture.ready.create(recursive: true);
+    pause();
+    await fixture.check(update);
+    update.disable();
+    resume();
+    await Future<void>.delayed(Duration.zero);
+    expect(fixture.calls, ['verifyUpdate']);
+  });
+
+  for (final outcome in ['granted', 'cancelled', 'opened', 'disabled']) {
+    test('permission resume before platform reply: $outcome', () async {
+      final reply = fixture.firstInstallReply = Completer<bool>();
+      fixture.needsPermission = outcome == 'cancelled';
+      update.progress.value = 100;
+      final pending = update.install();
+      await Future<void>.delayed(Duration.zero);
+      final requests = fixture.installation.map((args) => args['askPermission']);
+      expect(requests, [true]);
+      pause();
+      resume();
+      if (outcome == 'disabled') update.disable();
+      await Future<void>.delayed(Duration.zero);
+      expect(requests, [true]);
+      reply.complete(outcome == 'opened');
+      await pending;
+      final retry = outcome == 'granted' || outcome == 'cancelled';
+      expect(requests, [true, if (retry) false]);
+      for (var i = 0; i < 2; i++) {
+        pause();
+        resume();
+        await Future<void>.delayed(Duration.zero);
+      }
+      expect(requests, [true, if (retry) false]);
+      print('early resume $outcome askPermission=${requests.toList()}');
+    });
+  }
+
+  test('permission cancellation after platform reply never asks again', () async {
+    fixture.needsPermission = true;
+    update.progress.value = 100;
+    await update.install();
+    expect(fixture.installation, hasLength(1));
+    for (var i = 0; i < 3; i++) {
+      pause();
+      resume();
+      await Future<void>.delayed(Duration.zero);
+    }
+    final requests = fixture.installation.map((args) => args['askPermission']);
+    expect(requests, [true, false]);
+    print('late resume cancelled askPermission=${requests.toList()}');
+  });
+
+  for (final action in ['取消', '拒绝校验', '允许安装']) {
+    testWidgets('rollback confirmation and permission return: $action', (tester) async {
+      fixture.version = '0.9.8';
+      fixture.valid = action != '拒绝校验';
+      fixture.needsPermission = true;
+      await tester.pumpWidget(const MaterialApp(home: Scaffold()));
+      final context = tester.element(find.byType(Scaffold));
+      var done = false;
+      final flow = fixture
+          .check(update, history: context)
+          .whenComplete(() => done = true);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('v0.9.8'));
+      await tester.pumpAndSettle();
+      expect(fixture.requests, hasLength(1));
+      expect(Pref.autoUpdate, isTrue);
+      await tester.tap(find.text(action == '取消' ? '取消' : '下载并回滚'));
+      await tester.pumpAndSettle();
+      // Advance both the widget clock (Dio timers) and real file I/O.
+      for (var i = 0; !done && i < 100; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+      expect(done, isTrue, reason: 'Rollback did not finish after ${fixture.calls}');
+      await flow;
+      expect(fixture.partial.existsSync(), isFalse);
+      if (action == '取消') {
+        expect(fixture.requests, hasLength(1));
+        expect(fixture.calls, ['updateToken']);
+        expect(Pref.autoUpdate, isTrue);
+        return;
+      }
+      const target = {'version': '0.9.8', 'rollback': true};
+      expect(fixture.verification, [target]);
+      expect(fixture.authorized, [true, false, false]);
+      if (!fixture.valid) {
+        expect(fixture.installation, isEmpty);
+        expect(fixture.ready.existsSync(), isFalse);
+        expect(Pref.autoUpdate, isTrue);
+        return;
+      }
+      expect(Pref.autoUpdate, isFalse);
+      expect(fixture.installation, [{...target, 'askPermission': true}]);
+      fixture.needsPermission = false;
+      pause();
+      resume();
+      await tester.pump();
+      expect(fixture.installation, [
+        {...target, 'askPermission': true},
+        {...target, 'askPermission': false},
+      ]);
+      await fixture.check(TvUpdate());
+      expect(fixture.installation, hasLength(2));
+      expect(fixture.requests, hasLength(3));
+    });
+  }
+
+  test('401 retries the same release page anonymously before downloading', () async {
+    fixture.retrySecondPage = true;
+    await fixture.check(update);
+    final pages = fixture.requests.take(3).map(
+      (url) => Uri.parse(url).queryParameters['page'],
+    );
+    expect(pages, ['1', '2', '2']);
+    expect(fixture.authorized, [true, true, false, false, false]);
+    expect(fixture.calls, ['updateToken', 'verifyUpdate']);
+    expect(update.progress.value, 100);
   });
 
   for (final source in TvUpdateSource.values) {
