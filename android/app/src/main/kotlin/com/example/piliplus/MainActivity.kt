@@ -74,9 +74,12 @@ class MainActivity : AudioServiceActivity() {
                 when (call.method) {
                     "isTelevision" -> result.success(isTelevision())
                     "updateInstallSource" -> result.success(updater.installSource())
-                    "verifyUpdate" -> updater.verify(result)
+                    "verifyUpdate" -> updater.verify(result, call.argument<String>("version"), call.argument<Boolean>("rollback") == true)
                     "updateToken" -> updateToken.handle(call.arguments as String?, result)
-                    "installUpdate" -> updater.install(result, call.arguments == true)
+                    "installUpdate" -> updater.install(
+                        result, call.argument<Boolean>("askPermission") == true,
+                        call.argument<String>("version"), call.argument<Boolean>("rollback") == true,
+                    )
                     "isSystemTelevision" -> result.success(isSystemTelevision())
                     "setTelevisionOverride" -> {
                         val force = call.arguments

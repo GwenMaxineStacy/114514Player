@@ -29,7 +29,7 @@ class TvMedia3 extends PlaybackPublisher with TvAudioSettings implements Playbac
   Map<String, Object?> _options = {};
   List<int>? _underlayBounds;
   static const _channel = MethodChannel('piliplus/media3');
-  static const firstFrameError = '硬解未出画面，请按主页键回到电视桌面，再打开 PiliTV 重试';
+  static const firstFrameError = '硬解未出画面，请按主页键回到电视桌面，再打开 114514Player 重试';
   static final _decoderRates = <(int, int), Future<Map<String, double>>>{};
 
   static Future<TvHdrSupport> hdrSupport(

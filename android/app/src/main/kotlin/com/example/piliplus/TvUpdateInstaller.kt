@@ -41,7 +41,7 @@ internal class TvUpdateInstaller(private val activity: Activity) {
     }.getOrNull()
 
     @Suppress("DEPRECATION")
-    private fun valid(): Boolean {
+    private fun valid(expected: String?, rollback: Boolean): Boolean {
         val abis = if (android.os.Process.is64Bit()) Build.SUPPORTED_64_BIT_ABIS
                    else Build.SUPPORTED_32_BIT_ABIS
         val matchingLibrary = ZipFile(apk).use { zip ->
@@ -52,21 +52,34 @@ internal class TvUpdateInstaller(private val activity: Activity) {
         val candidate = manager.getPackageArchiveInfo(apk.path, flags) ?: return false
         val installed = manager.getPackageInfo(activity.packageName, flags)
         val signatures = installed.signatures ?: return false
+        val version = candidate.versionName ?: return false
+        val current = installed.versionName ?: return false
+        if (expected != null && version != expected) return false
+        if (rollback && (expected == null || Build.VERSION.SDK_INT < 28)) return false
+        val format = Regex("[0-9]+[.][0-9]+[.][0-9]+")
+        if (!version.matches(format) || !current.matches(format)) return false
+        val target = version.split('.').map { it.toInt() }
+        val source = current.split('.').map { it.toInt() }
+        val first = target.indices.firstOrNull { target[it] != source[it] } ?: return false
+        if ((target[first] < source[first]) != rollback) return false
+        val sameCode = if (Build.VERSION.SDK_INT >= 28) {
+            candidate.longVersionCode == installed.longVersionCode
+        } else candidate.versionCode == installed.versionCode
         return candidate.packageName == installed.packageName &&
-            candidate.versionCode > installed.versionCode &&
+            sameCode && installed.versionCode == 114514 &&
             signatures.isNotEmpty() && signatures.contentEquals(candidate.signatures)
     }
 
-    fun verify(result: MethodChannel.Result) {
+    fun verify(result: MethodChannel.Result, expected: String? = null, rollback: Boolean = false) {
         thread(name = "PiliTV APK verification") {
-            val accepted = runCatching { valid() }.getOrDefault(false)
+            val accepted = runCatching { valid(expected, rollback) }.getOrDefault(false)
             activity.runOnUiThread { result.success(accepted) }
         }
     }
 
-    fun install(result: MethodChannel.Result, askPermission: Boolean) {
+    fun install(result: MethodChannel.Result, askPermission: Boolean, expected: String? = null, rollback: Boolean = false) {
         thread(name = "PiliTV pre-install verification") {
-            val accepted = runCatching { valid() }.getOrDefault(false)
+            val accepted = runCatching { valid(expected, rollback) }.getOrDefault(false)
             activity.runOnUiThread {
                 if (!accepted) {
                     result.error("invalid_apk", "Invalid update package", null)

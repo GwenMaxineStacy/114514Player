@@ -115,8 +115,8 @@ class _Fixture {
   bool valid = true;
   bool rejectInstall = false;
   String get name => testAbi == Abi.androidArm
-      ? 'PiliTV-1.1.0-arm32.apk'
-      : 'PiliTV-1.1.0-arm64.apk';
+      ? 'io.github.gwenmaxinestacy.player114514.tv-114514-1.1.0-arm32.apk'
+      : 'io.github.gwenmaxinestacy.player114514.tv-114514-1.1.0-arm64.apk';
   File get ready => File('${root.path}/tv-update/ready.apk');
   File get partial => File('${root.path}/tv-update/download.part');
 
@@ -142,9 +142,9 @@ class _Fixture {
     final proxy = client.findProxy!(uri);
     routes.add(client.connectionFactory == null ? proxy : 'factory:$proxy');
     authorized.add(request.headers.values.containsKey('authorization'));
-    if (uri.toString() == '${Api.latestApp}/latest') {
+    if (uri.toString() == '${Api.latestApp}?per_page=100&page=1') {
       if (request.followRedirects) throw StateError('API redirects enabled');
-      return _Response('{"tag_name":"v1.1.0"}', type: 'application/json');
+      return _Response('[{"tag_name":"v1.1.0","draft":false,"prerelease":false,"assets":[{"name":"$name"},{"name":"SHA256SUMS"}]}]', type: 'application/json');
     }
     if (uri.path.endsWith('/SHA256SUMS')) {
       return _Response('${sha256.convert(utf8.encode(payload))}  $name\n');
@@ -221,7 +221,7 @@ void main() {
         await fixture.partial.writeAsString('incomplete');
         await fixture.check(update);
         expect(fixture.requests, [
-          '${Api.latestApp}/latest',
+          '${Api.latestApp}?per_page=100&page=1',
           '${_Fixture.base}/SHA256SUMS',
           '${_Fixture.base}/${fixture.name}',
         ]);
@@ -273,7 +273,7 @@ void main() {
           ? '$mirror/'
           : 'https://${source.label}/';
       expect(fixture.requests, [
-        '${Api.latestApp}/latest',
+        '${Api.latestApp}?per_page=100&page=1',
         '$prefix${_Fixture.base}/SHA256SUMS',
         '$prefix${_Fixture.base}/${fixture.name}',
       ]);

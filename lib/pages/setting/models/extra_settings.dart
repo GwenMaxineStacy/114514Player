@@ -21,6 +21,7 @@ import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
 import 'package:PiliPlus/utils/desktop/window_controller.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
+import 'package:PiliPlus/utils/device_utils.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:PiliPlus/utils/filtering_text.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
@@ -290,6 +291,16 @@ List<SettingsModel> get extraSettings => [
       }
     },
   ),
+  if (isTelevision && Platform.isAndroid && DeviceUtils.sdkInt >= 28)
+    NormalModel(
+      title: '历史版本',
+      subtitle: '开启检查更新后，可选择相同包名、构建号和架构的旧版。回滚前请备份设置。',
+      leading: const Icon(Icons.history),
+      onTap: (context, refresh) async {
+        await TvUpdate.instance.check(startup: false, historyContext: context);
+        if (context.mounted) refresh();
+      },
+    ),
   if (isTelevision)
     NormalModel(
       title: '更新包下载源',

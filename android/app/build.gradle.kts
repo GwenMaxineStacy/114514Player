@@ -30,7 +30,7 @@ android {
 
     val unsignedTvRelease = project.hasProperty("unsignedTvRelease")
     defaultConfig {
-        applicationId = if (unsignedTvRelease) "io.github.gwenmaxinestacy.pilitv" else "com.example.piliplus"
+        applicationId = if (unsignedTvRelease) "io.github.gwenmaxinestacy.player114514.tv" else "com.example.piliplus"
         minSdk = flutter.minSdkVersion
         targetSdk = 37
         versionCode = flutter.versionCode
@@ -112,7 +112,7 @@ android {
                 resValue(
                     type = "string",
                     name = "app_name",
-                    value = "PiliTV",
+                    value = "114514Player",
                 )
             }
             proguardFiles(

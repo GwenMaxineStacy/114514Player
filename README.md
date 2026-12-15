@@ -1,17 +1,21 @@
-# PiliTV
+# 114514Player
 
-中文 · [English](README.en.md) · [下载版本](https://github.com/GwenMaxineStacy/pilitv/releases) · [构建记录](https://github.com/GwenMaxineStacy/pilitv/actions/workflows/pilitv.yml)
+中文 · [English](README.en.md) · [下载版本](https://github.com/GwenMaxineStacy/114514Player/releases) · [构建记录](https://github.com/GwenMaxineStacy/114514Player/actions/workflows/pilitv.yml)
 
-PiliTV 是为 **Android TV、Google TV 和安卓盒子** 开发的哔哩哔哩第三方客户端。用方向键浏览视频、动态和评论，按确定播放，按菜单键调整画质、字幕和连播方式。
+114514Player 是为 **Android TV、Google TV 和安卓盒子** 开发的哔哩哔哩第三方客户端。用方向键浏览视频、动态和评论，按确定播放，按菜单键调整画质、字幕和连播方式。
 
-[![从 GitHub 下载 PiliTV 最新正式版](docs/tv/get-it-on-github.svg)](https://github.com/GwenMaxineStacy/pilitv/releases/latest)
+[![从 GitHub 下载 114514Player 最新正式版](docs/tv/get-it-on-github.svg)](https://github.com/GwenMaxineStacy/114514Player/releases/latest)
 
-![PiliTV 五列首页与左侧导航](docs/tv/home.jpg)
+![114514Player 五列首页与左侧导航](docs/tv/home.jpg)
+
+电视版包名为 `io.github.gwenmaxinestacy.player114514.tv`，移动端预留 `io.github.gwenmaxinestacy.player114514.mobile`。从 PiliTV 切换时需重新登录。
+
+Android 9 及以上可在「设置 → 其它设置 → 历史版本」选择旧版。GitHub 正式版固定使用构建号 `114514`，按版本名称比较新旧。回滚前请备份设置，旧版可能无法读取新版数据。确认回滚后自动更新会关闭，恢复时请手动开启。
 
 ## 第一次打开
 
-1. 当前构建要求 Android 7.0（API 24）及以上。按安卓系统位数选包，32 位选 `arm32`，64 位选 `arm64`。采用 64 位芯片的电视也可能运行 32 位系统。从[发布页](https://github.com/GwenMaxineStacy/pilitv/releases)下载 `PiliTV-<版本号>-arm32.apk` 或 `PiliTV-<版本号>-arm64.apk`。如需预览版，从[手动构建](https://github.com/GwenMaxineStacy/pilitv/actions/workflows/pilitv.yml)的 `pilitv-preview-<提交哈希>` 压缩包中解压 `pilitv-arm32.apk` 或 `pilitv-arm64.apk`。
-2. 从电视桌面打开 PiliTV，直接浏览公开视频，或进入「我的 → 扫码登录」，用哔哩哔哩 App 扫描下一页的二维码。会员画质取决于账号权益和片源。
+1. 当前构建要求 Android 7.0（API 24）及以上。按安卓系统位数选包，32 位选 `arm32`，64 位选 `arm64`。采用 64 位芯片的电视也可能运行 32 位系统。从[发布页](https://github.com/GwenMaxineStacy/114514Player/releases)下载 `io.github.gwenmaxinestacy.player114514.tv-114514-<版本号>-arm32.apk` 或 `io.github.gwenmaxinestacy.player114514.tv-114514-<版本号>-arm64.apk`。如需预览版，从[手动构建](https://github.com/GwenMaxineStacy/114514Player/actions/workflows/pilitv.yml)的 `pilitv-preview-<提交哈希>` 压缩包中解压 `pilitv-arm32.apk` 或 `pilitv-arm64.apk`。
+2. 从电视桌面打开 114514Player，直接浏览公开视频，或进入「我的 → 扫码登录」，用哔哩哔哩 App 扫描下一页的二维码。会员画质取决于账号权益和片源。
 3. 新安装默认每行 4 张卡片，上方首页截图展示的是 5 列。打开「设置 → 推荐流设置 → 视频信息流列数」，可选 2 至 6 列或按卡片宽度自动排列。
 
 | 扫码登录入口 | 视频信息流列数 |
@@ -81,8 +85,8 @@ PiliTV 是为 **Android TV、Google TV 和安卓盒子** 开发的哔哩哔哩�
 
 ## 开发与上游
 
-`main` 为电视版主分支。[构建 APK](https://github.com/GwenMaxineStacy/pilitv/actions/workflows/pilitv.yml) 和[同步上游](https://github.com/GwenMaxineStacy/pilitv/actions/workflows/sync-upstream.yml)均手动触发。选择 `main` 后点击 **Run workflow**。构建产物包含两个架构和 SHA-256 校验值。同步工作流把上游提交放入 `sync/upstream`，经审查后合入主分支。
+`main` 为电视版主分支。[构建 APK](https://github.com/GwenMaxineStacy/114514Player/actions/workflows/pilitv.yml) 和[同步上游](https://github.com/GwenMaxineStacy/114514Player/actions/workflows/sync-upstream.yml)均手动触发。选择 `main` 后点击 **Run workflow**。构建产物包含两个架构和 SHA-256 校验值。同步工作流把上游提交放入 `sync/upstream`，经审查后合入主分支。
 
 电视版使用 Flutter 和 AndroidX Media3。构建参数见[工作流](.github/workflows/pilitv.yml)，逐页验证入口见[遥控器检查清单](test/tv_route_audit.md)。
 
-PiliTV 基于 [PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus) 开发，感谢 [PiliPalaX](https://github.com/orz12/PiliPalaX)、[PiliPala](https://github.com/guozhigq/pilipala) 和 [BilibiliSponsorBlock](https://github.com/BilibiliSponsorBlock) 的贡献。项目仅供学习和测试，遵循 [GPL-3.0](LICENSE)。
+114514Player 基于 [PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus) 开发，感谢 [PiliPalaX](https://github.com/orz12/PiliPalaX)、[PiliPala](https://github.com/guozhigq/pilipala) 和 [BilibiliSponsorBlock](https://github.com/BilibiliSponsorBlock) 的贡献。项目仅供学习和测试，遵循 [GPL-3.0](LICENSE)。

@@ -6,7 +6,7 @@ void main() {
   test('TV release channel selects a compatible APK', () {
     expect(
       Api.latestApp,
-      'https://api.github.com/repos/GwenMaxineStacy/pilitv/releases',
+      'https://api.github.com/repos/GwenMaxineStacy/114514Player/releases',
     );
     final assets = [
       for (final abi in ['arm32', 'arm64'])

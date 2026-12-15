@@ -36,7 +36,7 @@ private fun exercise(root: File) {
         }
     }
     fun reject(label: String) {
-        val verified = result(installer::verify)
+        val verified = result { installer.verify(it) }
         val installed = result { installer.install(it, true) }
         check(verified == false && installed == "invalid_apk" && activity.launches.isEmpty()) { label }
         println("$label verify=$verified install=$installed launches=${activity.launches.size}")
@@ -65,7 +65,9 @@ private fun exercise(root: File) {
     archive(Build.SUPPORTED_32_BIT_ABIS.single())
     for ((label, candidate) in listOf(
         "445 wrong package" to valid.copy(packageName = "test.other"),
-        "446 equal version" to valid.copy(versionCode = 6),
+        "446 wrong code" to valid.copy(versionCode = 6),
+        "equal name" to valid.copy(versionName = "1.0.2"),
+        "automatic rollback" to valid.copy(versionName = "1.0.1"),
         "446 downgrade" to valid.copy(versionCode = 5),
         "448 different signature" to valid.copy(signatures = arrayOf("fixture-B")),
         "448 missing signature" to valid.copy(signatures = null),
@@ -77,10 +79,18 @@ private fun exercise(root: File) {
         reject(label)
     }
     manager.candidate = valid
+    check(result { installer.verify(it, "1.0.4") } == false)
+    manager.candidate = valid.copy(versionName = "1.0.1")
+    check(result { installer.verify(it, "1.0.1", true) } == true)
+    check(result { installer.install(it, true, "1.0.0", true) } == "invalid_apk")
+    Build.VERSION.SDK_INT = 27
+    check(result { installer.verify(it, "1.0.1", true) } == false)
+    Build.VERSION.SDK_INT = 33
+    manager.candidate = valid
     Process.arm64 = true
     reject("447 64-bit process with arm32")
     archive("arm64-v8a")
-    check(result(installer::verify) == true)
+    check(result { installer.verify(it) } == true)
     println("433 arm64 verify=true")
     Process.arm64 = false
     reject("447 32-bit process with arm64")
@@ -89,7 +99,7 @@ private fun exercise(root: File) {
     fixture.writeText("truncated")
     reject("447 corrupt ZIP")
     archive(Build.SUPPORTED_32_BIT_ABIS.single())
-    check(result(installer::verify) == true)
+    check(result { installer.verify(it) } == true)
     manager.candidate = valid.copy(signatures = arrayOf("fixture-B"))
     check(result { installer.install(it, true) } == "invalid_apk" && activity.launches.isEmpty())
     println("448 signature replaced after verify=true install=invalid_apk launches=0")

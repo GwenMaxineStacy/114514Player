@@ -78,6 +78,11 @@ enum TvUpdateSource {
 class TvUpdateProxy {
   static bool official(String url) {
     const releases = '${Constants.sourceCodeUrl}/releases';
+    const pagePrefix = '${Api.latestApp}?per_page=100&page=';
+    if (url.startsWith(pagePrefix) &&
+        RegExp(r'^[1-9][0-9]*$').hasMatch(url.substring(pagePrefix.length))) {
+      return true;
+    }
     if (url == '$releases/latest' || url == '${Api.latestApp}/latest') {
       return true;
     }
@@ -163,6 +168,94 @@ class TvUpdate {
   static Future<void> saveToken(String value) =>
       _channel.invokeMethod<void>('updateToken', value);
 
+  String? _expected;
+  bool _rollback = false;
+  Map<String, Object?> get _verification => {
+    'version': _expected,
+    'rollback': _rollback,
+  };
+
+  static List<String> compatibleTags(
+    List<dynamic> entries,
+    Abi abi,
+    String current, {
+    required bool history,
+  }) {
+    final tags = <String>{};
+    for (final entry in entries) {
+      if (entry case {
+        'tag_name': final String tag,
+        'draft': false,
+        'prerelease': false,
+        'assets': final List assets,
+      }) {
+        if (!(history ? newer(current, tag) : newer(tag, current))) continue;
+        final name = assetName(tag, abi);
+        final names = assets
+            .whereType<Map>()
+            .map((asset) => asset['name'])
+            .toSet();
+        if (name != null &&
+            names.contains(name) &&
+            names.contains('SHA256SUMS'))
+          tags.add(tag);
+      }
+    }
+    return tags.toList()..sort(
+      (a, b) => newer(a, b)
+          ? -1
+          : newer(b, a)
+          ? 1
+          : 0,
+    );
+  }
+
+  static Future<List<String>> _versions(
+    Dio client,
+    CancelToken token,
+    Abi abi,
+    bool history,
+  ) async {
+    String? secret;
+    try {
+      secret = await _channel.invokeMethod<String>('updateToken');
+    } on PlatformException {
+      SmartDialog.showToast('无法读取令牌，已改用公开发布页');
+    }
+    final releases = <dynamic>[];
+    for (var page = 1; ; page++) {
+      final url = '${Api.latestApp}?per_page=100&page=$page';
+      try {
+        final response = await client.get<List<dynamic>>(
+          url,
+          options: Options(
+            headers: {
+              if (secret != null && secret.isNotEmpty)
+                'Authorization': 'Bearer $secret',
+            },
+            followRedirects: false,
+          ),
+          cancelToken: token,
+        );
+        final items = response.data;
+        if (items == null) throw const FormatException('Invalid releases');
+        releases.addAll(items);
+        if (items.length < 100) break;
+      } on DioException catch (error) {
+        if (error.response?.statusCode != 401 || secret == null) rethrow;
+        secret = null;
+        page--;
+        SmartDialog.showToast('GitHub 令牌无效，已改用公开发布页');
+      }
+    }
+    return compatibleTags(
+      releases,
+      abi,
+      BuildConfig.versionName,
+      history: history,
+    );
+  }
+
   @visibleForTesting
   static Future<String> latestTag(
     Dio client,
@@ -227,7 +320,7 @@ class TvUpdate {
     );
   }
 
-  static final _stableTag = RegExp(r'^v?(\d+)\.(\d+)\.(\d+)$');
+  static final _stableTag = RegExp(r'^v?(\d{1,9})\.(\d{1,9})\.(\d{1,9})$');
 
   static bool newer(String tag, String current) {
     final latest = _stableTag.firstMatch(tag);
@@ -247,7 +340,7 @@ class TvUpdate {
       _ => null,
     };
     if (arch == null) return null;
-    return 'PiliTV-${tag.replaceFirst(RegExp('^v'), '')}-$arch.apk';
+    return 'io.github.gwenmaxinestacy.player114514.tv-114514-${tag.replaceFirst(RegExp('^v'), '')}-$arch.apk';
   }
 
   static String? digestFor(String sums, String name) {
@@ -277,7 +370,8 @@ class TvUpdate {
 
   Future<bool> _verified(File apk) async {
     if (!apk.existsSync()) return false;
-    if (await _channel.invokeMethod<bool>('verifyUpdate') == true) {
+    if (await _channel.invokeMethod<bool>('verifyUpdate', _verification) ==
+        true) {
       await GStorage.setting.delete(SettingBoxKey.tvUpdateFailures);
       return true;
     }
@@ -308,19 +402,29 @@ class TvUpdate {
     throw StateError('No update source');
   }
 
-  Future<void> check({required bool startup}) async {
+  Future<void> check({
+    required bool startup,
+    BuildContext? historyContext,
+  }) async {
+    final history = historyContext != null;
+    final abi = Abi.current();
     if (!Pref.autoUpdate) {
       if (!startup) SmartDialog.showToast('请在设置中开启「检查更新」');
       return;
     }
-    if (_request != null || _installing) return;
+    if (_request != null || _installing) {
+      if (!startup) SmartDialog.showToast('正在检查或下载，请稍后重试');
+      return;
+    }
     final token = _request = CancelToken();
     final direct =
         Dio(
             BaseOptions(
               connectTimeout: const Duration(seconds: 15),
               receiveTimeout: const Duration(seconds: 30),
-              headers: {'User-Agent': 'PiliTV/${BuildConfig.versionName}'},
+              headers: {
+                'User-Agent': '114514Player/${BuildConfig.versionName}',
+              },
             ),
           )
           ..httpClientAdapter = IOHttpClientAdapter(
@@ -335,18 +439,22 @@ class TvUpdate {
       final folder = Directory('${root.path}/tv-update');
       final apk = File('${folder.path}/ready.apk');
       partial = File('${folder.path}/download.part');
-      final recovered = await recoverDownload(partial, apk);
+      if (!history) {
+        _expected = null;
+        _rollback = false;
+      }
+      final recovered = !history && await recoverDownload(partial, apk);
       if (token.isCancelled) return;
       if (recovered) {
         progress.value = 100;
         await install();
         return;
       }
-      progress.value = null;
+      if (!history) progress.value = null;
       const releases = '${Constants.sourceCodeUrl}/releases';
       final automatic = TvUpdateSource.fallback;
       final proxy = TvUpdateProxy.parse(TvUpdateProxy.saved);
-      String tag;
+      List<String> tags;
       try {
         if (proxy != null) {
           final http = await TvUpdateProxy.connect(proxy);
@@ -355,19 +463,73 @@ class TvUpdate {
               createHttpClient: () => http,
             );
         }
-        tag = await latestTag(clientFor('$releases/latest'), token, startup);
+        tags = await _versions(proxied ?? direct, token, abi, history);
       } catch (_) {
-        if (!automatic || proxy == null || token.isCancelled) rethrow;
-        proxied?.close(force: true);
-        proxied = null;
-        tag = await latestTag(direct, token, startup);
+        if (token.isCancelled) rethrow;
+        if (automatic && proxy != null) {
+          proxied?.close(force: true);
+          proxied = null;
+          tags = await _versions(direct, token, abi, history);
+        } else {
+          if (history) rethrow;
+          final latest = await latestTag(proxied ?? direct, token, startup);
+          tags = newer(latest, BuildConfig.versionName) ? [latest] : [];
+        }
       }
-      if (!newer(tag, BuildConfig.versionName)) {
-        if (!startup) SmartDialog.showToast('已是最新版本');
+      if (token.isCancelled) return;
+      if (tags.isEmpty) {
+        if (!startup) SmartDialog.showToast(history ? '暂无可回滚版本' : '已是最新版本');
         return;
       }
-      final name = assetName(tag, Abi.current());
+      var tag = tags.first;
+      if (historyContext != null) {
+        if (!historyContext.mounted) return;
+        final choice = await showDialog<String>(
+          context: historyContext,
+          builder: (dialog) => SimpleDialog(
+            title: const Text('历史版本 · 当前 ${BuildConfig.versionName}'),
+            children: [
+              for (final option in tags)
+                ListTile(
+                  autofocus: option == tags.first,
+                  title: Text(option),
+                  onTap: () => Navigator.pop(dialog, option),
+                ),
+            ],
+          ),
+        );
+        if (choice == null || !historyContext.mounted || token.isCancelled) {
+          return;
+        }
+        final approved = await showDialog<bool>(
+          context: historyContext,
+          builder: (dialog) => AlertDialog(
+            title: Text('回滚到 $choice？'),
+            content: const Text(
+              '仅建议在新版出现问题时回滚。旧版可能无法读取现有数据，或缺少安全修复。请先备份设置。校验通过后会关闭自动更新并打开系统安装器，之后可手动重新开启更新。',
+            ),
+            actions: [
+              TextButton(
+                autofocus: true,
+                onPressed: () => Navigator.pop(dialog, false),
+                child: const Text('取消'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(dialog, true),
+                child: const Text('下载并回滚'),
+              ),
+            ],
+          ),
+        );
+        if (approved != true || token.isCancelled) return;
+        tag = choice;
+      }
+      final name = assetName(tag, abi);
       if (name == null) throw const FormatException('Unsupported ABI');
+      _permission?.dispose();
+      _permission = null;
+      _expected = tag.replaceFirst(RegExp('^v'), '');
+      _rollback = history;
       final base = '$releases/download/$tag';
       final source = TvUpdateSource.selected;
       final address = TvUpdateSource.mirrorAddress;
@@ -410,9 +572,18 @@ class TvUpdate {
       if (token.isCancelled) return;
       await partial.rename(apk.path);
       if (!await _verified(apk)) throw const FormatException('Invalid APK');
-      if (!token.isCancelled) progress.value = 100;
+      if (token.isCancelled) return;
+      progress.value = 100;
+      if (history) {
+        await GStorage.setting.put(SettingBoxKey.autoUpdate, false);
+        if (!token.isCancelled) await install();
+      }
     } catch (error) {
-      final downloading = progress.value != null;
+      final downloading = progress.value != null && progress.value != 100;
+      if (history && progress.value == 100 && !token.isCancelled) {
+        SmartDialog.showToast('获取历史版本失败，请稍后重试');
+        return;
+      }
       progress.value = null;
       if (!token.isCancelled && downloading) {
         await _downloadFailed(
@@ -435,7 +606,10 @@ class TvUpdate {
   }
 
   Future<void> install({bool askPermission = true}) async {
-    if (_installing || !Pref.autoUpdate || progress.value != 100) return;
+    if (_installing ||
+        (!Pref.autoUpdate && !_rollback) ||
+        progress.value != 100)
+      return;
     _installing = true;
     try {
       if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
@@ -443,9 +617,9 @@ class TvUpdate {
       }
       final opened = await _channel.invokeMethod<bool>(
         'installUpdate',
-        askPermission,
+        {..._verification, 'askPermission': askPermission},
       );
-      if (opened == false && askPermission && Pref.autoUpdate) {
+      if (opened == false && askPermission && (Pref.autoUpdate || _rollback)) {
         _permission?.dispose();
         _permission = AppLifecycleListener(
           onResume: () {

@@ -1,4 +1,4 @@
-name: PiliTV Android TV
+name: 114514Player Android TV
 
 on:
   workflow_dispatch:
@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   android:
-    if: inputs.release_version == '' || (github.repository == 'GwenMaxineStacy/pilitv' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner)
+    if: inputs.release_version == '' || (github.repository == 'GwenMaxineStacy/114514Player' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -43,17 +43,19 @@ jobs:
         env:
           RELEASE_VERSION: ${{ inputs.release_version }}
         run: |
-          version="PiliTV-${GITHUB_SHA:0:8}"
+          version="114514Player-${GITHUB_SHA:0:8}"
+          code="$GITHUB_RUN_NUMBER"
           args=()
           if [[ -n "$RELEASE_VERSION" ]]; then
             [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
             version="$RELEASE_VERSION"
+            code=114514
             args+=(--android-project-arg unsignedTvRelease=1 --build-name="$version")
           fi
           flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 \
             --no-pub --dart-define=pili.tv=true --dart-define=pili.time="$(git show -s --format=%ct)" \
             --dart-define=pili.name="$version" --dart-define=pili.hash="$GITHUB_SHA" \
-            --dart-define=pili.code="$GITHUB_RUN_NUMBER" --build-number="$GITHUB_RUN_NUMBER" "${args[@]}"
+            --dart-define=pili.code="$code" --build-number="$code" "${args[@]}"
           mkdir dist
           cd build/app/outputs/flutter-apk
           for apk in app-*-release.apk; do
@@ -75,7 +77,7 @@ jobs:
 
   sign:
     needs: android
-    if: inputs.release_version != '' && github.repository == 'GwenMaxineStacy/pilitv' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    if: inputs.release_version != '' && github.repository == 'GwenMaxineStacy/114514Player' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: pilitv-release
@@ -102,7 +104,7 @@ jobs:
           mkdir signed
           for abi in arm32 arm64; do
             src="unsigned/pilitv-$abi.apk"
-            apk="signed/PiliTV-$VERSION-$abi.apk"
+            apk="signed/io.github.gwenmaxinestacy.player114514.tv-114514-$VERSION-$abi.apk"
             "$tools/zipalign" -c 4 "$src"
             "$tools/apksigner" sign --ks "$key" --ks-key-alias pilitv \
               --ks-pass env:STORE_PASSWORD --out "$apk" "$src"
@@ -116,7 +118,7 @@ jobs:
           cat SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: PiliTV-${{ inputs.release_version }}-signed
+          name: 114514Player-${{ inputs.release_version }}-signed
           path: |
             signed/*.apk
             signed/SHA256SUMS

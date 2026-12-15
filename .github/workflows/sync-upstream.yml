@@ -11,7 +11,7 @@ concurrency: pilitv-upstream
 
 jobs:
   sync:
-    if: github.repository == 'GwenMaxineStacy/pilitv' && github.ref == 'refs/heads/main'
+    if: github.repository == 'GwenMaxineStacy/114514Player' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

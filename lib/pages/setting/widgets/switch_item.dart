@@ -58,7 +58,8 @@ class _SetSwitchItemState extends State<SetSwitchItem> {
   @override
   void didUpdateWidget(SetSwitchItem oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.setKey != widget.setKey) {
+    if (oldWidget.setKey != widget.setKey ||
+        widget.setKey == SettingBoxKey.autoUpdate) {
       _setVal();
     }
   }

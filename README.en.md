@@ -1,17 +1,21 @@
-# PiliTV
+# 114514Player
 
-[中文](README.md) · English · [Releases](https://github.com/GwenMaxineStacy/pilitv/releases) · [Builds](https://github.com/GwenMaxineStacy/pilitv/actions/workflows/pilitv.yml)
+[中文](README.md) · English · [Releases](https://github.com/GwenMaxineStacy/114514Player/releases) · [Builds](https://github.com/GwenMaxineStacy/114514Player/actions/workflows/pilitv.yml)
 
-PiliTV is a third-party Bilibili client for **Android TV, Google TV and Android set-top boxes**. Browse videos, posts and comments with the directional pad. Press OK to play or Menu for actions on the selected item.
+114514Player is a third-party Bilibili client for **Android TV, Google TV and Android set-top boxes**. Browse videos, posts and comments with the directional pad. Press OK to play or Menu for actions on the selected item.
 
-[![Get the latest PiliTV release on GitHub](docs/tv/get-it-on-github.svg)](https://github.com/GwenMaxineStacy/pilitv/releases/latest)
+[![Get the latest 114514Player release on GitHub](docs/tv/get-it-on-github.svg)](https://github.com/GwenMaxineStacy/114514Player/releases/latest)
 
 ![Five-column home screen](docs/tv/home.jpg)
 
+TV package `io.github.gwenmaxinestacy.player114514.tv`. Reserved mobile ID `io.github.gwenmaxinestacy.player114514.mobile`. Sign in again when switching from PiliTV.
+
+On Android 9 or later, use Settings → Other settings → Version history to roll back. GitHub releases share build number `114514` and compare version names. Back up settings first. Older versions may be unable to read newer data. An approved rollback turns off automatic updates. Re-enable them manually when ready.
+
 ## Getting started
 
-1. The current build requires Android 7.0 (API 24) or later. Choose `arm32` for 32-bit Android or `arm64` for 64-bit Android. Some TVs with 64-bit chips run 32-bit Android. Download `PiliTV-<version>-arm32.apk` or `PiliTV-<version>-arm64.apk` from [Releases](https://github.com/GwenMaxineStacy/pilitv/releases). For a [manual preview build](https://github.com/GwenMaxineStacy/pilitv/actions/workflows/pilitv.yml), extract `pilitv-arm32.apk` or `pilitv-arm64.apk` from `pilitv-preview-<commit>`.
-2. Open PiliTV from the TV home screen. Browse public videos or go to My Profile (我的) → Scan to sign in (扫码登录). Scan the code on the next screen with the Bilibili app. Premium quality options depend on your account and the video.
+1. The current build requires Android 7.0 (API 24) or later. Choose `arm32` for 32-bit Android or `arm64` for 64-bit Android. Some TVs with 64-bit chips run 32-bit Android. Download `io.github.gwenmaxinestacy.player114514.tv-114514-<version>-arm32.apk` or `io.github.gwenmaxinestacy.player114514.tv-114514-<version>-arm64.apk` from [Releases](https://github.com/GwenMaxineStacy/114514Player/releases). For a [manual preview build](https://github.com/GwenMaxineStacy/114514Player/actions/workflows/pilitv.yml), extract `pilitv-arm32.apk` or `pilitv-arm64.apk` from `pilitv-preview-<commit>`.
+2. Open 114514Player from the TV home screen. Browse public videos or go to My Profile (我的) → Scan to sign in (扫码登录). Scan the code on the next screen with the Bilibili app. Premium quality options depend on your account and the video.
 3. Fresh installations show four cards per row. The home screen above shows five. Under Settings → Recommendation feed → Video feed columns, choose two to six columns or let the app fit cards to the available width.
 
 | Sign in | Feed density |
@@ -79,6 +83,6 @@ On the end screen, press OK to play the highlighted card. To watch the same vide
 
 ## Development and upstream
 
-The TV edition lives on `main`. Use **Run workflow** on `main` to [build both APKs and SHA-256 checksums](https://github.com/GwenMaxineStacy/pilitv/actions/workflows/pilitv.yml) or [fetch upstream changes](https://github.com/GwenMaxineStacy/pilitv/actions/workflows/sync-upstream.yml) into `sync/upstream` for review. See the [Flutter and Media3 build configuration](.github/workflows/pilitv.yml) and [remote navigation checklist](test/tv_route_audit.md).
+The TV edition lives on `main`. Use **Run workflow** on `main` to [build both APKs and SHA-256 checksums](https://github.com/GwenMaxineStacy/114514Player/actions/workflows/pilitv.yml) or [fetch upstream changes](https://github.com/GwenMaxineStacy/114514Player/actions/workflows/sync-upstream.yml) into `sync/upstream` for review. See the [Flutter and Media3 build configuration](.github/workflows/pilitv.yml) and [remote navigation checklist](test/tv_route_audit.md).
 
-PiliTV builds on [PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus). Thanks to [PiliPalaX](https://github.com/orz12/PiliPalaX), [PiliPala](https://github.com/guozhigq/pilipala) and [BilibiliSponsorBlock](https://github.com/BilibiliSponsorBlock). For study and testing under [GPL-3.0](LICENSE).
+114514Player builds on [PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus). Thanks to [PiliPalaX](https://github.com/orz12/PiliPalaX), [PiliPala](https://github.com/guozhigq/pilipala) and [BilibiliSponsorBlock](https://github.com/BilibiliSponsorBlock). For study and testing under [GPL-3.0](LICENSE).

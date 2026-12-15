@@ -98,7 +98,7 @@ void registerFontLicenses() {
   LicenseRegistry.addLicense(() async* {
     for (final family in ['digital_id_num', 'custom_icon']) {
       final text = await rootBundle.loadString('assets/fonts/$family.OFL.txt');
-      yield LicenseEntryWithLineBreaks(['PiliTV / $family'], text);
+      yield LicenseEntryWithLineBreaks(['114514Player / $family'], text);
     }
   });
 }

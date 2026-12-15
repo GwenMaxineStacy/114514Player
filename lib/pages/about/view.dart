@@ -329,8 +329,8 @@ class _LicensesPageState extends State<OpenSourceLicensesPage> {
       }
     }
     return byPackage.entries.toList()..sort((a, b) {
-      final aFont = a.key.startsWith('PiliTV / ');
-      final bFont = b.key.startsWith('PiliTV / ');
+      final aFont = a.key.startsWith('114514Player / ');
+      final bFont = b.key.startsWith('114514Player / ');
       if (aFont != bFont) return aFont ? -1 : 1;
       return a.key.toLowerCase().compareTo(b.key.toLowerCase());
     });

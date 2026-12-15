@@ -1,6 +1,6 @@
 abstract final class Constants {
-  static const appName = 'PiliTV';
-  static const repository = 'GwenMaxineStacy/pilitv';
+  static const appName = '114514Player';
+  static const repository = 'GwenMaxineStacy/114514Player';
   static const sourceCodeUrl = 'https://github.com/$repository';
 
   // 27eb53fc9058f8c3  移动端 Android

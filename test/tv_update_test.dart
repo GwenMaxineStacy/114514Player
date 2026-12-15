@@ -18,6 +18,45 @@ import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart' as ui;
 
 void main() {
+  test('stable history and updates share package, build and architecture filters', () {
+    Map<String, dynamic> release(String tag, {String? file}) => {
+      'tag_name': tag,
+      'draft': false,
+      'prerelease': false,
+      'assets': [
+        {'name': file ?? TvUpdate.assetName(tag, Abi.androidArm)},
+        {'name': 'SHA256SUMS'},
+      ],
+    };
+    final entries = [
+      release('v1.0.0', file: 'PiliTV-1.0.0-arm32.apk'),
+      release('v1.0.1', file: 'PiliTV-1.0.1-arm32.apk'),
+      release('v1.0.2'),
+      release('v1.0.3'),
+      release('v1.0.10'),
+      release('v1.0.11'),
+      release('v1.0.12', file: TvUpdate.assetName('v1.0.12', Abi.androidArm64)),
+      release(
+        'v1.0.13',
+        file: 'io.github.gwenmaxinestacy.player114514.mobile-114514-1.0.13-arm32.apk',
+      ),
+      release(
+        'v1.0.14',
+        file:
+            'io.github.gwenmaxinestacy.player114514.tv-114515-1.0.14-arm32.apk',
+      ),
+      release('v1.0.15')..['prerelease'] = true,
+      release('v1.0.16')..['draft'] = true,
+    ];
+    List<String> select(bool history) => TvUpdate.compatibleTags(
+      entries,
+      Abi.androidArm,
+      '1.0.10',
+      history: history,
+    );
+    expect(select(true), ['v1.0.3', 'v1.0.2']);
+    expect(select(false), ['v1.0.11']);
+  });
   TestWidgetsFlutterBinding.ensureInitialized();
   group('TV update defaults', () {
     const channel = MethodChannel('piliplus/tv');
@@ -263,7 +302,7 @@ void main() {
 
   test('proxy stays on official GitHub requests across fallback', () async {
     const url =
-        'https://github.com/GwenMaxineStacy/pilitv/releases/download/v1.0.0/PiliTV-1.0.0-arm32.apk';
+        'https://github.com/GwenMaxineStacy/114514Player/releases/download/v1.0.0/io.github.gwenmaxinestacy.player114514.tv-114514-1.0.0-arm32.apk';
     final urls = TvUpdateSource.direct.urls(url, automatic: true, address: '');
     expect(TvUpdateProxy.official(urls.first), isTrue);
     expect(urls.skip(1).any(TvUpdateProxy.official), isFalse);
@@ -345,12 +384,18 @@ void main() {
 
   test('TV mirrors only wrap verified release URLs for the device ABI', () {
     const url =
-        'https://github.com/GwenMaxineStacy/pilitv/releases/download/'
-        'v1.0.0/PiliTV-1.0.0-arm32.apk';
+        'https://github.com/GwenMaxineStacy/114514Player/releases/download/'
+        'v1.0.0/io.github.gwenmaxinestacy.player114514.tv-114514-1.0.0-arm32.apk';
     final arm32 = TvUpdate.assetName('v1.0.0', Abi.androidArm)!;
     final arm64 = TvUpdate.assetName('v1.0.0', Abi.androidArm64)!;
-    expect(arm32, 'PiliTV-1.0.0-arm32.apk');
-    expect(arm64, 'PiliTV-1.0.0-arm64.apk');
+    expect(
+      arm32,
+      'io.github.gwenmaxinestacy.player114514.tv-114514-1.0.0-arm32.apk',
+    );
+    expect(
+      arm64,
+      'io.github.gwenmaxinestacy.player114514.tv-114514-1.0.0-arm64.apk',
+    );
     expect(TvUpdate.assetName('v1.0.0', Abi.androidX64), isNull);
     final sums = '${'a' * 64}  $arm64\n${'b' * 64}  $arm32\n';
     expect(TvUpdate.digestFor(sums, arm32), 'b' * 64);
