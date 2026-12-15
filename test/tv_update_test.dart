@@ -1,11 +1,211 @@
 import 'dart:ffi' show Abi;
+import 'dart:io';
 
+import 'package:PiliPlus/common/constants.dart';
+import 'package:PiliPlus/http/api.dart';
+import 'package:PiliPlus/pages/setting/widgets/switch_item.dart';
+import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/storage_key.dart';
+import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:PiliPlus/utils/tv_update.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:material_ui/material_ui.dart' as ui;
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  group('TV update defaults', () {
+    const channel = MethodChannel('piliplus/tv');
+    const key = SettingBoxKey.autoUpdate;
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    Map<String, Object?>? source;
+
+    setUpAll(() async {
+      GStorage.setting = await Hive.openBox('setting', bytes: Uint8List(0));
+    });
+    setUp(() {
+      isTelevision = true;
+      source = null;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        expect(call.method, 'updateInstallSource');
+        return source;
+      });
+    });
+    tearDown(() async {
+      messenger.setMockMethodCallHandler(channel, null);
+      isTelevision = false;
+      await initializeTvUpdateDefault();
+      await GStorage.setting.delete(key);
+    });
+
+    test(
+      'store hints and explicit file sources never persist defaults',
+      () async {
+        for (final (info, enabled) in [
+          (null, true),
+          ({'installer': 'com.android.shell'}, true),
+          ({'installer': 'com.android.packageinstaller'}, true),
+          ({'installer': 'unknown.store'}, true),
+          ({'installer': 'org.fdroid.fdroid'}, false),
+          ({'installer': 'com.android.vending'}, false),
+          ({'initiator': 'org.fdroid.basic'}, false),
+          ({'store': true, 'installer': 'unknown.store'}, false),
+          ({'store': false, 'installer': 'org.fdroid.fdroid'}, true),
+        ]) {
+          source = info;
+          await initializeTvUpdateDefault();
+          expect(Pref.autoUpdate, enabled, reason: '$info');
+          expect(GStorage.setting.containsKey(key), isFalse);
+        }
+      },
+    );
+
+    test(
+      'saved choices override store and unavailable channel defaults',
+      () async {
+        source = {'store': true};
+        await GStorage.setting.put(key, true);
+        await initializeTvUpdateDefault();
+        expect(autoUpdateDefault, isFalse);
+        expect(Pref.autoUpdate, isTrue);
+        await GStorage.setting.put(key, false);
+        messenger.setMockMethodCallHandler(channel, null);
+        await initializeTvUpdateDefault();
+        expect(autoUpdateDefault, isTrue);
+        expect(Pref.autoUpdate, isFalse);
+      },
+    );
+
+    test(
+      'recovery discards partial data and rechecks completed data',
+      () async {
+        final folder = await Directory.systemTemp.createTemp('update-test-');
+        addTearDown(() => folder.delete(recursive: true));
+        final partial = File('${folder.path}/partial.txt');
+        final ready = File('${folder.path}/ready.txt');
+        var accepted = false;
+        var checks = 0;
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          expect(call.method, 'verifyUpdate');
+          checks++;
+          return accepted;
+        });
+        final update = TvUpdate();
+        await partial.writeAsString('interrupted');
+        expect(await update.recoverDownload(partial, ready), isFalse);
+        expect(partial.existsSync(), isFalse);
+        expect(checks, 0);
+        await ready.writeAsString('invalid');
+        expect(await update.recoverDownload(partial, ready), isFalse);
+        expect(ready.existsSync(), isFalse);
+        accepted = true;
+        await ready.writeAsString('complete');
+        await partial.writeAsString('stale');
+        await GStorage.setting.put(SettingBoxKey.tvUpdateFailures, 2);
+        expect(await update.recoverDownload(partial, ready), isTrue);
+        expect(partial.existsSync(), isFalse);
+        expect(await ready.readAsString(), 'complete');
+        expect(checks, 2);
+        expect(
+          GStorage.setting.containsKey(SettingBoxKey.tvUpdateFailures),
+          isFalse,
+        );
+      },
+    );
+
+    test(
+      'malformed API success falls back without forwarding credentials',
+      () async {
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          expect(call.method, 'updateToken');
+          return 'test-only';
+        });
+        const releases = '${Constants.sourceCodeUrl}/releases';
+        for (final data in [
+          null,
+          {},
+          {'tag_name': 42},
+          {'tag_name': ''},
+        ]) {
+          final client = Dio();
+          addTearDown(client.close);
+          final requests = <RequestOptions>[];
+          client.interceptors.add(
+            InterceptorsWrapper(
+              onRequest: (request, handler) {
+                requests.add(request);
+                final api = request.method == 'GET';
+                handler.resolve(
+                  Response<dynamic>(
+                    requestOptions: request,
+                    statusCode: api ? 200 : 302,
+                    data: api ? data : null,
+                    headers: Headers.fromMap({
+                      'location': ['$releases/tag/v2.0.0'],
+                    }),
+                  ),
+                );
+              },
+            ),
+          );
+          expect(
+            await TvUpdate.latestTag(client, CancelToken(), true),
+            'v2.0.0',
+          );
+          expect(requests.map((r) => r.path), [
+            '${Api.latestApp}/latest',
+            '$releases/latest',
+          ]);
+          expect(requests.every((r) => !r.followRedirects), isTrue);
+          expect(requests.first.headers['Authorization'], 'Bearer test-only');
+          expect(requests.last.headers.containsKey('Authorization'), isFalse);
+        }
+      },
+    );
+
+    testWidgets('enable requires confirmation before saving and checking', (
+      tester,
+    ) async {
+      source = {'store': true};
+      await initializeTvUpdateDefault();
+      final changes = <bool>[];
+      await tester.pumpWidget(
+        ui.MaterialApp(
+          navigatorKey: Get.key,
+          home: ui.Scaffold(
+            body: SetSwitchItem(
+              title: '检查更新',
+              setKey: key,
+              defaultVal: autoUpdateDefault,
+              onChanged: changes.add,
+            ),
+          ),
+        ),
+      );
+      for (final action in ['取消', '确认']) {
+        await tester.tap(find.text('检查更新'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('GitHub'), findsOneWidget);
+        expect(GStorage.setting.containsKey(key), isFalse);
+        expect(changes, isEmpty);
+        await tester.tap(find.text(action));
+        await tester.pumpAndSettle();
+      }
+      expect(Pref.autoUpdate, isTrue);
+      expect(changes, [true]);
+      await tester.tap(find.text('检查更新'));
+      await tester.pumpAndSettle();
+      expect(Pref.autoUpdate, isFalse);
+      expect(changes, [true, false]);
+    });
+  });
+
   test(
     'automatic fallback tries custom, official and preferred mirror once',
     () async {
@@ -43,6 +243,24 @@ void main() {
     },
   );
 
+  test('cancellation and local write failures stop source fallback', () async {
+    final options = RequestOptions(path: 'first');
+    for (final error in [
+      DioException(requestOptions: options, type: DioExceptionType.cancel),
+      DioException(requestOptions: options, error: const FileSystemException()),
+    ]) {
+      final tried = <String>[];
+      await expectLater(
+        TvUpdate.trySources(['first', 'second'], CancelToken(), (url) {
+          tried.add(url);
+          throw error;
+        }),
+        throwsA(same(error)),
+      );
+      expect(tried, ['first']);
+    }
+  });
+
   test('proxy stays on official GitHub requests across fallback', () async {
     const url =
         'https://github.com/GwenMaxineStacy/pilitv/releases/download/v1.0.0/PiliTV-1.0.0-arm32.apk';
@@ -50,6 +268,18 @@ void main() {
     expect(TvUpdateProxy.official(urls.first), isTrue);
     expect(urls.skip(1).any(TvUpdateProxy.official), isFalse);
     expect(TvUpdateProxy.official('https://custom.example/$url'), isFalse);
+    expect(TvUpdateProxy.official('${Api.latestApp}/latest'), isTrue);
+    expect(
+      TvUpdateProxy.official('${Constants.sourceCodeUrl}/releases/latest'),
+      isTrue,
+    );
+    for (final prefix in [
+      '${Constants.sourceCodeUrl}/releases/download/v1',
+      Api.latestApp,
+    ]) {
+      final wrapped = TvUpdateSource.custom.downloadUrl(url, address: prefix);
+      expect(TvUpdateProxy.official(wrapped), isFalse);
+    }
     final result = await TvUpdate.trySources(urls, CancelToken(), (link) async {
       if (TvUpdateProxy.official(link)) {
         throw DioException.connectionTimeout(
@@ -60,6 +290,31 @@ void main() {
       return link;
     });
     expect(result, urls[1]);
+  });
+
+  test('proxy routing checks each redirect including SOCKS targets', () {
+    for (final scheme in ['http', 'https', 'socks5']) {
+      final proxy = Uri.parse('$scheme://127.0.0.1:7890');
+      String route(String url) => TvUpdateProxy.route(proxy, Uri.parse(url));
+      for (final url in [
+        '${Constants.sourceCodeUrl}/releases/download/v1.0.1/SHA256SUMS',
+        'https://release-assets.githubusercontent.com/path?signature=fake',
+        'https://objects.githubusercontent.com/path',
+      ]) {
+        expect(
+          route(url),
+          scheme == 'socks5' ? 'DIRECT' : 'PROXY 127.0.0.1:7890',
+        );
+      }
+      for (final url in [
+        'https://release-assets.githubusercontent.com.example/path',
+        'http://release-assets.githubusercontent.com/path',
+        'https://objects.githubusercontent.com:1234/path',
+        'https://github.com/another/project/releases/latest',
+      ]) {
+        expect(() => route(url), throwsA(isA<HttpException>()));
+      }
+    }
   });
 
   test('update proxies accept host and port, with HTTP as shorthand', () {

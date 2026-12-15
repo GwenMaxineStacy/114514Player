@@ -18,6 +18,17 @@ class TvVideoDetailFocus extends StatefulWidget {
   final ValueChanged<VoidCallback?> onMenu;
   final Widget child;
 
+  static Widget sidebarMenuItem({
+    required bool fullScreen,
+    required VoidCallback onTap,
+  }) => ListTile(
+    dense: true,
+    autofocus: true,
+    leading: const Icon(Icons.view_sidebar_outlined),
+    title: Text(fullScreen ? '侧边栏' : '收起侧边栏'),
+    onTap: onTap,
+  );
+
   @override
   State<TvVideoDetailFocus> createState() => _TvVideoDetailFocusState();
 }

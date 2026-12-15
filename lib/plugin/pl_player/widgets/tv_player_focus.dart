@@ -41,9 +41,13 @@ class TvPlayerFocus extends StatefulWidget {
 class _TvPlayerFocusState extends State<TvPlayerFocus> {
   PlPlayerController get controller => widget.controller;
   Timer? _previewTimer;
+  Duration _previewTarget = Duration.zero;
   Timer? _holdTimer;
   LogicalKeyboardKey? _heldKey;
   Future<void>? _speedChange;
+  ({LogicalKeyboardKey key, bool hidden})? _heldArrow;
+  Timer? _arrowTimer;
+  Duration? _arrowTarget;
   Duration? _repeatPosition;
   FocusNode? _surface;
 
@@ -62,6 +66,7 @@ class _TvPlayerFocusState extends State<TvPlayerFocus> {
   void _reset(PlPlayerController owner) {
     _surface?.removeListener(_focusChanged);
     _surface = null;
+    _cancelArrow();
     _repeatPosition = null;
     _releaseOk(owner);
     _endPreview(owner);
@@ -83,6 +88,8 @@ class _TvPlayerFocusState extends State<TvPlayerFocus> {
   }
 
   void _showPreview(Duration target) {
+    // Keep the seek precise even though the label shows whole seconds.
+    _previewTarget = target;
     controller.seekPosition.value = target.inSeconds;
     controller.isSeeking.value = true;
     controller.controls = true;
@@ -94,6 +101,7 @@ class _TvPlayerFocusState extends State<TvPlayerFocus> {
 
   void _endPreview(PlPlayerController owner, {bool commit = false}) {
     if (_previewTimer == null) return;
+    _cancelArrow();
     _previewTimer?.cancel();
     _previewTimer = null;
     if (!owner.isSeeking.value) return;
@@ -101,35 +109,99 @@ class _TvPlayerFocusState extends State<TvPlayerFocus> {
     owner.controls = false;
     final player = owner.videoPlayerController;
     if (commit && player != null && !owner.isLive) {
-      final target = Duration(seconds: owner.seekPosition.value);
-      owner.seekTo(target.clamp(Duration.zero, player.state.duration));
+      owner.seekTo(_previewTarget.clamp(Duration.zero, player.state.duration));
     }
   }
 
+  bool get _barHidden =>
+      !controller.showControls.value && !controller.isSeeking.value;
+
+  void _cancelArrow() {
+    _arrowTimer?.cancel();
+    _arrowTimer = null;
+    _arrowTarget = null;
+    _heldArrow = null;
+  }
+
+  Duration _stepTarget(Duration position, Duration duration, bool forward) {
+    final step = controller.fastForBackwardDuration;
+    return (forward ? position + step : position - step).clamp(
+      Duration.zero,
+      duration,
+    );
+  }
+
+  void _repeatArrow() {
+    final held = _heldArrow;
+    final player = controller.videoPlayerController;
+    if (held == null ||
+        !_barHidden ||
+        player == null ||
+        controller.isLive ||
+        widget.startPlayback != null) {
+      _cancelArrow();
+      return;
+    }
+    // A position update can arrive later than the next repeat.
+    final position = _arrowTarget ?? player.state.position;
+    final target = _stepTarget(
+      position,
+      player.state.duration,
+      held.key == .arrowRight,
+    );
+    if (target == position) {
+      _cancelArrow();
+      return;
+    }
+    _arrowTarget = target;
+    _arrowTimer = Timer(const Duration(milliseconds: 300), _repeatArrow);
+    controller.seekTo(target);
+  }
+
+  bool _shouldStepArrow(KeyEvent event) {
+    final key = event.logicalKey;
+    if (event is KeyDownEvent && !event.synthesized) {
+      _cancelArrow();
+      _heldArrow = (key: key, hidden: _barHidden);
+      if (_barHidden) _arrowTimer = Timer(kLongPressTimeout, _repeatArrow);
+    }
+    final held = _heldArrow;
+    if (held == null || held.key != key) return false;
+    final released = event is KeyUpEvent;
+    if (event.synthesized || held.hidden != _barHidden) {
+      _cancelArrow();
+      return false;
+    }
+    if (!released) return !held.hidden;
+    final tap = held.hidden && _arrowTarget == null;
+    _cancelArrow();
+    return tap;
+  }
+
   void _step(KeyEvent event, {required bool forward}) {
-    if (event is KeyUpEvent) {
+    final key = event.logicalKey;
+    final arrow = key == .arrowLeft || key == .arrowRight;
+    if (!arrow && event is KeyUpEvent) {
       _repeatPosition = null;
       return;
     }
     final player = controller.videoPlayerController;
     if (player == null || controller.isLive || widget.startPlayback != null) {
+      _cancelArrow();
       return;
     }
+    if (arrow && !_shouldStepArrow(event)) return;
     var position = player.state.position;
     if (_previewing) {
-      position = Duration(seconds: controller.seekPosition.value);
-    } else if (event is KeyRepeatEvent) {
+      position = _previewTarget;
+    } else if (!arrow && event is KeyRepeatEvent) {
       position = _repeatPosition ?? position;
     }
-    final step = controller.fastForBackwardDuration;
-    final target = (forward ? position + step : position - step).clamp(
-      Duration.zero,
-      player.state.duration,
-    );
-    if (_previewing) {
+    final target = _stepTarget(position, player.state.duration, forward);
+    if (_previewing || (arrow && !_barHidden)) {
       _showPreview(target);
     } else {
-      _repeatPosition = target;
+      if (!arrow) _repeatPosition = target;
       controller.seekTo(target);
     }
   }
@@ -146,9 +218,10 @@ class _TvPlayerFocusState extends State<TvPlayerFocus> {
   void _handleOk(KeyEvent event) {
     if (event is KeyDownEvent && !event.synthesized && _heldKey == null) {
       _heldKey = event.logicalKey;
-      if (!controller.isLive) {
+      if (!controller.isLive && _barHidden) {
         _holdTimer = Timer(kLongPressTimeout, () {
-          if (controller.videoPlayerController?.state.playing == true) {
+          if (_barHidden &&
+              controller.videoPlayerController?.state.playing == true) {
             _speedChange = controller.setLongPressStatus(true);
           }
         });
@@ -212,6 +285,7 @@ class _TvPlayerFocusState extends State<TvPlayerFocus> {
     _watchSurface(node);
     if (key == .arrowUp || key == .arrowDown) {
       if (event is! KeyDownEvent) return .handled;
+      _cancelArrow();
       _releaseOk(controller);
       if (controller.isLive || widget.startPlayback != null) {
         _focusBar(node, top: key == .arrowUp);
@@ -224,7 +298,7 @@ class _TvPlayerFocusState extends State<TvPlayerFocus> {
       } else if (controller.videoPlayerController case final player?) {
         _showPreview(
           _previewing
-              ? Duration(seconds: controller.seekPosition.value)
+              ? _previewTarget
               : player.state.position.clamp(
                   Duration.zero,
                   player.state.duration,

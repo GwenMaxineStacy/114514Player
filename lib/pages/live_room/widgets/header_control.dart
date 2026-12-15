@@ -1,3 +1,5 @@
+import 'package:PiliPlus/plugin/pl_player/legacy_playback.dart';
+import 'package:PiliPlus/plugin/pl_player/playback.dart';
 import 'dart:io' show Platform;
 import 'dart:math' as math;
 
@@ -26,7 +28,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:media_kit/media_kit.dart' show NativePlayer, PlatformPlayer;
+
 
 class LiveHeaderControl extends StatefulWidget {
   const LiveHeaderControl({
@@ -265,7 +267,7 @@ class _LiveHeaderControlState extends State<LiveHeaderControl>
 List<PopupMenuEntry> livePlaybackMenuItems(
   BuildContext context,
   LiveRoomController controller,
-  PlatformPlayer player,
+  Playback player,
 ) => [
   PopupMenuItem(
     height: 35,
@@ -296,7 +298,7 @@ List<PopupMenuEntry> livePlaybackMenuItems(
       }
     },
   ),
-  if (PlatformUtils.isMobile && !isTelevision && player is NativePlayer)
+  if (PlatformUtils.isMobile && !isTelevision && player is LegacyPlayback)
     PopupMenuItem(
       height: 35,
       child: Row(
@@ -304,7 +306,7 @@ List<PopupMenuEntry> livePlaybackMenuItems(
         children: [
           const Icon(Icons.volume_up, size: 17),
           Text(
-            '播放器音量: ${player.getProperty('volume').subLength(3)}%',
+            '播放器音量: ${player.native.getProperty('volume').subLength(3)}%',
             style: const TextStyle(fontSize: 14),
           ),
         ],

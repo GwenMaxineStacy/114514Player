@@ -1,3 +1,4 @@
+import 'package:PiliPlus/plugin/pl_player/playback.dart';
 import 'dart:ui' as ui;
 
 import 'package:PiliPlus/models/common/audio_normalization.dart';
@@ -8,11 +9,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:media_kit/media_kit.dart';
 
-class TvMedia3 extends PlatformPlayer with TvAudioSettings {
-  TvMedia3({this.audioOnly = false})
-    : super(configuration: const PlayerConfiguration()) {
+
+class TvMedia3 extends PlaybackPublisher with TvAudioSettings implements Playback {
+  TvMedia3({this.audioOnly = false}) {
     if (isTelevision) watchTvAudioSettings();
   }
 
@@ -25,9 +25,11 @@ class TvMedia3 extends PlatformPlayer with TvAudioSettings {
   double _gain = 0.125;
   double get gain => _gain;
   bool _leveling = false;
+  int _multichannelDb = 0;
   Map<String, Object?> _options = {};
   List<int>? _underlayBounds;
   static const _channel = MethodChannel('piliplus/media3');
+  static const firstFrameError = '硬解未出画面，请按主页键回到电视桌面，再打开 PiliTV 重试';
   static final _decoderRates = <(int, int), Future<Map<String, double>>>{};
 
   static Future<TvHdrSupport> hdrSupport(
@@ -40,6 +42,7 @@ class TvMedia3 extends PlatformPlayer with TvAudioSettings {
       );
       return TvHdrSupport(
         hdr: result?['hdr'] == true,
+        hdrVivid: result?['hdrVivid'] == true,
         dolbyVision: result?['dolbyVision'] == true,
         supported:
             (result?['supported'] as List?)?.whereType<int>().toSet() ??
@@ -77,6 +80,7 @@ class TvMedia3 extends PlatformPlayer with TvAudioSettings {
   double? frameRate;
   int? audioSampleRate;
   int? frames;
+  bool switchingAudio = false;
   int? droppedFrames;
   int? skippedFrames;
   bool active = true;
@@ -90,6 +94,7 @@ class TvMedia3 extends PlatformPlayer with TvAudioSettings {
       await session?._receive(call);
     });
     _options = options;
+    switchingAudio = false;
     summary = 'Media3';
     videoDecoder = videoFormat = audioFormat = audioOutput = null;
     frameRate = null;
@@ -102,6 +107,7 @@ class TvMedia3 extends PlatformPlayer with TvAudioSettings {
       'volume': gain,
       'passthrough': isTelevision && Pref.tvPassthrough,
       'leveling': _leveling,
+      'multichannelDb': _multichannelDb,
       'bounds': ?_underlayBounds,
     });
   }
@@ -112,18 +118,32 @@ class TvMedia3 extends PlatformPlayer with TvAudioSettings {
     await _channel.invokeMethod<void>('underlay', {'id': id, 'bounds': bounds});
   }
 
-  @override
-  Future<void> open(Playable playable, {bool play = true}) async {
-    final media = playable as Media;
+  Future<void> openUrl(String uri, {Duration? startAt, bool play = true}) async {
     await start({
-      'video': media.uri,
+      'video': uri,
       'audioOnly': audioOnly,
       'ua': userAgent,
       'referer': referer,
-      'position': media.start?.inMilliseconds ?? 0,
+      'position': startAt?.inMilliseconds ?? 0,
       'rate': state.rate,
     });
     if (play) await this.play();
+  }
+
+  Future<bool> selectAudioTrack(int index) async {
+    if (!active || audioOnly || index < 0) return false;
+    final options = _options;
+    try {
+      final ok = await _channel.invokeMethod<bool>('selectAudioTrack', {
+        'id': id,
+        'index': index,
+      });
+      if (ok != true || !active || !identical(options, _options)) return false;
+      _options = {...options, 'audioIndex': index};
+      return true;
+    } on PlatformException {
+      return false;
+    }
   }
 
   Future<void> reload() async {
@@ -163,14 +183,22 @@ class TvMedia3 extends PlatformPlayer with TvAudioSettings {
 
   @override
   void updateTvAudio(double gain, {required bool leveling}) {
-    if (!active || (_gain == gain && _leveling == leveling)) return;
+    if (!active) return;
+    final multichannelDb = isTelevision ? Pref.tvMultichannelDb : 0;
+    if (_gain == gain &&
+        _leveling == leveling &&
+        _multichannelDb == multichannelDb) {
+      return;
+    }
     _gain = gain;
     _leveling = leveling;
+    _multichannelDb = multichannelDb;
     if (_options.isEmpty) return;
     _channel.invokeMethod<void>('volume', {
       'id': id,
       'value': gain,
       'leveling': leveling,
+      'multichannelDb': _multichannelDb,
     });
   }
 
@@ -202,10 +230,13 @@ class TvMedia3 extends PlatformPlayer with TvAudioSettings {
     final data = call.arguments as Map;
     if (!active || data['id'] != id) return;
     if (call.method == 'failed') {
-      errorController.add('Media3 播放失败');
+      errorController.add(
+        data['missingFirstFrame'] == true ? firstFrameError : 'Media3 播放失败',
+      );
       return;
     }
     final current = state;
+    switchingAudio = data['switchingAudio'] == true;
     final wasCompleted = current.completed;
     final position = Duration(milliseconds: data['position'] as int);
     final duration = Duration(milliseconds: data['duration'] as int);
@@ -218,6 +249,7 @@ class TvMedia3 extends PlatformPlayer with TvAudioSettings {
       ..width = data['width'] as int
       ..height = data['height'] as int;
     if (current.width > 0 && current.height > 0) {
+      sizeController.add((current.width, current.height));
       final pixelRatio = data['pixelRatio'] as num? ?? 1;
       _output.value = (
         current.width * pixelRatio / current.height,

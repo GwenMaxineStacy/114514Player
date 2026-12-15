@@ -1,3 +1,6 @@
+import 'package:PiliPlus/plugin/pl_player/playback.dart';
+import 'dart:async';
+
 import 'package:PiliPlus/common/widgets/image_viewer/tv_viewport_controls.dart';
 import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
     show Content, Member, ReplyInfo;
@@ -18,6 +21,7 @@ import 'package:PiliPlus/pages/video/reply/widgets/reply_item_grpc.dart';
 import 'package:PiliPlus/pages/video/widgets/header_control.dart';
 import 'package:PiliPlus/pages/video/widgets/tv_video_detail_focus.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
+import 'package:PiliPlus/plugin/pl_player/models/data_source.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_repeat.dart';
 import 'package:PiliPlus/plugin/pl_player/view/view.dart'
     show PlayerPopupMenuButton;
@@ -32,16 +36,17 @@ import 'package:PiliPlus/utils/tv_focus_outline.dart';
 import 'package:PiliPlus/utils/video_utils.dart';
 import 'package:fixnum/fixnum.dart' show Int64;
 import 'package:flutter/gestures.dart' show kLongPressTimeout;
+import 'package:flutter/rendering.dart' show MatrixUtils, RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:hive_ce/hive.dart' show Hive;
 import 'package:material_ui/material_ui.dart';
-import 'package:media_kit/media_kit.dart' hide Subtitle;
 
-class _Player extends Fake implements Player {
+
+class _Player extends Fake implements Playback {
   @override
-  final state = PlayerState(
+  final state = PlaybackState(
     position: const Duration(seconds: 4),
     duration: const Duration(seconds: 12),
   );
@@ -81,6 +86,8 @@ class _Controller extends Fake implements PlPlayerController {
     isFullScreen.value = status;
   }
   @override
+  DataSource dataSource = NetworkSource(videoSource: 'video', audioSource: null);
+  @override
   final _Player videoPlayerController = _Player();
   @override
   bool isLive = false;
@@ -99,6 +106,15 @@ class _Controller extends Fake implements PlPlayerController {
 
   int toggles = 0;
   final seeks = <Duration>[];
+  final playRequests = <bool>[];
+  @override
+  int get positionInMilliseconds =>
+      videoPlayerController.state.position.inMilliseconds;
+
+  @override
+  Future<void> play({bool repeat = false, bool hideControls = true}) async {
+    playRequests.add(repeat);
+  }
 
   @override
   Future<void> onDoubleTapCenter() async {
@@ -148,6 +164,10 @@ class _Replies extends VideoReplyController {
 
 class _Detail extends Fake implements VideoDetailController {
   @override
+  int? epId;
+  @override
+  final cover = RxString('');
+  @override
   late VideoItem firstVideo = data.dash!.video!.first;
   @override
   final List<int> highlightPositions = [];
@@ -165,6 +185,17 @@ class _Detail extends Fake implements VideoDetailController {
   AudioQuality? currentAudioQa = AudioQuality.k192;
   @override
   VideoDecodeFormatType currentDecodeFormats = .AVC;
+  @override
+  final languages = Rxn<List<LanguageItem>>();
+  @override
+  final currLang = Rxn<String>();
+  @override
+  void setLanguage(String language) => currLang.value = language;
+  @override
+  final tvSecondarySubtitleIndex = RxInt(0);
+  @override
+  Future<void> setSecondarySubtitle(int index) async =>
+      tvSecondarySubtitleIndex.value = index;
   @override
   final subtitles = RxList<Subtitle>();
   @override
@@ -205,6 +236,14 @@ void _setTvSize(WidgetTester tester) {
 }
 
 void main() {
+  setUpAll(() async {
+    GStorage.setting = await Hive.openBox('setting', bytes: Uint8List(0));
+    GStorage.localCache = await Hive.openBox('localCache', bytes: Uint8List(0));
+    GStorage.reply = null;
+
+  });
+  tearDownAll(Hive.close);
+
   late bool previousTv;
   setUp(() {
     previousTv = isTelevision;
@@ -226,34 +265,51 @@ void main() {
 
   Future<NavigatorState> openVideo(
     WidgetTester tester,
-    _Controller controller,
-  ) async {
+    _Controller controller, {
+    bool Function()? undoSkip,
+    bool nested = false,
+  }) async {
     await tester.pumpWidget(const MaterialApp(home: Text('列表')));
-    final navigator = tester.state<NavigatorState>(find.byType(Navigator))
-      ..push(
-        MaterialPageRoute<void>(
-          builder: (_) =>
-              TvVideoBackScope(controller: controller, child: const Text('视频')),
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    if (nested) {
+      navigator.push(MaterialPageRoute<void>(
+        settings: const RouteSettings(name: '/videoV'),
+        builder: (_) => const Text('上一条视频'),
+      ));
+      await tester.pumpAndSettle();
+    }
+    navigator.push(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: '/videoV'),
+        builder: (_) => TvVideoBackScope(
+          controller: controller,
+          undoSkip: undoSkip,
+          child: const Text('视频'),
         ),
-      );
+      ),
+    );
     await tester.pumpAndSettle();
     return navigator;
   }
 
-  testWidgets('back exits inline video even during resume notice', (tester) async {
+  testWidgets('resume consumes back before the sidebar exits', (tester) async {
     final controller = _Controller();
     final navigator = await openVideo(tester, controller);
     controller.tvResumePosition.value = const Duration(minutes: 1);
     await tester.pump();
-    expect(find.text('已续播至 01:00'), findsOneWidget);
+    expect(find.text('已续播至 01:00 · 按返回键从头播放'), findsOneWidget);
     await navigator.maybePop();
     await tester.pumpAndSettle();
-    expect(controller.seeks, isEmpty);
+    expect(controller.seeks, [Duration.zero]);
+    expect(controller.isFullScreen.value, isFalse);
+    expect(find.textContaining('已续播至'), findsNothing);
+    await navigator.maybePop();
+    await tester.pumpAndSettle();
     expect(controller.pops, [true]);
     expect(find.text('列表'), findsOneWidget);
   });
 
-  testWidgets('back cancels preview then leaves fullscreen', (tester) async {
+  testWidgets('back cancels preview before leaving fullscreen', (tester) async {
     final controller = _Controller();
     controller.isFullScreen.value = true;
     final navigator = await openVideo(tester, controller);
@@ -272,20 +328,78 @@ void main() {
     expect(controller.isFullScreen.value, isFalse);
     expect(controller.pops, isEmpty);
     expect(find.textContaining('再按一次'), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
+    await navigator.maybePop();
+    await tester.pumpAndSettle();
+    expect(controller.pops, [true]);
   });
 
-  testWidgets('two backs without a frame exit fullscreen video', (tester) async {
+  testWidgets('immediate double back returns to the previous video before the list', (tester) async {
     final controller = _Controller();
     controller.isFullScreen.value = true;
-    final navigator = await openVideo(tester, controller);
+    final navigator = await openVideo(tester, controller, nested: true);
     controller.tvResumePosition.value = const Duration(minutes: 1);
+    await navigator.maybePop();
+    expect(controller.seeks, [Duration.zero]);
     await navigator.maybePop();
     expect(controller.isFullScreen.value, isFalse);
     expect(controller.pops, isEmpty);
     await navigator.maybePop();
     await tester.pumpAndSettle();
-    expect(find.text('列表'), findsOneWidget);
+    expect(find.text('上一条视频'), findsOneWidget);
     expect(controller.pops, [true]);
+    await navigator.maybePop();
+    await tester.pumpAndSettle();
+    expect(find.text('列表'), findsOneWidget);
+  });
+
+  testWidgets('sheets and skip undo consume back before video exit', (tester) async {
+    final controller = _Controller()..isFullScreen.value = true;
+    var undo = true;
+    final navigator = await openVideo(tester, controller, undoSkip: () {
+      if (!undo) return false;
+      undo = false;
+      return true;
+    });
+    final route = ModalRoute.of(tester.element(find.text('视频')))!
+      ..addLocalHistoryEntry(LocalHistoryEntry());
+    await tester.pump();
+    await navigator.maybePop();
+    await tester.pump();
+    expect(route.willHandlePopInternally, isFalse);
+    expect(undo, isTrue);
+    await navigator.maybePop();
+    await tester.pump();
+    expect(undo, isFalse);
+    expect(find.textContaining('再按一次'), findsNothing);
+    await navigator.maybePop();
+    await tester.pump();
+    expect(controller.isFullScreen.value, isFalse);
+    undo = true;
+    await navigator.maybePop();
+    await tester.pump();
+    expect(find.textContaining('再按一次'), findsNothing);
+    expect(controller.pops, isEmpty);
+  });
+
+  testWidgets('closing a menu preserves the sidebar', (tester) async {
+    final controller = _Controller()..isFullScreen.value = true;
+    final navigator = await openVideo(tester, controller);
+    await navigator.maybePop();
+    await tester.pump();
+    expect(controller.isFullScreen.value, isFalse);
+    unawaited(showDialog<void>(
+      context: tester.element(find.text('视频')),
+      builder: (_) => const Dialog(child: Text('播放菜单')),
+    ));
+    await tester.pumpAndSettle();
+    await navigator.maybePop();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('再按一次'), findsNothing);
+    await navigator.maybePop();
+    await tester.pumpAndSettle();
+    expect(controller.pops, [true]);
+    expect(find.text('列表'), findsOneWidget);
   });
 
   testWidgets('outline follows focus and layout, then clears on unfocus', (
@@ -586,9 +700,18 @@ void main() {
                         Center(
                           child: TvContextMenu(
                             openMenu: () => cardMenus++,
-                            child: TextButton(
-                              onPressed: () => selected = index,
-                              child: Text('content $index'),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                TextButton(
+                                  onPressed: () => selected = index,
+                                  child: Text('content $index'),
+                                ),
+                                TextButton(
+                                  onPressed: () {},
+                                  child: Text('second $index'),
+                                ),
+                              ],
                             ),
                           ),
                         ),
@@ -616,6 +739,11 @@ void main() {
     await press(.arrowRight);
     await press(.enter);
     expect(selected, 2);
+    await press(.arrowRight);
+    expect(Focus.of(tester.element(find.text('second 2'))).hasFocus, isTrue);
+    await press(.arrowLeft);
+    expect(Focus.of(tester.element(find.text('content 2'))).hasFocus, isTrue);
+    expect(fullScreenRequests, 0);
     await press(.contextMenu);
     expect(cardMenus, 0);
     itemAction!();
@@ -647,10 +775,6 @@ void main() {
     tester,
   ) async {
     _setTvSize(tester);
-    GStorage.setting = await Hive.openBox('setting', bytes: Uint8List(0));
-    GStorage.localCache = await Hive.openBox('localCache', bytes: Uint8List(0));
-    GStorage.reply = null;
-    addTearDown(Hive.close);
     final limit = ReplyItemGrpc.replyLengthLimit;
     ReplyItemGrpc.replyLengthLimit = null;
     addTearDown(() => ReplyItemGrpc.replyLengthLimit = limit);
@@ -824,7 +948,98 @@ void main() {
     expect(Focus.of(tester.element(find.text('评论'))).hasFocus, isTrue);
   });
 
-  testWidgets('playback menu opens the selected panel and focuses its tab', (
+  for (final (quality, height, fps, label) in [
+    (VideoQuality.dolbyVision, 1080, 24, '1080P 杜比视界 24帧'),
+    (VideoQuality.dolbyVision, 2160, 60, '4K 杜比视界 60帧'),
+    (VideoQuality.hdrVivid, 1080, 60, '1080P HDR Vivid 60帧'),
+    (VideoQuality.hdrVivid, 2160, 50, '4K HDR Vivid 50帧'),
+  ]) {
+    testWidgets('TV playback menu fits $label', (tester) async {
+      _setTvSize(tester);
+      const tag = 'tv-quality-menu';
+      final intro = Get.put<UgcIntroController>(_Intro(), tag: tag);
+      addTearDown(Get.reset);
+      final header = GlobalKey<HeaderControlState>();
+      final track = VideoItem(
+        id: quality.code,
+        quality: quality,
+        width: height * 16 ~/ 9,
+        height: height,
+        frameRate: '$fps',
+        codecs: quality == VideoQuality.dolbyVision ? 'dvh1' : 'hev1',
+        baseUrl: 'https://example.org/video',
+      );
+      final detail = _Detail()
+        ..firstVideo = track
+        ..currentVideoQa.value = quality;
+      detail.data.dash!.video!.add(track);
+      VideoUtils.prepareTvDash(detail.data, [.HEVC, .AVC]);
+      await tester.pumpWidget(
+        GetMaterialApp(
+          home: HeaderControl(
+            key: header,
+            controller: _Controller(),
+            isPortrait: false,
+            heroTag: tag,
+            videoDetailCtr: detail,
+          ),
+        ),
+      );
+      Future<void> openMenu() async {
+        header.currentState!.showTvMenu([
+          TvVideoDetailFocus.sidebarMenuItem(fullScreen: true, onTap: () {}),
+        ]);
+        await tester.pumpAndSettle();
+        expect(Focus.of(tester.element(find.text('侧边栏'))).hasFocus, isTrue);
+      }
+
+      final title = find.text('画质');
+      final row = find.ancestor(of: title, matching: find.byType(ListTile));
+      final value = find.descendant(of: row, matching: find.text(label));
+      // The middle column spans x=220..420 in the 640×360 Hisense capture.
+      void checkLabel(bool focused) {
+        final tile = tester.getRect(row);
+        expect(tile.left / 1.5, closeTo(220, 1));
+        expect(tile.right / 1.5, closeTo(420, 1));
+        expect(Focus.of(tester.element(title)).hasFocus, focused);
+        expect(value.hitTestable(), findsOneWidget);
+        final text = tester.renderObject<RenderParagraph>(value);
+        expect(text.didExceedMaxLines, isFalse);
+        expect(text.maxLines, 1);
+        // Include the FittedBox transform when checking the painted bounds.
+        final bounds = MatrixUtils.transformRect(
+          text.getTransformTo(null),
+          Offset.zero & text.size,
+        );
+        final slot = tester.getRect(
+          find.ancestor(of: value, matching: find.byType(FittedBox)),
+        );
+        expect(bounds.width, greaterThan(0));
+        expect(bounds.height, greaterThan(0));
+        expect(bounds.left, greaterThanOrEqualTo(tester.getRect(title).right));
+        expect(bounds.intersect(slot.inflate(0.01)), bounds);
+        expect(bounds.intersect(tile), bounds);
+        debugPrint(
+          '$label focused=$focused tile=$tile slot=$slot '
+          'painted=$bounds scale=${bounds.width / text.size.width}',
+        );
+      }
+
+      await openMenu();
+      checkLabel(false);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      intro.videoDetail.value.owner = Owner(mid: 1, name: '视频作者');
+      await openMenu();
+      checkLabel(false);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      checkLabel(true);
+      expect(tester.getRect(row).center.dy / 1.5, closeTo(108, 1));
+    });
+  }
+
+  testWidgets('playback menu scrolls settings and keeps detail tabs in the sidebar', (
     tester,
   ) async {
     _setTvSize(tester);
@@ -867,10 +1082,8 @@ void main() {
               child: TvVideoDetailFocus(
                 fullScreen: fullScreen,
                 onMenu: (itemMenu) => header.currentState!.showTvMenu([
-                  ListTile(
-                    dense: true,
-                    autofocus: true,
-                    title: const Text('切换全屏'),
+                  TvVideoDetailFocus.sidebarMenuItem(
+                    fullScreen: fullScreen,
                     onTap: () {
                       Navigator.pop(context);
                       changeMode(!fullScreen);
@@ -882,17 +1095,6 @@ void main() {
                       title: const Text('当前项操作'),
                       onTap: itemMenu,
                     ),
-                  for (final (index, label) in labels.indexed)
-                    ListTile(
-                      dense: true,
-                      title: Text(label),
-                      onTap: () async {
-                        Navigator.pop(context);
-                        if (fullScreen) await changeMode(false);
-                        key.currentState!.focusTab(index);
-                      },
-                    ),
-                  const Divider(),
                 ]),
                 child: Row(
                   children: [
@@ -921,6 +1123,7 @@ void main() {
                           width: 360,
                           child: TvVideoDetailTabs(
                             key: key,
+                            onEnterFullScreen: () => changeMode(true),
                             controller: tabs,
                             tabs: [
                               for (final label in labels) Tab(text: label),
@@ -955,21 +1158,12 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    Future<void> select(String label) async {
+    Future<void> openSidebar() async {
       await press(.contextMenu);
-      final entries = [
-        '切换全屏',
-        if (find.text('当前项操作').evaluate().isNotEmpty) '当前项操作',
-        ...labels,
-      ];
-      for (var step = 0; step < entries.indexOf(label); step++) {
-        await press(.arrowDown);
+      for (final label in [...labels, '更多设置']) {
+        expect(find.descendant(of: find.byType(Dialog), matching: find.text(label)), findsNothing);
       }
-      final entry = find.descendant(
-        of: find.byType(Dialog),
-        matching: find.text(label),
-      );
-      expect(Focus.of(tester.element(entry)).hasFocus, isTrue);
+      expect(Focus.of(tester.element(find.text('侧边栏'))).hasFocus, isTrue);
       await press(.enter);
       expect(find.byType(Dialog), findsNothing);
     }
@@ -999,18 +1193,16 @@ void main() {
     }
 
     expect(primaryFocus!.context!.widget, isA<TvPlaybackSurface>());
-    await select('简介');
-    expectTab(2);
-    await select('评论');
-    expectTab(1);
-    await select('切换全屏');
-    expect(primaryFocus!.context!.widget, isA<TvPlaybackSurface>());
-    await select('播放列表');
-    expectTab(3);
+    await openSidebar();
+    expectTab(0);
+    for (var i = 1; i < labels.length; i++) {
+      await press(.arrowDown);
+      expectTab(i);
+    }
     await press(.arrowRight);
     expect(Focus.of(tester.element(find.text('播放列表内容'))).hasFocus, isTrue);
     await press(.contextMenu);
-    for (final label in ['当前项操作', ...labels, '上一集', '下一集']) {
+    for (final label in ['当前项操作', '上一集', '下一集']) {
       await press(.arrowDown);
       final entry = find.descendant(
         of: find.byType(Dialog),
@@ -1022,18 +1214,20 @@ void main() {
     expectVisibleRow('下一集');
     await press(.escape);
     expect(Focus.of(tester.element(find.text('播放列表内容'))).hasFocus, isTrue);
-    await select('相关视频');
-    expectTab(0);
-    await select('切换全屏');
-    await select('评论');
+    await press(.arrowLeft);
+    await press(.arrowUp);
+    await press(.arrowUp);
     expectTab(1);
-    await select('切换全屏');
-    await select('切换全屏');
+    await press(.arrowLeft);
+    expect(fullScreen, isTrue);
+    expect(primaryFocus!.context!.widget, isA<TvPlaybackSurface>());
+    await openSidebar();
     expectTab(1);
     await press(.contextMenu);
-    await press(.arrowRight);
-    expect(Focus.of(tester.element(find.text('从头播放'))).hasFocus, isTrue);
-    await press(.arrowDown);
+    for (final label in ['上一集', '下一集', '从头播放', '播完后']) {
+      await press(.arrowDown);
+      expect(Focus.of(tester.element(find.text(label))).hasFocus, isTrue, reason: label);
+    }
     await press(.enter);
     expect(find.text('播完后 · 分别设置'), findsOneWidget);
     await press(.enter);
@@ -1046,8 +1240,47 @@ void main() {
     expect(player.tvEndAction(.related), TvEndAction.stay);
     player.endActions.clear();
     await press(.contextMenu);
+    for (final label in ['上一集', '下一集', '从头播放']) {
+      await press(.arrowDown);
+      expect(Focus.of(tester.element(find.text(label))).hasFocus, isTrue);
+    }
+    await press(.enter);
+    expect(player.playRequests, [true]);
+    final mediaState = player.videoPlayerController.state;
+    final originalDuration = mediaState.duration;
+    mediaState.duration = const Duration(minutes: 1);
+    detail.highlightPositions.addAll([12000, 45000]);
+    await press(.contextMenu);
+    for (var step = 0; step < 4; step++) {
+      await press(.arrowDown);
+    }
+    expect(Focus.of(tester.element(find.text('跳到精彩位置'))).hasFocus, isTrue);
+    await press(.enter);
+    await press(.arrowDown);
+    await press(.enter);
+    expect(player.seeks, [const Duration(seconds: 45)]);
+    expect(player.playRequests, [true, false]);
+    mediaState.duration = originalDuration;
+    detail.highlightPositions.clear();
+    final originalSpeeds = player.speedList;
+    player.speedList = [for (var i = 1; i <= 20; i++) i / 20];
+    await press(.contextMenu);
     await press(.arrowRight);
-    for (final label in ['播完后', '画质', '倍速', '音质', '解码格式', '字幕', '播放信息', '更多设置']) {
+    await press(.arrowDown);
+    expect(Focus.of(tester.element(find.text('倍速'))).hasFocus, isTrue);
+    await press(.enter);
+    expect(Focus.of(tester.element(find.text('1.0×'))).hasFocus, isTrue);
+    expect(find.text('1.0×').hitTestable(), findsOneWidget);
+    expectVisibleRow('1.0×');
+    await press(.arrowUp);
+    expect(Focus.of(tester.element(find.text('0.95×'))).hasFocus, isTrue);
+    expectVisibleRow('0.95×');
+    await press(.escape);
+    player.speedList = originalSpeeds;
+    await press(.contextMenu);
+    await press(.arrowRight);
+    expect(Focus.of(tester.element(find.text('画质'))).hasFocus, isTrue);
+    for (final label in ['倍速', '音质', '解码格式', '字幕', '播放信息', '重载视频', 'CDN 设置', '字幕设置', '加载字幕', '保存字幕', '播放地址']) {
       await press(.arrowDown);
       expect(
         Focus.of(tester.element(find.text(label))).hasFocus,
@@ -1056,17 +1289,23 @@ void main() {
       );
       expect(find.text(label).hitTestable(), findsOneWidget);
     }
+    await press(.arrowDown);
+    expect(Focus.of(tester.element(find.text('播放地址'))).hasFocus, isTrue);
+    expectVisibleRow('播放地址');
     await press(.arrowRight);
-    expect(Focus.of(tester.element(find.text('分享'))).hasFocus, isTrue);
-    expect(find.text('分享').hitTestable(), findsOneWidget);
-    expectVisibleRow('更多设置');
-    expectVisibleRow('分享');
+    for (var step = 0; step < 9; step++) {
+      if (Focus.of(tester.element(find.text('举报'))).hasFocus) break;
+      await press(.arrowDown);
+    }
+    await press(.arrowDown);
+    expect(Focus.of(tester.element(find.text('举报'))).hasFocus, isTrue);
+    expectVisibleRow('举报');
     expect(find.text('192K'), findsOneWidget);
     expect(find.text('关'), findsOneWidget);
     await press(.escape);
     await press(.contextMenu);
     await press(.arrowRight);
-    for (var step = 0; step < 6; step++) {
+    for (var step = 0; step < 4; step++) {
       await press(.arrowDown);
     }
     expect(Focus.of(tester.element(find.text('字幕'))).hasFocus, isTrue);
@@ -1078,13 +1317,72 @@ void main() {
     expect(detail.vttSubtitlesIndex.value, 2);
     await press(.contextMenu);
     expect(find.text('简体中文'), findsOneWidget);
+    expect(find.text('双语字幕'), findsNothing);
+    expect(find.text('AI 配音'), findsNothing);
     await press(.escape);
+
+    Future<void> openTrack(String label, int steps, String current) async {
+      await press(.contextMenu);
+      await press(.arrowRight);
+      for (var step = 0; step < steps; step++) {
+        await press(.arrowDown);
+      }
+      expect(Focus.of(tester.element(find.text(label))).hasFocus, isTrue);
+      await press(.enter);
+      expect(Focus.of(tester.element(find.text(current))).hasFocus, isTrue);
+    }
+
+    detail.languages.value = [
+      LanguageItem(lang: '', title: '无效语言'),
+      LanguageItem.fromJson({'lang': 'en', 'title': '英语', 'production_type': 2}),
+      LanguageItem(lang: 'ja', title: '日语'),
+    ];
+    await openTrack('AI 配音', 4, '原声');
+    expect(find.text('无效语言'), findsNothing);
+    expect(find.text('日语'), findsOneWidget);
+    await press(.arrowDown);
+    await press(.enter);
+    expect(detail.currLang.value, 'en');
+    await openTrack('AI 配音', 4, '英语（AI）');
+    await press(.arrowUp);
+    await press(.enter);
+    expect(detail.currLang.value, '');
+
+    detail.subtitles.add(
+      Subtitle(id: 3, lan: 'ja', lanDoc: '日文', subtitleUrl: 'sub-ja'),
+    );
+    await openTrack('双语字幕', 6, '关闭双语字幕');
+    expect(find.text('en'), findsNothing);
+    expect(find.text('简体中文'), findsNothing);
+    await press(.arrowDown);
+    await press(.enter);
+    expect(detail.tvSecondarySubtitleIndex.value, 3);
+    await openTrack('双语字幕', 6, '日文');
+    await press(.arrowUp);
+    await press(.enter);
+    expect(detail.tvSecondarySubtitleIndex.value, 0);
+    expect(detail.vttSubtitlesIndex.value, 2);
+    detail.languages.value = [];
+    detail.subtitles.removeLast();
+    detail.subtitles.add(Subtitle.fromJson({
+      'id': 4,
+      'lan': 'ai-en',
+      'lan_doc': '英语',
+      'type': 1,
+      'subtitle_url': 'sub-ai',
+    }));
+    await openTrack('字幕', 4, '简体中文');
+    await press(.arrowDown);
+    expect(Focus.of(tester.element(find.text('英语（AI）'))).hasFocus, isTrue);
+    await press(.enter);
+    expect(detail.vttSubtitlesIndex.value, 3);
+    detail.subtitles.removeLast();
     detail.data.dash!.audio!.removeLast();
     detail.data.dash!.video!.removeRange(1, 4);
     VideoUtils.prepareTvDash(detail.data, [.AVC]);
     detail.subtitles.removeLast();
     await press(.contextMenu);
-    for (final label in ['音质', '画质', '解码格式', '字幕']) {
+    for (final label in ['音质', '画质', '解码格式', '字幕', '双语字幕', 'AI 配音']) {
       expect(find.text(label), findsNothing, reason: label);
     }
     await press(.escape);
@@ -1100,12 +1398,7 @@ void main() {
     await press(.arrowDown);
     await press(.arrowDown);
     await press(.arrowDown);
-    expect(Focus.of(tester.element(find.text('更多设置'))).hasFocus, isTrue);
-    await press(.arrowRight);
-    for (var step = 0; step < 5; step++) {
-      await press(.arrowDown);
-    }
-    expect(Focus.of(tester.element(find.text('分享'))).hasFocus, isTrue);
+    expect(Focus.of(tester.element(find.text('字幕设置'))).hasFocus, isTrue);
     await press(.escape);
     detail.cid.value = 3;
     await press(.contextMenu);
@@ -1549,18 +1842,18 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowRight);
     await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowRight);
+    expect(controller.seeks, [Duration.zero]);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowRight);
     expect(controller.seeks, [
       Duration.zero,
       const Duration(seconds: 8),
-      state.duration,
     ]);
     expect(state.playing, isFalse);
     controller.isLive = true;
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.sendKeyEvent(LogicalKeyboardKey.mediaRewind);
-    expect(controller.seeks, hasLength(3));
+    expect(controller.seeks, hasLength(2));
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     expect(state.playing, isTrue);
   });

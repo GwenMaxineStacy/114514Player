@@ -27,11 +27,11 @@ extension TvVideoTrack on VideoItem {
     final track = tvQuality;
     final size = TvResolution.of(width, height, quality: id);
     final fps = VideoUtils._videoFps(this);
-    final rate = double.parse(fps.toStringAsFixed(2));
+    final rate = fps.isFinite ? fps.round() : 0;
     return [
       if (size != null) size.label,
       if (track.range != .sdr) id == 129 ? 'HDR Vivid' : track.range.label,
-      if (rate > 0) '${rate == rate.round() ? rate.round() : rate}帧',
+      if (rate > 0) '${rate}帧',
     ].join(' ');
   }
 }
@@ -66,7 +66,9 @@ class TvQualitySession {
     final target = quality ?? _videoId;
     final matches = videos.where((video) => video.id == target);
     final selected = matches.where((video) => video.tvQuality == _quality);
-    if (selected.isEmpty) return matches.firstOrNull ?? videos.first;
+    if (selected.isEmpty) {
+      return matches.firstOrNull ?? videos.firstWhere(VideoUtils._automatic);
+    }
     final codec = _codec;
     if (codec == null) return selected.first;
     return selected.firstWhere(
@@ -120,6 +122,32 @@ abstract final class VideoUtils {
     return uri != null &&
         uri.host != _proxyTf &&
         uri.queryParameters['os'] != 'mcdn';
+  }
+
+  static Map<String, List<String>> tvDashBackups(
+    Map<String, List<String>> tracks,
+  ) {
+    final result = <String, List<String>>{};
+    for (final MapEntry(key: primary, value: urls) in tracks.entries) {
+      if (!isStreamUrl(primary)) continue;
+      final preferred = <String>[];
+      final peers = <String>[];
+      for (final url in urls.toSet()) {
+        if (url == primary || !isStreamUrl(url)) continue;
+        // Keep each signed URL byte-for-byte, including query escape casing.
+        final uri = Uri.parse(url);
+        final peer = uri.host == _proxyTf ||
+            uri.host.contains('.mcdn.') ||
+            uri.host.endsWith('.szbdyd.com') ||
+            uri.queryParameters['os'] == 'mcdn' ||
+            _mCdnTfRegex.hasMatch(url);
+        (peer ? peers : preferred).add(url);
+      }
+      if (preferred.isNotEmpty || peers.isNotEmpty) {
+        result[primary] = [...preferred, ...peers];
+      }
+    }
+    return result;
   }
 
   static String getCdnUrl(
@@ -231,6 +259,13 @@ abstract final class VideoUtils {
   // Treat 59.937, 60000/1001 and 60 as the same frame-rate class.
   static int _fpsClass(double fps) => fps.round();
 
+  // Bind approval to the exact rendition, never to a QN or codec shared
+  // across outputs. A fresh query replaces any previous decision.
+  static final _vividApproved = Expando<bool>();
+
+  static bool _automatic(VideoItem video) =>
+      video.id != 129 || _vividApproved[video] == true;
+
   static Future<void> filterTvHdr(
     PlayUrlModel data,
     Future<TvHdrSupport> Function(List<Map<String, Object>>) query, {
@@ -251,6 +286,7 @@ abstract final class VideoUtils {
         .DVH1 => 'video/dolby-vision',
       };
       tracks.add({
+        'qn': video.id,
         'mime': range == .vision ? 'video/dolby-vision' : mime,
         'codec': codec,
         'width': ?video.width,
@@ -260,12 +296,21 @@ abstract final class VideoUtils {
     }
     if (tracks.isEmpty) return;
     final support = enabled ? await query(tracks) : const TvHdrSupport();
-    final excluded = {
-      for (final (index, track) in candidates.indexed)
-        if (!support.supported.contains(index)) track,
-    };
+    final excluded = <VideoItem>{};
+    final manual = <VideoItem>[];
+    for (final (index, track) in candidates.indexed) {
+      final approved = support.approves(index, track.id);
+      if (track.id == 129) {
+        _vividApproved[track] = approved;
+        if (enabled && !approved) manual.add(track);
+      }
+      if (!approved) excluded.add(track);
+    }
     if (excluded.isEmpty) return;
     videos.removeWhere(excluded.contains);
+    // An empty list triggers the controller's SDR request for HDR-only
+    // manifests. Never start an unverified Vivid stream as a last resort.
+    if (videos.isNotEmpty) videos.addAll(manual);
     final changed = excluded.map((item) => item.id).toSet();
     data.supportFormats?.removeWhere((format) {
       if (!changed.contains(format.quality)) return false;
@@ -287,6 +332,7 @@ abstract final class VideoUtils {
   }) async {
     final groups = <(int, int, int, int, TvDynamicRange), List<int>>{};
     for (final (index, video) in videos.indexed) {
+      if (!_automatic(video)) continue;
       final key = (
         video.id,
         video.width ?? 0,

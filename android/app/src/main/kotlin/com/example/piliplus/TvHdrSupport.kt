@@ -12,6 +12,17 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
 
 @UnstableApi
 internal object TvHdrSupport {
+    // Only trust a named platform extension. Unknown numeric IDs and HDR10
+    // base-layer playback say nothing about Vivid metadata processing.
+    private fun hasVividOutput(types: IntArray): Boolean = runCatching {
+        val capabilities = Display.HdrCapabilities::class.java
+        val type = capabilities.getField("HDR_TYPE_HDR_VIVID").getInt(null)
+        type > 0 && type in types && capabilities.fields.none {
+            it.name.startsWith("HDR_TYPE_") && it.name != "HDR_TYPE_HDR_VIVID" &&
+                it.getInt(null) == type
+        }
+    }.getOrDefault(false)
+
     // Query the current output each time. A box can be moved to an SDR screen
     // while still advertising Dolby Vision hardware decoders.
     @Suppress("DEPRECATION")
@@ -25,6 +36,7 @@ internal object TvHdrSupport {
         }
         val hdr = Display.HdrCapabilities.HDR_TYPE_HDR10 in types ||
             Display.HdrCapabilities.HDR_TYPE_HDR10_PLUS in types
+        val vivid = hasVividOutput(types)
         val vision = Display.HdrCapabilities.HDR_TYPE_DOLBY_VISION in types &&
             runCatching {
                 MediaCodecUtil.getDecoderInfos(MimeTypes.VIDEO_DOLBY_VISION, false, false)
@@ -32,11 +44,15 @@ internal object TvHdrSupport {
             }.getOrDefault(false)
         val supported = tracks.indices.filter { index ->
             val track = tracks[index]
-            val compatibleDisplay = if (track["mime"] == MimeTypes.VIDEO_DOLBY_VISION) vision else hdr
+            val compatibleDisplay = when {
+                track["qn"] == 129 -> vivid && track["mime"] != MimeTypes.VIDEO_DOLBY_VISION
+                track["mime"] == MimeTypes.VIDEO_DOLBY_VISION -> vision
+                else -> hdr
+            }
             compatibleDisplay && runCatching { canDecode(context, track) }.getOrDefault(false)
         }
-        Log.i("TvMedia3", "Output HDR10=$hdr DolbyVision=$vision tracks=${supported.size}/${tracks.size}")
-        return mapOf("hdr" to hdr, "dolbyVision" to vision, "supported" to supported)
+        Log.i("TvMedia3", "Output HDR10=$hdr HDRVivid=$vivid DolbyVision=$vision tracks=${supported.size}/${tracks.size}")
+        return mapOf("hdr" to hdr, "hdrVivid" to vivid, "dolbyVision" to vision, "supported" to supported)
     }
 
     private fun canDecode(context: Context, track: Map<String, Any>): Boolean {

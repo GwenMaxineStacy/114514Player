@@ -1,3 +1,5 @@
+import 'package:PiliPlus/plugin/pl_player/legacy_playback.dart';
+import 'package:PiliPlus/plugin/pl_player/playback.dart';
 import 'dart:async';
 import 'dart:convert' show LineSplitter, utf8, jsonDecode;
 import 'dart:io' show File, FileSystemException, Platform;
@@ -163,8 +165,8 @@ class VideoDetailController extends GetxController
     final player = this.player;
     if (player == null) return;
     _rotate = value;
-    if (player is NativePlayer) {
-      player.setProperty('video-rotate', _rotate.toString());
+    if (player is LegacyPlayback) {
+      player.native.setProperty('video-rotate', _rotate.toString());
     } else if (player is TvMedia3) {
       player.send('rotate', _rotate);
     }
@@ -403,6 +405,12 @@ class VideoDetailController extends GetxController
       defaultST = Duration.zero;
     }
     data = PlayUrlModel(timeLength: entry.totalTimeMilli);
+    if (isTelevision) {
+      _resumeFromHistory = data.hasResumePosition(
+        cid.value, historyMs: defaultST?.inMilliseconds,
+      );
+      if (!_resumeFromHistory) defaultST = Duration.zero;
+    }
     _setVideoHeight();
   }
 
@@ -582,7 +590,7 @@ class VideoDetailController extends GetxController
   @override
   BlockConfigMixin get blockConfig => plPlayerController;
   @override
-  PlatformPlayer? get player => plPlayerController.videoPlayerController;
+  Playback? get player => plPlayerController.videoPlayerController;
   @override
   bool get isFullScreen => plPlayerController.isFullScreen.value;
   @override
@@ -793,6 +801,7 @@ class VideoDetailController extends GetxController
   }
 
   Future<void>? initPlayerIfNeeded(bool autoFullScreenFlag) {
+    if (!_ownsPlayer) return null;
     if (isTelevision && autoFullScreenFlag) {
       plPlayerController.triggerFullScreen(status: !isVertical.value);
     }
@@ -811,7 +820,9 @@ class VideoDetailController extends GetxController
   Future<void> playerInit({
     bool? autoplay,
     bool autoFullScreenFlag = false,
+    bool restoreEndScreen = false,
   }) async {
+    if (!_ownsPlayer) return;
     final generation = _sourceGeneration;
     Duration? seek = defaultST ?? playedTime;
     final resumeFromHistory = _resumeFromHistory && defaultST != null;
@@ -832,11 +843,22 @@ class VideoDetailController extends GetxController
           : NetworkSource(
               videoSource: videoUrl!,
               audioSource: audioUrl,
+              alternateAudio: isTelevision ? _audioSources() : const [],
+              dashBackupUrls: isTelevision && data.dash != null
+                  ? _dashBackups(fallback)
+                  : const {},
               fallbackAudio: fallback == null
                   ? null
                   : VideoUtils.getCdnUrl(fallback.playUrls, isAudio: true),
               frameRate: VideoUtils.parseFrameRate(firstVideo.frameRate),
               videoCodec: firstVideo.codecs,
+              allowTunneling:
+                  (firstVideo.quality == VideoQuality.dolbyVision &&
+                      (currentAudioQa == AudioQuality.dolby_30250 ||
+                          currentAudioQa == AudioQuality.dolby_30255)) ||
+                  (firstVideo.quality == VideoQuality.super4K &&
+                      currentDecodeFormats == VideoDecodeFormatType.HEVC &&
+                      currentAudioQa == AudioQuality.k192),
               segments: isTelevision && data.dash == null &&
                       (data.durl?.length ?? 0) > 1
                   ? [
@@ -848,8 +870,8 @@ class VideoDetailController extends GetxController
                     ]
                   : null,
             ),
-      seekTo: seek,
-      resumeFromHistory: resumeFromHistory,
+      seekTo: restoreEndScreen ? Duration.zero : seek,
+      resumeFromHistory: !restoreEndScreen && resumeFromHistory,
       duration: data.timeLength == null
           ? null
           : Duration(milliseconds: data.timeLength!),
@@ -863,7 +885,7 @@ class VideoDetailController extends GetxController
       pgcType: isUgc ? null : pgcType,
       videoType: videoType,
       onInit: () {
-        if (isClosed || generation != _sourceGeneration) return;
+        if (isClosed || generation != _sourceGeneration || !_ownsPlayer) return;
         videoState.value = true;
         setSubtitle(vttSubtitlesIndex.value);
       },
@@ -874,7 +896,7 @@ class VideoDetailController extends GetxController
       rotate: _rotate,
     );
 
-    if (isClosed || generation != _sourceGeneration) return;
+    if (isClosed || generation != _sourceGeneration || !_ownsPlayer) return;
 
     if (plPlayerController.enableBlock) {
       initSkip();
@@ -895,20 +917,139 @@ class VideoDetailController extends GetxController
 
   bool isQuerying = false;
   int _sourceGeneration = 0;
+  bool _tvRoutePopped = false;
+  bool tvCovered = false;
+  bool get _ownsPlayer => !isTelevision || (!tvCovered && !_tvRoutePopped);
+
+  void retireTvRoute() {
+    _tvRoutePopped = true;
+    _sourceGeneration++;
+    cancelBlockListener();
+  }
 
   final languages = Rxn<List<LanguageItem>>();
   final currLang = Rxn<String>();
+  final _dubTracks = <String, List<AudioItem>>{};
+  final _dubUrls = <String, String>{};
+  final _dubQualities = <String, AudioQuality>{};
+  bool _switchingDub = false;
+
+  Future<void> _prepareDubs(PlayUrlModel model, int generation) async {
+    final original = model.dash?.audio;
+    final items = model.language?.items;
+    if (original == null || original.isEmpty || items == null || !isLoginVideo) return;
+    final current = model.curLanguage ?? '';
+    final codes = {for (final item in items) item.lang?.trim() ?? '', ''}..remove(current);
+    final tracks = <String, List<AudioItem>>{current: original};
+    await Future.wait(codes.map((code) async {
+      try {
+        final result = await _getVideoUrl(VideoQuality.hdrVivid.code, language: code);
+        if (result case Success(:final response)) {
+          if ((response.curLanguage ?? '') != code || response.dash == null) return;
+          VideoUtils.prepareTvDash(response, tvCodecOrder);
+          final audio = response.dash?.audio;
+          if (audio != null && audio.isNotEmpty) tracks[code] = audio;
+        }
+      } on Exception {
+        // An unavailable optional dub must not prevent original playback.
+      }
+    })).timeout(const Duration(seconds: 4), onTimeout: () => []);
+    if (isClosed || generation != _sourceGeneration) return;
+    _dubTracks
+      ..clear()
+      ..addAll(tracks);
+  }
+
+  Map<String, List<String>> _dashBackups(AudioItem? fallback) {
+    final tracks = <String, List<String>>{};
+    if (videoUrl == VideoUtils.getCdnUrl(firstVideo.playUrls)) {
+      tracks[videoUrl!] = firstVideo.playUrls.toList();
+    }
+    final selected = {audioUrl, ..._dubUrls.values};
+    if (fallback != null) {
+      selected.add(VideoUtils.getCdnUrl(fallback.playUrls, isAudio: true));
+    }
+    for (final track in [
+      ...?data.dash?.audio,
+      ..._dubTracks.values.expand((tracks) => tracks),
+    ]) {
+      final urls = track.playUrls.toList();
+      if (urls.isEmpty) continue;
+      final primary = VideoUtils.getCdnUrl(urls, isAudio: true);
+      if (selected.contains(primary)) tracks[primary] = urls;
+    }
+    return tracks;
+  }
+
+  List<String> _audioSources() {
+    final current = currLang.value ?? '';
+    _dubUrls.clear();
+    _dubQualities.clear();
+    if (audioUrl == null || currentAudioQa == null || _dubTracks.length < 2) {
+      return const [];
+    }
+    _dubUrls[current] = audioUrl!;
+    _dubQualities[current] = currentAudioQa!;
+    for (final entry in _dubTracks.entries) {
+      if (entry.key == current) continue;
+      final track = entry.value.firstWhere(
+        (item) => item.id == currentAudioQa?.code,
+        orElse: () => entry.value.first,
+      );
+      _dubUrls[entry.key] = VideoUtils.getCdnUrl(track.playUrls, isAudio: true);
+      _dubQualities[entry.key] = AudioQuality.fromCode(track.id);
+    }
+    return _dubUrls.values.skip(1).toList();
+  }
+
   void setLanguage(String language) {
-    if (currLang.value == language) return;
+    if ((currLang.value ?? '') == language || isClosed || isFileSource) return;
+    if (isQuerying) {
+      SmartDialog.showToast('正在加载视频，请稍后切换配音');
+      return;
+    }
     if (!isLoginVideo) {
       SmartDialog.showToast('账号未登录');
       return;
     }
-    currLang.value = language;
-    queryVideoUrl(fromReset: true);
+    if (!isTelevision) {
+      queryVideoUrl(fromReset: true, language: language);
+      return;
+    }
+    if (!_switchingDub) unawaited(_selectDub(language));
   }
 
-  Future<LoadingState<PlayUrlModel>> _getVideoUrl(int quality) {
+  Future<void> _selectDub(String language) async {
+    final player = plPlayerController.videoPlayerController;
+    final index = _dubUrls.keys.toList().indexOf(language);
+    final tracks = _dubTracks[language];
+    if (player is! TvMedia3 || index < 0 || tracks == null) {
+      SmartDialog.showToast('该配音暂不可用');
+      return;
+    }
+    final generation = _sourceGeneration;
+    _switchingDub = true;
+    try {
+      final selected = await player.selectAudioTrack(index);
+      if (isClosed || generation != _sourceGeneration ||
+          player != plPlayerController.videoPlayerController) {
+        return;
+      }
+      if (!selected) {
+        SmartDialog.showToast('该配音暂不可用');
+        return;
+      }
+      data.dash!.audio = tracks;
+      audioUrl = _dubUrls[language];
+      currentAudioQa = _dubQualities[language];
+      data.curLanguage = language;
+      currLang.value = language;
+    } finally {
+      if (generation == _sourceGeneration) _switchingDub = false;
+    }
+  }
+
+  Future<LoadingState<PlayUrlModel>> _getVideoUrl(int quality, {String? language}) {
     return VideoHttp.videoUrl(
       cid: cid.value,
       bvid: bvid,
@@ -917,15 +1058,15 @@ class VideoDetailController extends GetxController
       seasonId: seasonId,
       tryLook: plPlayerController.tryLook,
       videoType: _actualVideoType ?? videoType,
-      language: currLang.value,
+      language: language ?? currLang.value,
       voiceBalance: plPlayerController.enableAudioNormalization,
     );
   }
 
-  Future<Dash?> _supplementVideoQualities(PlayUrlModel data) async {
+  Future<Dash?> _supplementVideoQualities(PlayUrlModel data, String? language) async {
     final quality = data.missingVideoQualityBelowHighest;
     if (quality == -1) return null;
-    final result = await _getVideoUrl(quality);
+    final result = await _getVideoUrl(quality, language: language);
     if (result case Success(:final response)) {
       return response.dash;
     }
@@ -938,6 +1079,7 @@ class VideoDetailController extends GetxController
   /// TODO: merge [DownloadHttp.getVideoUrl].
   Future<void> queryVideoUrl({
     bool fromReset = false,
+    String? language,
     bool autoFullScreenFlag = false,
   }) async {
     if (isFileSource) {
@@ -949,7 +1091,7 @@ class VideoDetailController extends GetxController
     isQuerying = true;
     final generation = _sourceGeneration;
     try {
-      await _queryVideoUrl(fromReset, autoFullScreenFlag, generation);
+      await _queryVideoUrl(fromReset, autoFullScreenFlag, generation, language);
     } finally {
       if (generation == _sourceGeneration) isQuerying = false;
     }
@@ -960,6 +1102,7 @@ class VideoDetailController extends GetxController
     bool fromReset,
     bool autoFullScreenFlag,
     int generation,
+    String? language,
   ) async {
     if (plPlayerController.enableSponsorBlock && isBlock && !fromReset) {
       querySponsorBlock(bvid: bvid, cid: cid.value);
@@ -979,16 +1122,16 @@ class VideoDetailController extends GetxController
     }
 
     final timing = isTelevision ? (Stopwatch()..start()) : null;
-    final result = await _getVideoUrl(VideoQuality.hdrVivid.code);
-    if (timing != null) {
+    final result = await _getVideoUrl(VideoQuality.hdrVivid.code, language: language);
+    if (isClosed || generation != _sourceGeneration) return;
+    if (timing != null && _ownsPlayer) {
       plPlayerController.tvPlaybackLog.clear();
       plPlayerController.logTvPlayback('取流 ${timing.elapsedMilliseconds} ms');
     }
-    if (isClosed || generation != _sourceGeneration) return;
 
     if (result case Success(:final response)) {
       if (response.dash != null) {
-        final supplement = await _supplementVideoQualities(response);
+        final supplement = await _supplementVideoQualities(response, language);
         if (timing != null) {
           plPlayerController.logTvPlayback('画质列表就绪 ${timing.elapsedMilliseconds} ms');
         }
@@ -1007,7 +1150,7 @@ class VideoDetailController extends GetxController
           if (isClosed || generation != _sourceGeneration) return;
           if (response.dash!.video!.isEmpty && (response.durl?.isEmpty ?? true)) {
             // Some manifests contain just the requested HDR rendition.
-            final fallback = await _getVideoUrl(VideoQuality.super4K.code);
+            final fallback = await _getVideoUrl(VideoQuality.super4K.code, language: language);
             if (isClosed || generation != _sourceGeneration) return;
             if (fallback case Success(response: final sdr)) {
               VideoUtils.prepareTvDash(
@@ -1041,23 +1184,29 @@ class VideoDetailController extends GetxController
           response.dash!.video!.merge(supplement.video);
         }
       }
+      if (isTelevision) {
+        _dubTracks.clear();
+        await _prepareDubs(response, generation);
+        if (isClosed || generation != _sourceGeneration) return;
+      }
       data = response;
 
-      languages.value = data.language?.items;
+      languages.value = data.language?.items ?? (language == null ? null : languages.value);
       currLang.value = data.curLanguage;
 
       volume = data.volume;
 
       _resumeFromHistory = false;
       if (!fromReset) {
-        final progress = args.remove('progress');
-        if (progress != null) {
+        final progress = args.remove('progress') as int?;
+        final fromHistory = args.remove('fromHistory') == true;
+        if (progress != null && (!isTelevision || !fromHistory)) {
           defaultST = Duration(milliseconds: progress);
         } else {
-          _resumeFromHistory = data.hasResumePosition(cid.value);
+          _resumeFromHistory = data.hasResumePosition(cid.value, historyMs: progress);
           defaultST = isTelevision && !_resumeFromHistory
               ? Duration.zero
-              : Duration(milliseconds: data.lastPlayTime);
+              : Duration(milliseconds: progress ?? data.lastPlayTime);
         }
       }
 
@@ -1170,6 +1319,10 @@ class VideoDetailController extends GetxController
       }
       await initPlayerIfNeeded(autoFullScreenFlag);
     } else {
+      if (language != null && isTelevision) {
+        result.toast();
+        return;
+      }
       _autoPlay.value = false;
       videoState.value = false;
       if (plPlayerController.isFullScreen.value) {
@@ -1221,16 +1374,28 @@ class VideoDetailController extends GetxController
 
   final RxList<Subtitle> subtitles = RxList<Subtitle>();
   final Map<int, SubtitleData> vttSubtitles = {};
-  late final vttSubtitlesIndex = (-1).obs;
+  final _tvSubtitles = TvSubtitleTimeline();
+  RxInt get vttSubtitlesIndex => _tvSubtitles.primaryIndex;
+  RxInt get tvSecondarySubtitleIndex => _tvSubtitles.secondaryIndex;
   final tvSubtitleText = ''.obs;
-  _TvSubtitleTrack? _tvSubtitleTrack;
-  int _subtitleRequest = 0;
+  int get _subtitleRequest => _tvSubtitles._primaryRequest;
 
-  void _clearTvSubtitle() {
-    if (_tvSubtitleTrack == null) return;
+  void _clearTvSubtitle({int primaryIndex = -1}) {
+    _tvSubtitles.reset(primaryIndex: primaryIndex);
     plPlayerController.removePositionListener(_updateTvSubtitle);
-    _tvSubtitleTrack = null;
     tvSubtitleText.value = '';
+  }
+
+  void _syncTvSubtitle() {
+    if (!_tvSubtitles.active) {
+      plPlayerController.removePositionListener(_updateTvSubtitle);
+      tvSubtitleText.value = '';
+      return;
+    }
+    plPlayerController.addPositionListener(_updateTvSubtitle);
+    _updateTvSubtitle(
+      Duration(milliseconds: plPlayerController.positionInMilliseconds),
+    );
   }
 
   void _updateTvSubtitle(Duration position) {
@@ -1244,18 +1409,18 @@ class VideoDetailController extends GetxController
             player is TvMedia3) {
           return;
         }
-        _clearTvSubtitle();
         setSubtitle(vttSubtitlesIndex.value);
       });
       return;
     }
-    tvSubtitleText.value = _tvSubtitleTrack?.at(position.inMilliseconds) ?? '';
+    tvSubtitleText.value = _tvSubtitles.at(position.inMilliseconds);
   }
 
   Future<SubtitleData?> loadFileSubtitle({
     required String path,
     required String fileName,
     int? cacheIndex,
+    bool Function()? stale,
   }) async {
     SubtitleData? data;
     final index = cacheIndex ?? subtitles.length;
@@ -1274,7 +1439,9 @@ class VideoDetailController extends GetxController
         SubtitleUtils.json2Vtt,
         jsonDecode(sub)['body'],
       );
-      if (isClosed || generation != _sourceGeneration) return null;
+      if (isClosed || generation != _sourceGeneration || stale?.call() == true) {
+        return null;
+      }
       data = (isData: true, id: sub);
     } else {
       data = (isData: false, id: path);
@@ -1283,20 +1450,7 @@ class VideoDetailController extends GetxController
     return data;
   }
 
-  // 设定字幕轨道
-  Future<void> setSubtitle(int index) async {
-    if (isClosed || index > subtitles.length) return;
-    final request = ++_subtitleRequest;
-    bool stale() => isClosed || request != _subtitleRequest;
-    if (index <= 0) {
-      _clearTvSubtitle();
-      if (player is! TvMedia3) {
-        await player?.setSubtitleTrack(.no());
-      }
-      if (!stale()) vttSubtitlesIndex.value = index;
-      return;
-    }
-
+  Future<SubtitleData?> _loadSubtitle(int index, bool Function() stale) async {
     final rawSub = subtitles[index - 1];
     var subtitle = vttSubtitles[index - 1];
     if (subtitle == null) {
@@ -1305,51 +1459,77 @@ class VideoDetailController extends GetxController
           path: rawSub.path,
           fileName: PathUtils.subtitleExt,
           cacheIndex: index - 1,
+          stale: stale,
         );
       } else {
         final url = rawSub.subtitleUrl;
-        if (url == null || url.isEmpty) return;
+        if (url == null || url.isEmpty) return null;
         final String? result;
         try {
           result = await VideoHttp.getSubtitles(url);
         } catch (error) {
           if (!stale()) SmartDialog.showToast('字幕加载失败');
-          return;
+          return null;
         }
-        if (stale()) return;
+        if (stale()) return null;
         if (result == null) {
           SmartDialog.showToast('字幕加载失败');
-          return;
+          return null;
         }
         subtitle = (isData: true, id: result);
         vttSubtitles[index - 1] = subtitle;
       }
     }
-    if (stale() || subtitle == null) return;
+    return subtitle;
+  }
+
+  Future<void> setSecondarySubtitle(int index) async {
+    if (isClosed || index < 0 || player is! TvMedia3) return;
+    await _selectTvSubtitle(index, secondary: true);
+  }
+
+  Future<void> _selectTvSubtitle(int index, {required bool secondary}) async {
+    if (isClosed || index > subtitles.length) return;
+    final changed = await _tvSubtitles.select(
+      index,
+      secondary: secondary,
+      load: (stale) => _loadSubtitle(index, stale),
+    );
+    if (isClosed || !changed) return;
+    if (player is! TvMedia3) {
+      await setSubtitle(vttSubtitlesIndex.value);
+      return;
+    }
+    _syncTvSubtitle();
+  }
+
+  Future<void> setSubtitle(int index) async {
+    if (isClosed || index > subtitles.length) return;
     if (player is TvMedia3) {
-      final track = await compute(_TvSubtitleTrack.load, subtitle);
-      if (stale()) return;
-      if (track == null) {
-        SmartDialog.showToast('字幕加载失败');
-        return;
-      }
-      if (player is TvMedia3) {
-        _tvSubtitleTrack = track;
-        vttSubtitlesIndex.value = index;
-        plPlayerController.addPositionListener(_updateTvSubtitle);
-        _updateTvSubtitle(
-          Duration(milliseconds: plPlayerController.positionInMilliseconds),
-        );
-        return;
-      }
+      await _selectTvSubtitle(index, secondary: false);
+      return;
     }
 
-    _clearTvSubtitle();
+    _clearTvSubtitle(primaryIndex: vttSubtitlesIndex.value);
+    final request = _subtitleRequest;
+    bool stale() => isClosed || request != _subtitleRequest;
+    if (index <= 0) {
+      if (player case final LegacyPlayback legacy when !tvBuild) await legacy.native.setSubtitleTrack(.no());
+      if (!stale()) vttSubtitlesIndex.value = index;
+      return;
+    }
+    final rawSub = subtitles[index - 1];
+    final subtitle = await _loadSubtitle(index, stale);
+    if (stale() || subtitle == null) return;
+    if (player is TvMedia3) {
+      await _selectTvSubtitle(index, secondary: false);
+      return;
+    }
     String subUri = subtitle.id;
     if (subtitle.isData) {
       subUri = 'memory://$subUri';
     }
-    await player?.setSubtitleTrack(
+    if (player case final LegacyPlayback legacy when !tvBuild) await legacy.native.setSubtitleTrack(
       SubtitleTrack(subUri, rawSub.lanDoc, rawSub.lan, uri: true),
     );
     if (!stale()) vttSubtitlesIndex.value = index;
@@ -1387,10 +1567,8 @@ class VideoDetailController extends GetxController
 
   Future<void> _queryPlayInfo() async {
     final generation = _sourceGeneration;
-    _subtitleRequest++;
-    _clearTvSubtitle();
+    _clearTvSubtitle(primaryIndex: 0);
     vttSubtitles.clear();
-    vttSubtitlesIndex.value = 0;
     if (plPlayerController.showViewPoints) {
       viewPointList.clear();
     }
@@ -1402,6 +1580,12 @@ class VideoDetailController extends GetxController
     );
     if (isClosed || generation != _sourceGeneration) return;
     if (res case Success(:final response)) {
+      if (isTelevision) {
+        final url = response.maskUrl;
+        if (url != null) plPlayerController.logTvPlayback('片源提供防挡蒙版');
+        plPlayerController.tvMask.value =
+            url == null ? null : (cid: cid.value, url: url);
+      }
       // interactive video
       if (isUgc && graphVersion == null) {
         try {
@@ -1512,7 +1696,6 @@ class VideoDetailController extends GetxController
 
   @override
   void onClose() {
-    _subtitleRequest++;
     _clearTvSubtitle();
     cid.close();
     if (isFileSource) {
@@ -1532,7 +1715,11 @@ class VideoDetailController extends GetxController
 
   void onReset({bool isStein = false}) {
     if (isTelevision) {
+      plPlayerController.tvMask.value = null;
       _sourceGeneration++;
+      _dubTracks.clear();
+      _dubUrls.clear();
+      _switchingDub = false;
       isQuerying = false;
       _tvQuality = TvQualitySession();
       currentVideoQa.value = null;
@@ -1552,10 +1739,8 @@ class VideoDetailController extends GetxController
     savedDanmaku = null;
 
     // subtitle
-    _subtitleRequest++;
     _clearTvSubtitle();
     subtitles.clear();
-    vttSubtitlesIndex.value = -1;
     vttSubtitles.clear();
 
     // sponsor block
@@ -1893,6 +2078,70 @@ class VideoDetailController extends GetxController
 
 typedef _TvCue = ({int start, int end, String text});
 
+class TvSubtitleTimeline {
+  final primaryIndex = (-1).obs;
+  final secondaryIndex = 0.obs;
+  _TvSubtitleTrack? _primary;
+  _TvSubtitleTrack? _secondary;
+  int _primaryRequest = 0;
+  int _secondaryRequest = 0;
+
+  bool get active => _primary != null || _secondary != null;
+
+  void reset({int primaryIndex = -1}) {
+    _primaryRequest++;
+    _secondaryRequest++;
+    _primary = null;
+    _secondary = null;
+    secondaryIndex.value = 0;
+    this.primaryIndex.value = primaryIndex;
+  }
+
+  Future<bool> select(
+    int index, {
+    required bool secondary,
+    required Future<SubtitleData?> Function(bool Function() stale) load,
+  }) async {
+    final request = secondary ? ++_secondaryRequest : ++_primaryRequest;
+    bool stale() =>
+        request != (secondary ? _secondaryRequest : _primaryRequest);
+
+    _TvSubtitleTrack? track;
+    if (index > 0 && !(secondary && index == primaryIndex.value)) {
+      final data = await load(stale);
+      if (stale() || data == null) return false;
+      track = await compute(_TvSubtitleTrack.load, data);
+      if (stale()) return false;
+      if (track == null) {
+        SmartDialog.showToast('字幕加载失败');
+        return false;
+      }
+    }
+
+    // 两个请求可能以任意顺序完成，同一轨道优先作为主字幕。
+    if (secondary) {
+      _secondary = index == primaryIndex.value ? null : track;
+      secondaryIndex.value = _secondary == null ? 0 : index;
+    } else {
+      _primary = track;
+      if (index > 0 && index == secondaryIndex.value) {
+        _secondary = null;
+        secondaryIndex.value = 0;
+      }
+      primaryIndex.value = index;
+    }
+    return true;
+  }
+
+  String at(int milliseconds) {
+    final primary = _primary?.at(milliseconds) ?? '';
+    final secondary = _secondary?.at(milliseconds) ?? '';
+    if (primary.isEmpty) return secondary;
+    if (secondary.isEmpty || secondary == primary) return primary;
+    return '$primary\n$secondary';
+  }
+}
+
 class _TvSubtitleTrack {
   _TvSubtitleTrack(this._cues) {
     _cues.sort((first, second) => first.start.compareTo(second.start));
@@ -1968,7 +2217,7 @@ class _TvSubtitleTrack {
 
   String at(int milliseconds) {
     final first = lowerBound(_latestEnds, milliseconds + 1);
-    final active = <String>[];
+    final active = <String>{};
     for (var index = first; index < _cues.length; index++) {
       final cue = _cues[index];
       if (cue.start > milliseconds) break;

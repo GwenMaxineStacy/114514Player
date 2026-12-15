@@ -26,10 +26,18 @@ enum TvResolution {
       // share the preferences of their landscape counterparts.
       final short = math.min(w, h);
       final long = math.max(w, h);
-      for (final tier in values.reversed) {
-        if (short <= tier.height && long <= tier.width) return tier;
+      // Match the nearest standard frame, preserving the limiting axis
+      // for cropped films and square videos. Ties use the lower tier.
+      final extent = math.max(long * 9, short * 16);
+      var nearest = tiny;
+      var distance = (extent - nearest.height * 16).abs();
+      for (final tier in values.reversed.skip(1)) {
+        final delta = (extent - tier.height * 16).abs();
+        if (delta >= distance) break;
+        nearest = tier;
+        distance = delta;
       }
-      return uhd8k;
+      return nearest;
     }
     return switch (quality) {
       127 => uhd8k,
@@ -106,13 +114,18 @@ VideoDecodeFormatType tvBaseCodec(String name) {
 class TvHdrSupport {
   const TvHdrSupport({
     this.hdr = false,
+    this.hdrVivid = false,
     this.dolbyVision = false,
     this.supported = const {},
   });
 
   final bool hdr;
+  final bool hdrVivid;
   final bool dolbyVision;
   final Set<int> supported;
+
+  bool approves(int index, int qn) =>
+      supported.contains(index) && (qn != 129 || hdrVivid);
 }
 
 /// Null means the device has no measurement for this codec. Zero means

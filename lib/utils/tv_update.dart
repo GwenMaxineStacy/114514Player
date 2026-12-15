@@ -76,9 +76,20 @@ enum TvUpdateSource {
 }
 
 class TvUpdateProxy {
-  static bool official(String url) =>
-      url.startsWith('${Constants.sourceCodeUrl}/releases/') ||
-      url.startsWith('${Api.latestApp}/');
+  static bool official(String url) {
+    const releases = '${Constants.sourceCodeUrl}/releases';
+    if (url == '$releases/latest' || url == '${Api.latestApp}/latest') {
+      return true;
+    }
+    const prefix = '$releases/download/';
+    if (!url.startsWith(prefix)) return false;
+    final parts = url.substring(prefix.length).split('/');
+    return parts.length == 2 &&
+        TvUpdate._stableTag.hasMatch(parts.first) &&
+        (parts.last == 'SHA256SUMS' ||
+            parts.last == TvUpdate.assetName(parts.first, Abi.androidArm) ||
+            parts.last == TvUpdate.assetName(parts.first, Abi.androidArm64));
+  }
 
   static String get saved =>
       GStorage.setting.get(SettingBoxKey.tvUpdateProxy, defaultValue: '');
@@ -102,6 +113,24 @@ class TvUpdateProxy {
     return uri;
   }
 
+  @visibleForTesting
+  static String route(Uri proxy, Uri uri) {
+    final asset =
+        uri.scheme == 'https' &&
+        uri.port == 443 &&
+        uri.userInfo.isEmpty &&
+        const {
+          'release-assets.githubusercontent.com',
+          'objects.githubusercontent.com',
+        }.contains(uri.host);
+    if (!asset && !official(uri.toString())) {
+      throw const HttpException('Unexpected update redirect');
+    }
+    return proxy.scheme == 'socks5'
+        ? 'DIRECT'
+        : 'PROXY ${proxy.host}:${proxy.port}';
+  }
+
   static Future<HttpClient> connect(Uri proxy) async {
     final client = HttpClient();
     if (proxy.scheme == 'socks5') {
@@ -110,17 +139,15 @@ class TvUpdateProxy {
           (await InternetAddress.lookup(proxy.host)
                   .timeout(const Duration(seconds: 15)))
               .first;
-      client.findProxy = (_) => 'DIRECT';
       SocksTCPClient.assignToHttpClient(client, [
         ProxySettings(address, proxy.port),
       ]);
-    } else {
-      client.findProxy = (_) => 'PROXY ${proxy.host}:${proxy.port}';
-      if (proxy.scheme == 'https') {
-        client.connectionFactory = (_, _, _) =>
-            SecureSocket.startConnect(proxy.host, proxy.port);
-      }
+    } else if (proxy.scheme == 'https') {
+      client.connectionFactory = (_, _, _) =>
+          SecureSocket.startConnect(proxy.host, proxy.port);
     }
+    // HttpClient invokes this for each redirect, including SOCKS connections.
+    client.findProxy = (uri) => route(proxy, uri);
     return client;
   }
 }
@@ -136,7 +163,8 @@ class TvUpdate {
   static Future<void> saveToken(String value) =>
       _channel.invokeMethod<void>('updateToken', value);
 
-  static Future<String> _latestTag(
+  @visibleForTesting
+  static Future<String> latestTag(
     Dio client,
     CancelToken token,
     bool startup,
@@ -144,7 +172,7 @@ class TvUpdate {
     try {
       final secret = await _channel.invokeMethod<String>('updateToken');
       if (secret != null && secret.isNotEmpty) {
-        final response = await client.get<Map<String, dynamic>>(
+        final response = await client.get<dynamic>(
           '${Api.latestApp}/latest',
           options: Options(
             headers: {'Authorization': 'Bearer $secret'},
@@ -152,7 +180,10 @@ class TvUpdate {
           ),
           cancelToken: token,
         );
-        return response.data!['tag_name'] as String;
+        if (response.data case {'tag_name': final String tag}
+            when _stableTag.hasMatch(tag)) {
+          return tag;
+        }
       }
     } on DioException catch (error) {
       if (token.isCancelled) rethrow;
@@ -176,7 +207,11 @@ class TvUpdate {
     if (location == null || !location.startsWith(prefix)) {
       throw const FormatException('Invalid release redirect');
     }
-    return location.substring(prefix.length);
+    final tag = location.substring(prefix.length);
+    if (!_stableTag.hasMatch(tag)) {
+      throw const FormatException('Invalid release tag');
+    }
+    return tag;
   }
 
   static Future<void> _downloadFailed(String reason) async {
@@ -192,10 +227,11 @@ class TvUpdate {
     );
   }
 
+  static final _stableTag = RegExp(r'^v?(\d+)\.(\d+)\.(\d+)$');
+
   static bool newer(String tag, String current) {
-    final pattern = RegExp(r'^v?(\d+)\.(\d+)\.(\d+)$');
-    final latest = pattern.firstMatch(tag);
-    final installed = pattern.firstMatch(current);
+    final latest = _stableTag.firstMatch(tag);
+    final installed = _stableTag.firstMatch(current);
     if (latest == null || installed == null) return false;
     for (var i = 1; i <= 3; i++) {
       final result = int.parse(latest[i]!).compareTo(int.parse(installed[i]!));
@@ -233,9 +269,18 @@ class TvUpdate {
     progress.value = null;
   }
 
+  @visibleForTesting
+  Future<bool> recoverDownload(File partial, File apk) async {
+    if (partial.existsSync()) await partial.delete();
+    return _verified(apk);
+  }
+
   Future<bool> _verified(File apk) async {
     if (!apk.existsSync()) return false;
-    if (await _channel.invokeMethod<bool>('verifyUpdate') == true) return true;
+    if (await _channel.invokeMethod<bool>('verifyUpdate') == true) {
+      await GStorage.setting.delete(SettingBoxKey.tvUpdateFailures);
+      return true;
+    }
     await apk.delete();
     return false;
   }
@@ -251,6 +296,7 @@ class TvUpdate {
         return await attempt(url);
       } on DioException catch (error) {
         if (token.isCancelled ||
+            CancelToken.isCancel(error) ||
             url == urls.last ||
             error.error is FileSystemException) {
           rethrow;
@@ -289,9 +335,9 @@ class TvUpdate {
       final folder = Directory('${root.path}/tv-update');
       final apk = File('${folder.path}/ready.apk');
       partial = File('${folder.path}/download.part');
-      if (partial.existsSync()) await partial.delete();
-      if (await _verified(apk)) {
-        if (token.isCancelled) return;
+      final recovered = await recoverDownload(partial, apk);
+      if (token.isCancelled) return;
+      if (recovered) {
         progress.value = 100;
         await install();
         return;
@@ -309,12 +355,12 @@ class TvUpdate {
               createHttpClient: () => http,
             );
         }
-        tag = await _latestTag(clientFor('$releases/latest'), token, startup);
+        tag = await latestTag(clientFor('$releases/latest'), token, startup);
       } catch (_) {
         if (!automatic || proxy == null || token.isCancelled) rethrow;
         proxied?.close(force: true);
         proxied = null;
-        tag = await _latestTag(direct, token, startup);
+        tag = await latestTag(direct, token, startup);
       }
       if (!newer(tag, BuildConfig.versionName)) {
         if (!startup) SmartDialog.showToast('已是最新版本');
@@ -327,18 +373,18 @@ class TvUpdate {
       final address = TvUpdateSource.mirrorAddress;
       List<String> urls(String path) =>
           source.urls('$base/$path', automatic: automatic, address: address);
+      progress.value = 0;
       final expected = await trySources(urls('SHA256SUMS'), token, (url) async {
         final sums = await clientFor(url).get<String>(
           url,
           options: Options(responseType: ResponseType.plain),
           cancelToken: token,
         );
-        final digest = digestFor(sums.data!, name);
+        final digest = digestFor(sums.data ?? '', name);
         if (digest == null) throw const FormatException('Missing APK checksum');
         return digest;
       });
       if (token.isCancelled) return;
-      progress.value = 0;
       await folder.create(recursive: true);
       final download = partial;
       await trySources(urls(name), token, (url) async {
@@ -346,6 +392,9 @@ class TvUpdate {
         await clientFor(url).download(
           url,
           download.path,
+          // Only this check owns cleanup. Dio's async cancellation can
+          // otherwise delete the next check's file at the same path.
+          deleteOnError: false,
           cancelToken: token,
           onReceiveProgress: (received, size) {
             if (!token.isCancelled && size > 0) {
@@ -361,7 +410,6 @@ class TvUpdate {
       if (token.isCancelled) return;
       await partial.rename(apk.path);
       if (!await _verified(apk)) throw const FormatException('Invalid APK');
-      await GStorage.setting.delete(SettingBoxKey.tvUpdateFailures);
       if (!token.isCancelled) progress.value = 100;
     } catch (error) {
       final downloading = progress.value != null;

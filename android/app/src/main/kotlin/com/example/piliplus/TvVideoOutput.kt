@@ -23,6 +23,8 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -106,14 +108,18 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
                     sessions.remove(id)?.release()
                     removeUnderlay(id)
                 }
-                "play" -> session?.player?.let { player ->
-                    if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
-                    player.play()
-                }
+                "play" -> session?.play()
                 "pause" -> session?.player?.pause()
-                "seek" -> session?.player?.seekTo(value().toLong().coerceAtLeast(0))
-                "rate" -> session?.player?.setPlaybackSpeed(value().toFloat())
-                "volume" -> session?.updateAudio(value().toFloat(), call.argument("leveling"))
+                "selectAudioTrack" -> {
+                    val index = requireNotNull(call.argument<Int>("index"))
+                    if (session == null) return result.success(false)
+                    return session.selectAudioTrack(index, result)
+                }
+                "seek" -> session?.seek(value().toLong().coerceAtLeast(0))
+                "rate" -> session?.setRate(value().toFloat())
+                "volume" -> session?.updateAudio(
+                    value().toFloat(), call.argument("leveling"), call.argument("multichannelDb")
+                )
                 "rotate" -> session?.rotate(value().toInt())
                 "screenshot" -> if (session != null) return session.screenshot(result)
                 else -> return result.notImplemented()
@@ -255,10 +261,17 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
 
     private inner class Session(val id: Long, call: MethodCall) : Runnable {
         private val live = call.argument<Boolean>("live") == true
-        private val pace25 = Build.VERSION.SDK_INT == 28 && Build.BOARD == "hisense_m7642_cn" &&
-            !live && call.argument<Number>("sourceFps")?.toDouble() == 25.0
+        private val hisense = Build.VERSION.SDK_INT == 28 && Build.BOARD == "hisense_m7642_cn"
+        private val sourceFps = call.argument<Number>("sourceFps")?.toDouble() ?: 0.0
+        private val pace25 = hisense && !live && sourceFps == 25.0
         private val audioOnly = call.argument<Boolean>("audioOnly") == true
         private var audio = call.argument<String>("audio")?.takeIf { it.isNotBlank() }
+        private var alternateAudio = call.argument<List<String>>("alternateAudio").orEmpty()
+        private var audioIndex = call.argument<Int>("audioIndex") ?: 0
+        private var pendingSelection: MethodChannel.Result? = null
+        private var requestedIndex = 0
+        private var initialSelection = true
+        private var audioSwitchUntil = 0L
         private val fallbackAudio = call.argument<String>("fallbackAudio")?.takeIf { it.isNotBlank() }
         private var usingFallback = false
         private val video = call.argument<String>("video")?.takeIf { it.isNotBlank() }
@@ -269,29 +282,78 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
         private val initialPosition = call.argument<Number>("position")?.toLong()?.coerceAtLeast(0) ?: 0L
         private var volume = call.argument<Number>("volume")?.toFloat() ?: 1f
         private var leveling = call.argument<Boolean>("leveling") == true
+        private var multichannelDb = call.argument<Int>("multichannelDb") ?: 0
         private var passthrough = call.argument<Boolean>("passthrough") == true
         private var audioOutput: String? = null
         private var leveler: TvPcmLeveler? = null
         private val initialRate = call.argument<Number>("rate")?.toFloat() ?: 1f
         private var degrees = rotation(call.argument<Number>("rotate")?.toInt() ?: 0)
-        private var software = false
         private var retries = 0
         private var retrying = false
         private var readySince = 0L
+        private var firstFrameWaitSince = 0L
+        private var retriedHardware = false
         private var rendered = false
+        private var tunnelEnded = false
+
+        fun play() {
+            val exo = player ?: return
+            if (tunnelEnded || exo.playbackState == Player.STATE_ENDED) seek(0L)
+            exo.play()
+        }
+
+        fun seek(position: Long) {
+            val exo = player ?: return
+            // On VIDAA a tunneled seek to exact EOF can stall the decoder until
+            // timeout while its audio clock keeps advancing past the duration.
+            if (!live && exo.isTunnelingEnabled && exo.duration > 0 && position >= exo.duration) {
+                if (exo.playWhenReady) {
+                    finishTunnel(exo)
+                } else {
+                    // A paused seek must not trigger the next episode.
+                    tunnelEnded = false
+                    exo.seekTo((exo.duration - 100L).coerceAtLeast(0L))
+                }
+                return
+            }
+            tunnelEnded = false
+            exo.seekTo(position)
+        }
+
+        private fun finishTunnel(exo: ExoPlayer) {
+            tunnelEnded = true
+            exo.pause()
+            requestState()
+        }
         private var videoDecoder: String? = null
         private var capturing = false
         private val sourceWidth = call.argument<Int>("sourceWidth") ?: 0
         private val sourceHeight = call.argument<Int>("sourceHeight") ?: 0
-        private val avc = call.argument<String>("sourceCodec")?.startsWith("avc", true) == true
+        // On VIDAA the regular 4K surface competes with the Flutter overlay
+        // for display slots. Only use sideband playback for the tested stream type.
+        private val supportedTiming =
+            (sourceWidth == 3840 && sourceFps in 59.9..60.0) ||
+            ((sourceWidth == 3840 || sourceWidth == 3996) && sourceFps in 23.97..24.0)
+        private var allowTunnel = hisense && !live && !audioOnly &&
+            sourceHeight == 2160 && supportedTiming &&
+            call.argument<Boolean>("allowTunneling") == true
+        private var tunnelSelector: DefaultTrackSelector? = null
+        private val codec = call.argument<String>("sourceCodec").orEmpty().lowercase()
+        private val avc = codec.startsWith("avc")
         private var texture: TextureRegistry.SurfaceTextureEntry? = null
         private var textureSurface: Surface? = null
         val usesTexture get() = textureSurface != null
 
         fun configureOutput() {
-            // Separate video and Flutter layers on this board alternate 10/30 ms
-            // presents at 50 Hz. Composite them together for tested HD AVC streams.
-            if (!pace25 || audioOnly || !avc || sourceWidth !in 1..1920 ||
+            // Separate layers alternate 10/30 ms at 50 Hz and regularly miss
+            // an overlay refresh when a 1 fps music video updates its cover.
+            // Low-resolution HEVC at ~30 fps also makes the overlay alternate
+            // between 25 and 8 ms despite regular Flutter submissions.
+            val lowResolutionHevc = sourceFps in 29.9..30.31 &&
+                sourceWidth in 1..720 && sourceHeight in 1..576 &&
+                (codec.startsWith("hev") || codec.startsWith("hvc"))
+            val shareSurface = (avc && (pace25 || sourceFps == 1.0)) || lowResolutionHevc
+            if (!hisense || live || !shareSurface || audioOnly || sourceWidth !in 1..1920 ||
                 sourceHeight !in 1..1080
             ) return
             try {
@@ -308,14 +370,19 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
         var player: ExoPlayer? = null
             private set
 
-        private val sources = DefaultMediaSourceFactory(
-            DefaultDataSource.Factory(context, DefaultHttpDataSource.Factory().apply {
+        private val upstream = DefaultDataSource.Factory(
+            context, DefaultHttpDataSource.Factory().apply {
                 call.argument<String>("ua")?.let { setUserAgent(it) }
                 call.argument<String>("referer")?.takeIf { it.isNotBlank() }?.let {
                     setDefaultRequestProperties(mapOf("Referer" to it))
                 }
-            })
+            }
         )
+        private val sources = DefaultMediaSourceFactory(upstream)
+        private val dashSources = call.argument<Map<String, List<String>>>("dashBackupUrls")
+            .orEmpty().mapValues { (primaryUrl, backups) ->
+                DefaultMediaSourceFactory(TvDashDataSource.Factory(upstream, primaryUrl, backups))
+            }
 
         private fun source(path: String): MediaSource {
             val uri = if (path.startsWith("/")) Uri.fromFile(File(path)) else Uri.parse(path)
@@ -323,31 +390,99 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
             if ((path == primary && hls) || uri.path?.endsWith(".m3u8", ignoreCase = true) == true) {
                 item.setMimeType(MimeTypes.APPLICATION_M3U8)
             }
-            return sources.createMediaSource(item.build())
+            val factory = if (live || hls || !segments.isNullOrEmpty()) sources
+                else dashSources[path] ?: sources
+            return factory.createMediaSource(item.build())
         }
 
-        fun updateAudio(gain: Float, enabled: Boolean?) {
+        private fun disableTunnel() {
+            allowTunnel = false
+            val selector = tunnelSelector ?: return
+            tunnelSelector = null
+            selector.setParameters(selector.buildUponParameters().setTunnelingEnabled(false))
+        }
+
+        fun setRate(rate: Float) {
+            // The tunneled audio clock stays at 1x even when Media3 reports 1.25x.
+            if (rate != 1f) disableTunnel()
+            player?.setPlaybackSpeed(rate)
+        }
+
+        fun updateAudio(gain: Float, enabled: Boolean?, trimDb: Int? = null) {
             volume = if (gain.isFinite()) gain.coerceAtLeast(0f) else 0f
             if (enabled != null) leveling = enabled
-            leveler?.settings = TvPcmLeveler.Settings(leveling, volume.coerceAtLeast(1f))
+            if (trimDb != null) multichannelDb = trimDb
+            if (volume > 1f) disableTunnel()
+            leveler?.settings = TvPcmLeveler.Settings(leveling, volume.coerceAtLeast(1f), multichannelDb)
             player?.volume = volume.coerceAtMost(1f)
+        }
+
+        // Media3 prefixes each merged group id with its child source index.
+        // Child zero is video, followed by the primary audio and then the dubs.
+        private fun selectGroup(exo: ExoPlayer, index: Int): Boolean {
+            if (index !in 0..alternateAudio.size) return false
+            val group = exo.currentTracks.groups.firstOrNull {
+                it.type == C.TRACK_TYPE_AUDIO && it.isTrackSupported(0) &&
+                    it.mediaTrackGroup.id.startsWith("${index + 1}:")
+            } ?: return false
+            exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
+                .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, 0))
+                .build()
+            return true
+        }
+
+        private val selectionTimeout = Runnable {
+            val pending = pendingSelection ?: return@Runnable
+            pendingSelection = null
+            player?.let { selectGroup(it, audioIndex) }
+            pending.success(false)
+        }
+
+        fun selectAudioTrack(index: Int, result: MethodChannel.Result) {
+            val exo = player
+            if (exo == null || retrying || pendingSelection != null || alternateAudio.isEmpty() ||
+                audioOnly || !selectGroup(exo, index)
+            ) return result.success(false)
+            if (index == audioIndex) return result.success(true)
+            audioSwitchUntil = SystemClock.elapsedRealtime() + 2000L
+            requestedIndex = index
+            pendingSelection = result
+            handler.postDelayed(selectionTimeout, 5000L)
         }
 
         fun prepare() {
             val previous = player
-            val position = previous?.currentPosition ?: initialPosition
+            val position = if (tunnelEnded) 0L else previous?.currentPosition ?: initialPosition
             val rate = previous?.playbackParameters?.speed ?: initialRate
             val play = previous?.playWhenReady ?: false
             releasePlayer()
+            initialSelection = true
             val processor = TvPcmLeveler()
             leveler = processor
             audioOutput = null
             val renderers = VideoRenderers(
-                context, degrees, processor, passthrough && volume > 0f, usesTexture && !software, rate
+                context, degrees, processor, passthrough && volume > 0f,
+                pace25 && usesTexture, rate
             )
             renderers.setEnableDecoderFallback(true)
-            if (software) renderers.setMediaCodecSelector(MediaCodecSelector.PREFER_SOFTWARE)
-            val exo = ExoPlayer.Builder(context, renderers).build()
+            val previousDecoder = stalledDecoder
+            renderers.setMediaCodecSelector(MediaCodecSelector { mime, secure, tunneling ->
+                val decoders = MediaCodecUtil.getDecoderInfos(mime, secure, tunneling)
+                if (MimeTypes.isVideo(mime)) {
+                    decoders.filter { it.hardwareAccelerated && !it.softwareOnly }
+                        .sortedBy { it.name == previousDecoder }
+                } else {
+                    decoders
+                }
+            })
+            val builder = ExoPlayer.Builder(context, renderers)
+            if (allowTunnel && rate == 1f && volume <= 1f && degrees == 0) {
+                val selector = DefaultTrackSelector(context)
+                selector.setParameters(selector.buildUponParameters().setTunnelingEnabled(true))
+                builder.setTrackSelector(selector)
+                tunnelSelector = selector
+            }
+            val exo = builder.build()
             player = exo
             exo.addAnalyticsListener(object : AnalyticsListener {
                 override fun onAudioTrackInitialized(
@@ -363,10 +498,15 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
                         C.ENCODING_DTS -> "直通 · DTS"
                         C.ENCODING_DTS_HD -> "直通 · DTS-HD"
                         C.ENCODING_PCM_16BIT, C.ENCODING_PCM_FLOAT, C.ENCODING_PCM_8BIT,
-                        C.ENCODING_PCM_24BIT, C.ENCODING_PCM_32BIT -> "PCM"
+                        C.ENCODING_PCM_24BIT, C.ENCODING_PCM_32BIT -> {
+                            val channels = Integer.bitCount(audioTrackConfig.channelConfig)
+                            if (channels > 0) "PCM · $channels 声道" else "PCM"
+                        }
                         else -> "AudioTrack · $encoding"
                     }
-                    Log.i("TvMedia3", "Session $id: audio=${exo.audioFormat?.sampleMimeType} output=$audioOutput")
+                    if (BuildConfig.DEBUG || BuildConfig.APPLICATION_ID.endsWith(".dev")) {
+                        Log.i("TvMedia3", "Session $id: audio=${exo.audioFormat?.sampleMimeType} output=$audioOutput mask=${audioTrackConfig.channelConfig.toString(16)} rate=${audioTrackConfig.sampleRate}")
+                    }
                 }
 
                 override fun onVideoDecoderInitialized(
@@ -377,7 +517,9 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
                 ) {
                     if (player !== exo) return
                     videoDecoder = decoderName
-                    Log.i("TvMedia3", "Session $id: video decoder=$decoderName")
+                    if (BuildConfig.DEBUG || BuildConfig.APPLICATION_ID.endsWith(".dev")) {
+                        Log.i("TvMedia3", "Session $id: video decoder=$decoderName tunnel=${exo.isTunnelingEnabled}")
+                    }
                 }
             })
             exo.addListener(object : Player.Listener {
@@ -399,6 +541,23 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
                 }
 
                 override fun onTracksChanged(tracks: Tracks) {
+                    if (player !== exo || retrying) return
+                    if (alternateAudio.isNotEmpty() && tracks.containsType(C.TRACK_TYPE_AUDIO)) {
+                        if (initialSelection) {
+                            initialSelection = false
+                            selectGroup(exo, audioIndex)
+                        }
+                        val pending = pendingSelection
+                        if (pending != null && tracks.groups.any {
+                                it.type == C.TRACK_TYPE_AUDIO && it.isSelected &&
+                                    it.mediaTrackGroup.id.startsWith("${requestedIndex + 1}:")
+                            }) {
+                            handler.removeCallbacks(selectionTimeout)
+                            pendingSelection = null
+                            audioIndex = requestedIndex
+                            pending.success(true)
+                        }
+                    }
                     if (player === exo && !retrying && tracks.containsType(C.TRACK_TYPE_AUDIO) &&
                         !tracks.isTypeSupported(C.TRACK_TYPE_AUDIO)
                     ) retryWithAac()
@@ -409,6 +568,7 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
                 }
 
                 override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (player === exo && playbackState == Player.STATE_READY) audioSwitchUntil = 0L
                     if (player === exo && live && playbackState == Player.STATE_ENDED) {
                         reconnect()
                     }
@@ -437,7 +597,8 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
                 }
                 sequence.build()
             } else if (!audioOnly && audio != null && audio != primary) {
-                MergingMediaSource(source(primary), source(requireNotNull(audio)))
+                val sources = listOf(primary, requireNotNull(audio)) + alternateAudio
+                MergingMediaSource(*sources.map(::source).toTypedArray())
             } else {
                 source(primary)
             }
@@ -477,7 +638,7 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
         }
 
         private fun retryWithAac(): Boolean {
-            if (usingFallback || fallbackAudio == null || fallbackAudio == audio) return false
+            if (audioIndex != 0 || usingFallback || fallbackAudio == null || fallbackAudio == audio) return false
             usingFallback = true
             audio = fallbackAudio
             passthrough = false
@@ -489,6 +650,24 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
         private fun recover(error: PlaybackException) {
             if (retrying) return
             Log.w("TvMedia3", "Session $id: ${error.errorCodeName}")
+            // Merged sources prepare together. A broken optional URL must not
+            // prevent the primary stream from starting.
+            if (!rendered && alternateAudio.isNotEmpty() && audioIndex == 0 &&
+                error is ExoPlaybackException && error.type == ExoPlaybackException.TYPE_SOURCE
+            ) {
+                alternateAudio = emptyList()
+                retrying = true
+                handler.post(restart)
+                return
+            }
+            if (tunnelSelector != null && error is ExoPlaybackException &&
+                error.type == ExoPlaybackException.TYPE_RENDERER
+            ) {
+                allowTunnel = false
+                retrying = true
+                handler.post(restart)
+                return
+            }
             val mime = (error as? ExoPlaybackException)?.rendererFormat?.sampleMimeType
             when (error.errorCode) {
                 PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED,
@@ -513,11 +692,11 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
                 PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
                 PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
                 PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED -> {
-                    if (mime?.startsWith("audio/") == true && retryWithAac()) return
-                    if (software) return fail()
-                    software = true
-                    retrying = true
-                    handler.post(restart)
+                    if (mime?.startsWith("audio/") == true) {
+                        if (!retryWithAac()) fail()
+                        return
+                    }
+                    retryHardware()
                 }
                 PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW,
                 PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
@@ -543,17 +722,59 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
             retries++
         }
 
-        private fun fail() {
+        private fun fail(missingFirstFrame: Boolean = false) {
             if (sessions[id] !== this) return
             sessions.remove(id)
             player?.let { sendState(it, failed = true) }
             release()
             removeUnderlay(id)
-            channel.invokeMethod("failed", mapOf("id" to id))
+            channel.invokeMethod("failed", mapOf("id" to id, "missingFirstFrame" to missingFirstFrame))
+        }
+
+        private var stalledDecoder: String? = null
+
+        private fun retryHardware() {
+            if (retriedHardware) return fail()
+            retriedHardware = true
+            stalledDecoder = videoDecoder
+            allowTunnel = false
+            retrying = true
+            handler.post(restart)
+        }
+
+        // Some VIDAA decoders accept input indefinitely without output or an error.
+        private fun recoverMissingFirstFrame(exo: ExoPlayer): Boolean {
+            val waiting = hisense && !live && !audioOnly && !rendered &&
+                !retrying && exo.playWhenReady && exo.playbackState == Player.STATE_BUFFERING &&
+                videoDecoder != null && exo.videoDecoderCounters?.renderedOutputBufferCount == 0 &&
+                exo.totalBufferedDuration >= 5_000L &&
+                (textureSurface ?: surfaces[id]?.holder?.surface)?.isValid == true
+            if (!waiting) {
+                firstFrameWaitSince = 0L
+                return false
+            }
+            val now = SystemClock.elapsedRealtime()
+            if (firstFrameWaitSince == 0L) firstFrameWaitSince = now
+            if (now - firstFrameWaitSince < 6_000L) return false
+            Log.w("TvMedia3", "Session $id: no first frame from $videoDecoder, buffered=${exo.totalBufferedDuration}ms")
+            if (retriedHardware) {
+                fail(missingFirstFrame = true)
+                return true
+            }
+            retryHardware()
+            return true
         }
 
         override fun run() {
             val exo = player ?: return
+            if (!live && !tunnelEnded && exo.isTunnelingEnabled && exo.isPlaying &&
+                exo.duration > 0 && exo.currentPosition - exo.duration >= 500L &&
+                exo.bufferedPosition >= exo.duration
+            ) {
+                finishTunnel(exo)
+                return
+            }
+            if (recoverMissingFirstFrame(exo)) return
             if (exo.isPlaying) {
                 val now = SystemClock.elapsedRealtime()
                 if (readySince == 0L) readySince = now
@@ -570,12 +791,13 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
             counters?.ensureUpdated()
             val size = exo.videoSize
             val swap = degrees == 90 || degrees == 270
-            val ended = !failed && !live && exo.playbackState == Player.STATE_ENDED
+            val ended = !failed && !live && (tunnelEnded || exo.playbackState == Player.STATE_ENDED)
             channel.invokeMethod("state", mapOf(
-                "id" to id, "position" to exo.currentPosition,
+                "id" to id, "position" to if (tunnelEnded) exo.duration.coerceAtLeast(0) else exo.currentPosition,
                 "duration" to exo.duration.coerceAtLeast(0), "buffer" to exo.bufferedPosition,
                 "playing" to (!failed && exo.playWhenReady && !ended),
                 "buffering" to (!failed && (retrying || exo.playbackState == Player.STATE_BUFFERING)),
+                "switchingAudio" to (rendered && SystemClock.elapsedRealtime() < audioSwitchUntil),
                 "ended" to ended,
                 "frames" to counters?.renderedOutputBufferCount,
                 "textureId" to texture?.id(),
@@ -648,14 +870,20 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
         }
 
         private fun releasePlayer() {
+            audioSwitchUntil = 0L
+            handler.removeCallbacks(selectionTimeout)
+            pendingSelection?.success(false)
+            pendingSelection = null
             handler.removeCallbacks(this)
             handler.removeCallbacks(restart)
             retrying = false
             readySince = 0L
+            firstFrameWaitSince = 0L
             rendered = false
             videoDecoder = null
             val old = player
             player = null
+            tunnelSelector = null
             leveler = null
             old?.release()
         }

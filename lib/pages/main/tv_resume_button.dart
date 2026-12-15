@@ -1,0 +1,246 @@
+import 'dart:async';
+
+import 'package:PiliPlus/http/user.dart';
+import 'package:PiliPlus/models_new/history/data.dart';
+import 'package:PiliPlus/models_new/history/list.dart';
+import 'package:PiliPlus/pages/history/widgets/item.dart';
+import 'package:PiliPlus/services/account_service.dart';
+import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/accounts/account.dart';
+import 'package:PiliPlus/utils/duration_utils.dart';
+import 'package:dio/dio.dart' show CancelToken;
+import 'package:get/get.dart' show Get, Inst;
+import 'package:material_ui/material_ui.dart';
+
+HistoryItemModel? latestTvVideo(Iterable<HistoryItemModel> items) {
+  for (final item in items) {
+    final video = item.history;
+    final playable = switch (video.business) {
+      'archive' => (video.oid ?? 0) > 0,
+      'pgc' => (video.epid ?? 0) > 0,
+      'cheese' => item.uri?.isNotEmpty == true,
+      _ => false,
+    };
+    if (playable) return item;
+  }
+  return null;
+}
+
+Duration resumeDelay(Duration elapsed) {
+  const interval = Duration(seconds: 1);
+  return elapsed < interval ? interval - elapsed : Duration.zero;
+}
+
+Future<HistoryData?> _loadHistory(Account account, CancelToken token) async {
+  final result = await UserHttp.historyList(
+    type: 'all',
+    account: account,
+    cancelToken: token,
+    silentRefresh: true,
+  );
+  return result.dataOrNull;
+}
+
+class TvResumeButton extends StatefulWidget {
+  const TvResumeButton({
+    super.key,
+    this.loadHistory = _loadHistory,
+    this.openHistory = onPushHistory,
+  });
+
+  final Future<HistoryData?> Function(Account, CancelToken) loadHistory;
+  final Future<void> Function(HistoryItemModel) openHistory;
+
+  @override
+  State<TvResumeButton> createState() => _TvResumeButtonState();
+}
+
+class _TvResumeButtonState extends State<TvResumeButton>
+    with WidgetsBindingObserver {
+  late final StreamSubscription<bool> _login;
+  Timer? _timer;
+  CancelToken? _session;
+  String _message = '正在获取最近观看…';
+  Account? _owner;
+  HistoryItemModel? _item;
+  final _preview = OverlayPortalController();
+  Future<void>? _pending;
+  bool _focused = false;
+  CancelToken? _opening;
+  bool _visible = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _login = Get.find<AccountService>().isLogin.listen((_) => _restart());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final visible = ModalRoute.isCurrentOf(context) == true;
+    if (_visible == visible) return;
+    _visible = visible;
+    _restart();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) => _restart();
+
+  void _focusChanged(bool focused) {
+    _focused = focused;
+    if (focused) {
+      _preview.show();
+    } else {
+      _preview.hide();
+    }
+    _restart();
+  }
+
+  void _stop() {
+    _timer?.cancel();
+    _session?.cancel();
+    _session = null;
+    _opening = null;
+    _pending = null;
+  }
+
+  void _restart() {
+    _stop();
+    final account = Accounts.history;
+    setState(() {
+      _owner = account.isLogin ? account : null;
+      _item = null;
+      _message = '正在获取最近观看…';
+    });
+    if (_owner != null &&
+        _focused &&
+        _visible &&
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+      final token = _session = CancelToken();
+      _request(token);
+    }
+  }
+
+  bool _isCurrent(CancelToken token) {
+    if (token.isCancelled || token != _session) return false;
+    if (identical(_owner, Accounts.history)) return true;
+    _restart();
+    return false;
+  }
+
+  void _request(CancelToken token) {
+    if (!_isCurrent(token)) return;
+    final elapsed = Stopwatch()..start();
+    _pending = widget
+        .loadHistory(_owner!, token)
+        .then<void>((data) {
+          if (!_isCurrent(token)) return;
+          setState(() {
+            _item = latestTvVideo(data?.list ?? const []);
+            _message = data == null ? '获取失败，正在重试' : '暂无可续播的视频';
+          });
+        })
+        .catchError((Object error) {
+          if (!_isCurrent(token)) return;
+          setState(() {
+            _item = null;
+            _message = '获取失败，正在重试';
+          });
+        })
+        .whenComplete(() {
+          if (token.isCancelled) return;
+          _pending = null;
+          _timer = Timer(
+            resumeDelay(elapsed.elapsed),
+            () => _request(token),
+          );
+        });
+  }
+
+  Future<void> _open() async {
+    final session = _session;
+    if (session == null || !_isCurrent(session) || _opening == session) return;
+    _opening = session;
+    try {
+      await _pending;
+      final item = _item;
+      if (!_isCurrent(session) || !_focused || item == null) return;
+      await widget.openHistory(item);
+    } finally {
+      if (_opening == session) _opening = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _stop();
+    _login.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final item = _item;
+    if (_owner == null) return const SizedBox.shrink();
+    final replay = item?.progress == -1;
+    final label = replay ? '重播' : '续播';
+    final progress = replay
+        ? '已看完'
+        : DurationUtils.formatDuration(item?.progress);
+    return OverlayPortal.overlayChildLayoutBuilder(
+      controller: _preview,
+      overlayChildBuilder: (context, info) {
+        if (!_visible) return const SizedBox.shrink();
+        final anchor = MatrixUtils.transformPoint(
+          info.childPaintTransform,
+          info.childSize.bottomRight(Offset.zero),
+        );
+        return Positioned(
+          left: anchor.dx + 12,
+          bottom: info.overlaySize.height - anchor.dy + 4,
+          width: 300,
+          child: IgnorePointer(
+            child: Material(
+              color: Theme.of(context).colorScheme.surfaceContainerHigh,
+              elevation: 6,
+              borderRadius: BorderRadius.circular(12),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      item == null ? _message : item.title ?? '最近观看',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (item != null)
+                      Text(
+                        '$progress · 按确定键$label',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+      child: TextButton(
+        onPressed: _open,
+        onFocusChange: _focusChanged,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(replay ? Icons.replay : Icons.play_circle_outline),
+            Text(label),
+          ],
+        ),
+      ),
+    );
+  }
+}

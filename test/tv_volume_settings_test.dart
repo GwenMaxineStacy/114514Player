@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:PiliPlus/models/common/audio_normalization.dart';
 import 'package:PiliPlus/models/common/video/tv_codec.dart';
 import 'package:PiliPlus/models/common/video/video_decode_type.dart';
-import 'package:PiliPlus/models/video/play/url.dart' show Volume;
+import 'package:PiliPlus/models/video/play/url.dart' show AudioItem, Volume;
 import 'package:PiliPlus/pages/setting/models/play_settings.dart';
 import 'package:PiliPlus/pages/setting/models/recommend_settings.dart';
 import 'package:PiliPlus/pages/setting/pages/play_speed_set.dart';
@@ -15,6 +15,7 @@ import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/tv.dart';
+import 'package:PiliPlus/utils/video_utils.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
@@ -34,7 +35,7 @@ Future<void> _openSettings(WidgetTester tester) async {
       ),
       home: Scaffold(
         body: ListView(
-          children: [for (final item in settings.take(4)) item.widget],
+          children: [for (final item in settings.take(5)) item.widget],
         ),
       ),
     ),
@@ -125,14 +126,63 @@ void main() {
     expect(Pref.autoPlayEnable, isFalse);
   });
 
+  test('fresh TV prefers surround then Hi-Res after preference change', () async {
+    final tracks = [
+      for (final id in [30251, 30255])
+        AudioItem.fromJson({'id': id, 'baseUrl': 'https://audio.test/$id'}),
+    ];
+    int selected() => TvQualitySession()
+        .selectAudio(tracks, preferDolby: Pref.tvPreferSurround)!
+        .id;
+    expect(Pref.tvMultichannelDb, 0);
+    expect(Pref.tvPassthrough, isFalse);
+    expect(selected(), 30255);
+    await GStorage.setting.put(SettingBoxKey.tvPreferSurround, false);
+    expect(selected(), 30251);
+  });
+
   test('TV sound controls replace the old entries only in TV mode', () {
     final titles = playSettings.map((item) => item.title);
-    expect(titles.take(2), ['整体音量', '响度均衡']);
+    expect(titles.take(3), ['整体音量', '响度均衡', '多声道补偿']);
     expect(titles.where((title) => title?.contains('音量') ?? false), ['整体音量']);
     isTelevision = false;
     final original = playSettings.map((item) => item.title);
     expect(original, containsAll(['播放器音量', '音量均衡']));
     expect(original, isNot(contains('整体音量')));
+    expect(original, isNot(contains('多声道补偿')));
+  });
+
+  testWidgets('remote saves integer compensation and back discards edits', (
+    tester,
+  ) async {
+    await _openSettings(tester);
+    await _press(tester, LogicalKeyboardKey.arrowDown);
+    await _press(tester, LogicalKeyboardKey.arrowDown);
+    final entry = Focus.of(tester.element(find.text('多声道补偿')));
+    await _press(tester, LogicalKeyboardKey.select);
+    expect(find.text('0 dB'), findsOneWidget);
+    final slider = tester.widget<Slider>(find.byType(Slider));
+    expect((slider.min, slider.max, slider.divisions), (-6.0, 24.0, 30));
+    expect(find.textContaining('所有声道等比例'), findsOneWidget);
+    expect(find.textContaining('手动补偿最高 +24 dB'), findsOneWidget);
+    await _press(tester, LogicalKeyboardKey.arrowRight);
+    expect(find.text('+1 dB'), findsOneWidget);
+    expect(Pref.tvMultichannelDb, 0);
+    await _press(tester, LogicalKeyboardKey.select);
+    expect(entry.hasFocus, isTrue);
+    expect(GStorage.setting.get(SettingBoxKey.tvMultichannelDb), isA<int>());
+    expect(Pref.tvMultichannelDb, 1);
+    await _press(tester, LogicalKeyboardKey.select);
+    await _press(tester, LogicalKeyboardKey.arrowLeft);
+    await _press(tester, LogicalKeyboardKey.arrowLeft);
+    expect(find.text('-1 dB'), findsOneWidget);
+    await tester.sendKeyEvent(
+      LogicalKeyboardKey.goBack,
+      physicalKey: PhysicalKeyboardKey.escape,
+    );
+    await tester.pumpAndSettle();
+    expect(Pref.tvMultichannelDb, 1);
+    expect(entry.hasFocus, isTrue);
   });
 
   test('Media3 applies global volume, measured gain and fallback per source', () async {
@@ -158,8 +208,23 @@ void main() {
     audio.audioFilterExtras(Volume.fromJson(measured));
     await player.start({'video': 'test'});
     expect(commands.single.method, 'open');
-    // 50% volume gives 0.125 linear gain, then -23 to -18 LUFS adds 5 dB.
-    expect(commands.last.arguments['volume'], closeTo(0.222285, 0.00001));
+    expect(commands.single.arguments['multichannelDb'], 0);
+    for (final (stored, expected) in [(9, 9), (15, 15), (25, 24), (-9, -6), ('bad', 0), (3, 3)]) {
+      final count = commands.length;
+      await GStorage.setting.put(SettingBoxKey.tvMultichannelDb, stored);
+      await Future<void>.delayed(Duration.zero);
+      expect(commands, hasLength(count + 1));
+      expect(commands.last.method, 'volume');
+      expect(commands.last.arguments['multichannelDb'], expected);
+      expect(commands.last.arguments['value'], 0.125);
+    }
+    // Automatic leveling operates on the decoded track, even with metadata.
+    expect(commands.first.arguments['volume'], 0.125);
+    expect(commands.last.arguments['leveling'], isTrue);
+    await GStorage.setting.put(SettingBoxKey.audioNormalization, '2');
+    await Future<void>.delayed(Duration.zero);
+    // Static mode targets -16 LUFS, capped at +6 dB by the true peak.
+    expect(commands.last.arguments['value'], closeTo(0.249408, 0.00001));
     expect(commands.last.arguments['leveling'], isFalse);
 
     audio.audioFilterExtras(Volume.fromJson({...measured, 'measured_tp': -1}));
@@ -172,6 +237,7 @@ void main() {
     expect(commands.last.arguments['leveling'], isTrue);
     audio.audioFilterExtras(null);
     await player.start({'video': 'next'});
+    expect(commands.last.arguments['multichannelDb'], 3);
     expect(commands.last.arguments['leveling'], isTrue);
     expect(commands.last.arguments['volume'], 0.125);
 
@@ -182,6 +248,10 @@ void main() {
     await GStorage.setting.put(SettingBoxKey.playerVolume, 0.0);
     await Future<void>.delayed(Duration.zero);
     expect(commands.last.arguments['value'], 0);
+    for (final command in commands) {
+      expect(command.arguments['multichannelDb'], isA<int>());
+    }
+    expect(commands.last.arguments['multichannelDb'], 3);
   });
 
   testWidgets('TV settings return to the active category and skip inner switches', (
@@ -195,6 +265,8 @@ void main() {
     await _press(tester, LogicalKeyboardKey.arrowRight);
     expect(focused('整体音量'), isTrue);
     await _press(tester, LogicalKeyboardKey.arrowDown);
+    await _press(tester, LogicalKeyboardKey.arrowDown);
+    expect(focused('多声道补偿'), isTrue);
     await _press(tester, LogicalKeyboardKey.arrowDown);
     expect(focused('HDR 与杜比视界'), isTrue);
     await _press(tester, LogicalKeyboardKey.arrowLeft);
@@ -231,6 +303,17 @@ void main() {
     await _press(tester, LogicalKeyboardKey.arrowDown);
     await _press(tester, LogicalKeyboardKey.select);
     expect(Pref.fastForBackwardDuration, 15);
+  });
+
+  test('TV hold speed defaults to 2 and honors saved speeds', () async {
+    expect(Pref.longPressSpeedDefault, 2);
+    isTelevision = false;
+    expect(Pref.longPressSpeedDefault, 3);
+    isTelevision = true;
+    for (final speed in [3, 2.5]) {
+      await GStorage.video.put(VideoBoxKey.longPressSpeedDefault, speed);
+      expect(Pref.longPressSpeedDefault, speed);
+    }
   });
 
   testWidgets('remote edits hold speed independently and backs out of playback speed', (

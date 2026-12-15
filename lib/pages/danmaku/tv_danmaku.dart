@@ -83,6 +83,17 @@ class TvDanmakuBudget {
   double? _delayedFps;
   int _delayedLoad = 0;
   int _holdWindows = 0;
+  double? _unchangedFps;
+  double _unchangedBusy = 0;
+  int _ineffectiveCuts = 0;
+
+  void _resetProbe() {
+    _unchangedFps = null;
+    _ineffectiveCuts = 0;
+    _holdWindows = 0;
+    _previousLoss = null;
+  }
+
   int _loadSum = 0;
   int _pressure = 0;
   int _healthyWindows = 0;
@@ -135,9 +146,8 @@ class TvDanmakuBudget {
   void resetSample() {
     _startUs = _lastUs = null;
     _recentDeficits = _healthyWindows = 0;
-    _previousLoss = null;
+    _resetProbe();
     _delayedFps = null;
-    _holdWindows = 0;
     _resetWindow();
   }
 
@@ -163,8 +173,7 @@ class TvDanmakuBudget {
         : math.max(_cap, _initialCap);
     _cap = math.min(limit, _cap + step);
     _pressure = _cap >= _initialCap ? 0 : math.max(0, _pressure - 1);
-    _previousLoss = null;
-    _holdWindows = 0;
+    _resetProbe();
     if (_cap > _lastOverload) _lastOverload = _maxCap + 1;
   }
 
@@ -207,6 +216,20 @@ class TvDanmakuBudget {
     }
     if (strained) {
       _healthyWindows = 0;
+      // After two ineffective cuts, wait for a real change in cadence or
+      // render pressure. A fixed external bottleneck can last for minutes.
+      final busy = _busyFrames / _frames;
+      if (_holdWindows == 0 && _unchangedFps != null) {
+        final baseline = _unchangedFps!;
+        final stable =
+            (fps - baseline).abs() <= baseline * 0.05 &&
+            (busy - _unchangedBusy).abs() <= 0.10;
+        if (!stable) {
+          _resetProbe();
+        } else if (_ineffectiveCuts >= 2) {
+          return;
+        }
+      }
       if (_previousLoss != null &&
           load < _lastOverload &&
           !severe &&
@@ -233,7 +256,12 @@ class TvDanmakuBudget {
       if (_previousLoss != null &&
           load <= _lastOverload * 0.85 &&
           loss >= _previousLoss! * 0.95) {
-        _holdWindows = 5;
+        if (busy <= 0.05) {
+          _unchangedFps = fps;
+          _unchangedBusy = busy;
+          _ineffectiveCuts++;
+        }
+        _holdWindows = _ineffectiveCuts >= 2 ? 0 : 5;
         _previousLoss = null;
         _recentDeficits = 0;
         return;
@@ -250,6 +278,8 @@ class TvDanmakuBudget {
       return;
     }
     _holdWindows = 0;
+    _unchangedFps = null;
+    _ineffectiveCuts = 0;
     if (_recentDeficits > 0) _recentDeficits--;
     if (_cap < _maxCap && ++_healthyWindows >= 3) {
       _recover();
@@ -313,7 +343,11 @@ class TvDanmakuBudget {
         : 0;
     // Some panels occasionally delay a callback by half a refresh. Discount
     // these only when rare and both stages completed inside their budget.
-    final partial = _partialGaps <= (_frames * 0.05).ceil();
+    final lightLoad =
+        _busyFrames == 0 &&
+        _buildUs + _rasterUs < _frames * _frameBudgetUs * 0.75;
+    final partial =
+        _partialGaps <= (_frames * (lightLoad ? 0.10 : 0.05)).ceil();
     final adjustedUs = elapsed - outlierUs - (partial ? _partialGapUs : 0);
     final cadence = _frames * Duration.microsecondsPerSecond / adjustedUs;
     final slow = partial ? _slowFrames - _partialSlowFrames : _slowFrames;

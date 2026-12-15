@@ -2,6 +2,7 @@ package com.example.piliplus
 
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -15,6 +16,29 @@ import kotlin.concurrent.thread
 internal class TvUpdateInstaller(private val activity: Activity) {
     private val apk = File(activity.filesDir, "tv-update/ready.apk")
     private val manager = activity.packageManager
+
+    @Suppress("DEPRECATION")
+    fun installSource(): Map<String, Any?>? = runCatching {
+        val name = activity.packageName
+        if (Build.VERSION.SDK_INT < 30) {
+            return@runCatching mapOf("installer" to manager.getInstallerPackageName(name))
+        }
+        val info = manager.getInstallSourceInfo(name)
+        val store = if (Build.VERSION.SDK_INT >= 33) {
+            when (info.packageSource) {
+                PackageInstaller.PACKAGE_SOURCE_STORE -> true
+                PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE,
+                PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE,
+                PackageInstaller.PACKAGE_SOURCE_OTHER -> false
+                else -> null
+            }
+        } else null
+        mapOf(
+            "store" to store,
+            "installer" to info.installingPackageName,
+            "initiator" to info.initiatingPackageName,
+        )
+    }.getOrNull()
 
     @Suppress("DEPRECATION")
     private fun valid(): Boolean {

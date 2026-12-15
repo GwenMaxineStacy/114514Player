@@ -1,12 +1,306 @@
+import 'dart:async';
+
 import 'package:PiliPlus/pages/video/widgets/tv_video_detail_focus.dart';
 import 'package:PiliPlus/utils/tv_focus_outline.dart';
 import 'package:PiliPlus/pages/video/widgets/tv_end_screen.dart';
+import 'package:PiliPlus/plugin/pl_player/controller.dart';
+import 'package:PiliPlus/plugin/pl_player/models/play_repeat.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/tv_playback_mark.dart';
+import 'package:PiliPlus/plugin/pl_player/widgets/tv_video_back_scope.dart';
+import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart' show RxBool;
+
+class _BackController extends Fake implements PlPlayerController {
+  @override
+  final tvResumePosition = ValueNotifier<Duration?>(null);
+  @override
+  final isFullScreen = RxBool(true);
+  @override
+  final isSeeking = RxBool(false);
+  final seeks = <Duration>[];
+
+  @override
+  Future<void> seekTo(Duration position) async => seeks.add(position);
+
+  @override
+  Future<void> triggerFullScreen({
+    bool status = true,
+    bool inAppFullScreen = false,
+    DeviceOrientation? orientation,
+    bool isManualFS = true,
+  }) async {
+    isFullScreen.value = status;
+  }
+
+  @override
+  void onPopInvokedWithResult(bool didPop, Object? result) {}
+}
 
 void main() {
+  test('independent TV queue keys, saved actions and legacy defaults', () {
+    final saved = {
+      TvQueue.parts.key: 'loop',
+      TvQueue.playlist.key: 'next',
+      TvQueue.related.key: 'recommend',
+    };
+    expect(saved, hasLength(3));
+    expect(
+      TvQueue.values.map((q) => q.resolve(saved[q.key], .pause, false)),
+      [TvEndAction.loop, TvEndAction.next, TvEndAction.recommend],
+    );
+    for (final queue in TvQueue.values) {
+      expect(queue.resolve(null, .pause, false), TvEndAction.stay);
+      expect(queue.resolve(null, .pause, true), TvEndAction.exit);
+      expect(queue.resolve(null, .singleCycle, true), TvEndAction.replay);
+      for (final action in queue.choices) {
+        expect(queue.resolve(action.name, .pause, true), action);
+      }
+    }
+    for (final queue in [TvQueue.parts, TvQueue.playlist]) {
+      expect(queue.resolve(null, .listOrder, true), TvEndAction.next);
+      expect(queue.resolve(null, .listCycle, true), TvEndAction.loop);
+      expect(queue.resolve(null, .autoPlayRelated, true), TvEndAction.continueRelated);
+    }
+    expect(TvQueue.related.resolve('loop', .pause, false), TvEndAction.stay);
+    expect(TvQueue.related.resolve('next', .autoPlayRelated, true), TvEndAction.recommend);
+    expect(TvEndAction.values.map((action) => action.repeat), [
+      PlayRepeat.pause, PlayRepeat.pause, PlayRepeat.singleCycle,
+      PlayRepeat.listOrder, PlayRepeat.listCycle,
+      PlayRepeat.autoPlayRelated, PlayRepeat.autoPlayRelated,
+    ]);
+  });
+
+  for (final failed in [false, true]) {
+    testWidgets('replay survives empty recommendations, failed=$failed', (
+      tester,
+    ) async {
+      final related = Completer<List<TvEndCard>>();
+      var replays = 0;
+      await tester.pumpWidget(MaterialApp(
+        home: TvEndScreen(
+          rows: const {},
+          related: related.future,
+          replay: () => replays++,
+        ),
+      ));
+      if (failed) {
+        related.completeError(StateError('offline'));
+      } else {
+        related.complete([]);
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('推荐视频'), findsNothing);
+      expect(replays, 0);
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      expect(replays, 1);
+    });
+  }
+
+  testWidgets('late resume consumes Back before leaving fullscreen', (
+    tester,
+  ) async {
+    final controller = _BackController();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TvVideoBackScope(
+          controller: controller,
+          child: const SizedBox.expand(),
+        ),
+      ),
+    );
+    expect(find.textContaining('按返回键从头播放'), findsNothing);
+    controller.tvResumePosition.value = const Duration(minutes: 1);
+    await tester.pump();
+    expect(find.textContaining('按返回键从头播放'), findsOneWidget);
+    expect(find.textContaining('再按一次'), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(controller.seeks, [Duration.zero]);
+    expect(controller.isFullScreen.value, isTrue);
+    expect(controller.tvResumePosition.value, isNull);
+    expect(find.textContaining('按返回键从头播放'), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(controller.isFullScreen.value, isFalse);
+    expect(controller.seeks, [Duration.zero]);
+  });
+
+  testWidgets('double Back from a recommendation restores the selected card', (
+    tester,
+  ) async {
+    final navigator = GlobalKey<NavigatorState>();
+    final controller = _BackController();
+    final related = Completer<List<TvEndCard>>();
+    final choices = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: navigator,
+        home: TvEndScreen(
+          rows: const {},
+          replay: () => choices.add('replay'),
+          related: related.future,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    related.complete([
+      (title: 'first', cover: null, play: () => choices.add('first')),
+      (
+        title: 'second',
+        cover: null,
+        play: () {
+          choices.add('second');
+          navigator.currentState!.push(
+            MaterialPageRoute<void>(
+              builder: (_) => TvVideoBackScope(
+                controller: controller,
+                child: const Text('推荐播放中'),
+              ),
+            ),
+          );
+        },
+      ),
+    ]);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    expect(find.text('推荐播放中'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(controller.isFullScreen.value, isFalse);
+    expect(find.text('推荐播放中'), findsOneWidget);
+    expect(find.textContaining('再按一次'), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('second'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    expect(choices, ['second', 'second']);
+  });
+
+  testWidgets('completion shows current cover over the last frame', (
+    tester,
+  ) async {
+    const url = 'https://example.org/current.jpg?token=video';
+    const provider = CachedNetworkImageProvider(url);
+    final image = await tester.runAsync(
+      () => createTestImage(width: 16, height: 9),
+    );
+    imageCache.putIfAbsent(
+      provider,
+      () =>
+          OneFrameImageStreamCompleter(Future.value(ImageInfo(image: image!))),
+    );
+    addTearDown(() => imageCache.evict(provider));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TvEndScreen(
+          cover: url,
+          rows: const {},
+          replay: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.image(provider), findsOneWidget);
+    final cover = tester.widget<RawImage>(find.byType(RawImage));
+    expect(cover.image?.width, 16);
+    expect(cover.fit, BoxFit.cover);
+    expect(
+      tester.getRect(find.byType(RawImage)),
+      tester.getRect(find.byType(TvEndScreen)),
+    );
+  });
+
+  testWidgets('missing, pending and failed covers leave the player visible', (
+    tester,
+  ) async {
+    const url = 'https://example.org/missing.jpg?token=video';
+    const provider = CachedNetworkImageProvider(url);
+    final pending = Completer<ImageInfo>();
+    imageCache.putIfAbsent(
+      provider,
+      () => OneFrameImageStreamCompleter(pending.future),
+    );
+    addTearDown(() => imageCache.evict(provider));
+    Future<void> show(String cover) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Stack(
+            fit: StackFit.expand,
+            children: [
+              const ColoredBox(color: Colors.red),
+              TvEndScreen(cover: cover, rows: const {}, replay: () {}),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final overlay = tester.widget<Material>(
+        find
+            .ancestor(
+              of: find.byType(CircleAvatar),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(overlay.color!.a, inExclusiveRange(0, 1));
+    }
+
+    await show('');
+    expect(find.byType(Image), findsNothing);
+    await show(url);
+    expect(tester.widget<RawImage>(find.byType(RawImage)).image, isNull);
+    pending.completeError(StateError('cover unavailable'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(RawImage), findsNothing);
+    expect(find.byIcon(Icons.replay_rounded), findsOneWidget);
+  });
+
+  testWidgets('late recommendations respect replay focus and allow return', (
+    tester,
+  ) async {
+    final related = Completer<List<TvEndCard>>();
+    final choices = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TvEndScreen(
+          rows: const {'empty': []},
+          replay: () => choices.add('replay'),
+          related: related.future,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final replay = find.byType(CircleAvatar);
+    final accent = Theme.of(tester.element(replay)).colorScheme.primary;
+    Color? replayColor() => tester.widget<CircleAvatar>(replay).backgroundColor;
+    expect(replayColor(), accent);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    related.complete([
+      (title: 'related', cover: null, play: () => choices.add('related')),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.text('related'), findsOneWidget);
+    expect(replayColor(), accent);
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(replayColor(), isNot(accent));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pumpAndSettle();
+    expect(replayColor(), accent);
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    expect(choices, ['replay', 'related', 'replay']);
+  });
+
   testWidgets(
     'end cards follow fullscreen and return focus to player or panel',
     (tester) async {

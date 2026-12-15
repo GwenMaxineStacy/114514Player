@@ -312,6 +312,19 @@ void main() {
       expect(budget.cap, 8);
     });
 
+    test('unchanged cadence after cuts stops the minute-long ratchet', () {
+      frames(45, interval: 22728, active: 12);
+      for (var second = 0; second < 60; second++) {
+        frames(44, interval: 22728, active: budget.cap);
+      }
+      expect(budget.cap, 8);
+      expect(budget.weight(0), 2);
+      frames(32, interval: 31250, active: 8, raster: 23000);
+      expect(budget.cap, lessThan(8));
+      frames(181, active: 5);
+      expect(budget.weight(0), lessThan(3));
+    });
+
     test('59.94 Hz maintains full density and can recover after a dip', () {
       frames(241, interval: 16684);
       expect(budget.cap, 48);
@@ -466,7 +479,7 @@ void main() {
       );
     }
 
-    for (final hz in [50.0, 100.0, 119.88, 120.0]) {
+    for (final hz in [50.0, 59.94, 60.0, 100.0, 119.88, 120.0]) {
       testWidgets('cadence: uniform scroll at $hz Hz', (tester) async {
         final display = tester.view.display;
         addTearDown(display.resetRefreshRate);
@@ -485,13 +498,63 @@ void main() {
           if (last != item.xPosition) steps.add(last - item.xPosition);
           last = item.xPosition;
         }
-        expect(steps.length, hz == 50 ? 120 : 60);
+        expect(steps.length, hz <= 60 ? 120 : 60);
         if (hz > 60) expect(budget.targetFps, hz / 2);
         steps.sort();
         expect(steps.last / steps.first, lessThan(1.02));
         await tester.pumpWidget(const SizedBox.shrink());
       });
     }
+
+    testWidgets('scroll absorbs an isolated missed frame and catches up', (
+      tester,
+    ) async {
+      await tester.pumpWidget(screen());
+      controller.addDanmaku(DanmakuContentItem('scroll'));
+      await tester.pump();
+      final item = controller.scrollDanmaku.first.single;
+      final start = item.xPosition;
+      const frame = Duration(microseconds: 16667);
+      await tester.pump(frame);
+      final step = start - item.xPosition;
+      for (var i = 0; i < 25; i++) {
+        final before = item.xPosition;
+        await tester.pump(i == 0 ? frame * 2 : frame);
+        expect(
+          before - item.xPosition,
+          inInclusiveRange(step * .8, step * 1.2),
+        );
+      }
+      expect(start - item.xPosition, closeTo(27 * step, step * .1));
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('bursts of late and early frames never reverse scrolling', (
+      tester,
+    ) async {
+      await tester.pumpWidget(screen());
+      controller.addDanmaku(DanmakuContentItem('scroll'));
+      await tester.pump();
+      final item = controller.scrollDanmaku.first.single;
+      final start = item.xPosition;
+      await tester.pump(const Duration(microseconds: 16667));
+      final step = start - item.xPosition;
+      for (final interval in [25000, 16667, 8333]) {
+        for (var i = 0; i < 4; i++) {
+          final before = item.xPosition;
+          await tester.pump(Duration(microseconds: interval));
+          expect(
+            before - item.xPosition,
+            inInclusiveRange(step * .5, step * 1.5),
+          );
+        }
+      }
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(microseconds: 16667));
+      }
+      expect(start - item.xPosition, closeTo(43 * step, step * .1));
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
 
     testWidgets('moving comments follow display changes and cap at 60', (
       tester,
@@ -571,7 +634,8 @@ void main() {
         budget.recordFrame(
           vsyncUs: frame * 33334,
           buildUs: 800,
-          rasterUs: 3500,
+          // Force sustained render overload to exercise the minimum cap.
+          rasterUs: 20000,
           manual: 0,
           active: budget.cap.clamp(3, 8),
         );

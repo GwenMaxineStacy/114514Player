@@ -311,9 +311,16 @@ class MineController extends GetxController with AccountMixin {
     });
   }
 
+  void _cancelRefresh() {
+    _refreshTimer?.cancel();
+    for (final tab in tabCtr()) {
+      tab._pendingRefresh = false;
+    }
+  }
+
   @override
   void onClose() {
-    _refreshTimer?.cancel();
+    _cancelRefresh();
     super.onClose();
   }
 
@@ -325,11 +332,15 @@ class MineController extends GetxController with AccountMixin {
     if (isManual) {
       queryUserInfo();
     }
-    return Future.wait(
-      tabCtr()
-          .where((ctr) => !ctr.isLoading)
-          .map((ctr) => ctr.onRefresh(isManual: isManual)),
-    );
+    final requests = <Future<void>>[];
+    for (final tab in tabCtr()) {
+      if (tab.isLoading) {
+        if (!isManual) tab._pendingRefresh = true;
+      } else {
+        requests.add(tab.onRefresh(isManual: isManual));
+      }
+    }
+    return Future.wait(requests);
   }
 
   @override
@@ -337,6 +348,7 @@ class MineController extends GetxController with AccountMixin {
     if (isLogin) {
       onRefresh();
     } else {
+      _cancelRefresh();
       userInfo.value = UserInfoData();
       userStat.value = const UserStat();
       tabCtr().forEach(
@@ -350,6 +362,23 @@ const _ps = 20;
 
 mixin MineRefreshMixin<R, T> on CommonListController<R, T> {
   int? count;
+  bool _pendingRefresh = false;
+
+  @override
+  Future<void> queryData([bool isRefresh = true]) async {
+    if (isLoading) return;
+    try {
+      await super.queryData(isRefresh);
+    } catch (_) {
+      isLoading = false;
+      rethrow;
+    } finally {
+      if (_pendingRefresh && !isLoading && !isClosed) {
+        _pendingRefresh = false;
+        unawaited(onRefresh(isManual: false));
+      }
+    }
+  }
 
   @override
   void checkIsEnd(int length) {

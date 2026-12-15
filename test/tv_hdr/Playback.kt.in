@@ -1,0 +1,203 @@
+@file:Suppress("UNUSED_PARAMETER")
+
+object Build {
+    object VERSION { var SDK_INT = 28 }
+    var BOARD = "hisense_m7642_cn"
+}
+object Log {
+    fun i(tag: String, message: String) = println(message)
+    fun w(tag: String, message: String) = println(message)
+}
+object SystemClock {
+    var now = 100L
+    fun elapsedRealtime() = now
+}
+object Player { const val STATE_BUFFERING = 2 }
+class Counters(var renderedOutputBufferCount: Int = 0)
+class ExoPlayer {
+    var playWhenReady = true
+    var playbackState = Player.STATE_BUFFERING
+    var videoDecoderCounters: Counters? = Counters()
+    var totalBufferedDuration = 5000L
+}
+class Surface(var isValid: Boolean = true)
+class Holder(val surface: Surface)
+class View(val holder: Holder)
+class Handler {
+    var posts = 0
+    fun post(task: Runnable) { posts++ }
+}
+class Session(val live: Boolean = false, val audioOnly: Boolean = false) {
+    val id = 1
+    val handler = Handler()
+    val restart = Runnable {}
+    val surfaces = mutableMapOf<Int, View>()
+    var textureSurface: Surface? = Surface()
+    var rendered = false
+    var retrying = false
+    var retriedHardware = false
+    var allowTunnel = true
+    var videoDecoder: String? = "test"
+    var stalledDecoder: String? = null
+    var firstFrameWaitSince = 0L
+    var failure: Boolean? = null
+    private fun fail(missingFirstFrame: Boolean = false) { failure = missingFirstFrame }
+    // SESSION
+    fun poll(exo: ExoPlayer, time: Long): Boolean {
+        SystemClock.now = time
+        return recoverMissingFirstFrame(exo)
+    }
+}
+
+fun checkFirstFrame() {
+    val exo = ExoPlayer()
+    val session = Session()
+    check(!session.poll(exo, 100))
+    check(!session.poll(exo, 6099))
+    exo.totalBufferedDuration = 4999
+    check(!session.poll(exo, 6100))
+    exo.totalBufferedDuration = 5000
+    check(!session.poll(exo, 6200))
+    check(!session.poll(exo, 12199))
+    check(session.poll(exo, 12200))
+    check(session.handler.posts == 1 && session.retrying && !session.allowTunnel)
+    check(session.stalledDecoder == "test" && session.failure == null)
+    check(!session.poll(exo, 12300))
+    session.retrying = false
+    check(!session.poll(exo, 12400))
+    check(session.poll(exo, 18400))
+    check(session.failure == true && session.handler.posts == 1)
+
+    val excluded = listOf(Session(live = true), Session(audioOnly = true),
+        Session().apply { rendered = true }, Session().apply { textureSurface = Surface(false) },
+        Session().apply { videoDecoder = null })
+    Build.VERSION.SDK_INT = 34
+    for (other in excluded + Session()) {
+        check(!other.poll(exo, 100) && !other.poll(exo, 7000))
+        check(other.handler.posts == 0 && other.failure == null)
+    }
+    println("first frame: timer reset, 5999/6000ms, single retry, failure and exclusions passed")
+}
+
+class Display(val mode: Mode, val hdrCapabilities: Mode?) {
+    companion object { const val DEFAULT_DISPLAY = 0 }
+    object HdrCapabilities {
+        // Synthetic vendor extension for the JVM double only.
+        @JvmField var HDR_TYPE_HDR_VIVID = 901
+        const val HDR_TYPE_HDR10 = 2
+        const val HDR_TYPE_HDR10_PLUS = 4
+        const val HDR_TYPE_DOLBY_VISION = 1
+    }
+}
+class Mode(val supportedHdrTypes: IntArray)
+class DisplayManager(var display: Display?) {
+    fun getDisplay(id: Int) = display
+}
+class Context(val manager: DisplayManager) {
+    fun getSystemService(type: Class<DisplayManager>) = manager
+}
+object MimeTypes {
+    const val VIDEO_DOLBY_VISION = "video/dolby-vision"
+    const val VIDEO_H264 = "video/avc"
+    const val VIDEO_H265 = "video/hevc"
+    const val VIDEO_AV1 = "video/av01"
+}
+class Format {
+    class Builder {
+        var height = 0
+        var codec: String? = null
+        fun setSampleMimeType(value: String) = apply {}
+        fun setCodecs(value: String?) = apply { codec = value }
+        fun setWidth(value: Int) = apply {}
+        fun setHeight(value: Int) = apply { height = value }
+        fun setFrameRate(value: Float) = apply {}
+        fun build() = this
+    }
+}
+class Rate(val upper: Double)
+class VideoCaps {
+    var benchmark: Rate? = Rate(60.0)
+    fun isSizeSupported(width: Int, height: Int) = width == 1920 && height == 1080
+    fun getAchievableFrameRatesFor(width: Int, height: Int): Rate? {
+        check(isSizeSupported(width, height))
+        return benchmark
+    }
+}
+class Capabilities(val videoCapabilities: VideoCaps)
+object MediaCodecUtil {
+    var capabilities: Capabilities? = null
+    var hardwareAccelerated = true
+    var maxHeight = 1080
+    fun getDecoderInfos(mime: String, secure: Boolean, tunnel: Boolean) = listOf(this)
+    fun isFormatSupported(context: Context, format: Format.Builder) =
+        format.height <= maxHeight && format.codec != "hvc1"
+}
+// HDR
+// RATES
+
+fun checkRates() {
+    val caps = VideoCaps()
+    val dv = MimeTypes.VIDEO_DOLBY_VISION
+    check(decoderRates(1920, 1080).isEmpty())
+    MediaCodecUtil.capabilities = Capabilities(caps)
+    check(decoderRates(1920, 1080)[dv] == 60.0)
+    check(decoderRates(1080, 1920)[dv] == 60.0)
+    check(decoderRates(3840, 2160)[dv] == 0.0)
+    caps.benchmark = null
+    check(decoderRates(1920, 1080).isEmpty())
+    MediaCodecUtil.hardwareAccelerated = false
+    check(decoderRates(1920, 1080)[dv] == 0.0)
+    println("decoder rates: 6 cases passed")
+}
+
+fun checkHdr() {
+    val all = Mode(intArrayOf(1, 2))
+    val none = Mode(intArrayOf())
+    val manager = DisplayManager(Display(none, all))
+    val context = Context(manager)
+    fun track(mime: String, height: Int, codec: String) =
+        mapOf("mime" to mime, "height" to height, "codec" to codec)
+    val dv = MimeTypes.VIDEO_DOLBY_VISION
+    val tracks = listOf(track(dv, 1080, "hvc1"), track(dv, 2160, "dvh1"),
+        track("video/hevc", 2160, "hev1") + ("qn" to 125),
+        track("video/hevc", 2160, "hev1") + ("qn" to 129))
+    fun verify(hdr: Boolean, vision: Boolean, vararg indices: Int, vivid: Boolean = false) {
+        val result = TvHdrSupport.query(context, tracks)
+        check(result == mapOf("hdr" to hdr, "hdrVivid" to vivid,
+            "dolbyVision" to vision, "supported" to indices.toList())) { result }
+    }
+    Build.VERSION.SDK_INT = 28
+    verify(true, true, 0)
+    MediaCodecUtil.maxHeight = 2160
+    verify(true, true, 0, 1, 2)
+    Build.VERSION.SDK_INT = 34
+    verify(false, false)
+    manager.display = Display(all, none)
+    verify(true, true, 0, 1, 2)
+    MediaCodecUtil.hardwareAccelerated = false
+    verify(true, false)
+    MediaCodecUtil.hardwareAccelerated = true
+    manager.display = Display(Mode(intArrayOf(4)), none)
+    verify(true, false, 2)
+    manager.display = Display(Mode(intArrayOf(902, 2)), none)
+    verify(true, false, 2)
+    Display.HdrCapabilities.HDR_TYPE_HDR_VIVID = 2
+    verify(true, false, 2)
+    Display.HdrCapabilities.HDR_TYPE_HDR_VIVID = 901
+    manager.display = Display(Mode(intArrayOf(901)), none)
+    verify(false, false, 3, vivid = true)
+    MediaCodecUtil.hardwareAccelerated = false
+    verify(false, false, vivid = true)
+    MediaCodecUtil.hardwareAccelerated = true
+    MediaCodecUtil.maxHeight = 1080
+    verify(false, false, vivid = true)
+    manager.display = null
+    verify(false, false)
+    println("HDR: 12 output/decoder cases passed (synthetic Vivid type, alias, unknown, QN125/129)")
+}
+
+fun main() {
+    checkFirstFrame()
+    checkHdr()
+    checkRates()
+}

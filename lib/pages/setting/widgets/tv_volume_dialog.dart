@@ -2,29 +2,50 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 
 class TvVolumeDialog extends StatefulWidget {
-  const TvVolumeDialog({super.key, required this.value, required this.max});
+  const TvVolumeDialog({super.key, required this.value, required this.max})
+    : multichannel = false;
 
+  TvVolumeDialog.multichannel(int db, {super.key})
+    : value = db.toDouble(),
+      max = 24,
+      multichannel = true;
+
+  final bool multichannel;
   final double value;
   final double max;
+
+  static String dbLabel(int db) => '${db > 0 ? '+' : ''}$db dB';
 
   @override
   State<TvVolumeDialog> createState() => _TvVolumeDialogState();
 }
 
 class _TvVolumeDialogState extends State<TvVolumeDialog> {
-  late double _volume = widget.value.clamp(0.0, widget.max);
+  double get _min => widget.multichannel ? -6.0 : 0.0;
+  late double _volume = widget.value.clamp(_min, widget.max);
 
-  void _save() => Navigator.pop(context, _volume);
+  void _save() {
+    if (widget.multichannel) {
+      Navigator.pop(context, _volume.round());
+    } else {
+      Navigator.pop(context, _volume);
+    }
+  }
+
+  String _label(double value) {
+    if (widget.multichannel) return TvVolumeDialog.dbLabel(value.round());
+    return value == 0 ? '静音' : '${value.round()}%';
+  }
 
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('整体音量'),
+      title: Text(widget.multichannel ? '多声道补偿' : '整体音量'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            _volume == 0 ? '静音' : '${_volume.toStringAsFixed(0)}%',
+            _label(_volume),
             style: TextTheme.of(context).headlineMedium,
           ),
           CallbackShortcuts(
@@ -40,13 +61,16 @@ class _TvVolumeDialogState extends State<TvVolumeDialog> {
             child: Slider(
               autofocus: true,
               value: _volume,
+              min: _min,
               max: widget.max,
-              divisions: widget.max ~/ 5,
-              semanticFormatterCallback: (value) => '${value.round()}%',
+              divisions: widget.multichannel ? (widget.max - _min).round() : widget.max ~/ 5,
+              semanticFormatterCallback: _label,
               onChanged: (value) =>
                   setState(() => _volume = value.roundToDouble()),
             ),
           ),
+          if (widget.multichannel)
+            const Text('仅多声道 PCM 动态均衡时生效。所有声道等比例调整，手动补偿最高 +24 dB，受峰值保护限制。'),
           const Text('左右调节，确认保存，返回取消'),
         ],
       ),
@@ -84,6 +108,9 @@ class TvNormalizationDialog extends StatelessWidget {
             autofocus: mode == value,
             selected: mode == value,
             title: Text(label(mode)),
+            subtitle: mode == '1'
+                ? const Text('实时调节 PCM 响度，直通时由功放控制')
+                : null,
             trailing: mode == value ? const Icon(Icons.check) : null,
             onTap: () => Navigator.pop(context, mode),
           ),

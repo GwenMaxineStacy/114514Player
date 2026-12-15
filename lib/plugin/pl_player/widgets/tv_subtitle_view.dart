@@ -19,13 +19,13 @@ class _TvSubtitleViewState extends State<TvSubtitleView> {
     final player = widget.controller.plPlayerController;
     final text = widget.controller.tvSubtitleText.value;
     final config = player.subtitleConfig.value;
-    if (text.isEmpty || !config.visible) return const SizedBox.shrink();
+    if (text.isEmpty) return const SizedBox.shrink();
 
     Widget label(TextStyle style) => Text(
       text,
       style: style,
-      textAlign: config.textAlign,
-      textScaler: TextScaler.linear(config.textScaleFactor ?? 1),
+      textAlign: TextAlign.center,
+      textScaler: TextScaler.noScaling,
     );
 
     Widget child = label(config.style);

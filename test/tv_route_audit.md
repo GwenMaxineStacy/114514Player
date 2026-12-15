@@ -11,7 +11,7 @@
 ## 重点回归路径
 
 1. **评论插入**。普通视频 → 评论 → 回复编辑器 → 更多 → 插入内容 → 确定。应进入 `ReplySearchPage`，返回时保留草稿。
-2. **菜单焦点**。播放中按菜单键，初始焦点在全屏切换。依次检查相关视频、评论、简介、播放列表、字幕、倍速和画质。选中评论，按右进入列表，确定打开详情，上下翻阅，按一次返回应回到原评论。全屏时按下显示进度预览，左右调整，确定跳转，上键、返回或等待四秒取消预览。
+2. **菜单焦点**。播放中按菜单键，初始焦点在全屏切换。检查三列向下滚动可达定时关闭、字幕设置、弹幕列表。退出全屏，在右侧选中评论，按右进入列表，确定打开详情，上下翻阅，按一次返回应回到原评论。全屏时按下显示进度预览，左右调整，确定跳转，上键、返回或等待四秒取消预览。
 3. **弹幕样式**。视频 → 发送弹幕 → 输入 → 返回收键盘 → 弹幕样式 → 依次选模式、字号、颜色、自定义色 → 返回。检查选中值和草稿，避免触发输入法发送键。
 4. **AI 总结**。启用 AI 且有大纲的普通视频 → 简介 → AI 总结 → 方向键滚至第二屏时间戳 → 确定 → 返回。核对跳转时间与简介焦点。
 5. **话题推荐**。动态页 → 推荐话题 → 选一个话题 → 话题详情。连续两次返回，检查列表位置和入口焦点。
@@ -30,7 +30,7 @@
 
 从 TV 主侧栏的齿轮和「我的」设置图标分别进入 `/setting`。横屏打开后焦点应在「播放器设置」。右移进入「整体音量」，在「HDR 与杜比视界」按左应回到「播放器设置」。改选「弹幕设置」，右移进入「弹幕开关」，确定一次切换一次。检查「左右键快进快退」保存、取消和上次自定义值。竖屏逐项打开新页并返回原项。`pages/setting/view.dart` 同时包含以下特殊入口。
 
-- 未自动识别为电视的 Android 设备检查「电视遥控模式」和重启提示。在已识别的 TV 模式检查「遥控器指针」。长按返回的指针路径另测，输入法可见或窗口无焦点时检查原生限制，见 `utils/tv.dart` 和仓库根目录 `android/app/src/main/kotlin/com/example/piliplus/TvRemotePointer.kt:104`。
+- 未自动识别为电视的 Android 设备检查「电视遥控模式」和重启提示。在已识别的 TV 模式检查「遥控器指针」。长按返回分别验证取消和确认回到一级页面，输入法可见或窗口无焦点时检查原生限制，见 `utils/tv.dart` 和仓库根目录 `android/app/src/main/kotlin/com/example/piliplus/TvRemotePointer.kt:104`。
 - 检查「切换账号」、有账号时的「退出登录」弹窗及取消回焦。「关于」→ 日志，长列表和菜单分别返回。WebDAV 的地址、用户、密码、显隐按钮、路径、备份、恢复和保存浮钮逐项导航，见 `pages/webdav/view.dart:54`。
 - 「搜索」→ 输入「音量」→ 收键盘 → 下移至瀑布流结果 → 确定 → 返回 → 清空 → 再次关闭。检查无匹配及快速清空后旧结果是否回流。`pages/settings_search/view.dart:32,73,85,99` 只合并下表九个设置列表，WebDAV、关于、电视模式、指针和账号操作需从设置首页单测。搜索框自动获焦，结果区能否接收方向键待测。
 - 任选一项使用 `PopupListTile` 的设置，确定应只弹一次菜单，上下能移动选中项，返回后原值保留。`pages/setting/widgets/popup_item.dart:70,115` 用 `onTapUp` 打开并按 TV 模式请求焦点，`common/widgets/flutter/list_tile.dart:1002` 为 TV 合成中心点回调并关闭重复的 `onTapUp` 分发。
@@ -202,6 +202,8 @@ utils/page_utils.dart GalleryViewer
 utils/page_utils.dart ContactPage
 utils/page_utils.dart CustomFractionallySizedBox
 common/widgets/image/image_save.dart NetworkImgLayer
+pages/about/view.dart OpenSourceLicensesPage
+pages/about/view.dart _LicenseReader
 pages/audio/volume_button.dart _volumeSlider
 pages/common/dyn/common_dyn_page.dart replyReplyPage
 pages/common/reply/reply_controller.dart ReplyPage
@@ -325,6 +327,7 @@ pages/pgc/view.dart PgcPage
 pages/pgc_review/child/view.dart PgcReviewChildPage
 pages/pgc_review/post/view.dart PgcReviewPostPanel
 pages/pgc_review/view.dart PgcReviewPage
+pages/rank/view.dart RankLayout
 pages/rank/zone/view.dart ZonePage
 pages/rcmd/view.dart RcmdPage
 pages/search_panel/all/view.dart SearchAllPanel

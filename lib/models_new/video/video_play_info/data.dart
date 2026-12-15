@@ -3,12 +3,14 @@ import 'package:PiliPlus/models_new/video/video_play_info/subtitle_info.dart';
 import 'package:PiliPlus/models_new/video/video_play_info/view_point.dart';
 
 class PlayInfoData {
+  final String? maskUrl;
   int? lastPlayCid;
   SubtitleInfo? subtitle;
   List<ViewPoint>? viewPoints;
   Interaction? interaction;
 
   PlayInfoData({
+    this.maskUrl,
     this.lastPlayCid,
     this.subtitle,
     this.viewPoints,
@@ -16,6 +18,10 @@ class PlayInfoData {
   });
 
   factory PlayInfoData.fromJson(Map<String, dynamic> json) => PlayInfoData(
+    maskUrl: switch (json['dm_mask']) {
+      {'mask_url': final String url} => url,
+      _ => null,
+    },
     lastPlayCid: json['last_play_cid'] as int?,
     subtitle: json['subtitle'] == null
         ? null

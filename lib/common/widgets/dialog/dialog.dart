@@ -5,6 +5,7 @@ Future<bool> showConfirmDialog({
   required BuildContext context,
   required Widget title,
   Widget? content,
+  bool autofocusConfirm = false,
   // @Deprecated('use `bool result = await showConfirmDialog()` instead')
   VoidCallback? onConfirm,
 }) async {
@@ -22,6 +23,7 @@ Future<bool> showConfirmDialog({
               ),
             ),
             TextButton(
+              autofocus: autofocusConfirm,
               onPressed: () {
                 Get.back(result: true);
                 onConfirm?.call();

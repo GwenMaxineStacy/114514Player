@@ -11,11 +11,14 @@ import 'package:PiliPlus/pages/fav/pgc/widget/item.dart';
 import 'package:PiliPlus/pages/history/widgets/item.dart';
 import 'package:PiliPlus/pages/main/tv_browse_focus.dart';
 import 'package:PiliPlus/pages/main/tv_main_focus.dart';
+import 'package:PiliPlus/utils/grid.dart'
+    show SliverGridDelegateWithExtentAndRatio;
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/tv.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:get/get.dart' show RxBool;
+import 'package:get/get.dart'
+    show Get, GetMaterialApp, GetPage, GetResetExt, RxBool;
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -147,6 +150,43 @@ void main() {
     expect(_focus(tester, 'Second').hasPrimaryFocus, isTrue);
   });
 
+  for (var columns in [0, 2, 3, 4, 5, 6]) {
+    testWidgets('home grid columns=$columns at two widths', (tester) async {
+      final delegate = SliverGridDelegateWithExtentAndRatio(
+        columns: columns,
+        maxCrossAxisExtent: 260,
+        mainAxisSpacing: 12,
+        crossAxisSpacing: 12,
+        childAspectRatio: 16 / 9,
+        mainAxisExtent: 86,
+      );
+      for (final width in [780.0, 520.0]) {
+        final count = columns == 0 ? (width == 780 ? 3 : 2) : columns;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Center(
+              child: SizedBox(
+                width: width,
+                child: GridView(
+                  gridDelegate: delegate,
+                  children: List.generate(
+                    7,
+                    (index) => SizedBox(key: ValueKey(index)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        Rect cell(int index) => tester.getRect(find.byKey(ValueKey(index)));
+        expect(cell(count - 1).top, cell(0).top);
+        expect(cell(count - 1).right - cell(0).left, closeTo(width, 0.01));
+        expect(cell(count).top - cell(0).bottom, closeTo(12, 0.01));
+        expect(cell(count).left, cell(0).left);
+      }
+    });
+  }
+
   testWidgets('dynamic grid prefers direct playback over a text post', (
     tester,
   ) async {
@@ -180,6 +220,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    final cards = find.byType(TvDynamicCard);
+    expect(tester.getSize(cards.first), tester.getSize(cards.last));
+    expect(tester.widget<TvDynamicCard>(cards.first).playable, isFalse);
+    expect(tester.widget<TvDynamicCard>(cards.last).playable, isTrue);
     expect(_focus(tester, 'Direct video').hasPrimaryFocus, isTrue);
   });
 
@@ -533,4 +577,51 @@ void main() {
     await tester.pumpAndSettle();
     expect(_focus(tester, 'Author').hasPrimaryFocus, isTrue);
   });
+
+  for (final type in ['DYNAMIC_TYPE_DRAW', 'DYNAMIC_TYPE_FORWARD']) {
+    testWidgets('$type opens the original post in dynamic detail', (
+      tester,
+    ) async {
+      addTearDown(() => Get.reset());
+      final post = DynamicItemModel.fromJson({
+        'id_str': '123',
+        'type': type,
+        'modules': {
+          'module_dynamic': {
+            'desc': {'text': '图文内容'},
+          },
+        },
+        if (type == 'DYNAMIC_TYPE_FORWARD')
+          'orig': {'id_str': '456', 'type': 'DYNAMIC_TYPE_WORD'},
+      });
+      await tester.pumpWidget(
+        GetMaterialApp(
+          getPages: [
+            GetPage(
+              name: '/dynamicDetail',
+              page: () => const Scaffold(body: Text('详情页')),
+            ),
+          ],
+          home: Scaffold(
+            body: SizedBox(
+              width: 240,
+              height: 232,
+              child: TvDynamicCard(
+                item: post,
+                onBlock: () {},
+                onRemove: (_) {},
+                onUnfold: () {},
+              ),
+            ).withBrowseFocus(priority: mainBrowsePriority(.dynamics)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      final route = ModalRoute.of(tester.element(find.text('详情页')))!.settings;
+      expect(route.name, '/dynamicDetail');
+      expect((route.arguments as Map)['item'], same(post));
+    });
+  }
 }

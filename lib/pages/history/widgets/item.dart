@@ -245,6 +245,7 @@ Future<void> onPushHistory(HistoryItemModel item) async {
     PageUtils.viewPgc(
       epId: item.history.epid,
       progress: item.playbackProgress,
+      fromHistory: true,
     );
   } else if (business == 'cheese') {
     if (item.uri?.isNotEmpty == true) {
@@ -253,6 +254,7 @@ Future<void> onPushHistory(HistoryItemModel item) async {
         isPgc: false,
         aid: item.history.oid,
         progress: item.playbackProgress,
+        fromHistory: true,
       );
     }
   } else {
@@ -281,6 +283,7 @@ Future<void> onPushHistory(HistoryItemModel item) async {
         title: item.title,
         dimension: dimension,
         progress: item.playbackProgress,
+        extraArguments: const {'fromHistory': true},
       );
     }
   }

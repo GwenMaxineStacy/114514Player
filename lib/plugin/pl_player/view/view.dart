@@ -1346,14 +1346,19 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
 
         if (!isLive && isTelevision)
           Positioned.fill(child: IgnorePointer(child: TvSubtitleView(controller: videoDetailController)))
-        else if (!isLive)
+        else if (!tvBuild && !isLive)
           Positioned.fill(
             child: IgnorePointer(
               ignoring: !plPlayerController.enableDragSubtitle,
               child: Obx(
                 () => SubtitleView(
                   controller: plPlayerController.videoController!,
-                  configuration: plPlayerController.subtitleConfig.value,
+                  configuration: SubtitleViewConfiguration(
+                    style: plPlayerController.subtitleConfig.value.style,
+                    strokeStyle: plPlayerController.subtitleConfig.value.strokeStyle,
+                    padding: plPlayerController.subtitleConfig.value.padding,
+                    textScaleFactor: 1,
+                  ),
                   enableDragSubtitle: plPlayerController.enableDragSubtitle,
                   onUpdatePadding: plPlayerController.onUpdatePadding,
                 ),
@@ -1929,7 +1934,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                             color: Colors.white,
                           ),
                           onLongPress:
-                              (Platform.isAndroid || kDebugMode) && !isLive
+                              !tvBuild && (Platform.isAndroid || kDebugMode) && !isLive
                               ? _screenshotWebp
                               : null,
                           onTap: plPlayerController.takeScreenshot,
@@ -1945,6 +1950,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         Obx(() {
           if (plPlayerController.dataStatus.loading ||
               (plPlayerController.isBuffering.value &&
+                  !plPlayerController.switchingAudio.value &&
                   plPlayerController.playerStatus.isPlaying)) {
             if (isTelevision) return const Center(child: TvPlaybackMark.loading());
             return Center(
@@ -2075,7 +2081,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
   }
 
   Widget get _videoWidget {
-    if (isTelevision) {
+    if (tvBuild || isTelevision) {
       return SizedBox(
         width: maxWidth,
         height: maxHeight,

@@ -1,3 +1,5 @@
+import 'package:PiliPlus/plugin/pl_player/legacy_playback.dart';
+import 'package:PiliPlus/plugin/pl_player/playback.dart';
 import 'dart:io' show Platform;
 import 'dart:math' as math;
 
@@ -6,7 +8,7 @@ import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/tv.dart';
-import 'package:media_kit/media_kit.dart' show NativePlayer, PlatformPlayer;
+
 
 enum AudioNormalization {
   disable('禁用'),
@@ -70,7 +72,7 @@ enum AudioNormalization {
   }
 }
 
-mixin TvAudioSettings on PlatformPlayer {
+mixin TvAudioSettings on PlaybackPublisher implements Playback {
   Volume? measurements;
   void Function()? onAudioSettingsChanged;
 
@@ -78,6 +80,7 @@ mixin TvAudioSettings on PlatformPlayer {
     final subscription = GStorage.setting.watch().listen((event) {
       switch (event.key) {
         case SettingBoxKey.playerVolume:
+        case SettingBoxKey.tvMultichannelDb:
         case SettingBoxKey.audioNormalization:
         case SettingBoxKey.fallbackNormalization:
           (onAudioSettingsChanged ?? refreshTvAudio)();
@@ -94,7 +97,9 @@ mixin TvAudioSettings on PlatformPlayer {
     final mode = Pref.audioNormalization;
     final measurement = measurements;
     var leveling = false;
-    if (mode != '0') {
+    if (mode == '1') {
+      leveling = true;
+    } else if (mode != '0') {
       if (measurement != null &&
           AudioNormalization.validMeasurements(measurement)) {
         final target = mode == '2' ? -16 : -18;
@@ -104,7 +109,7 @@ mixin TvAudioSettings on PlatformPlayer {
         );
         gain *= math.pow(10, db / 20);
       } else {
-        leveling = mode == '1' || Pref.fallbackNormalization != '0';
+        leveling = Pref.fallbackNormalization != '0';
       }
     }
     updateTvAudio(gain, leveling: leveling);
@@ -171,7 +176,7 @@ mixin AudioNormalizationMixin {
   /// （见 mpv 手册 --lavfi-complex 一节），两层互不冲突。
   ///
   /// [volume] 为线性倍数，1.0 即 100%
-  Future<void>? setVolumeCapped(PlatformPlayer? player, double volume) {
+  Future<void>? setVolumeCapped(Playback? player, double volume) {
     assert(volume >= 0);
     if (player == null) return null;
     if (isTelevision) {
@@ -188,11 +193,11 @@ mixin AudioNormalizationMixin {
       applyTvAudioSettings();
       return null;
     }
-    if (player is! NativePlayer) return null;
+    if (tvBuild || player is! LegacyPlayback) return null;
     final boost = _boostAf(volume);
     if (boost == null) {
       if (_alimiter != null) {
-        player.setProperty('af', '');
+        player.native.setProperty('af', '');
         _alimiter = null;
       }
       return player.setVolume(volume * 100);
@@ -200,7 +205,7 @@ mixin AudioNormalizationMixin {
       // 拖动音量时增益连续变化，重建滤镜链开销偏大，
       // 增益按 0.5dB 取整，值未变化时跳过
       if (_alimiter != boost) {
-        player.setProperty('af', boost);
+        player.native.setProperty('af', boost);
         _alimiter = boost;
       }
       return player.setVolume(100);

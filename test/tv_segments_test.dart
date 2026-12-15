@@ -1,11 +1,15 @@
+import 'dart:typed_data';
+
 import 'package:PiliPlus/common/widgets/progress_bar/segment_progress_bar.dart';
 import 'package:PiliPlus/models/common/sponsor_block/segment_model.dart';
 import 'package:PiliPlus/pages/sponsor_block/block_mixin.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/tv_segments.dart';
+import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/tv.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart' show GetxController;
+import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _Blocks extends GetxController with BlockMixin {
@@ -22,6 +26,11 @@ class _Blocks extends GetxController with BlockMixin {
 }
 
 void main() {
+  setUpAll(() async {
+    GStorage.setting = await Hive.openBox('setting', bytes: Uint8List(0));
+  });
+  tearDownAll(Hive.close);
+
   final sponsor = SegmentModel(
     uuid: 'a',
     segmentType: .sponsor,
@@ -60,6 +69,56 @@ void main() {
     }
     expect(await result, (ms: 35500, index: 1));
   });
+  testWidgets('left returns to range start, right selects a single highlight', (
+    tester,
+  ) async {
+    final items = tvSegments([], [sponsor, highlight], 60000);
+    expect(tvSegments([], [sponsor, highlight], 28000), isEmpty);
+    await tester.pumpWidget(const MaterialApp(home: Text('video')));
+    for (final startAtHighlight in [true, false]) {
+      final result = showDialog<({int ms, int index})>(
+        context: tester.element(find.text('video')),
+        barrierColor: Colors.transparent,
+        builder: (_) => TvSegments(
+          items: items,
+          position: startAtHighlight ? 43000 : 30000,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('video'), findsOneWidget);
+      for (var step = 0; step < 2; step++) {
+        await tester.sendKeyEvent(startAtHighlight
+            ? LogicalKeyboardKey.arrowLeft
+            : LogicalKeyboardKey.arrowRight);
+        await tester.pumpAndSettle();
+      }
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      expect(await result, startAtHighlight
+          ? (ms: 28133, index: 0)
+          : (ms: 42123, index: 1));
+    }
+  });
+
+  testWidgets('automatic skip reports the skipped range and expires', (
+    tester,
+  ) async {
+    final old = isTelevision;
+    isTelevision = true;
+    addTearDown(() => isTelevision = old);
+    final blocks = _Blocks();
+    await blocks.onSkip(SegmentModel(
+      uuid: 'auto',
+      segmentType: .sponsor,
+      segment: (28133, 35500),
+      skipType: .alwaysSkip,
+    ));
+    expect(blocks.seeks, [35500]);
+    expect(blocks.tvSkipNotice.value?.state, TvSkipState.skipped);
+    await tester.pump(const Duration(seconds: 5));
+    expect(blocks.tvSkipNotice.value, isNull);
+  });
+
   testWidgets('manual skip, undo, redo, undo and timeout', (tester) async {
     final old = isTelevision;
     isTelevision = true;

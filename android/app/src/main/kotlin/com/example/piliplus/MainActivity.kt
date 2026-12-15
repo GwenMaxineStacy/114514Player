@@ -73,6 +73,7 @@ class MainActivity : AudioServiceActivity() {
             it.setMethodCallHandler { call, result ->
                 when (call.method) {
                     "isTelevision" -> result.success(isTelevision())
+                    "updateInstallSource" -> result.success(updater.installSource())
                     "verifyUpdate" -> updater.verify(result)
                     "updateToken" -> updateToken.handle(call.arguments as String?, result)
                     "installUpdate" -> updater.install(result, call.arguments == true)
@@ -115,7 +116,8 @@ class MainActivity : AudioServiceActivity() {
     }
 
     private fun remotePointer(): TvRemotePointer = pointer ?: TvRemotePointer(
-        findViewById(android.R.id.content)
+        findViewById(android.R.id.content),
+        onLongBack = { tvChannel?.invokeMethod("longBack", null) },
     ).also { pointer = it }
 
     private fun canHandleRemote() =

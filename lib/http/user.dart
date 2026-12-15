@@ -89,16 +89,24 @@ abstract final class UserHttp {
     int? viewAt,
     Account? account,
     int ps = 20,
+    CancelToken? cancelToken,
+    bool silentRefresh = false,
   }) async {
     final res = await Request().get(
       Api.historyList,
+      cancelToken: cancelToken,
       queryParameters: {
         'type': type,
         'ps': ps,
         'max': max ?? 0,
         'view_at': viewAt ?? 0,
       },
-      options: Options(extra: {'account': account ?? Accounts.history}),
+      options: Options(
+        extra: {
+          'account': account ?? Accounts.history,
+          if (silentRefresh) 'silentHistoryRefresh': true,
+        },
+      ),
     );
     if (res.data['code'] == 0) {
       return Success(HistoryData.fromJson(res.data['data']));

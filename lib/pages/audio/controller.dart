@@ -1,3 +1,5 @@
+import 'package:PiliPlus/plugin/pl_player/legacy_playback.dart';
+import 'package:PiliPlus/plugin/pl_player/playback.dart';
 import 'dart:async';
 import 'dart:io' show Platform;
 
@@ -75,7 +77,7 @@ class AudioController extends GetxController
 
   bool _hasInit = false;
   @override
-  PlatformPlayer? player;
+  Playback? player;
   late int cacheAudioQa;
 
   late bool isDragging = false;
@@ -382,17 +384,20 @@ class AudioController extends GetxController
       native
         ..userAgent = ua
         ..referer = referer ?? '';
-    } else {
-      (player! as NativePlayer).setMediaHeader(
+      audioFilterExtras(volume);
+      await native.openUrl(url, startAt: _start, play: false);
+    } else if (!tvBuild) {
+      final legacy = (player! as LegacyPlayback).native;
+      legacy.setMediaHeader(
         userAgent: ua,
         // mpv cannot clear referer option
         headers: {'Referer': ?referer},
       );
+      await legacy.open(
+        Media(url, start: _start, extras: audioFilterExtras(volume)),
+        play: false,
+      );
     }
-    await player!.open(
-      Media(url, start: _start, extras: audioFilterExtras(volume)),
-      play: false,
-    );
     await onPlay();
     _start = null;
   }
@@ -413,14 +418,14 @@ class AudioController extends GetxController
     if (_hasInit) return;
     _hasInit = true;
     assert(player == null, _subscriptions = null);
-    player = isTelevision ? TvMedia3(audioOnly: true) : await Player.create(
+    player = tvBuild || isTelevision ? TvMedia3(audioOnly: true) : LegacyPlayback(await Player.create(
       configuration: PlayerConfiguration(
         options: {
           if (Platform.isAndroid) 'ao': Pref.audioOutput,
           ...Pref.initBuffer(),
         },
       ),
-    );
+    ));
     if (isClosed) {
       player!.dispose();
       player = null;

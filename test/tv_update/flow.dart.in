@@ -1,0 +1,366 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_ce/hive.dart';
+
+// UPDATE_SOURCE
+
+late Directory root;
+late Abi testAbi;
+Future<Directory> getApplicationSupportDirectory() async => root;
+
+class SmartDialog {
+  static final messages = <String>[];
+  static void showToast(String message) => messages.add(message);
+}
+
+class _Headers extends Fake implements HttpHeaders {
+  final values = <String, List<String>>{};
+
+  @override
+  void set(String name, Object value, {bool preserveHeaderCase = false}) {
+    values[name.toLowerCase()] = [value.toString()];
+  }
+
+  @override
+  void forEach(void Function(String, List<String>) action) {
+    values.forEach(action);
+  }
+}
+
+class _Response extends Stream<List<int>> implements HttpClientResponse {
+  _Response(String text, {this.statusCode = 200, String type = 'text/plain'})
+    : bytes = utf8.encode(text) {
+    headers.set('content-type', type);
+    headers.set('content-length', bytes.length);
+  }
+
+  final Uint8List bytes;
+  @override
+  final int statusCode;
+  @override
+  final _Headers headers = _Headers();
+  @override
+  String get reasonPhrase => 'fixture';
+  @override
+  bool get isRedirect => false;
+  @override
+  List<RedirectInfo> get redirects => [];
+  @override
+  StreamSubscription<List<int>> listen(
+    void Function(List<int>)? onData, {
+    Function? onError,
+    void Function()? onDone,
+    bool? cancelOnError,
+  }) {
+    return Stream<List<int>>.value(bytes).listen(
+      onData,
+      onError: onError,
+      onDone: onDone,
+      cancelOnError: cancelOnError,
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Request extends Fake implements HttpClientRequest {
+  _Request(this.method, this.uri, this.client);
+  @override
+  final String method;
+  @override
+  final Uri uri;
+  final _Client client;
+  @override
+  final _Headers headers = _Headers();
+  @override
+  bool followRedirects = true;
+  @override
+  int maxRedirects = 5;
+  @override
+  bool persistentConnection = true;
+  @override
+  Future<HttpClientResponse> close() async => client.fixture.reply(this);
+  @override
+  void abort([Object? exception, StackTrace? stackTrace]) {}
+}
+
+class _Client extends Fake implements HttpClient {
+  _Client(this.fixture);
+  final _Fixture fixture;
+  @override
+  Duration? connectionTimeout;
+  @override
+  String Function(Uri)? findProxy;
+  @override
+  Future<ConnectionTask<Socket>> Function(Uri, String?, int?)?
+  connectionFactory;
+  @override
+  Future<HttpClientRequest> openUrl(String method, Uri url) async =>
+      _Request(method, url, this);
+  @override
+  void close({bool force = false}) {}
+}
+
+class _Fixture {
+  static const payload = 'synthetic update bytes';
+  static const base = '${Constants.sourceCodeUrl}/releases/download/v1.1.0';
+  final requests = <String>[];
+  final routes = <String>[];
+  final authorized = <bool>[];
+  final calls = <String>[];
+  final corruptHosts = <String>{};
+  bool valid = true;
+  bool rejectInstall = false;
+  String get name => testAbi == Abi.androidArm
+      ? 'PiliTV-1.1.0-arm32.apk'
+      : 'PiliTV-1.1.0-arm64.apk';
+  File get ready => File('${root.path}/tv-update/ready.apk');
+  File get partial => File('${root.path}/tv-update/download.part');
+
+  Future<Object?> platform(MethodCall call) async {
+    calls.add(call.method);
+    switch (call.method) {
+      case 'updateToken':
+        return 'synthetic';
+      case 'verifyUpdate':
+        return valid;
+      case 'installUpdate':
+        if (rejectInstall) throw PlatformException(code: 'invalid_apk');
+        return true;
+      default:
+        throw StateError(call.method);
+    }
+  }
+
+  _Response reply(_Request request) {
+    final uri = request.uri;
+    requests.add(uri.toString());
+    final client = request.client;
+    final proxy = client.findProxy!(uri);
+    routes.add(client.connectionFactory == null ? proxy : 'factory:$proxy');
+    authorized.add(request.headers.values.containsKey('authorization'));
+    if (uri.toString() == '${Api.latestApp}/latest') {
+      if (request.followRedirects) throw StateError('API redirects enabled');
+      return _Response('{"tag_name":"v1.1.0"}', type: 'application/json');
+    }
+    if (uri.path.endsWith('/SHA256SUMS')) {
+      return _Response('${sha256.convert(utf8.encode(payload))}  $name\n');
+    }
+    if (uri.path.endsWith('/$name')) {
+      return _Response(corruptHosts.contains(uri.host) ? 'corrupt' : payload);
+    }
+    throw StateError('Unexpected resource');
+  }
+
+  Future<void> check(TvUpdate update) => HttpOverrides.runZoned(
+    () => update.check(startup: true),
+    createHttpClient: (_) => _Client(this),
+  );
+}
+
+void main() {
+  final binding = TestWidgetsFlutterBinding.ensureInitialized();
+  const channel = MethodChannel('piliplus/tv');
+  final messenger = binding.defaultBinaryMessenger;
+  late _Fixture fixture;
+  late TvUpdate update;
+  late final settings = GStorage.setting;
+  setUpAll(() async {
+    GStorage.setting = await Hive.openBox('setting', bytes: Uint8List(0));
+  });
+  setUp(() async {
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    root = await Directory.systemTemp.createTemp('update-flow-');
+    testAbi = Abi.androidArm;
+    fixture = _Fixture();
+    update = TvUpdate();
+    SmartDialog.messages.clear();
+    messenger.setMockMethodCallHandler(channel, fixture.platform);
+    await settings.putAll({
+      SettingBoxKey.autoUpdate: true,
+      SettingBoxKey.tvUpdateFallback: false,
+    });
+  });
+  tearDown(() async {
+    messenger.setMockMethodCallHandler(channel, null);
+    update.disable();
+    await settings.clear();
+    await root.delete(recursive: true);
+  });
+
+  testWidgets(
+    '429-430 progress ignores tap and completed action opens installer once',
+    (tester) async {
+      final singleton = TvUpdate.instance;
+      addTearDown(singleton.disable);
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: TvUpdateButton())),
+      );
+      singleton.progress.value = 99;
+      await tester.pump();
+      await tester.tap(find.text('99%'));
+      await tester.pump();
+      expect(fixture.calls, isEmpty);
+      singleton.progress.value = 100;
+      await tester.pump();
+      await tester.tap(find.text('安装'));
+      await tester.pump();
+      expect(fixture.calls, ['installUpdate']);
+    },
+  );
+
+  for (final abi in [Abi.androidArm, Abi.androidArm64]) {
+    test(
+      '431-434 443 $abi interrupted then fresh download and restart',
+      () async {
+        testAbi = abi;
+        await fixture.partial.create(recursive: true);
+        await fixture.partial.writeAsString('incomplete');
+        await fixture.check(update);
+        expect(fixture.requests, [
+          '${Api.latestApp}/latest',
+          '${_Fixture.base}/SHA256SUMS',
+          '${_Fixture.base}/${fixture.name}',
+        ]);
+        expect(fixture.authorized, [true, false, false]);
+        expect(fixture.calls, ['updateToken', 'verifyUpdate']);
+        expect(update.progress.value, 100);
+        expect(await fixture.ready.readAsString(), _Fixture.payload);
+        expect(fixture.partial.existsSync(), isFalse);
+        final restarted = TvUpdate();
+        await fixture.check(restarted);
+        expect(fixture.calls, [
+          'updateToken',
+          'verifyUpdate',
+          'verifyUpdate',
+          'installUpdate',
+        ]);
+        expect(fixture.requests.length, 3);
+        expect(restarted.progress.value, 100);
+      },
+    );
+  }
+
+  test('431 paused restart keeps ready state until foreground install', () async {
+    await fixture.ready.create(recursive: true);
+    await fixture.ready.writeAsString(_Fixture.payload);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await fixture.check(update);
+    expect(fixture.calls, ['verifyUpdate']);
+    expect(update.progress.value, 100);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await update.install();
+    expect(fixture.calls, ['verifyUpdate', 'installUpdate']);
+    expect(fixture.requests, isEmpty);
+  });
+
+  for (final source in TvUpdateSource.values) {
+    test('434-437 442-443 ${source.name} only, fallback off', () async {
+      const mirror = 'https://custom.example';
+      await settings.putAll({
+        SettingBoxKey.tvUpdateSource: source.name,
+        SettingBoxKey.tvUpdateMirror: mirror,
+        SettingBoxKey.tvUpdateProxy: '127.0.0.1:7890',
+      });
+      await fixture.check(update);
+      final direct = source == TvUpdateSource.direct;
+      final prefix = direct
+          ? ''
+          : source == TvUpdateSource.custom
+          ? '$mirror/'
+          : 'https://${source.label}/';
+      expect(fixture.requests, [
+        '${Api.latestApp}/latest',
+        '$prefix${_Fixture.base}/SHA256SUMS',
+        '$prefix${_Fixture.base}/${fixture.name}',
+      ]);
+      const proxy = 'PROXY 127.0.0.1:7890';
+      expect(fixture.routes, [
+        proxy,
+        direct ? proxy : 'DIRECT',
+        direct ? proxy : 'DIRECT',
+      ]);
+      expect(fixture.authorized, [true, false, false]);
+      expect(update.progress.value, 100);
+    });
+  }
+
+  for (final scheme in ['http', 'https', 'socks5']) {
+    test(
+      '436-443 $scheme custom digest mismatch then official then preferred mirror',
+      () async {
+        await settings.putAll({
+          SettingBoxKey.tvUpdateProxy: '$scheme://127.0.0.1:7890',
+          SettingBoxKey.tvUpdateSource: TvUpdateSource.proxy.name,
+          SettingBoxKey.tvUpdateMirror: 'https://custom.example',
+          SettingBoxKey.tvUpdateFallback: true,
+        });
+        fixture.corruptHosts.addAll(['custom.example', 'github.com']);
+        await fixture.check(update);
+        final route = switch (scheme) {
+          'http' => 'PROXY 127.0.0.1:7890',
+          'https' => 'factory:PROXY 127.0.0.1:7890',
+          _ => 'factory:DIRECT',
+        };
+        expect(fixture.requests.map((url) => Uri.parse(url).host), [
+          'api.github.com',
+          'custom.example',
+          'custom.example',
+          'github.com',
+          'gh-proxy.com',
+        ]);
+        expect(fixture.routes, [route, 'DIRECT', 'DIRECT', route, 'DIRECT']);
+        expect(fixture.authorized, [true, false, false, false, false]);
+        expect(fixture.calls, ['updateToken', 'verifyUpdate']);
+        expect(await fixture.ready.readAsString(), _Fixture.payload);
+        expect(update.progress.value, 100);
+      },
+    );
+  }
+
+  test('437 444 449 bad digest blocks promotion, third failure suggests switching, success resets', () async {
+    fixture.corruptHosts.add('github.com');
+    for (var count = 1; count <= 3; count++) {
+      await fixture.check(update);
+      expect(update.progress.value, isNull);
+      expect(fixture.calls, List.filled(count, 'updateToken'));
+      expect(fixture.requests.length, 3 * count);
+      expect(fixture.ready.existsSync(), isFalse);
+      expect(fixture.partial.existsSync(), isFalse);
+      expect(settings.get(SettingBoxKey.tvUpdateFailures), count);
+      expect(SmartDialog.messages.last, contains('已阻止安装'));
+      expect(SmartDialog.messages.last.contains('切换更新包下载源'), count == 3);
+      print('444 449 $count ${SmartDialog.messages.last}');
+    }
+    fixture.corruptHosts.clear();
+    await fixture.check(update);
+    expect(update.progress.value, 100);
+    expect(settings.containsKey(SettingBoxKey.tvUpdateFailures), isFalse);
+  });
+
+  test(
+    '445-448 native verification false deletes ready and blocks install',
+    () async {
+      fixture.valid = false;
+      await fixture.check(update);
+      await update.install();
+      expect(fixture.calls, ['updateToken', 'verifyUpdate']);
+      expect(fixture.ready.existsSync(), isFalse);
+      expect(update.progress.value, isNull);
+      expect(SmartDialog.messages.single, contains('已阻止安装'));
+    },
+  );
+
+  test('430 445-448 install recheck invalid_apk clears progress and counts failure', () async {
+    await fixture.check(update);
+    fixture.rejectInstall = true;
+    await update.install();
+    expect(fixture.calls, ['updateToken', 'verifyUpdate', 'installUpdate']);
+    expect(update.progress.value, isNull);
+    expect(settings.get(SettingBoxKey.tvUpdateFailures), 1);
+    expect(SmartDialog.messages.single, contains('已阻止安装'));
+  });
+}

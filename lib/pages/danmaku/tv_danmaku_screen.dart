@@ -60,6 +60,8 @@ class _TvDanmakuScreenState extends State<TvDanmakuScreen>
   int _scrollCount = 0;
   int _tickUs = 0;
   int _tickBaseUs = 0;
+  int _lastRawUs = 0;
+  int? _firstMovingVsyncUs;
 
   bool get _moving => _scrollCount > 0 || _special.isNotEmpty;
   int get _active => _scrollCount + _special.length + _fixed.nonNulls.length;
@@ -94,11 +96,18 @@ class _TvDanmakuScreenState extends State<TvDanmakuScreen>
 
   void _onTimings(List<FrameTiming> timings) {
     if (!mounted || !_running || !_moving || !_ticker.isTicking) return;
+    final first = _firstMovingVsyncUs;
+    if (first == null) return;
     final active = _active;
     final manual = widget.manualWeight?.call() ?? 0;
     for (final timing in timings) {
+      // Flutter batches timings. Discard frames from loading and navigation.
+      final vsyncUs = timing.timestampInMicroseconds(FramePhase.vsyncStart);
+      // Ignore initial decoder and shader warm-up, even when the first
+      // moving comments already appeared in the same batch.
+      if (vsyncUs - first < 500000) continue;
       final log = widget.budget.recordFrame(
-        vsyncUs: timing.timestampInMicroseconds(FramePhase.vsyncStart),
+        vsyncUs: vsyncUs,
         vsyncDelayUs: timing.vsyncOverhead.inMicroseconds,
         buildUs: timing.buildDuration.inMicroseconds,
         rasterUs: timing.rasterDuration.inMicroseconds,
@@ -369,7 +378,9 @@ class _TvDanmakuScreenState extends State<TvDanmakuScreen>
   void _syncTicker() {
     if (_running && _moving) {
       if (!_ticker.isActive) {
+        _firstMovingVsyncUs = null;
         _tickBaseUs = _tickUs;
+        _lastRawUs = _tickBaseUs;
         _lastPaintSlot = -1;
         _ticker.start();
       }
@@ -405,6 +416,8 @@ class _TvDanmakuScreenState extends State<TvDanmakuScreen>
   }
 
   void _onTick(Duration elapsed) {
+    _firstMovingVsyncUs ??=
+        SchedulerBinding.instance.currentSystemFrameTimeStamp.inMicroseconds;
     final hz = _view.display.refreshRate;
     widget.budget.updateRefreshRate(hz);
     if (hz.isFinite && hz > TvDanmakuBudget.maxFps + 0.01) {
@@ -415,7 +428,27 @@ class _TvDanmakuScreenState extends State<TvDanmakuScreen>
       if (slot == _lastPaintSlot) return;
       _lastPaintSlot = slot;
     }
-    _tickUs = _tickBaseUs + elapsed.inMicroseconds;
+    // Smooth short bursts without snapping all comments back to raw time
+    // when the accumulated error crosses the limit.
+    final period = Duration.microsecondsPerSecond / widget.budget.targetFps;
+    final raw = _tickBaseUs + elapsed.inMicroseconds;
+    final interval = raw - _lastRawUs;
+    final lag = _lastRawUs - _tickUs;
+    _lastRawUs = raw;
+    final predicted = _tickUs + period.round();
+    final error = raw - predicted;
+    if (interval > 0 &&
+        interval <= period * 3.5 &&
+        (error.abs() < period * 0.12 ||
+            interval > period * 1.4 ||
+            interval < period * 0.6 ||
+            lag.abs() > period * 0.1)) {
+      final limit = (period * 1.5).round();
+      final correction = (error / 8).round().clamp(-limit ~/ 4, limit ~/ 4);
+      _tickUs = (predicted + correction).clamp(raw - limit, raw + limit);
+    } else {
+      _tickUs = raw;
+    }
     if (_scrollCount > 0) {
       for (final track in _scroll) {
         if (track.isNotEmpty) _scrollCount -= _removeExpired(track);

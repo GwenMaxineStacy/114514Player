@@ -5,10 +5,12 @@ import 'package:PiliPlus/pages/danmaku/controller.dart';
 import 'package:PiliPlus/pages/danmaku/danmaku_model.dart';
 import 'package:PiliPlus/pages/danmaku/tv_danmaku.dart';
 import 'package:PiliPlus/pages/danmaku/tv_danmaku_screen.dart';
+import 'package:PiliPlus/pages/danmaku/tv_smart_mask.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_status.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/danmaku_options.dart';
 import 'package:PiliPlus/utils/danmaku_utils.dart';
+import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/tv.dart';
 import 'package:canvas_danmaku/canvas_danmaku.dart';
 import 'package:get/get.dart';
@@ -268,7 +270,7 @@ class _PlDanmakuState extends State<PlDanmaku> {
             covered ||
             playerController.isBuffering.value ||
             playerController.isSeeking.value;
-        return Opacity(
+        final screen = Opacity(
           opacity: visible ? opacity : 0,
           child: LayoutBuilder(
             builder: (context, constraints) => TvDanmakuScreen(
@@ -281,6 +283,28 @@ class _PlDanmakuState extends State<PlDanmaku> {
               visible: visible && opacity > 0,
               blocked: blocked,
             ),
+          ),
+        );
+        final native = playerController.nativeVideo.value;
+        if (native == null || widget.isFileSource) return screen;
+        final mask = playerController.tvMask.value;
+        final url =
+            visible &&
+                opacity > 0 &&
+                Pref.tvSmartMask &&
+                mask?.cid == widget.cid
+            ? mask?.url
+            : null;
+        return ValueListenableBuilder(
+          valueListenable: native.output,
+          child: screen,
+          builder: (context, output, child) => TvSmartMask(
+            player: playerController,
+            url: url,
+            aspect:
+                output.$1 ??
+                (playerController.width ?? 16) / (playerController.height ?? 9),
+            child: child!,
           ),
         );
       }

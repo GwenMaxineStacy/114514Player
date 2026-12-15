@@ -57,6 +57,18 @@ List<SettingsModel> get playSettings => [
         TvNormalizationDialog(value: Pref.audioNormalization),
       ),
     ),
+    NormalModel(
+      title: '多声道补偿',
+      leading: const Icon(Icons.equalizer),
+      getSubtitle: () =>
+          '${TvVolumeDialog.dbLabel(Pref.tvMultichannelDb)} · 仅多声道 PCM 动态均衡时生效',
+      onTap: (context, refresh) => _editTvSetting<int>(
+        context,
+        refresh,
+        SettingBoxKey.tvMultichannelDb,
+        TvVolumeDialog.multichannel(Pref.tvMultichannelDb),
+      ),
+    ),
     const SwitchModel(
       title: 'HDR 与杜比视界',
       leading: Icon(Icons.hdr_on_outlined),
@@ -74,6 +86,13 @@ List<SettingsModel> get playSettings => [
         SettingBoxKey.tvResolutionCodecs,
         TvCodecDialog(value: Pref.tvResolutionCodecs),
       ),
+    ),
+    const SwitchModel(
+      title: '智能防挡弹幕',
+      leading: Icon(Icons.face_outlined),
+      subtitle: '播放有官方蒙版的视频时，让弹幕避开画面主体。下次打开视频生效',
+      setKey: SettingBoxKey.tvSmartMask,
+      defaultVal: true,
     ),
     const SwitchModel(
       title: '多声道优先',

@@ -13,17 +13,23 @@ sealed class DataSource {
 
 class NetworkSource extends DataSource {
   final String? fallbackAudio;
+  final List<String> alternateAudio;
+  final Map<String, List<String>> dashBackupUrls;
   final List<Map<String, Object>>? segments;
   final double? frameRate;
   final String? videoCodec;
+  final bool allowTunneling;
 
   NetworkSource({
     required super.videoSource,
     required super.audioSource,
     this.fallbackAudio,
+    this.alternateAudio = const [],
+    this.dashBackupUrls = const {},
     this.segments,
     this.frameRate,
     this.videoCodec,
+    this.allowTunneling = false,
   });
 }
 

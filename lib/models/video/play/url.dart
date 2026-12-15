@@ -54,10 +54,16 @@ class PlayUrlModel {
 
   int? lastPlayCid;
 
-  bool hasResumePosition(int cid) =>
-      lastPlayTime > 0 &&
-      (lastPlayCid == null || lastPlayCid == 0 || lastPlayCid == cid) &&
-      (timeLength == null || lastPlayTime < timeLength!);
+  bool hasResumePosition(int cid, {int? historyMs}) {
+    if (historyMs == null && lastPlayCid != null && lastPlayCid != 0 &&
+        lastPlayCid != cid) return false;
+    final position = historyMs ?? lastPlayTime;
+    final length = timeLength;
+    // History is rounded to seconds and can lag the final heartbeat.
+    return position > 0 &&
+        (length == null || length <= 0 ||
+            length - position > min(5000, length ~/ 10));
+  }
 
   String? curLanguage;
   Language? language;

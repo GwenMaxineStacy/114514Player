@@ -12,6 +12,7 @@ import 'package:PiliPlus/models/common/nav_bar_config.dart';
 import 'package:PiliPlus/pages/home/view.dart';
 import 'package:PiliPlus/pages/main/controller.dart';
 import 'package:PiliPlus/pages/main/tv_main_focus.dart';
+import 'package:PiliPlus/pages/main/tv_resume_button.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/desktop/tray_controller.dart';
@@ -376,6 +377,7 @@ class _MainAppState extends PopScopeState<MainApp>
                     ),
                   ),
                 ),
+                const TvResumeButton(),
                 const TvUpdateButton(),
               ],
             ),

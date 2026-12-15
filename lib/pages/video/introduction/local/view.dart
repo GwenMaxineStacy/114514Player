@@ -4,10 +4,12 @@ import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/models_new/download/bili_download_entry_info.dart';
+import 'package:PiliPlus/pages/download/download_menu.dart';
 import 'package:PiliPlus/pages/video/introduction/local/controller.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/path_utils.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as path;
@@ -54,19 +56,30 @@ class _LocalIntroPanelState extends State<LocalIntroPanel>
     final outline = theme.colorScheme.outline;
     final cover = File(path.join(entry.entryDirPath, PathUtils.coverName));
     final cacheWidth = entry.pageData?.cacheWidth ?? false;
+
+    void play() {
+      if (!isCurr) _controller.playIndex(index, entry: entry);
+    }
+
+    Widget tappableRow({required Widget child}) {
+      if (!isTelevision) return InkWell(onTap: play, child: child);
+      return DownloadInkWell(
+        entry: entry,
+        autofocus: false,
+        onDelete: null,
+        managementOptions: () => const {},
+        onTap: play,
+        child: child,
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 2),
       child: SizedBox(
         height: 110,
         child: Material(
           type: MaterialType.transparency,
-          child: InkWell(
-            onTap: () {
-              if (isCurr) {
-                return;
-              }
-              _controller.playIndex(index, entry: entry);
-            },
+          child: tappableRow(
             child: Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: Style.safeSpace,
@@ -175,10 +188,11 @@ class _LocalIntroPanelState extends State<LocalIntroPanel>
                               ),
                             ),
                           ),
-                        Align(
-                          alignment: Alignment.bottomRight,
-                          child: entry.moreBtn(theme.colorScheme),
-                        ),
+                        if (!isTelevision)
+                          Align(
+                            alignment: Alignment.bottomRight,
+                            child: entry.moreBtn(theme.colorScheme),
+                          ),
                       ],
                     ),
                   ),

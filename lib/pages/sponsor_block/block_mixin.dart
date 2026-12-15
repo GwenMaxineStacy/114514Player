@@ -1,3 +1,4 @@
+import 'package:PiliPlus/plugin/pl_player/playback.dart';
 import 'dart:async' show StreamSubscription, Timer;
 import 'dart:math' as math;
 
@@ -18,7 +19,7 @@ import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:media_kit/media_kit.dart';
+
 
 mixin BlockConfigMixin {
   late final pgcSkipType = Pref.pgcSkipType;
@@ -97,7 +98,7 @@ mixin BlockMixin on GetxController {
   late final List<Object> listData = [];
 
   RxString? get videoLabel => null;
-  PlatformPlayer? get player;
+  Playback? get player;
   bool get autoPlay;
   int? get timeLength;
   bool get preInitPlayer;

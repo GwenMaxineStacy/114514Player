@@ -32,6 +32,7 @@ import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/theme_utils.dart';
+import 'package:PiliPlus/common/widgets/dialog/dialog.dart' show showConfirmDialog;
 import 'package:PiliPlus/utils/tv.dart';
 import 'package:PiliPlus/utils/tv_focus_outline.dart';
 import 'package:PiliPlus/utils/utils.dart';
@@ -93,8 +94,18 @@ Future<void> _initAppPath() async {
   appSupportDirPath = (await getApplicationSupportDirectory()).path;
 }
 
+void registerFontLicenses() {
+  LicenseRegistry.addLicense(() async* {
+    for (final family in ['digital_id_num', 'custom_icon']) {
+      final text = await rootBundle.loadString('assets/fonts/$family.OFL.txt');
+      yield LicenseEntryWithLineBreaks(['PiliTV / $family'], text);
+    }
+  });
+}
+
 void main() async {
   ScaledWidgetsFlutterBinding.ensureInitialized();
+  registerFontLicenses();
   if (!tvBuild) MediaKit.ensureInitialized();
   await _initAppPath();
   try {
@@ -106,7 +117,7 @@ void main() async {
   }
   ScaledWidgetsFlutterBinding.instance.scaleFactor = Pref.uiScale;
   await Future.wait([
-    initializeTvInput(),
+    initializeTvInput(onLongBack: _confirmReturnToRoot),
     _initDownPath(),
     _initTmpPath(),
     CacheManager.ensureInitialized(),
@@ -239,6 +250,28 @@ KeyEventResult _onKeyEvent(KeyEvent event) {
     return .handled;
   }
   return .ignored;
+}
+
+bool _confirmingReturn = false;
+
+Future<void> _confirmReturnToRoot() async {
+  final navigator = Get.key.currentState;
+  final context = navigator?.overlay?.context;
+  if (_confirmingReturn || navigator == null || context == null || !navigator.canPop()) return;
+  _confirmingReturn = true;
+  try {
+    final confirmed = await showConfirmDialog(
+      context: context,
+      title: const Text('返回一级页面？'),
+      autofocusConfirm: true,
+      content: const Text('将关闭当前页面和沿途打开的所有页面。'),
+    );
+    if (confirmed && navigator.mounted) {
+      navigator.popUntil((route) => route.isFirst);
+    }
+  } finally {
+    _confirmingReturn = false;
+  }
 }
 
 void _onBack() {

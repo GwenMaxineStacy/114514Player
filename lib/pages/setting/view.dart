@@ -332,7 +332,7 @@ class _SettingPageState extends State<SettingPage> {
             onTap: enableTvPointer,
             leading: const Icon(Icons.mouse_outlined),
             title: Text('遥控器指针', style: titleStyle),
-            subtitle: Text('也可长按返回键打开，支持点击、长按和拖动', style: subTitleStyle),
+            subtitle: Text('支持点击、长按和拖动', style: subTitleStyle),
           ),
         ..._items
             .take(_items.length - 1)

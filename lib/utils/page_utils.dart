@@ -559,6 +559,7 @@ abstract final class PageUtils {
   static final _pgcRegex = RegExp(r'(ep|ss)(\d+)');
   static bool viewPgcFromUri(
     String uri, {
+    bool fromHistory = false,
     bool isPgc = true,
     int? progress, // milliseconds
     int? aid,
@@ -572,6 +573,7 @@ abstract final class PageUtils {
       if (isPgc) {
         viewPgc(
           seasonId: isSeason ? id : null,
+          fromHistory: fromHistory,
           epId: isSeason ? null : .parse(id),
           progress: progress,
           off: off,
@@ -580,6 +582,7 @@ abstract final class PageUtils {
       } else {
         viewPugv(
           seasonId: isSeason ? id : null,
+          fromHistory: fromHistory,
           epId: isSeason ? null : .parse(id),
           aid: aid,
           progress: progress,
@@ -609,6 +612,7 @@ abstract final class PageUtils {
   }
 
   static Future<void> viewPgc({
+    bool fromHistory = false,
     Object? seasonId,
     int? epId,
     int? progress, // milliseconds
@@ -636,6 +640,7 @@ abstract final class PageUtils {
             progress: progress,
             extraArguments: {
               'pgcItem': response,
+              if (fromHistory) 'fromHistory': true,
               if (viewLater) 'viewLater': true,
               'sectionIndex': ?sectionIndex,
             },
@@ -655,6 +660,7 @@ abstract final class PageUtils {
   }
 
   static Future<void> viewPugv({
+    bool fromHistory = false,
     Object? seasonId,
     int? epId,
     int? aid,
@@ -690,6 +696,7 @@ abstract final class PageUtils {
             progress: progress,
             extraArguments: {
               'pgcItem': response,
+              if (fromHistory) 'fromHistory': true,
               if (viewLater) 'viewLater': true,
             },
             off: off,

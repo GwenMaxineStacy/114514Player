@@ -16,7 +16,10 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
 /** The overlay only draws. The content hierarchy receives touch in its own coordinates. */
-internal class TvRemotePointer(private val host: ViewGroup) {
+internal class TvRemotePointer(
+    private val host: ViewGroup,
+    private val onLongBack: () -> Unit,
+) {
     companion object {
         fun handles(key: Int) = when (key) {
             KeyEvent.KEYCODE_BACK,
@@ -43,7 +46,10 @@ internal class TvRemotePointer(private val host: ViewGroup) {
     private var pressKey: Pair<Int, Int>? = null
     private var pendingBack: KeyEvent? = null
     private val longBack = Runnable {
-        if (pendingBack != null && !enable()) close()
+        if (pendingBack != null) {
+            close()
+            onLongBack()
+        }
     }
 
     private val layoutListener = ViewTreeObserver.OnGlobalLayoutListener {
@@ -103,7 +109,7 @@ internal class TvRemotePointer(private val host: ViewGroup) {
                 close()
                 if (event.isCanceled) return true
                 if (event.eventTime - down.eventTime >= ViewConfiguration.getLongPressTimeout()) {
-                    enable()
+                    onLongBack()
                 } else {
                     dispatchShortBack(down, KeyEvent(event))
                 }

@@ -44,6 +44,25 @@ android {
     if (tvBuild) {
         packaging.jniLibs.excludes.addAll(listOf("**/libmpv.so", "**/libmedia_kit_native_event_loop.so", "**/libmediakitandroidhelper.so"))
 
+        // Flutter also generates registrations for plugins used by other targets.
+        // Filter a build-local copy so switching targets never edits Flutter's inputs.
+        configurations.configureEach {
+            exclude(module = "media_kit_video")
+            exclude(module = "media_kit_libs_android_video")
+        }
+        val tvJavaDir = layout.buildDirectory.dir("generated/tvJava")
+        val tvJava = tasks.register<Sync>("prepareTvJava") {
+            from("src/main/java")
+            into(tvJavaDir)
+            filesMatching("io/flutter/plugins/GeneratedPluginRegistrant.java") {
+                filter { line: String ->
+                    if (line.contains("com.alexmercerind.media_kit_")) null else line
+                }
+            }
+        }
+        sourceSets.getByName("main").java.setSrcDirs(listOf(tvJavaDir))
+        tasks.named("preBuild").configure { dependsOn(tvJava) }
+
         // Clean this module once before a TV build. The root build directory
         // also contains the local Flutter SDK and device verification files.
         val cleanApp = project.tasks.named("clean")

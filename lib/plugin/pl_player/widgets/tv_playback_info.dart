@@ -133,7 +133,7 @@ class _TvPlaybackInfoState extends State<TvPlaybackInfo> {
         player.audioFormat ?? '—',
         if (rate != null && rate > 0) '$rate Hz',
       ].join('   '),
-      '音频输出': player.audioOutput ?? '检测中',
+      '播放器输出': player.audioOutput ?? '检测中',
       '已缓冲': '${(buffer < 0 ? 0.0 : buffer / 1000).toStringAsFixed(1)} 秒',
     };
     return Column(

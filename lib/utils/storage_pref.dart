@@ -275,6 +275,8 @@ abstract final class Pref {
 
   static bool get tvEnableHdr =>
       _setting.get(SettingBoxKey.tvEnableHdr, defaultValue: true);
+  static bool get tvSmartMask =>
+      _setting.get(SettingBoxKey.tvSmartMask, defaultValue: true);
 
   static bool get tvPassthrough =>
       _setting.get(SettingBoxKey.tvPassthrough, defaultValue: false);
@@ -282,22 +284,29 @@ abstract final class Pref {
   static bool get tvPreferSurround =>
       _setting.get(SettingBoxKey.tvPreferSurround, defaultValue: true);
 
-  static List<VideoDecodeFormatType> get preferCodecs {
-    final codecs = _setting.get(SettingBoxKey.preferCodecs);
-    if (codecs is List) {
-      return codecs.map((i) => VideoDecodeFormatType.values.byName(i)).toList();
-    }
-    if (isTelevision) return tvCodecOrder;
-    return const <VideoDecodeFormatType>[.AVC, .AV1];
+  static int get tvMultichannelDb {
+    final value = _setting.get(SettingBoxKey.tvMultichannelDb);
+    return value is int ? value.clamp(-6, 24) : 0;
   }
 
-  static List<VideoDecodeFormatType> get preferCodecsCellular {
-    final codecs = _setting.get(SettingBoxKey.preferCodecsCellular);
-    if (codecs is List) {
-      return codecs.map((i) => VideoDecodeFormatType.values.byName(i)).toList();
-    }
-    return preferCodecs;
+  static final _codecsByName = VideoDecodeFormatType.values.asNameMap();
+
+  static List<VideoDecodeFormatType>? _savedCodecs(String key) {
+    final saved = _setting.get(key);
+    if (saved is! List) return null;
+    final codecs = <VideoDecodeFormatType>[
+      for (final name in saved) ?_codecsByName[name],
+    ];
+    // Preserve an explicit empty list, but fall back if all names are obsolete.
+    return saved.isNotEmpty && codecs.isEmpty ? null : codecs;
   }
+
+  static List<VideoDecodeFormatType> get preferCodecs =>
+      _savedCodecs(SettingBoxKey.preferCodecs) ??
+      (isTelevision ? tvCodecOrder : const <VideoDecodeFormatType>[.AVC, .AV1]);
+
+  static List<VideoDecodeFormatType> get preferCodecsCellular =>
+      _savedCodecs(SettingBoxKey.preferCodecsCellular) ?? preferCodecs;
 
   static String get hardwareDecoding => _setting.get(
     SettingBoxKey.hardwareDecoding,
@@ -497,7 +506,7 @@ abstract final class Pref {
       _setting.get(SettingBoxKey.cdnSpeedTest, defaultValue: true);
 
   static bool get autoUpdate =>
-      _setting.get(SettingBoxKey.autoUpdate, defaultValue: true);
+      _setting.get(SettingBoxKey.autoUpdate, defaultValue: autoUpdateDefault);
 
   static bool get horizontalPreview =>
       _setting.get(SettingBoxKey.horizontalPreview, defaultValue: false);
@@ -971,7 +980,7 @@ abstract final class Pref {
       _savedSpeed(VideoBoxKey.playSpeedDefault, 1);
 
   static double get longPressSpeedDefault =>
-      _savedSpeed(VideoBoxKey.longPressSpeedDefault, 3);
+      _savedSpeed(VideoBoxKey.longPressSpeedDefault, isTelevision ? 2 : 3);
 
   static bool get defaultShowComment =>
       _setting.get(SettingBoxKey.defaultShowComment, defaultValue: false);
@@ -988,11 +997,15 @@ abstract final class Pref {
   static double get defaultToastOp =>
       _setting.get(SettingBoxKey.defaultToastOp, defaultValue: 1.0);
 
+  static PlayRepeat _savedRepeat(Object? index, PlayRepeat fallback) {
+    if (index is int && index >= 0 && index < PlayRepeat.values.length) {
+      return PlayRepeat.values[index];
+    }
+    return fallback;
+  }
+
   static PlayRepeat get playRepeat =>
-      PlayRepeat.values[_video.get(
-        VideoBoxKey.playRepeat,
-        defaultValue: PlayRepeat.pause.index,
-      )];
+      _savedRepeat(_video.get(VideoBoxKey.playRepeat), .pause);
 
   static int get cacheVideoFit => showMobileFeatures
       ? _video.get(VideoBoxKey.cacheVideoFit, defaultValue: VideoFitType.contain.index)
@@ -1102,8 +1115,7 @@ abstract final class Pref {
           SkipType.skipOnce.index];
 
   static PlayRepeat get audioPlayMode =>
-      PlayRepeat.values[_setting.get(SettingBoxKey.audioPlayMode) ??
-          PlayRepeat.listOrder.index];
+      _savedRepeat(_setting.get(SettingBoxKey.audioPlayMode), .listOrder);
 
   static bool get enablePlayAll =>
       _setting.get(SettingBoxKey.enablePlayAll, defaultValue: true);

@@ -24,6 +24,9 @@ import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/update.dart';
 import 'package:PiliPlus/utils/utils.dart';
+import 'package:flutter/foundation.dart'
+    show LicenseEntry, LicenseEntryWithLineBreaks, LicenseRegistry;
+import 'package:flutter/services.dart' show KeyDownEvent, KeyRepeatEvent;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
@@ -176,6 +179,12 @@ Commit Hash: ${BuildConfig.commitHash}''',
             title: const Text('Source Code'),
             subtitle: Text(Constants.sourceCodeUrl, style: subTitleStyle),
           ),
+          ListTile(
+            onTap: () => Get.to(() => const OpenSourceLicensesPage()),
+            leading: const Icon(Icons.description_outlined),
+            title: const Text('开源许可'),
+            trailing: Icon(Icons.arrow_forward, size: 16, color: outline),
+          ),
           if (Platform.isAndroid)
             ListTile(
               onTap: AndroidHelper.openLinkVerifySettings,
@@ -300,4 +309,113 @@ Commit Hash: ${BuildConfig.commitHash}''',
       ),
     );
   }
+}
+
+class OpenSourceLicensesPage extends StatefulWidget {
+  const OpenSourceLicensesPage({super.key});
+
+  @override
+  State<OpenSourceLicensesPage> createState() => _LicensesPageState();
+}
+
+class _LicensesPageState extends State<OpenSourceLicensesPage> {
+  late final _licenses = _loadLicenses();
+
+  Future<List<MapEntry<String, List<LicenseEntry>>>> _loadLicenses() async {
+    final byPackage = <String, List<LicenseEntry>>{};
+    await for (final entry in LicenseRegistry.licenses) {
+      for (final name in entry.packages) {
+        (byPackage[name] ??= []).add(entry);
+      }
+    }
+    return byPackage.entries.toList()..sort((a, b) {
+      final aFont = a.key.startsWith('PiliTV / ');
+      final bFont = b.key.startsWith('PiliTV / ');
+      if (aFont != bFont) return aFont ? -1 : 1;
+      return a.key.toLowerCase().compareTo(b.key.toLowerCase());
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => SimpleScaffold(
+    appBar: AppBar(title: const Text('开源许可')),
+    body: FutureBuilder(
+      future: _licenses,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return const Center(child: Text('许可加载失败，请返回后重试'));
+        }
+        final packages = snapshot.data;
+        if (packages == null) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        return ListView.builder(
+          itemCount: packages.length,
+          itemBuilder: (context, index) {
+            final package = packages[index];
+            return ListTile(
+              autofocus: index == 0,
+              title: Text(package.key),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Get.to(() => _LicenseReader(package)),
+            );
+          },
+        );
+      },
+    ),
+  );
+}
+
+class _LicenseReader extends StatefulWidget {
+  const _LicenseReader(this.package);
+
+  final MapEntry<String, List<LicenseEntry>> package;
+
+  @override
+  State<_LicenseReader> createState() => _LicenseReaderState();
+}
+
+class _LicenseReaderState extends State<_LicenseReader> {
+  final _scroll = ScrollController();
+  late final _text = widget.package.value
+      .map((entry) {
+        if (entry is LicenseEntryWithLineBreaks) return entry.text;
+        return entry.paragraphs.map((p) => p.text).join('\n\n');
+      })
+      .join('\n\n');
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SimpleScaffold(
+    appBar: AppBar(title: Text(widget.package.key)),
+    body: Focus(
+      autofocus: true,
+      onKeyEvent: (_, event) {
+        final key = event.logicalKey;
+        if (key != .arrowDown && key != .arrowUp) return .ignored;
+        if (event is KeyDownEvent || event is KeyRepeatEvent) {
+          final position = _scroll.position;
+          final step =
+              position.viewportDimension * (key == .arrowDown ? .75 : -.75);
+          position.jumpTo(
+            (position.pixels + step).clamp(
+              position.minScrollExtent,
+              position.maxScrollExtent,
+            ),
+          );
+        }
+        return .handled;
+      },
+      child: SingleChildScrollView(
+        controller: _scroll,
+        padding: const EdgeInsets.all(24),
+        child: Text(_text),
+      ),
+    ),
+  );
 }

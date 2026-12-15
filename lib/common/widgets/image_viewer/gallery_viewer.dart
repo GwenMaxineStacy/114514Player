@@ -1,3 +1,5 @@
+import 'package:PiliPlus/plugin/pl_player/legacy_playback.dart';
+import 'package:PiliPlus/plugin/pl_player/playback.dart';
 /*
  * This file is part of PiliPlus
  *
@@ -87,7 +89,7 @@ class _GalleryViewerState extends State<GalleryViewer>
   EdgeInsets? _padding;
 
   late bool _hasInit = false;
-  PlatformPlayer? _player;
+  Playback? _player;
   VideoController? _videoController;
 
   late final PageController _pageController;
@@ -115,10 +117,18 @@ class _GalleryViewerState extends State<GalleryViewer>
         : url.http2https;
   }
 
+  void _openPhoto(Playback player, String url) {
+    if (player is TvMedia3) {
+      player.openUrl(url);
+    } else if (!tvBuild && player is LegacyPlayback) {
+      player.native.open(Media(url));
+    }
+  }
+
   Future<void> _initPlayer() async {
     assert(_player == null);
-    final player = isTelevision ? TvMedia3() : await Player.create();
-    if (player is NativePlayer) _videoController = await VideoController.create(player);
+    final Playback player = tvBuild || isTelevision ? TvMedia3() : LegacyPlayback(await Player.create());
+    if (!tvBuild && player is LegacyPlayback) _videoController = await VideoController.create(player.native);
     if (!mounted) {
       player.dispose();
       _videoController = null;
@@ -127,7 +137,7 @@ class _GalleryViewerState extends State<GalleryViewer>
     _player = player;
     final currItem = widget.sources[_currIndex.value];
     if (currItem.sourceType == .livePhoto) {
-      player.open(Media(currItem.liveUrl!));
+      _openPhoto(player, currItem.liveUrl!);
       _currIndex.refresh();
     }
   }
@@ -418,7 +428,7 @@ class _GalleryViewerState extends State<GalleryViewer>
   void _playIfNeeded(SourceModel item) {
     if (item.sourceType == .livePhoto) {
       if (_player != null) {
-        _player!.open(Media(item.liveUrl!));
+        _openPhoto(_player!, item.liveUrl!);
       } else if (!_hasInit) {
         _hasInit = true;
         _initPlayer();
@@ -544,7 +554,7 @@ class _GalleryViewerState extends State<GalleryViewer>
                   horizontalDragGestureRecognizer:
                       _horizontalDragGestureRecognizer,
                   onChangePage: _onChangePage,
-                  child: _player is TvMedia3
+                  child: tvBuild || _player is TvMedia3
                       ? TvMediaSurface(
                           _player! as TvMedia3,
                           initialRatio: _containerSize.aspectRatio,

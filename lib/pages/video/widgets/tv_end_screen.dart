@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
+import 'package:PiliPlus/common/widgets/video_card/video_card_h.dart' show pushVideoH;
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/models_new/pgc/pgc_info_model/episode.dart' as pgc;
@@ -9,7 +10,9 @@ import 'package:PiliPlus/pages/video/introduction/local/controller.dart';
 import 'package:PiliPlus/pages/video/introduction/pgc/controller.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/controller.dart';
 import 'package:PiliPlus/pages/video/related/controller.dart';
+import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:PiliPlus/utils/tv_focus_outline.dart';
+import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -21,13 +24,18 @@ class TvEndScreen extends StatefulWidget {
     super.key,
     required this.rows,
     required this.replay,
+    this.cover = '',
     this.related,
   });
   final Map<String, List<TvEndCard>> rows;
   final VoidCallback replay;
+  final String cover;
   final Future<List<TvEndCard>>? related;
 
-  static TvEndScreen forVideo(CommonIntroController intro) {
+  static TvEndScreen forVideo(
+    CommonIntroController intro, {
+    VoidCallback? onSelect,
+  }) {
     final detail = intro.videoDetailCtr;
     final video = intro.videoDetail.value;
     final rows = <String, List<TvEndCard>>{};
@@ -43,7 +51,10 @@ class TvEndScreen extends StatefulWidget {
         cover: item is Part
             ? item.firstFrame ?? detail.cover.value
             : item.cover,
-        play: () => intro.onChangeEpisode(item),
+        play: () {
+          onSelect?.call();
+          intro.onChangeEpisode(item);
+        },
       );
     }
 
@@ -86,14 +97,10 @@ class TvEndScreen extends StatefulWidget {
                         (e.cid == null || seen.add(e.cid!)),
                   )
                   .take(3))
-            card(
-              BaseEpisodeItem(
-                aid: item.aid,
-                bvid: item.bvid,
-                cid: item.cid,
-                title: item.title,
-                cover: item.cover,
-              ),
+            (
+              title: item.title,
+              cover: item.cover,
+              play: () => pushVideoH(item),
             ),
         ];
       }
@@ -107,7 +114,10 @@ class TvEndScreen extends StatefulWidget {
           (
             title: intro.list[i].showTitle,
             cover: null,
-            play: () => intro.playIndex(i),
+            play: () {
+              onSelect?.call();
+              intro.playIndex(i);
+            },
           ),
       ];
       if (cards.isNotEmpty) rows['播放列表'] = cards;
@@ -130,8 +140,12 @@ class TvEndScreen extends StatefulWidget {
     }
     return TvEndScreen(
       key: UniqueKey(),
+      cover: detail.cover.value,
       rows: rows,
-      replay: () => detail.plPlayerController.play(repeat: true),
+      replay: () {
+        onSelect?.call();
+        detail.plPlayerController.play(repeat: true);
+      },
       related:
           intro is UgcIntroController &&
               detail.plPlayerController.showRelatedVideo
@@ -145,10 +159,13 @@ class TvEndScreen extends StatefulWidget {
 }
 
 class _TvEndScreenState extends State<TvEndScreen> {
-  late final rows = {...widget.rows};
+  late final rows = {
+    for (final entry in widget.rows.entries)
+      if (entry.value.isNotEmpty) entry.key: entry.value,
+  };
   int row = 0;
   late int column = rows.isEmpty ? -1 : 0;
-  bool moved = false;
+  bool interacted = false;
 
   @override
   void initState() {
@@ -156,7 +173,7 @@ class _TvEndScreenState extends State<TvEndScreen> {
     widget.related?.then((cards) {
       if (!mounted || cards.isEmpty) return;
       setState(() {
-        if (rows.isEmpty && !moved) column = 0;
+        if (rows.isEmpty && !interacted) column = 0;
         rows['推荐视频'] = cards;
       });
     }, onError: (Object _) {});
@@ -166,6 +183,7 @@ class _TvEndScreenState extends State<TvEndScreen> {
     final key = event.logicalKey;
     if (key == .enter || key == .select || key == .numpadEnter) {
       if (event is KeyDownEvent && !event.synthesized) {
+        interacted = true;
         final play = column < 0
             ? widget.replay
             : rows.values.elementAt(row)[column].play;
@@ -179,16 +197,18 @@ class _TvEndScreenState extends State<TvEndScreen> {
         key != .arrowDown) {
       return .ignored;
     }
-    if (event is! KeyUpEvent && rows.isNotEmpty) {
+    if (event is! KeyUpEvent && !event.synthesized) {
+      interacted = true;
+      if (rows.isEmpty) return .handled;
       setState(() {
-        moved = true;
         if (key == .arrowLeft) column--;
         if (key == .arrowRight) column++;
         if (column >= 0) {
           if (key == .arrowUp && row > 0) row--;
           if (key == .arrowDown && row + 1 < rows.length) row++;
         }
-        column = column.clamp(-1, rows.values.elementAt(row).length - 1);
+        final count = rows.values.elementAt(row).length.clamp(1, 3);
+        column = column.clamp(-1, count - 1);
       });
     }
     return .handled;
@@ -198,8 +218,23 @@ class _TvEndScreenState extends State<TvEndScreen> {
   Widget build(BuildContext context) => TvPlaybackSurface(
     onKeyEvent: _key,
     child: LayoutBuilder(
-      builder: (context, constraints) =>
+      builder: (context, constraints) => Stack(
+        fit: StackFit.expand,
+        children: [
+          if (widget.cover.trim().isNotEmpty)
+            ExcludeSemantics(
+              child: Image(
+                image: CachedNetworkImageProvider(
+                  ImageUtils.safeThumbnailUrl(widget.cover.trim()),
+                ),
+                fit: BoxFit.cover,
+                // Keep the underlying video visible if the cover is unavailable.
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
+            ),
           _layout(context, constraints.maxWidth < 700),
+        ],
+      ),
     ),
   );
 
@@ -208,7 +243,7 @@ class _TvEndScreenState extends State<TvEndScreen> {
     final focused = Focus.of(context).hasPrimaryFocus;
     final replayFocused = focused && column < 0;
     return Material(
-      color: const Color(0xFF121416),
+      color: const Color(0x88121416),
       child: SafeArea(
         child: Padding(
           padding: EdgeInsets.symmetric(

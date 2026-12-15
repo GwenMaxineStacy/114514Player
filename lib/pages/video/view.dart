@@ -155,6 +155,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   final _tvDetailKey = GlobalKey<TvVideoDetailTabsState>();
   final _tvEnd = Rxn<({TvMedia3 media, int cid, TvEndScreen screen})>();
   StreamSubscription<bool>? _completion;
+  bool? _coveredEndFullScreen;
 
   void _showTvEnd(TvMedia3 media) {
     _completion?.cancel();
@@ -166,18 +167,18 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     _tvEnd.value = (
       media: media,
       cid: videoDetailController.cid.value,
-      screen: TvEndScreen.forVideo(introController),
+      screen: TvEndScreen.forVideo(introController, onSelect: _clearTvEnd),
     );
-    void clear() {
-      if (_tvEnd.value?.media != media) return;
-      _completion?.cancel();
-      _completion = null;
-      _tvEnd.value = null;
-    }
-
     _completion = media.stream.completed.listen((ended) {
-      if (!ended) clear();
-    }, onDone: clear);
+      if (!ended) _clearTvEnd();
+    }, onDone: _clearTvEnd);
+  }
+
+  void _clearTvEnd() {
+    _completion?.cancel();
+    _completion = null;
+    _coveredEndFullScreen = null;
+    _tvEnd.value = null;
   }
 
   @override
@@ -244,6 +245,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   }
 
   Future<void>? playCallBack() {
+    if (isTelevision && !isShowing) return null;
     if (!isShowing) {
       plPlayerController
         ?..addStatusLister(playerListener)
@@ -254,7 +256,14 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
   // 播放器状态监听
   Future<void> playerListener(PlayerStatus status) async {
+    // A restored end screen owns the selection until the viewer picks a card.
+    if (_coveredEndFullScreen != null &&
+        _tvEnd.value?.cid == videoDetailController.cid.value &&
+        (status.isPlaying || status.isCompleted)) {
+      return;
+    }
     final isPlaying = status.isPlaying;
+    if (isPlaying && isShowing && _tvEnd.value != null) _clearTvEnd();
     try {
       if (videoDetailController.scrollCtr.hasClients) {
         if (isPlaying) {
@@ -435,9 +444,28 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   }
 
   @override
+  void didPop() {
+    super.didPop();
+    if (!isTelevision) return;
+    isShowing = false;
+    videoDetailController.retireTvRoute();
+    plPlayerController
+      ?..removeStatusLister(playerListener)
+      ..removePositionListener(positionListener);
+  }
+
+  @override
   // 离开当前页面时
   void didPushNext() {
     super.didPushNext();
+    videoDetailController.tvCovered = true;
+    // A recommendation reuses the native player. Its events belong to the
+    // new route, while the selected end card belongs to this one.
+    if (_tvEnd.value != null) {
+      _coveredEndFullScreen = isFullScreen;
+      _completion?.cancel();
+      _completion = null;
+    }
     isShowing = false;
 
     removeObserverMobile(this);
@@ -466,6 +494,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   // 返回当前页面时
   void didPopNext() {
     super.didPopNext();
+    videoDetailController.tvCovered = false;
 
     if (videoDetailController.plPlayerController.isCloseAll) {
       return;
@@ -506,6 +535,21 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     plPlayerController
       ?..addStatusLister(playerListener)
       ..addPositionListener(positionListener);
+    final restoreFullScreen = _coveredEndFullScreen;
+    if (restoreFullScreen != null &&
+        _tvEnd.value?.cid == videoDetailController.cid.value) {
+      videoDetailController.plPlayerController.triggerFullScreen(
+        status: restoreFullScreen,
+      );
+      // Prepare replay at zero. Reopening a tunneled decoder at EOF can
+      // leave its output frozen even after a subsequent seek to zero.
+      videoDetailController.playerInit(autoplay: false, restoreEndScreen: true);
+      return;
+    }
+    if (isTelevision && !videoDetailController.isFileSource &&
+        videoDetailController.videoUrl == null) {
+      return;
+    }
     if (videoDetailController.autoPlay) {
       videoDetailController.playerInit(
         autoplay: videoDetailController.playerStatus?.isPlaying ?? false,
@@ -1403,9 +1447,9 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     final fullScreen = isFullScreen;
     final end = _tvEnd.value;
     final ended = end != null &&
-        end.media == player.nativeVideo.value &&
         end.cid == detail.cid.value &&
-        end.media.state.completed;
+        (_coveredEndFullScreen != null ||
+            (end.media == player.nativeVideo.value && end.media.state.completed));
     final panelWidth = min(
       maxWidth * 0.48,
       clampDouble(maxWidth * 0.38, 340, 512),
@@ -1450,25 +1494,13 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     final tabs = panels.keys.toList();
     _ensureTabController(tabs.length);
 
-    Future<void> openTab(int index) async {
-      Get.back();
-      if (isFullScreen) await player.triggerFullScreen(status: false);
-      if (!mounted || isFullScreen) return;
-      _tvDetailKey.currentState?.focusTab(index);
-    }
-
     return TvVideoDetailFocus(
       fullScreen: fullScreen,
       ended: ended,
       onMenu: (itemMenu) => _openPlaybackMenu(
         detailEntries: [
-          ListTile(
-            dense: true,
-            autofocus: true,
-            leading: Icon(
-              fullScreen ? Icons.fullscreen_exit : Icons.fullscreen,
-            ),
-            title: Text(fullScreen ? '退出全屏' : '全屏播放'),
+          TvVideoDetailFocus.sidebarMenuItem(
+            fullScreen: fullScreen,
             onTap: () {
               Get.back();
               player.triggerFullScreen(status: !fullScreen);
@@ -1489,14 +1521,6 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
               _videoReplyController,
               () => _tvDetailKey.currentState?.focusTab(detail.tabCtr.index),
             ),
-          for (final (index, label) in tabs.indexed)
-            ListTile(
-              dense: true,
-              title: Text(label),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => openTab(index),
-            ),
-          const Divider(),
         ],
       ),
       child: Material(
@@ -1907,8 +1931,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   }
 
   Future<void> _openTvSegments() async {
-    final detail = videoDetailController;
-    detail.clearSkipNotice();
+    final detail = videoDetailController..clearSkipNotice();
     final cid = detail.cid.value;
     final player = detail.plPlayerController;
     final items = tvSegments(

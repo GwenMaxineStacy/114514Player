@@ -81,8 +81,11 @@ class _TvVideoBackScopeState extends State<TvVideoBackScope> {
       controller.controls = false;
     } else if (widget.undoSkip?.call() == true) {
       return;
+    } else if (_resume != null) {
+      controller.tvResumePosition.value = null;
+      unawaited(controller.seekTo(Duration.zero));
     } else if (controller.isFullScreen.value) {
-      controller.triggerFullScreen(status: false);
+      unawaited(controller.triggerFullScreen(status: false));
     } else {
       Navigator.of(context).pop();
     }
@@ -105,7 +108,7 @@ class _TvVideoBackScopeState extends State<TvVideoBackScope> {
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: TvNotice(
-                  '已续播至 ${DurationUtils.formatDuration(_resume!.inSeconds)}',
+                  '已续播至 ${DurationUtils.formatDuration(_resume!.inSeconds)} · 按返回键从头播放',
                 ),
               ),
             ),

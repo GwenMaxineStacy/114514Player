@@ -70,6 +70,19 @@ class _SetSwitchItemState extends State<SetSwitchItem> {
   }
 
   Future<void> switchChange([bool? value]) async {
+    if (isTelevision &&
+        widget.setKey == SettingBoxKey.autoUpdate &&
+        (value ?? !val)) {
+      final confirmed = await showConfirmDialog(
+        context: context,
+        title: const Text('开启应用内更新？'),
+        content: const Text(
+          '将立即并在每次启动时检查 GitHub 发布的新版，自动从 GitHub 或配置的下载源下载 APK。'
+          '安装需在系统界面确认。商店版本签名可能不同，建议通过原商店更新。',
+        ),
+      );
+      if (!mounted || !confirmed) return;
+    }
     val = value ?? !val;
 
     if (val && widget.setKey == SettingBoxKey.badCertificateCallback) {

@@ -277,11 +277,11 @@ List<SettingsModel> get extraSettings => [
   SwitchModel(
     title: '检查更新',
     subtitle: isTelevision
-        ? '启动时自动检查并下载新版，中断后下次启动重新下载。首页左下角显示进度，下载完成后可按确定安装，或下次启动时打开安装界面。关闭后停止下载和安装提示。'
+        ? '识别到应用商店安装时默认关闭，侧载或来源未知时默认开启。系统记录可能缺失或随更新改变，手动选择优先。开启后启动时自动检查并下载新版，首页左下角显示进度。下载完成可按确定安装，或下次启动时打开安装界面。关闭后停止下载和安装提示。'
         : '每次启动时检查是否需要更新',
     leading: const Icon(Icons.system_update_alt),
     setKey: SettingBoxKey.autoUpdate,
-    defaultVal: true,
+    defaultVal: autoUpdateDefault,
     onChanged: (val) {
       if (val) {
         Update.checkUpdate(false);

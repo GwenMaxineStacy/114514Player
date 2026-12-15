@@ -1,10 +1,55 @@
+import 'dart:typed_data';
+
 import 'package:PiliPlus/models/common/video/base_quality.dart';
 import 'package:PiliPlus/models/common/video/tv_codec.dart';
 import 'package:PiliPlus/models/common/video/video_decode_type.dart';
 import 'package:PiliPlus/models/video/play/url.dart';
 import 'package:PiliPlus/models_new/live/live_room_play_info/playurl.dart';
+import 'package:PiliPlus/pages/video/controller.dart';
+import 'package:PiliPlus/pages/video/introduction/ugc/controller.dart';
+import 'package:PiliPlus/pages/video/widgets/header_control.dart';
+import 'package:PiliPlus/plugin/pl_player/controller.dart';
+import 'package:PiliPlus/plugin/pl_player/tv_media3.dart';
+import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/storage_key.dart';
+import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:PiliPlus/utils/video_utils.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/services.dart' show MethodChannel, PlatformException;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:hive_ce/hive.dart';
+
+class _QualityPlayer extends Fake implements PlPlayerController {
+  @override
+  bool get darkVideoPage => false;
+}
+
+class _QualityIntro extends Fake implements UgcIntroController {
+  @override
+  final onStart = InternalFinalCallback<void>(callback: () {});
+  @override
+  final onDelete = InternalFinalCallback<void>(callback: () {});
+}
+
+class _QualityDetail extends Fake implements VideoDetailController {
+  @override
+  bool get isFileSource => false;
+  @override
+  bool get isUgc => true;
+  @override
+  final data = _prepare([
+    _video(126, 2160, 60, codec: 'dvh1'),
+    _video(126, 1080, 24, codec: 'dvh1'),
+    _video(129, 2160, 50, codec: 'hev1'),
+  ]);
+  @override
+  VideoItem get firstVideo => data.dash!.video!.first;
+  @override
+  final currentVideoQa = Rxn<VideoQuality>(VideoQuality.dolbyVision);
+}
 
 Map<String, dynamic> _video(
   int id,
@@ -74,13 +119,215 @@ Playurl _room(List<List<Map<String, dynamic>>> sources) => Playurl.fromJson({
 });
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('TV rechecks Dolby tracks on output changes and fails closed', () async {
+    const channel = MethodChannel('piliplus/media3');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    var queries = 0;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'hdrSupport');
+      final tracks = call.arguments['tracks'] as List;
+      expect(tracks, hasLength(2));
+      expect(
+        tracks.map((track) => track['mime']),
+        everyElement('video/dolby-vision'),
+      );
+      expect(tracks.map((track) => track['width']), [3840, 1920]);
+      expect(tracks.map((track) => track['height']), [2160, 1080]);
+      expect(tracks.first['fps'], closeTo(60000 / 1001, 0.001));
+      queries++;
+      if (queries == 3) throw PlatformException(code: 'display_unavailable');
+      return {
+        'dolbyVision': true,
+        'supported': [queries == 1 ? 1 : 0],
+      };
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    for (final expected in [1080, 2160, null]) {
+      final data = _prepare([
+        _video(126, 2160, '60000/1001', codec: 'dvh1.08.07'),
+        _video(126, 1080, 24, codec: 'hvc1'),
+        _video(80, 1080, 30),
+      ]);
+      await VideoUtils.filterTvHdr(data, TvMedia3.hdrSupport, enabled: true);
+      final videos = data.dash!.video!;
+      expect(videos.where((v) => v.id == 126).map((v) => v.height), [?expected]);
+      expect(videos.where((video) => video.id == 80), hasLength(1));
+    }
+    expect(queries, 3);
+  });
+
+  test('TV distinguishes Vivid from identical HDR10 on legacy channels', () async {
+    final data = _prepare([
+      _video(129, 2160, 60, codec: 'hev1.2'),
+      _video(125, 2160, 60, codec: 'hev1.2'),
+    ]);
+    await VideoUtils.filterTvHdr(data, (tracks) async {
+      expect(tracks, hasLength(2));
+      expect(tracks.first, {...tracks.last, 'qn': 129});
+      expect(tracks.last['qn'], 125);
+      expect(tracks.first['mime'], 'video/hevc');
+      return const TvHdrSupport(hdr: true, supported: {0, 1});
+    }, enabled: true);
+    expect(
+      data.dash!.video!.map((video) => video.id),
+      [125, 129],
+    );
+    final videos = data.dash!.video!;
+    await VideoUtils.checkTvDecoderRates(videos, (_, _) async => {'video/hevc': 0});
+    final session = TvQualitySession();
+    expect(session.selectVideo(videos).id, 125);
+    expect(session.selectVideo(videos, quality: 129).id, 129);
+  });
+
+  test('Vivid rechecks output and keeps manual choice on channel failure', () async {
+    const channel = MethodChannel('piliplus/media3');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final data = _prepare([
+      _video(129, 2160, 60, codec: 'hev1'),
+      _video(80, 1080, 30),
+    ]);
+    var available = true;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.arguments['tracks'].single['qn'], 129);
+      if (!available) throw PlatformException(code: 'unavailable');
+      return {'hdrVivid': true, 'supported': [0]};
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final videos = data.dash!.video!;
+    await VideoUtils.filterTvHdr(data, TvMedia3.hdrSupport, enabled: true);
+    expect(TvQualitySession().selectVideo(videos).id, 129);
+    available = false;
+    await VideoUtils.filterTvHdr(data, TvMedia3.hdrSupport, enabled: true);
+    expect(TvQualitySession().selectVideo(videos).id, 80);
+    expect(TvQualitySession().selectVideo(videos, quality: 129).id, 129);
+    await VideoUtils.filterTvHdr(data, TvMedia3.hdrSupport, enabled: false);
+    expect(videos.single.id, 80);
+  });
+
+  test('Vivid alone without explicit approval triggers SDR fallback', () async {
+    final data = _prepare([_video(129, 2160, 60, codec: 'hev1')]);
+    await VideoUtils.filterTvHdr(
+      data,
+      (_) async => const TvHdrSupport(hdr: true, supported: {0}),
+      enabled: true,
+    );
+    expect(data.dash!.video, isEmpty);
+    expect(data.supportFormats!.any((item) => item.quality == 129), isFalse);
+  });
+
+  testWidgets('TV quality sheet shows complete Dolby and Vivid labels', (
+    tester,
+  ) async {
+    final previous = isTelevision;
+    addTearDown(() => isTelevision = previous);
+    isTelevision = true;
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const tag = 'quality';
+    Get.put<UgcIntroController>(_QualityIntro(), tag: tag);
+    addTearDown(Get.reset);
+    final header = GlobalKey<HeaderControlState>();
+    await tester.pumpWidget(
+      GetMaterialApp(
+        home: HeaderControl(
+          key: header,
+          isPortrait: false,
+          controller: _QualityPlayer(),
+          videoDetailCtr: _QualityDetail(),
+          heroTag: tag,
+        ),
+      ),
+    );
+    header.currentState!.showSetVideoQa();
+    await tester.pumpAndSettle();
+    for (final label in ['4K 杜比视界 60帧', '1080P 杜比视界 24帧', '4K HDR Vivid 50帧']) {
+      final text = find.text(label);
+      expect(text.hitTestable(), findsOneWidget);
+      expect(tester.renderObject<RenderParagraph>(text).didExceedMaxLines, isFalse);
+    }
+  });
+
+  test('TV autoplay defaults on and respects an explicit opt-out', () async {
+    final previous = isTelevision;
+    addTearDown(() => isTelevision = previous);
+    isTelevision = true;
+    GStorage.setting = await Hive.openBox('setting', bytes: Uint8List(0));
+    addTearDown(GStorage.setting.close);
+    expect(Pref.autoPlayEnable, isTrue);
+    await GStorage.setting.put(SettingBoxKey.autoPlayEnable, false);
+    expect(Pref.autoPlayEnable, isFalse);
+  });
+
+  test('TV manual 1080p Dolby overrides automatic 4K Dolby at the same QN', () async {
+    final data = _prepare([
+      _video(126, 1080, '24000/1001', codec: 'dvh1.05.06'),
+      _video(126, 2160, '60000/1001', codec: 'dvh1.05.09'),
+    ]);
+    await VideoUtils.filterTvHdr(data, (tracks) async {
+      expect(tracks.map((track) => track['mime']), everyElement('video/dolby-vision'));
+      expect(tracks.map((track) => track['width']), [3840, 1920]);
+      expect(tracks.map((track) => track['fps']), [60000 / 1001, 24000 / 1001]);
+      return const TvHdrSupport(dolbyVision: true, supported: {0, 1});
+    }, enabled: true);
+    final videos = data.dash!.video!;
+    await VideoUtils.checkTvDecoderRates(
+      videos,
+      (_, _) async => fail('Dolby tracks already passed the profile check'),
+    );
+    final session = TvQualitySession();
+    final automatic = session.selectVideo(videos);
+    expect(automatic.tvQualityLabel, '4K 杜比视界 60帧');
+    session.change(
+      playing: automatic,
+      videoId: 126,
+      audioId: null,
+      codec: .DVH1,
+      quality: videos.singleWhere((track) => track.height == 1080).tvQuality,
+    );
+    expect(session.selectVideo(videos).tvQualityLabel, '1080P 杜比视界 24帧');
+  });
+
+  test('TV Vivid needs track approval even when HDR output is active', () async {
+    for (final approved in [false, true]) {
+      final data = _prepare([
+        _video(129, 2160, 50, codec: 'hev1'),
+        _video(125, 2160, 50, codec: 'hev1'),
+        _video(120, 2160, 50),
+      ]);
+      await VideoUtils.filterTvHdr(data, (tracks) async {
+        expect(tracks, hasLength(2));
+        expect(tracks.first['mime'], 'video/hevc');
+        return TvHdrSupport(hdr: true, hdrVivid: true, supported: {if (approved) 0, 1});
+      }, enabled: true);
+      expect(data.dash!.video!.map((track) => track.tvQualityLabel), [
+        if (approved) '4K HDR Vivid 50帧',
+        '4K HDR 50帧',
+        '4K 50帧',
+        if (!approved) '4K HDR Vivid 50帧',
+      ]);
+      expect(data.supportFormats!.any((item) => item.quality == 129), isTrue);
+      final videos = data.dash!.video!;
+      await VideoUtils.checkTvDecoderRates(videos, (_, _) async => {});
+      final session = TvQualitySession();
+      final playing = session.selectVideo(videos);
+      expect(playing.id, approved ? 129 : 125);
+      session.change(playing: playing, videoId: 129, audioId: null, codec: .HEVC);
+      expect(session.selectVideo(videos).id, 129);
+    }
+  });
+
   test('TV labels omit only SDR and keep fractional frame rates', () {
     String label(int id, int height, Object fps) =>
         _prepare([_video(id, height, fps)]).dash!.video!.single.tvQualityLabel;
     expect(label(64, 720, 30), '720P 30帧');
-    expect(label(80, 1080, '30000/1001'), '1080P 29.97帧');
+    expect(label(80, 1080, '30000/1001'), '1080P 30帧');
     expect(label(80, 1080, 25), '1080P 25帧');
-    expect(label(125, 2160, '60000/1001'), '4K HDR 59.94帧');
+    expect(label(125, 2160, '60000/1001'), '4K HDR 60帧');
     expect(label(126, 1080, 30), '1080P 杜比视界 30帧');
     expect(label(129, 2160, 60), '4K HDR Vivid 60帧');
   });
@@ -93,7 +340,7 @@ void main() {
       ]);
       await VideoUtils.filterTvHdr(data, (tracks) async {
         expect(tracks.first['mime'], 'video/dolby-vision');
-        return TvHdrSupport(supported: {if (vision) 0, 1});
+        return TvHdrSupport(hdrVivid: true, supported: {if (vision) 0, 1});
       }, enabled: true);
       final videos = data.dash!.video!;
       await VideoUtils.checkTvDecoderRates(videos, (_, _) async => {});
@@ -154,6 +401,13 @@ void main() {
 
   test('TV codec tiers use source dimensions and tolerate older settings', () {
     expect(TvResolution.of(1080, 1920), TvResolution.fullHd);
+    expect(TvResolution.of(1928, 1080), TvResolution.fullHd);
+    expect(TvResolution.of(5120, 2880), TvResolution.uhd4k);
+    expect(TvResolution.of(5760, 3240), TvResolution.uhd4k);
+    expect(TvResolution.of(6144, 3456), TvResolution.uhd8k);
+    expect(TvResolution.of(3996, 2160), TvResolution.uhd4k);
+    expect(TvResolution.of(2160, 4096), TvResolution.uhd4k);
+    expect(TvResolution.of(7680, 4320), TvResolution.uhd8k);
     expect(TvResolution.of(3840, 1600), TvResolution.uhd4k);
     expect(TvResolution.of(2560, 1440), TvResolution.qhd);
     expect(TvResolution.of(null, null, quality: 116), TvResolution.fullHd);
@@ -260,7 +514,8 @@ void main() {
       (_) async => const TvHdrSupport(),
       enabled: true,
     );
-    expect(data.dash!.video!.single.codecs, 'av01');
+    expect(data.dash!.video!.map((video) => video.id), [120, 129]);
+    expect(data.dash!.video!.first.codecs, 'av01');
   });
 
   test('TV favors AVC, HEVC, AV1 at comparable source frame rates', () async {
@@ -725,6 +980,11 @@ void main() {
     data.lastPlayTime = 2500;
     expect(data.hasResumePosition(23), isTrue);
     expect(data.hasResumePosition(42), isFalse);
+    expect(data.hasResumePosition(42, historyMs: 2500), isTrue);
+    expect(data.hasResumePosition(23, historyMs: 0), isFalse);
+    expect(data.hasResumePosition(23, historyMs: 4900), isFalse);
+    data.lastPlayTime = 4700;
+    expect(data.hasResumePosition(23), isFalse);
     data.lastPlayTime = 5000;
     expect(data.hasResumePosition(23), isFalse);
   });
