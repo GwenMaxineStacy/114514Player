@@ -292,7 +292,7 @@ void main() {
     return navigator;
   }
 
-  testWidgets('resume consumes back before the sidebar exits', (tester) async {
+  testWidgets('resume consumes back before the sidebar closes', (tester) async {
     final controller = _Controller();
     final navigator = await openVideo(tester, controller);
     controller.tvResumePosition.value = const Duration(minutes: 1);
@@ -305,11 +305,17 @@ void main() {
     expect(find.textContaining('已续播至'), findsNothing);
     await navigator.maybePop();
     await tester.pumpAndSettle();
+    expect(controller.isFullScreen.value, isTrue);
+    expect(controller.pops, isEmpty);
+    expect(find.textContaining('再按一次'), findsNothing);
+    await navigator.maybePop();
+    await navigator.maybePop();
+    await tester.pumpAndSettle();
     expect(controller.pops, [true]);
     expect(find.text('列表'), findsOneWidget);
   });
 
-  testWidgets('back cancels preview before leaving fullscreen', (tester) async {
+  testWidgets('preview cancels first and exit confirmation expires', (tester) async {
     final controller = _Controller();
     controller.isFullScreen.value = true;
     final navigator = await openVideo(tester, controller);
@@ -325,10 +331,13 @@ void main() {
     expect(controller.seeks, isEmpty);
     await navigator.maybePop();
     await tester.pump();
-    expect(controller.isFullScreen.value, isFalse);
+    expect(controller.isFullScreen.value, isTrue);
     expect(controller.pops, isEmpty);
+    expect(find.text('再按一次返回键退出视频'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
     expect(find.textContaining('再按一次'), findsNothing);
-    await tester.pump(const Duration(seconds: 5));
+    await navigator.maybePop();
+    expect(controller.pops, isEmpty);
     await navigator.maybePop();
     await tester.pumpAndSettle();
     expect(controller.pops, [true]);
@@ -342,7 +351,7 @@ void main() {
     await navigator.maybePop();
     expect(controller.seeks, [Duration.zero]);
     await navigator.maybePop();
-    expect(controller.isFullScreen.value, isFalse);
+    expect(controller.isFullScreen.value, isTrue);
     expect(controller.pops, isEmpty);
     await navigator.maybePop();
     await tester.pumpAndSettle();
@@ -374,7 +383,8 @@ void main() {
     expect(find.textContaining('再按一次'), findsNothing);
     await navigator.maybePop();
     await tester.pump();
-    expect(controller.isFullScreen.value, isFalse);
+    expect(controller.isFullScreen.value, isTrue);
+    expect(find.textContaining('再按一次'), findsOneWidget);
     undo = true;
     await navigator.maybePop();
     await tester.pump();
@@ -382,12 +392,13 @@ void main() {
     expect(controller.pops, isEmpty);
   });
 
-  testWidgets('closing a menu preserves the sidebar', (tester) async {
+  testWidgets('opening a menu cancels pending exit', (tester) async {
     final controller = _Controller()..isFullScreen.value = true;
     final navigator = await openVideo(tester, controller);
     await navigator.maybePop();
     await tester.pump();
-    expect(controller.isFullScreen.value, isFalse);
+    expect(controller.isFullScreen.value, isTrue);
+    expect(find.textContaining('再按一次'), findsOneWidget);
     unawaited(showDialog<void>(
       context: tester.element(find.text('视频')),
       builder: (_) => const Dialog(child: Text('播放菜单')),
@@ -396,6 +407,8 @@ void main() {
     await navigator.maybePop();
     await tester.pumpAndSettle();
     expect(find.textContaining('再按一次'), findsNothing);
+    await navigator.maybePop();
+    expect(controller.pops, isEmpty);
     await navigator.maybePop();
     await tester.pumpAndSettle();
     expect(controller.pops, [true]);

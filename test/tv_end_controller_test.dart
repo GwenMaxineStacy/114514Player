@@ -229,7 +229,7 @@ void main() {
       );
     });
   }
-  testWidgets('308 Back to detail restores actionable end screen', (
+  testWidgets('308 double Back restores actionable end screen', (
     tester,
   ) async {
     playlist(1);
@@ -251,7 +251,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(player.isFullScreen.value, isFalse);
+    expect(player.isFullScreen.value, isTrue);
+    expect(find.textContaining('再按一次'), findsOneWidget);
     expect(find.text('playing'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();

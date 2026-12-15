@@ -125,7 +125,9 @@ void main() {
     expect(find.textContaining('按返回键从头播放'), findsNothing);
     await tester.binding.handlePopRoute();
     await tester.pump();
-    expect(controller.isFullScreen.value, isFalse);
+    expect(controller.isFullScreen.value, isTrue);
+    expect(find.textContaining('再按一次'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
     expect(controller.seeks, [Duration.zero]);
   });
 
@@ -172,9 +174,9 @@ void main() {
     expect(find.text('推荐播放中'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pump();
-    expect(controller.isFullScreen.value, isFalse);
+    expect(controller.isFullScreen.value, isTrue);
     expect(find.text('推荐播放中'), findsOneWidget);
-    expect(find.textContaining('再按一次'), findsNothing);
+    expect(find.textContaining('再按一次'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('second'), findsOneWidget);

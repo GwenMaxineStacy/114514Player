@@ -718,14 +718,20 @@ abstract final class Pref {
   static bool get disableAudioCDN =>
       _setting.get(SettingBoxKey.disableAudioCDN, defaultValue: false);
 
-  static int get minDurationForRcmd =>
-      _setting.get(SettingBoxKey.minDurationForRcmd, defaultValue: 0);
+  static int get minDurationForRcmd => _setting.get(
+    SettingBoxKey.minDurationForRcmd,
+    defaultValue: isTelevision ? 120 : 0,
+  );
 
-  static int get minPlayForRcmd =>
-      _setting.get(SettingBoxKey.minPlayForRcmd, defaultValue: 0);
+  static int get minPlayForRcmd => _setting.get(
+    SettingBoxKey.minPlayForRcmd,
+    defaultValue: isTelevision ? 1000 : 0,
+  );
 
-  static int get minLikeRatioForRecommend =>
-      _setting.get(SettingBoxKey.minLikeRatioForRecommend, defaultValue: 0);
+  static int get minLikeRatioForRecommend => _setting.get(
+    SettingBoxKey.minLikeRatioForRecommend,
+    defaultValue: isTelevision ? 4 : 0,
+  );
 
   static bool get exemptFilterForFollowed =>
       _setting.get(SettingBoxKey.exemptFilterForFollowed, defaultValue: true);

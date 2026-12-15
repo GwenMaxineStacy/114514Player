@@ -263,6 +263,7 @@ flutter:
   uses-material-design: true
 
   assets:
+    - path: assets/114514-portrait.svg
     - path: assets/fonts/digital_id_num.OFL.txt
     - path: assets/fonts/custom_icon.OFL.txt
     - path: assets/images/

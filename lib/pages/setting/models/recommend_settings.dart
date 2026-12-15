@@ -83,6 +83,7 @@ List<SettingsModel> get recommendSettings => [
     title: '点赞率',
     suffix: '%',
     key: SettingBoxKey.minLikeRatioForRecommend,
+    defaultValue: Pref.minLikeRatioForRecommend,
     values: [0, 1, 2, 3, 4],
     onChanged: (value) => RecommendFilter.minLikeRatioForRecommend = value,
     filterScope: 'Web推荐、热门、分区',
@@ -109,6 +110,7 @@ List<SettingsModel> get recommendSettings => [
     title: '视频时长',
     suffix: 's',
     key: SettingBoxKey.minDurationForRcmd,
+    defaultValue: Pref.minDurationForRcmd,
     values: [0, 30, 60, 90, 120],
     onChanged: (value) => RecommendFilter.minDurationForRcmd = value,
     filterScope: '推荐、相关视频',
@@ -116,6 +118,7 @@ List<SettingsModel> get recommendSettings => [
   getVideoFilterSelectModel(
     title: '播放量',
     key: SettingBoxKey.minPlayForRcmd,
+    defaultValue: Pref.minPlayForRcmd,
     values: [0, 50, 100, 500, 1000],
     onChanged: (value) => RecommendFilter.minPlayForRcmd = value,
     filterScope: '推荐、热门、分区、相关视频',

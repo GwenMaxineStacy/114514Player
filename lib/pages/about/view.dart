@@ -28,6 +28,7 @@ import 'package:flutter/foundation.dart'
     show LicenseEntry, LicenseEntryWithLineBreaks, LicenseRegistry;
 import 'package:flutter/services.dart' show KeyDownEvent, KeyRepeatEvent;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
+import 'package:flutter_svg/flutter_svg.dart' show SvgPicture;
 import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart' hide ListTile;
@@ -109,12 +110,11 @@ class _AboutPageState extends State<AboutPage> {
               }
             },
             onSecondaryTap: PlatformUtils.isDesktop ? _showDialog : null,
-            child: Image.asset(
+            child: SvgPicture.asset(
+              Assets.logo,
               width: 150,
               height: 150,
               excludeFromSemantics: true,
-              cacheWidth: 150.cacheSize(context),
-              Assets.logo,
             ),
           ).withRemoteFocus(),
           ListTile(

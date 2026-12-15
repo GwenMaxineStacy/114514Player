@@ -24,6 +24,18 @@ class TvVideoBackScope extends StatefulWidget {
 class _TvVideoBackScopeState extends State<TvVideoBackScope> {
   Timer? _timer;
   Duration? _resume;
+  Timer? _exitTimer;
+
+  void _clearExit() {
+    _exitTimer?.cancel();
+    _exitTimer = null;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (ModalRoute.isCurrentOf(context) != true) _clearExit();
+  }
 
   @override
   void initState() {
@@ -40,9 +52,13 @@ class _TvVideoBackScopeState extends State<TvVideoBackScope> {
       widget.controller.tvResumePosition.addListener(_syncResume);
       _syncResume();
     }
+    if (_exitTimer != null && !widget.controller.isFullScreen.value) {
+      _clearExit();
+    }
   }
 
   void _syncResume() {
+    _clearExit();
     _timer?.cancel();
     setState(() {
       _resume = widget.controller.tvResumePosition.value;
@@ -56,6 +72,7 @@ class _TvVideoBackScopeState extends State<TvVideoBackScope> {
 
   @override
   void dispose() {
+    _clearExit();
     _timer?.cancel();
     widget.controller.tvResumePosition.removeListener(_syncResume);
     super.dispose();
@@ -71,23 +88,34 @@ class _TvVideoBackScopeState extends State<TvVideoBackScope> {
     if (route == null || !route.isCurrent) return;
     // MiniScaffold uses local history for reply threads and other sheets.
     if (route.willHandlePopInternally) {
+      setState(_clearExit);
       _timer?.cancel();
       controller.tvResumePosition.value = null;
       Navigator.of(context).pop();
       return;
     }
     if (controller.isSeeking.value) {
+      setState(_clearExit);
       controller.isSeeking.value = false;
       controller.controls = false;
     } else if (widget.undoSkip?.call() == true) {
+      setState(_clearExit);
       return;
     } else if (_resume != null) {
       controller.tvResumePosition.value = null;
       unawaited(controller.seekTo(Duration.zero));
-    } else if (controller.isFullScreen.value) {
-      unawaited(controller.triggerFullScreen(status: false));
-    } else {
+    } else if (!controller.isFullScreen.value) {
+      setState(_clearExit);
+      unawaited(controller.triggerFullScreen(status: true));
+    } else if (_exitTimer != null) {
+      _clearExit();
       Navigator.of(context).pop();
+    } else {
+      setState(() {
+        _exitTimer = Timer(const Duration(seconds: 2), () {
+          setState(_clearExit);
+        });
+      });
     }
   }
 
@@ -99,7 +127,7 @@ class _TvVideoBackScopeState extends State<TvVideoBackScope> {
       fit: StackFit.expand,
       children: [
         widget.child,
-        if (_resume != null)
+        if (_resume != null || _exitTimer != null)
           Positioned(
             left: 16,
             bottom: 58,
@@ -108,7 +136,9 @@ class _TvVideoBackScopeState extends State<TvVideoBackScope> {
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: TvNotice(
-                  '已续播至 ${DurationUtils.formatDuration(_resume!.inSeconds)} · 按返回键从头播放',
+                  _resume == null
+                      ? '再按一次返回键退出视频'
+                      : '已续播至 ${DurationUtils.formatDuration(_resume!.inSeconds)} · 按返回键从头播放',
                 ),
               ),
             ),

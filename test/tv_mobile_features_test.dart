@@ -4,6 +4,7 @@ import 'package:PiliPlus/models/common/setting_type.dart';
 import 'package:PiliPlus/pages/setting/models/dm_settings.dart';
 import 'package:PiliPlus/pages/setting/models/extra_settings.dart';
 import 'package:PiliPlus/pages/setting/models/play_settings.dart';
+import 'package:PiliPlus/pages/setting/models/recommend_settings.dart';
 import 'package:PiliPlus/pages/setting/models/style_settings.dart';
 import 'package:PiliPlus/plugin/pl_player/models/fullscreen_mode.dart';
 import 'package:PiliPlus/plugin/pl_player/models/video_fit_type.dart';
@@ -33,6 +34,34 @@ void main() {
     isTelevision = previousTv;
     await Hive.close();
     await directory.delete(recursive: true);
+  });
+
+  test('TV filter defaults match the menu and respect saved choices', () async {
+    void check(int views, int ratio, int seconds) {
+      expect(Pref.minPlayForRcmd, views);
+      expect(Pref.minLikeRatioForRecommend, ratio);
+      expect(Pref.minDurationForRcmd, seconds);
+      final options = recommendSettings;
+      for (final entry in {
+        '播放量过滤': '$views',
+        '点赞率过滤': '$ratio%',
+        '视频时长过滤': '${seconds}s',
+      }.entries) {
+        final option = options.singleWhere((item) => item.title == entry.key);
+        expect(option.effectiveSubtitle, contains('「${entry.value}」'));
+      }
+    }
+
+    check(1000, 4, 120);
+    isTelevision = false;
+    check(0, 0, 0);
+    isTelevision = true;
+    await GStorage.setting.putAll({
+      SettingBoxKey.minPlayForRcmd: 0,
+      SettingBoxKey.minLikeRatioForRecommend: 2,
+      SettingBoxKey.minDurationForRcmd: 45,
+    });
+    check(0, 2, 45);
   });
 
   test(
