@@ -10,19 +10,20 @@
 > **请勿在中国大陆的公共社区宣传或传播本项目、安装包及下载链接**。感谢理解与配合。
 
 <p align="center">
-  <a href="https://github.com/GwenMaxineStacy/114514Player/releases/latest"><img src="docs/tv/get-it-on-github.svg" width="212" alt="下载最新正式版 APK"></a>
+  <a href="https://github.com/GwenMaxineStacy/114514Player/releases/latest"><img src="docs/tv/get-it-on-github-zh.svg" width="212" alt="下载最新正式版 APK"></a>
 </p>
 
-<p align="center">中文 · <a href="README.en.md">English</a> · <a href="#下载安装">下载安装</a> · <a href="#遥控器速查">遥控器速查</a> · <a href="https://github.com/GwenMaxineStacy/114514Player/releases">全部版本</a></p>
+<p align="center">中文 · <a href="README.en.md">English</a> · <a href="https://gwenmaxinestacy.github.io/">项目官网</a> · <a href="#下载安装">下载安装</a> · <a href="#遥控器速查">遥控器速查</a> · <a href="https://github.com/GwenMaxineStacy/114514Player/releases">全部版本</a></p>
 
 ## 项目亮点
 
-- **功能齐全**。涵盖官方和第三方客户端几乎所有常用功能，从追番、看直播、刷动态到翻评论、查私信、管理收藏，都能在电视上完成。
-- **全程遥控器操作**。方向键、确定、返回和菜单就能完成选片、播放和设置。长按确定临时倍速，松开即恢复。
+- **功能齐全**。涵盖官方和第三方客户端几乎所有功能，从追番、看直播、刷动态到翻评论、查私信、管理收藏，都能在电视上完成。
+- **全程遥控器操作**。只需方向键、确定、返回和菜单键即可完成所有操作。长按确定临时倍速，松开即恢复。
 - **大屏界面直观**。左侧切换栏目，白框标明当前位置，右侧展开评论和推荐，边看边选下一部。首页卡片大小可调。
 - **接着看，也能精准跳转**。首页一键续播，播放时按上键选章节或精彩时刻，按下键预览画面。空降助手跳过的片段还能一键撤销。
-- **画质和音轨自动优选**。根据片源和设备能力选择画质与帧率，支持 4K、HDR、杜比视界，可优先选择杜比全景声或 Hi-Res 音轨。
-- **字幕、弹幕和声音可调**。支持双语字幕、B 站 AI 配音和智能防挡弹幕。响度均衡可减小切换视频时的音量差。
+- **全面支持主流音视频格式**。支持 AVC、HEVC、AV1、4K、HDR 和杜比视界，自动优选画质、帧率和音轨。支持杜比全景声、Hi-Res 无损和音频直通，实际效果取决于片源和设备。
+- **自适应弹幕**。跟随屏幕刷新率，最高以 60 帧为目标，按性能自动调整屏蔽等级和同屏数量。支持智能防挡，减少弹幕遮挡人物。
+- **双语字幕与 AI 配音**。可同时显示两种语言的字幕，也能在 B 站 AI 配音与原声之间切换。响度均衡可减小切换视频时的音量差。
 - **应用内更新与版本回滚**。自动匹配设备架构并校验安装包签名。Android 9 及以上可回滚到兼容的历史版本，回滚时自动关闭更新。
 
 ![在首页用方向键挑选视频](docs/tv/home.jpg)

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="212" height="64" viewBox="0 0 212 64" role="img" aria-labelledby="title">
+  <title id="title">在 GitHub 下载</title>
+  <rect x=".75" y=".75" width="210.5" height="62.5" rx="11" fill="#0d1117" stroke="#959da5" stroke-width="1.5"/>
+  <g fill="#fff">
+    <circle cx="33" cy="32" r="21"/>
+    <path fill="#0d1117" d="M20 28Q18 23 20 19Q23 19 27 22Q33 20 39 22Q43 19 46 19Q48 23 46 28C50 35 45 41 37 42Q39 44 39 47V53H27V49C19 51 21 45 16 44Q15 43 18 43C22 43 21 48 27 46Q27 44 29 42C21 41 16 35 20 28Z"/>
+    <g font-family="Arial, PingFang SC, Microsoft YaHei, sans-serif" x="64">
+      <text x="64" y="23" font-size="13" font-weight="600" letter-spacing="1.5">下载正式版</text>
+      <text x="63" y="50" font-size="30" font-weight="700" letter-spacing="-.65">GitHub</text>
+    </g>
+  </g>
+  <path d="M183 22V37M177 31L183 37L189 31M174 39V42H192V39" fill="none" stroke="#8fe6af" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

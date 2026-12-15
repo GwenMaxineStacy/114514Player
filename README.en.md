@@ -13,16 +13,17 @@
   <a href="https://github.com/GwenMaxineStacy/114514Player/releases/latest"><img src="docs/tv/get-it-on-github.svg" width="212" alt="Download the latest stable APK"></a>
 </p>
 
-<p align="center"><a href="README.md">中文</a> · English · <a href="#download-and-install">Download and install</a> · <a href="#remote-controls">Remote controls</a> · <a href="https://github.com/GwenMaxineStacy/114514Player/releases">All releases</a></p>
+<p align="center"><a href="README.md">中文</a> · English · <a href="https://gwenmaxinestacy.github.io/">Website</a> · <a href="#download-and-install">Download and install</a> · <a href="#remote-controls">Remote controls</a> · <a href="https://github.com/GwenMaxineStacy/114514Player/releases">All releases</a></p>
 
 ## Highlights
 
-- **Bilibili on the big screen.** Get nearly all the everyday features of official and third-party clients. Follow shows, watch live streams, browse your feed, read comments and messages, and manage favorites.
-- **Full remote control.** Browse, play and change settings with the directional pad, OK, Back and Menu. Hold OK to speed up playback and release to resume normal speed.
+- **Bilibili on the big screen.** Get nearly all the features of official and third-party clients. Follow shows, watch live streams, browse your feed, read comments and messages, and manage favorites.
+- **Full remote control.** Control every feature with the directional pad, OK, Back and Menu. Hold OK to speed up playback and release to resume normal speed.
 - **A layout built for TV.** Switch sections on the left, follow the white focus outline and open comments or recommendations on the right while the video plays. Resize cards on the home screen to suit your viewing distance.
 - **Resume or jump to a scene.** Continue from Home, press Up for chapters and highlights, or press Down to preview frames. Undo a SponsorBlock skip with one button.
-- **Automatic stream selection.** The player picks a resolution and frame rate based on the video and your device. It supports 4K, HDR and Dolby Vision, with a choice of Dolby Atmos or Hi-Res audio when available.
-- **Subtitles, danmaku and sound.** Show two subtitle tracks, switch to Bilibili AI dubbing or keep danmaku clear of people on screen. Loudness normalization reduces volume changes between videos.
+- **Broad video and audio format support.** The player automatically selects video quality, frame rate and audio track. Support includes AVC, HEVC, AV1, 4K, HDR, Dolby Vision, Dolby Atmos, Hi-Res lossless audio and audio passthrough, depending on the source and hardware.
+- **Adaptive danmaku.** Danmaku follows the display refresh rate, targeting up to 60 fps. Filtering and density adapt to device performance. Smart masking helps keep people visible.
+- **Bilingual subtitles and AI dubbing.** Display two subtitle tracks at once or switch between Bilibili AI dubbing and the original audio. Loudness normalization reduces volume changes between videos.
 - **In-app updates and rollback.** The app matches the APK to your device and verifies its signature. On Android 9 or later, you can restore a compatible older version. Rolling back turns off automatic updates.
 
 ![Browse recommendations with the remote](docs/tv/home.jpg)
