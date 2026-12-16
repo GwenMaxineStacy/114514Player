@@ -29,6 +29,17 @@ import 'package:hive_ce/hive.dart' show Hive;
 class _Detail extends VideoDetailController {
   @override
   bool get isUgc => true;
+
+  bool? fullScreenAtQuery;
+
+  @override
+  Future<void> queryVideoUrl({
+    bool fromReset = false,
+    String? language,
+    bool autoFullScreenFlag = false,
+  }) async {
+    fullScreenAtQuery = isFullScreen;
+  }
 }
 
 // Stop at the request to load another video, before any network access.
@@ -83,6 +94,7 @@ void main() {
     );
     detail = _Detail()
       ..cid = RxInt(1)
+      ..isVertical = RxBool(false)
       ..cover = RxString('')
       ..args = {'count': 2}
       ..bvid = 'local'
@@ -121,6 +133,27 @@ void main() {
     messenger.setMockMethodCallHandler(channel, null);
     Get.reset();
   });
+
+  for (final vertical in [false, true]) {
+    test('TV entry sets layout before stream lookup (vertical=$vertical)', () {
+      // Start with the opposite layout left by the shared player.
+      player.isFullScreen.value = vertical;
+      detail.isVertical.value = vertical;
+      detail.fullScreenAtQuery = null;
+      final autoPlay = detail.autoPlay;
+      addTearDown(() {
+        detail.autoPlay = autoPlay;
+        detail.isVertical.value = false;
+      });
+      detail.autoPlay = false;
+      // ignore: invalid_use_of_protected_member
+      final dynamic page = const VideoDetailPageV().createState();
+      page.videoDetailController = detail;
+      page.videoSourceInit();
+      expect(detail.fullScreenAtQuery, !vertical);
+      expect(player.isFullScreen.value, !vertical);
+    });
+  }
 
   Future<void> complete(TvEndAction action) async {
     await GStorage.video.put(intro.tvQueue.key, action.name);

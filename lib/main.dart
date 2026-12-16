@@ -158,8 +158,8 @@ void main() async {
 
   FocusManager.instance.addEarlyKeyEventHandler(_onKeyEvent);
   if (isTelevision) {
-    FocusManager.instance.highlightStrategy =
-        FocusHighlightStrategy.alwaysTraditional;
+    // TvFocusOutline draws the remote highlight above the active route.
+    FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTouch;
   }
 
   if (PlatformUtils.isMobile) {

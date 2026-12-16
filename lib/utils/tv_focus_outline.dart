@@ -1,6 +1,5 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:material_ui/material_ui.dart' show Theme;
 
 /// A playback surface handles remote commands even while its controls are hidden.
 /// Only its descendant buttons should draw a focus indicator.
@@ -24,7 +23,7 @@ class TvFocusOutline extends StatefulWidget {
 }
 
 class _TvFocusOutlineState extends State<TvFocusOutline> {
-  final _bounds = ValueNotifier<(Rect, Color)?>(null);
+  final _bounds = ValueNotifier<Rect?>(null);
   Iterable<FocusNode>? _checkedScope;
 
   @override
@@ -100,7 +99,7 @@ class _TvFocusOutlineState extends State<TvFocusOutline> {
     } else {
       _checkedScope = null;
     }
-    (Rect, Color)? outline;
+    Rect? outline;
     if (focus is! FocusScopeNode &&
         focus?.context?.widget is! TvPlaybackSurface &&
         target is RenderBox &&
@@ -116,7 +115,7 @@ class _TvFocusOutlineState extends State<TvFocusOutline> {
         target.paintBounds,
       ).intersect(area);
       if (!bounds.isEmpty && bounds.isFinite && bounds != area) {
-        outline = (bounds, Theme.of(focus!.context!).colorScheme.primary);
+        outline = bounds;
       }
     }
     _bounds.value = outline;
@@ -179,29 +178,23 @@ class _TvFocusOutlineState extends State<TvFocusOutline> {
 class _FocusPainter extends CustomPainter {
   _FocusPainter(this.bounds) : super(repaint: bounds);
 
-  final ValueNotifier<(Rect, Color)?> bounds;
+  final ValueNotifier<Rect?> bounds;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final highlight = bounds.value;
-    if (highlight == null) return;
-    final (rect, color) = highlight;
-    if (rect.shortestSide < 5) return;
+    final rect = bounds.value;
+    if (rect == null || rect.shortestSide < 5) return;
     final frame = RRect.fromRectAndRadius(
       rect.deflate(1.5),
       const Radius.circular(11),
     );
-    final paint = Paint()..color = color.withValues(alpha: .1);
-    canvas.drawRRect(frame, paint);
-    paint
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3
-      ..color = const Color(0x55000000);
-    canvas.drawRRect(frame, paint);
-    paint
-      ..strokeWidth = 1.8
-      ..color = color;
-    canvas.drawRRect(frame, paint);
+    canvas.drawRRect(
+      frame,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = const Color(0xFFFFFFFF),
+    );
   }
 
   @override

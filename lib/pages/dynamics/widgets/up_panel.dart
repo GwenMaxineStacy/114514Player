@@ -1,4 +1,4 @@
-import 'package:PiliPlus/common/assets.dart';
+import 'package:PiliPlus/common/widgets/app_logo.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/models/common/dynamic/up_panel_position.dart';
@@ -7,7 +7,6 @@ import 'package:PiliPlus/pages/dynamics/controller.dart';
 import 'package:PiliPlus/pages/live_follow/view.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/app_language.dart';
-import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
@@ -164,19 +163,7 @@ class _UpPanelState extends State<UpPanel> {
 
     Widget avatar;
     if (isAll) {
-      avatar = DecoratedBox(
-        decoration: const BoxDecoration(
-          shape: .circle,
-          color: Color(0xFF5CB67B),
-        ),
-        child: Image.asset(
-          width: 38,
-          height: 38,
-          cacheWidth: 38.cacheSize(context),
-          Assets.logo2,
-          color: Colors.white,
-        ),
-      );
+      avatar = const AppLogo(size: 38);
     } else {
       avatar = Padding(
         padding: const .symmetric(horizontal: 4),

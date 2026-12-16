@@ -244,8 +244,7 @@ class _TvEndScreenState extends State<TvEndScreen> {
 
   Widget _layout(BuildContext context, bool compact) {
     final accent = Theme.of(context).colorScheme.primary;
-    final focused = Focus.of(context).hasPrimaryFocus;
-    final replayFocused = focused && column < 0;
+    final replaySelected = column < 0;
     return Material(
       color: const Color(0x88121416),
       child: SafeArea(
@@ -262,12 +261,12 @@ class _TvEndScreenState extends State<TvEndScreen> {
                 child: Center(
                   child: CircleAvatar(
                     radius: compact ? 22 : 31,
-                    backgroundColor: replayFocused ? accent : Colors.white12,
+                    backgroundColor: replaySelected ? accent : Colors.white12,
                     child: Icon(
                       Icons.replay_rounded,
                       size: compact ? 28 : 38,
                       semanticLabel: trUi('重播', 'Replay'),
-                      color: replayFocused
+                      color: replaySelected
                           ? Theme.of(context).colorScheme.onPrimary
                           : Colors.white,
                     ),
@@ -315,9 +314,7 @@ class _TvEndScreenState extends State<TvEndScreen> {
                                                     aspectRatio: 16 / 9,
                                                     child: _card(
                                                       entry.value[c],
-                                                      focused &&
-                                                          r == row &&
-                                                          c == column,
+                                                      r == row && c == column,
                                                     ),
                                                   ),
                                                 ),

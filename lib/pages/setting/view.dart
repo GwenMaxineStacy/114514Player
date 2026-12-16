@@ -10,15 +10,14 @@ import 'package:PiliPlus/models/common/setting_type.dart';
 import 'package:PiliPlus/pages/about/view.dart';
 import 'package:PiliPlus/pages/login/controller.dart';
 import 'package:PiliPlus/pages/setting/common_setting.dart';
-import 'package:PiliPlus/pages/setting/tv_catalog.dart';
 import 'package:PiliPlus/pages/setting/language_dialog.dart';
+import 'package:PiliPlus/pages/setting/pages/tv_diagnostics.dart';
+import 'package:PiliPlus/pages/setting/tv_catalog.dart';
 import 'package:PiliPlus/pages/setting/widgets/multi_select_dialog.dart';
 import 'package:PiliPlus/pages/webdav/view.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/app_language.dart';
-import 'package:PiliPlus/utils/storage.dart';
-import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/tv.dart';
 import 'package:PiliPlus/utils/utils.dart';
@@ -47,7 +46,9 @@ class SettingPage extends StatefulWidget {
 }
 
 class _SettingPageState extends State<SettingPage> {
-  late SettingType _type = isTelevision ? .playSetting : .privacySetting;
+  final _diagnosticsTab = FocusNode();
+  // Null selects diagnostics, a TV-only category outside SettingType.
+  late SettingType? _type = isTelevision ? .playSetting : .privacySetting;
   final RxBool _noAccount = Accounts.account.isEmpty.obs;
   late bool _isPortrait;
   late ThemeData theme;
@@ -169,7 +170,9 @@ class _SettingPageState extends State<SettingPage> {
     }
     return SimpleScaffold(
       appBar: AppBar(
-        title: _isPortrait ? Text(trUi('设置', 'Settings')) : Text(_type.title),
+        title: _isPortrait
+            ? Text(trUi('设置', 'Settings'))
+            : Text(_type?.title ?? diagnosticsTitle),
       ),
       body: ViewSafeArea(
         child: _isPortrait
@@ -193,18 +196,28 @@ class _SettingPageState extends State<SettingPage> {
   }
 
   Widget _buildContent() => switch (_type) {
+    null => const TvDiagnostics(),
     .webdavSetting => const WebDavSettingPage(showAppBar: false),
     .about => const AboutPage(showAppBar: false),
-    _ => CommonSetting(
-      settingType: _type,
+    final type => CommonSetting(
+      settingType: type,
       key: ValueKey(Pref.showMobileFeatures),
       showAppBar: false,
     ),
   };
 
-  Future<void> _showMobileFeatures(bool value) async {
-    await GStorage.setting.put(SettingBoxKey.showMobileFeatures, value);
-    if (mounted) setState(() {});
+  Future<void> _openSearch() async {
+    final destination = await Get.toNamed('/settingsSearch');
+    if (!mounted ||
+        !isTelevision ||
+        destination != TvSettingsDestination.diagnostics) {
+      return;
+    }
+    _toPage(null);
+    if (!_isPortrait) {
+      _diagnosticsTab.requestFocus();
+      Scrollable.ensureVisible(_diagnosticsTab.context!, alignment: 0.5);
+    }
   }
 
   Widget _buildTvRail() {
@@ -215,19 +228,20 @@ class _SettingPageState extends State<SettingPage> {
       SettingType.dmSetting,
       SettingType.updateSetting,
     ];
-    Widget category(_SettingsModel item) {
-      final selected = _type == item.type;
-      final player = item.type == .playSetting;
+    Widget category(SettingType? type, Icon icon) {
+      final selected = _type == type;
+      final player = type == SettingType.playSetting;
       return Semantics(
         selected: selected,
         child: ListTile(
+          focusNode: type == null ? _diagnosticsTab : null,
           autofocus: player,
           selected: selected,
           selectedTileColor: colors.secondaryContainer,
           selectedColor: colors.onSecondaryContainer,
-          leading: player ? const Icon(Icons.play_circle_outline) : item.icon,
-          title: Text(tvCategoryTitle(item.type)),
-          onTap: () => _toPage(item.type),
+          leading: player ? const Icon(Icons.play_circle_outline) : icon,
+          title: Text(type == null ? diagnosticsTitle : tvCategoryTitle(type)),
+          onTap: () => _toPage(type),
         ),
       );
     }
@@ -256,35 +270,20 @@ class _SettingPageState extends State<SettingPage> {
                 ListTile(
                   leading: const Icon(Icons.search),
                   title: Text(trUi('搜索设置', 'Search settings')),
-                  onTap: () => Get.toNamed('/settingsSearch'),
+                  onTap: _openSearch,
                 ),
                 const Divider(),
                 for (final type in playback)
-                  category(_items.firstWhere((item) => item.type == type)),
-                diagnosticsSetting.widget,
+                  category(
+                    type,
+                    _items.firstWhere((item) => item.type == type).icon,
+                  ),
+                category(null, const Icon(Icons.monitor_heart_outlined)),
                 const Divider(),
                 for (final item in _items)
-                  if (!playback.contains(item.type)) category(item),
+                  if (!playback.contains(item.type))
+                    category(item.type, item.icon),
                 const Divider(),
-                ListTile(
-                  leading: const Icon(Icons.mouse_outlined),
-                  title: Text(trUi('遥控器指针', 'Remote pointer')),
-                  onTap: enableTvPointer,
-                ),
-                ListTile(
-                  leading: Icon(
-                    Pref.showMobileFeatures
-                        ? Icons.visibility_outlined
-                        : Icons.visibility_off_outlined,
-                  ),
-                  title: Text(trUi('显示手机专用设置', 'Show mobile settings')),
-                  trailing: Text(
-                    Pref.showMobileFeatures
-                        ? trUi('开', 'On')
-                        : trUi('关', 'Off'),
-                  ),
-                  onTap: () => _showMobileFeatures(!Pref.showMobileFeatures),
-                ),
                 if (Platform.isAndroid && !isSystemTelevision)
                   _televisionOverrideTile(),
                 ListTile(
@@ -337,14 +336,19 @@ class _SettingPageState extends State<SettingPage> {
 
   @override
   void dispose() {
+    _diagnosticsTab.dispose();
     _noAccount.close();
     super.dispose();
   }
 
-  void _toPage(SettingType type) {
+  void _toPage(SettingType? type) {
     if (_isPortrait) {
       Get.to(
         () => switch (type) {
+          null => SimpleScaffold(
+            appBar: AppBar(title: Text(diagnosticsTitle)),
+            body: const TvDiagnostics(autofocus: true),
+          ),
           .webdavSetting => const WebDavSettingPage(),
           .about => const AboutPage(),
           _ => CommonSetting(settingType: type),
@@ -374,33 +378,13 @@ class _SettingPageState extends State<SettingPage> {
       padding: EdgeInsets.only(bottom: padding.bottom + 100),
       children: [
         _buildSearchItem(theme),
-        if (isTelevision)
-          SwitchListTile(
-            value: Pref.showMobileFeatures,
-            title: Text(
-              trUi('显示隐藏功能', 'Show hidden features'),
-              style: titleStyle,
-            ),
-            subtitle: Text(
-              trUi(
-                '画中画、后台播放、触屏手势等',
-                'Picture-in-picture, background playback, touch gestures',
-              ),
-              style: subTitleStyle,
-            ),
-            onChanged: _showMobileFeatures,
-          ),
         if (Platform.isAndroid && !isSystemTelevision)
           _televisionOverrideTile(),
         if (isTelevision)
           ListTile(
-            onTap: enableTvPointer,
-            leading: const Icon(Icons.mouse_outlined),
-            title: Text(trUi('遥控器指针', 'Remote pointer'), style: titleStyle),
-            subtitle: Text(
-              trUi('支持点击、长按和拖动', 'Click, press and hold, or drag'),
-              style: subTitleStyle,
-            ),
+            onTap: () => _toPage(null),
+            leading: const Icon(Icons.monitor_heart_outlined),
+            title: Text(diagnosticsTitle, style: titleStyle),
           ),
         ..._items
             .take(_items.length - 1)
@@ -534,7 +518,7 @@ class _SettingPageState extends State<SettingPage> {
       borderRadius: const BorderRadius.all(Radius.circular(50)),
       child: InkWell(
         autofocus: isTelevision,
-        onTap: () => Get.toNamed('/settingsSearch'),
+        onTap: _openSearch,
         borderRadius: const BorderRadius.all(Radius.circular(50)),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),

@@ -7,6 +7,8 @@ import 'package:PiliPlus/models/common/rcmd_source.dart';
 import 'package:PiliPlus/models/common/setting_type.dart';
 import 'package:PiliPlus/models/common/video/tv_codec.dart';
 import 'package:PiliPlus/models/common/video/video_decode_type.dart';
+import 'package:PiliPlus/pages/setting/pages/tv_diagnostics.dart';
+import 'package:PiliPlus/pages/setting/view.dart';
 import 'package:PiliPlus/pages/setting/widgets/normal_item.dart';
 import 'package:PiliPlus/pages/settings_search/view.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
@@ -19,6 +21,7 @@ import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/tv.dart';
 import 'package:dio/dio.dart' show InterceptorsWrapper, Response;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart' show Get, GetNavigation;
 import 'package:hive_ce/hive.dart';
@@ -204,12 +207,67 @@ void main() {
     });
     tearDownAll(() => Request.dio.interceptors.remove(offline));
 
+    testWidgets('diagnostics search returns to the selected TV category', (
+      tester,
+    ) async {
+      const channel = MethodChannel('piliplus/tv_diagnostics');
+      var calls = 0;
+      final messenger = tester.binding.defaultBinaryMessenger
+        ..setMockMethodCallHandler(
+          channel,
+          (_) async => {'model': 'TV ${++calls}'},
+        );
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: Get.key,
+          home: const SettingPage(),
+          routes: {'/settingsSearch': (_) => const SettingsSearchPage()},
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('搜索设置'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'diagnostics');
+      await tester.pumpAndSettle();
+      final tab = find.text('设备诊断');
+      await tester.tap(tab);
+      await tester.pumpAndSettle();
+      expect(find.byType(SettingsSearchPage), findsNothing);
+      expect(
+        tester.getRect(find.byType(TvDiagnostics)).left,
+        greaterThan(tester.getRect(tab).right),
+      );
+      expect(Focus.of(tester.element(tab)).hasPrimaryFocus, isTrue);
+      expect(find.text('TV 1'), findsOneWidget);
+      for (final key in [
+        LogicalKeyboardKey.arrowRight,
+        LogicalKeyboardKey.arrowRight,
+        LogicalKeyboardKey.arrowLeft,
+      ]) {
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('TV 2'), findsOneWidget);
+      expect(Focus.of(tester.element(tab)).hasPrimaryFocus, isTrue);
+      await tester.tap(find.text('播放器设置'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TvDiagnostics), findsNothing);
+      await tester.tap(tab);
+      await tester.pumpAndSettle();
+      expect(find.text('TV 3'), findsOneWidget);
+    });
+
     for (final legacy in [false, true]) {
       final scenario = legacy ? 'saved gravity with mobile options' : 'fresh';
       group(scenario, () {
         setUp(() async {
           await GStorage.setting.clear();
           await GStorage.video.clear();
+          await GStorage.setting.putAll({
+            'autoPlayEnable': false,
+            'preInitPlayer': true,
+          });
           if (legacy) {
             await GStorage.setting.putAll({
               'showMobileFeatures': true,
@@ -220,12 +278,26 @@ void main() {
           expect(Pref.fullScreenMode, FullScreenMode.horizontal);
         });
 
-        testWidgets('TV hides rotation in category and search', (tester) async {
+        testWidgets('TV hides excluded entries in category and search', (
+          tester,
+        ) async {
+          const hidden = [
+            '默认全屏方向',
+            '倾斜角度阈值',
+            '自动播放',
+            '提前初始化播放器',
+            '遥控器指针',
+            '显示手机专用设置',
+            '显示隐藏功能',
+            'autoplay',
+          ];
           final titles = SettingType.playSetting.settings.map((s) => s.title);
-          const hidden = ['默认全屏方向', '倾斜角度阈值'];
           expect(titles, contains('倍速设置'));
           await tester.pumpWidget(
-            MaterialApp(navigatorKey: Get.key, home: const SettingsSearchPage()),
+            MaterialApp(
+              navigatorKey: Get.key,
+              home: const SettingsSearchPage(),
+            ),
           );
           for (final title in hidden) {
             expect(titles, isNot(contains(title)));
@@ -247,6 +319,9 @@ void main() {
               );
             }
           }
+          expect(Pref.autoPlayEnable, isFalse);
+          expect(Pref.preInitPlayer, isTrue);
+          expect(Pref.showMobileFeatures, legacy);
         });
       });
     }

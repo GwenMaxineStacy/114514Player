@@ -34,6 +34,7 @@ import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:get/get_core/src/get_main.dart';
 import 'package:get/get_navigation/src/extension_navigation.dart';
@@ -63,6 +64,15 @@ class ImageModel {
       _isLivePhoto ??= enableLivePhoto && liveUrl?.isNotEmpty == true;
 
   static bool enableLivePhoto = Pref.enableLivePhoto;
+
+  SourceModel toSource() => SourceModel(
+    sourceType: isLivePhoto ? .livePhoto : .networkImage,
+    url: url,
+    liveUrl: isLivePhoto ? liveUrl : null,
+    width: isLivePhoto ? width.toInt() : null,
+    height: isLivePhoto ? height.toInt() : null,
+    isLongPic: isLongPic,
+  );
 }
 
 class ImageGridView extends StatelessWidget {
@@ -81,20 +91,9 @@ class ImageGridView extends StatelessWidget {
   static final _regex = RegExp(r'/videoV|/dynamicDetail$|/articlePage');
 
   void _onTap(BuildContext context, int index) {
-    final imgList = picArr.map(
-      (item) {
-        bool isLive = item.isLivePhoto;
-        return SourceModel(
-          sourceType: isLive ? .livePhoto : .networkImage,
-          url: item.url,
-          liveUrl: isLive ? item.liveUrl : null,
-          width: isLive ? item.width.toInt() : null,
-          height: isLive ? item.height.toInt() : null,
-          isLongPic: item.isLongPic,
-        );
-      },
-    ).toList();
-    if (horizontalPreview &&
+    final imgList = picArr.map((item) => item.toSource()).toList();
+    if (!isTelevision &&
+        horizontalPreview &&
         !fullScreen &&
         Get.currentRoute.startsWith(_regex) &&
         !MediaQuery.isPortraitOf(context)) {
@@ -265,7 +264,7 @@ class ImageGridView extends StatelessWidget {
                   PBadge(text: trUi('长图', 'Long image'), right: 8, bottom: 8),
               ],
             );
-            if (!item.isLongPic) {
+            if (!isTelevision && !item.isLongPic) {
               child = Hero(tag: '${item.url}$hashCode', child: child);
             }
             child = Semantics(

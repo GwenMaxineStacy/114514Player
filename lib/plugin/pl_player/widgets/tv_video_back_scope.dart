@@ -12,10 +12,12 @@ class TvVideoBackScope extends StatefulWidget {
     required this.controller,
     required this.child,
     this.undoSkip,
+    this.ended = false,
   });
 
   final PlPlayerController controller;
   final Widget child;
+  final bool ended;
   final bool Function()? undoSkip;
 
   @override
@@ -53,7 +55,8 @@ class _TvVideoBackScopeState extends State<TvVideoBackScope> {
       widget.controller.tvResumePosition.addListener(_syncResume);
       _syncResume();
     }
-    if (_exitTimer != null && !widget.controller.isFullScreen.value) {
+    if (oldWidget.ended != widget.ended ||
+        (!widget.ended && !widget.controller.isFullScreen.value)) {
       _clearExit();
     }
   }
@@ -95,7 +98,9 @@ class _TvVideoBackScopeState extends State<TvVideoBackScope> {
       Navigator.of(context).pop();
       return;
     }
-    if (controller.isSeeking.value) {
+    if (widget.ended) {
+      _confirmExit();
+    } else if (controller.isSeeking.value) {
       setState(_clearExit);
       controller.isSeeking.value = false;
       controller.controls = false;
@@ -108,7 +113,13 @@ class _TvVideoBackScopeState extends State<TvVideoBackScope> {
     } else if (!controller.isFullScreen.value) {
       setState(_clearExit);
       unawaited(controller.triggerFullScreen(status: true));
-    } else if (_exitTimer != null) {
+    } else {
+      _confirmExit();
+    }
+  }
+
+  void _confirmExit() {
+    if (_exitTimer != null) {
       _clearExit();
       Navigator.of(context).pop();
     } else {
@@ -128,7 +139,7 @@ class _TvVideoBackScopeState extends State<TvVideoBackScope> {
       fit: StackFit.expand,
       children: [
         widget.child,
-        if (_resume != null || _exitTimer != null)
+        if ((!widget.ended && _resume != null) || _exitTimer != null)
           Positioned(
             left: 16,
             bottom: 58,
@@ -137,7 +148,7 @@ class _TvVideoBackScopeState extends State<TvVideoBackScope> {
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: TvNotice(
-                  _resume == null
+                  _exitTimer != null
                       ? trUi('再按一次返回键退出视频', 'Press Back again to exit')
                       : trUi(
                           '已续播至 ${DurationUtils.formatDuration(_resume!.inSeconds)} · 按返回键从头播放',

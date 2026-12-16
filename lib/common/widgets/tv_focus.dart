@@ -54,6 +54,5 @@ Widget withTvActivation(Widget child, VoidCallback? onActivate) {
   );
 }
 
-Color? tvFocusColor(BuildContext context) => isTelevision
-    ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.32)
-    : null;
+Color? tvFocusColor(BuildContext context) =>
+    isTelevision ? Colors.transparent : null;

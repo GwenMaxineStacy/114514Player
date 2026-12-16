@@ -140,7 +140,6 @@ class TvDynamicCard extends StatelessWidget {
         child: InkWell(
           onTap: _open,
           onLongPress: author == null ? null : more,
-          focusColor: colors.primary.withValues(alpha: 0.16),
           child: Padding(
             padding: const EdgeInsets.all(10),
             child: Column(

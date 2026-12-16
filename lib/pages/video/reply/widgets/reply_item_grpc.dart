@@ -540,6 +540,12 @@ class ReplyItemGrpc extends StatelessWidget {
             autofocus: true,
             onKeyEvent: (node, event) {
               final key = event.logicalKey;
+              if (key == .select || key == .enter || key == .numpadEnter) {
+                if (event is KeyDownEvent && route.isCurrent) {
+                  _viewPictures(replyItem);
+                }
+                return .handled;
+              }
               if (key != .arrowDown && key != .arrowUp) return .ignored;
               if (event is! KeyUpEvent && scroll.hasClients) {
                 final position = scroll.position;
@@ -881,21 +887,26 @@ class ReplyItemGrpc extends StatelessWidget {
     );
   }
 
-  Widget? _buildPictures() {
-    final pictures = replyItem.content.pictures;
-    if (pictures.isEmpty) return null;
-    return ImageGridView(
-      picArr: pictures
-          .map(
-            (item) => ImageModel(
-              width: item.imgWidth,
-              height: item.imgHeight,
-              url: item.imgSrc,
-            ),
-          )
-          .toList(),
-      onViewImage: onViewImage,
+  static List<ImageModel> _pictures(ReplyInfo item) => [
+    for (final picture in item.content.pictures)
+      if (picture.imgSrc.trim().isNotEmpty)
+        ImageModel(
+          width: picture.imgWidth,
+          height: picture.imgHeight,
+          url: picture.imgSrc.trim(),
+        ),
+  ];
+
+  static void _viewPictures(ReplyInfo item) {
+    PageUtils.imageView(
+      imgList: _pictures(item).map((image) => image.toSource()).toList(),
     );
+  }
+
+  Widget? _buildPictures() {
+    final pictures = _pictures(replyItem);
+    if (pictures.isEmpty) return null;
+    return ImageGridView(picArr: pictures, onViewImage: onViewImage);
   }
 
   Widget _buildTranslateBtn(
@@ -1487,6 +1498,15 @@ class ReplyItemGrpc extends StatelessWidget {
       context: context,
       useDialog: actions != null,
       items: [
+        if (isTelevision && _pictures(item).isNotEmpty)
+          ListTile(
+            leading: const Icon(Icons.photo_library_outlined, size: 19),
+            title: Text(trUi('查看图片', 'View images')),
+            onTap: () {
+              Navigator.of(context).pop();
+              _viewPictures(item);
+            },
+          ),
         if (onOpenSource != null && leaveMenu != null)
           ListTile(
             leading: const Icon(Icons.open_in_new, size: 19),

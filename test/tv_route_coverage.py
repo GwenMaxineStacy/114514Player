@@ -247,16 +247,19 @@ class RouteCoverage(unittest.TestCase):
             for key, value in sections.items():
                 if key not in models:
                     self.assertRegex(branch[1], rf"\.{key}\s*=>\s*(?:const\s+)?{value}\s*\(")
-            self.assertRegex(branch[1], rf"_\s*=>\s*CommonSetting\s*\(\s*settingType:\s*{variable}\b")
+            fallback = r"final\s+type" if variable == "_type" else "_"
+            self.assertRegex(branch[1], rf"{fallback}\s*=>\s*CommonSetting\s*\(\s*settingType:\s*type\b")
         # Both the TV category rail and the mobile list keep the device override.
         override = r"if\s*\(Platform\.isAndroid\s*&&\s*!isSystemTelevision\)\s*_televisionOverrideTile\(\)"
         self.assertEqual(len(re.findall(override, page)), 2)
         self.assertRegex(page, r"_televisionOverrideTile\(\)\s*=>\s*SwitchListTile\([^;]*setTelevisionOverride\(")
         rail = page.split("Widget _buildTvRail()")[1].split("Widget _televisionOverrideTile()")[0]
         self.assertRegex(rail, r"TvRailColumn\(\s*tabs:\s*true")
-        self.assertRegex(rail, r"onTap:\s*enableTvPointer\b")
-        self.assertRegex(rail, r"onTap:\s*\(\)\s*=>\s*_showMobileFeatures\(!Pref\.showMobileFeatures\)")
-        self.assertRegex(page, r"if\s*\(isTelevision\)\s*ListTile\(\s*onTap:\s*enableTvPointer\b")
+        self.assertRegex(rail, r"category\(null,\s*const Icon\(Icons.monitor_heart_outlined\)")
+        self.assertRegex(page, r"null\s*=>\s*const TvDiagnostics\(\)")
+        self.assertNotIn("enableTvPointer", page)
+        self.assertNotIn("_showMobileFeatures", page)
+        self.assertNotIn("SettingBoxKey.showMobileFeatures", page)
         for action in ("switchAccountDialog", "_logoutDialog"):
             self.assertRegex(page, rf"\bonTap:[^;]*\b{action}\b")
         self.assertRegex(search, r"\b_list\[index\]\.widget\b")
@@ -266,10 +269,12 @@ class RouteCoverage(unittest.TestCase):
         for file, action, route in (
             ("pages/main/view.dart", "onPressed", "/setting"),
             ("pages/mine/view.dart", "onPressed", "/setting"),
-            ("pages/setting/view.dart", "onTap", "/settingsSearch"),
         ):
             callback = rf"\b{action}:\s*\(\)\s*=>\s*Get\.toNamed\(\s*['\"]{route}['\"]"
             self.assertRegex(self.sources[file], callback, f"{file} missing {action} for {route}")
+        settings = self.sources["pages/setting/view.dart"]
+        self.assertEqual(len(re.findall(r"onTap:\s*_openSearch\b", settings)), 2)
+        self.assertRegex(settings, r"_openSearch\(\)\s*async\s*\{\s*final destination = await Get.toNamed\('/settingsSearch'\)")
         self.assertRegex(self.code["pages/setting/view.dart"], r"children:\s*\[\s*_buildSearchItem\(theme\)")
         popup = self.code["pages/setting/widgets/popup_item.dart"]
         self.assertRegex(popup, r"onTapUp:\s*\(details\)\s*=>\s*_showButtonMenu\(")

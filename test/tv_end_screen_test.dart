@@ -62,14 +62,24 @@ void main() {
     for (final queue in [TvQueue.parts, TvQueue.playlist]) {
       expect(queue.resolve(null, .listOrder, true), TvEndAction.next);
       expect(queue.resolve(null, .listCycle, true), TvEndAction.loop);
-      expect(queue.resolve(null, .autoPlayRelated, true), TvEndAction.continueRelated);
+      expect(
+        queue.resolve(null, .autoPlayRelated, true),
+        TvEndAction.continueRelated,
+      );
     }
     expect(TvQueue.related.resolve('loop', .pause, false), TvEndAction.stay);
-    expect(TvQueue.related.resolve('next', .autoPlayRelated, true), TvEndAction.recommend);
+    expect(
+      TvQueue.related.resolve('next', .autoPlayRelated, true),
+      TvEndAction.recommend,
+    );
     expect(TvEndAction.values.map((action) => action.repeat), [
-      PlayRepeat.pause, PlayRepeat.pause, PlayRepeat.singleCycle,
-      PlayRepeat.listOrder, PlayRepeat.listCycle,
-      PlayRepeat.autoPlayRelated, PlayRepeat.autoPlayRelated,
+      PlayRepeat.pause,
+      PlayRepeat.pause,
+      PlayRepeat.singleCycle,
+      PlayRepeat.listOrder,
+      PlayRepeat.listCycle,
+      PlayRepeat.autoPlayRelated,
+      PlayRepeat.autoPlayRelated,
     ]);
   });
 
@@ -79,13 +89,15 @@ void main() {
     ) async {
       final related = Completer<List<TvEndCard>>();
       var replays = 0;
-      await tester.pumpWidget(MaterialApp(
-        home: TvEndScreen(
-          rows: const {},
-          related: related.future,
-          replay: () => replays++,
+      await tester.pumpWidget(
+        MaterialApp(
+          home: TvEndScreen(
+            rows: const {},
+            related: related.future,
+            replay: () => replays++,
+          ),
         ),
-      ));
+      );
       if (failed) {
         related.completeError(StateError('offline'));
       } else {
@@ -97,6 +109,43 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.select);
       await tester.pumpAndSettle();
       expect(replays, 1);
+    });
+  }
+
+  for (final fullScreen in [true, false]) {
+    testWidgets('end screen confirms Back, fullscreen=$fullScreen', (
+      tester,
+    ) async {
+      final controller = _BackController()..isFullScreen.value = fullScreen;
+      final navigator = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: navigator,
+          home: const Text('previous'),
+        ),
+      );
+      navigator.currentState!.push(
+        MaterialPageRoute<void>(
+          builder: (_) => TvVideoBackScope(
+            controller: controller,
+            ended: true,
+            undoSkip: () => fail('stale skip must not consume Back'),
+            child: TvEndScreen(rows: const {}, replay: () {}),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(find.textContaining('再按一次'), findsOneWidget);
+      expect(controller.isFullScreen.value, fullScreen);
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.textContaining('再按一次'), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('previous'), findsOneWidget);
     });
   }
 

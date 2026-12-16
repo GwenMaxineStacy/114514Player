@@ -46,7 +46,6 @@ const _aliases = {
   '遥控|remote': '遥控器 remote',
   '缓存|cache': '缓存 cache',
   '缓冲|buffer': '缓冲 buffer',
-  '自动播放|autoplay': '自动播放 autoplay',
   '空降助手|sponsorblock': '空降助手 跳广告 sponsorblock',
 };
 

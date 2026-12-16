@@ -8,6 +8,7 @@ import 'dart:math' as math;
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/gesture/image_horizontal_drag_gesture_recognizer.dart';
 import 'package:PiliPlus/common/widgets/image_viewer/viewer.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart' show DoubleTapGestureRecognizer;
 import 'package:flutter/scheduler.dart';
@@ -625,7 +626,10 @@ class _ImageState extends State<Image> with WidgetsBindingObserver {
       doubleTapGestureRecognizer: widget.doubleTapGestureRecognizer,
       horizontalDragGestureRecognizer: widget.horizontalDragGestureRecognizer,
       onChangePage: widget.onChangePage,
-      child: RawImage(image: _imageInfo?.image),
+      child: RawImage(
+        image: _imageInfo?.image,
+        fit: isTelevision ? BoxFit.contain : null,
+      ),
     );
 
     if (!widget.excludeFromSemantics) {

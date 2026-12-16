@@ -28,14 +28,12 @@ ButtonStyle tvRailButtonStyle(
     animationDuration: Duration.zero,
     splashFactory: NoSplash.splashFactory,
   ).copyWith(
-    foregroundColor: WidgetStateProperty.resolveWith((states) {
-      if (states.contains(WidgetState.focused)) return colors.onPrimary;
-      return selected ? colors.onSecondaryContainer : colors.onSurfaceVariant;
-    }),
-    backgroundColor: WidgetStateProperty.resolveWith((states) {
-      if (states.contains(WidgetState.focused)) return colors.primary;
-      return selected ? colors.secondaryContainer : Colors.transparent;
-    }),
+    foregroundColor: WidgetStatePropertyAll(
+      selected ? colors.onSecondaryContainer : colors.onSurfaceVariant,
+    ),
+    backgroundColor: WidgetStatePropertyAll(
+      selected ? colors.secondaryContainer : Colors.transparent,
+    ),
   );
 }
 

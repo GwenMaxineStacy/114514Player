@@ -47,7 +47,7 @@ import 'package:PiliPlus/plugin/pl_player/tv_media3.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:flutter/gestures.dart' show LongPressGestureRecognizer;
-import 'package:flutter/services.dart' show HapticFeedback;
+import 'package:flutter/services.dart' show HapticFeedback, KeyDownEvent;
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart' hide Image;
 import 'package:media_kit/media_kit.dart';
@@ -94,6 +94,7 @@ class _GalleryViewerState extends State<GalleryViewer>
   VideoController? _videoController;
 
   late final PageController _pageController;
+  final _closeFocus = FocusNode();
 
   late final ImageTapGestureRecognizer _tapGestureRecognizer;
   late final ImageDoubleTapGestureRecognizer _doubleTapGestureRecognizer;
@@ -155,7 +156,7 @@ class _GalleryViewerState extends State<GalleryViewer>
     final item = widget.sources[widget.initIndex];
     _playIfNeeded(item);
 
-    if (!item.isLongPic) {
+    if (!isTelevision && !item.isLongPic) {
       _key = GlobalKey();
       WidgetsBinding.instance.addPostFrameCallback((_) => _key = null);
     }
@@ -309,6 +310,7 @@ class _GalleryViewerState extends State<GalleryViewer>
     _player = null;
     _videoController = null;
     _pageController.dispose();
+    _closeFocus.dispose();
     _animateController.dispose();
     _tapGestureRecognizer.dispose();
     _doubleTapGestureRecognizer
@@ -338,7 +340,7 @@ class _GalleryViewerState extends State<GalleryViewer>
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
+    final gallery = Stack(
       fit: .expand,
       alignment: .center,
       clipBehavior: .none,
@@ -370,6 +372,21 @@ class _GalleryViewerState extends State<GalleryViewer>
           ),
         ),
         _buildIndicator,
+        if (isTelevision)
+          Positioned(
+            bottom: 8,
+            right: 12,
+            child: SafeArea(
+              child: IconButton(
+                focusNode: _closeFocus,
+                autofocus: true,
+                tooltip: trUi('关闭', 'Close'),
+                color: Colors.white,
+                onPressed: () => Navigator.of(context).maybePop(),
+                icon: const Icon(Icons.close),
+              ),
+            ),
+          ),
         if (isTelevision && widget.sources.length > 1)
           ...[-1, 1].map(
             (step) => Align(
@@ -377,22 +394,24 @@ class _GalleryViewerState extends State<GalleryViewer>
                   ? Alignment.centerLeft
                   : Alignment.centerRight,
               child: SafeArea(
-                child: Material(
-                  color: Colors.black54,
-                  shape: const CircleBorder(),
-                  child: Obx(
-                    () => IconButton(
-                      tooltip: step < 0
-                          ? trUi('上一张', 'Previous')
-                          : trUi('下一张', 'Next'),
-                      color: Colors.white,
-                      onPressed:
-                          (_currIndex.value + step >= 0 &&
-                              _currIndex.value + step < widget.sources.length)
-                          ? () => _onChangePage!(step)
-                          : null,
-                      icon: Icon(
-                        step < 0 ? Icons.chevron_left : Icons.chevron_right,
+                child: ExcludeFocus(
+                  child: Material(
+                    color: Colors.black54,
+                    shape: const CircleBorder(),
+                    child: Obx(
+                      () => IconButton(
+                        tooltip: step < 0
+                            ? trUi('上一张', 'Previous')
+                            : trUi('下一张', 'Next'),
+                        color: Colors.white,
+                        onPressed:
+                            (_currIndex.value + step >= 0 &&
+                                _currIndex.value + step < widget.sources.length)
+                            ? () => _onChangePage!(step)
+                            : null,
+                        icon: Icon(
+                          step < 0 ? Icons.chevron_left : Icons.chevron_right,
+                        ),
                       ),
                     ),
                   ),
@@ -401,6 +420,24 @@ class _GalleryViewerState extends State<GalleryViewer>
             ),
           ),
       ],
+    );
+    if (!isTelevision) return gallery;
+    return Focus(
+      canRequestFocus: false,
+      onKeyEvent: (_, event) {
+        final key = event.logicalKey;
+        final back = key == .goBack || key == .browserBack || key == .escape;
+        if (!back && key != .arrowLeft && key != .arrowRight) return .ignored;
+        if (event is KeyDownEvent && ModalRoute.isCurrentOf(context) == true) {
+          if (back) {
+            Navigator.of(context).maybePop();
+          } else {
+            _onChangePage?.call(key == .arrowLeft ? -1 : 1);
+          }
+        }
+        return .handled;
+      },
+      child: gallery,
     );
   }
 
@@ -444,6 +481,9 @@ class _GalleryViewerState extends State<GalleryViewer>
   }
 
   void _onPageChanged(int index) {
+    if (isTelevision && ModalRoute.isCurrentOf(context) == true) {
+      _closeFocus.requestFocus();
+    }
     _player?.pause();
     _playIfNeeded(widget.sources[index]);
     _currIndex.value = index;
@@ -576,6 +616,7 @@ class _GalleryViewerState extends State<GalleryViewer>
               : const SizedBox.shrink(),
         );
     }
+    if (isTelevision) return child;
     return Hero(tag: '${item.url}${widget.tag}', child: child);
   }
 

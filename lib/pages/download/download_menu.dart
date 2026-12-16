@@ -71,7 +71,6 @@ class DownloadInkWell extends StatelessWidget {
     void openMenu() => _showMenu(context);
     final card = InkWell(
       autofocus: isTelevision && autofocus,
-      focusColor: tvFocusColor(context),
       onTap: onTap,
       onLongPress: openMenu,
       onSecondaryTap: PlatformUtils.isMobile ? null : openMenu,

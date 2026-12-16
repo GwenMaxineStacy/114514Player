@@ -68,6 +68,7 @@ abstract final class ThemeUtils {
 
     final theme = ThemeData(
       useMaterial3: true,
+      focusColor: isTelevision ? Colors.transparent : null,
       inputDecorationTheme: isTelevision
           ? InputDecorationThemeData(
               filled: true,
@@ -78,7 +79,7 @@ abstract final class ThemeUtils {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: colorScheme.primary, width: 1.8),
+                borderSide: const BorderSide(color: Colors.white, width: 2),
               ),
             )
           : null,

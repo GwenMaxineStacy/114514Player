@@ -30,10 +30,11 @@
 
 从 TV 主侧栏的齿轮和「我的」设置图标分别进入 `/setting`。横屏打开后焦点应在「播放器设置」。右移进入「整体音量」，在「HDR 与杜比视界」按左应回到「播放器设置」。改选「弹幕设置」，右移进入「弹幕开关」，确定一次切换一次。检查「左右键快进快退」保存、取消和上次自定义值。竖屏逐项打开新页并返回原项。`pages/setting/view.dart` 同时包含以下特殊入口。
 
-- 未自动识别为电视的 Android 设备检查「电视遥控模式」和重启提示。在已识别的 TV 模式检查「遥控器指针」。长按返回分别验证取消和确认回到一级页面，输入法可见或窗口无焦点时检查原生限制，见 `utils/tv.dart` 和仓库根目录 `android/app/src/main/kotlin/com/example/piliplus/TvRemotePointer.kt:104`。
+- 未自动识别为电视的 Android 设备检查「电视遥控模式」和重启提示。长按返回分别验证取消和确认回到一级页面，输入法可见或窗口无焦点时检查原生限制，见 `utils/tv.dart` 和仓库根目录 `android/app/src/main/kotlin/com/example/piliplus/TvRemotePointer.kt:104`。
 - 首次启动检查 `LanguageGate` 默认选中简体中文，按下、确定选择 English 后进入 `MainApp`。从设置末尾的 Language 切回中文，检查焦点恢复和重启后语言保留。
 - 检查「切换账号」、有账号时的「退出登录」弹窗及取消回焦。「关于」→ 日志，长列表和菜单分别返回。WebDAV 的地址、用户、密码、显隐按钮、路径、备份、恢复和保存浮钮逐项导航，见 `pages/webdav/view.dart:54`。
-- 「搜索」→ 输入「音量」→ 收键盘 → 下移至结果列表 → 确定 → 返回 → 清空 → 再次关闭。检查无匹配及快速清空后旧结果是否回流。电视搜索包含语言、设备诊断及可见设置项。WebDAV 在电视设置和搜索中均隐藏，开启手机功能后仍隐藏。
+- 「搜索」→ 输入「音量」→ 收键盘 → 下移至结果列表 → 确定 → 返回 → 清空 → 再次关闭。检查无匹配及快速清空后旧结果是否回流。电视搜索包含语言、设备诊断及可见设置项。在新配置及已开启手机功能的旧配置下，横竖屏设置和搜索均隐藏 WebDAV、自动播放、提前初始化播放器、遥控器指针、显示手机专用设置（显示隐藏功能）。检查原有偏好值保留。
+- 从分类和搜索分别选择「设备诊断」。横屏检查左栏选中该项、右栏显示诊断。右移进入右栏，上下滚动，右键或确定刷新，左移回到该分类。竖屏检查与其他分类相同的返回层级。
 - 任选一项使用 `PopupListTile` 的设置，确定应只弹一次菜单，上下能移动选中项，返回后原值保留。`pages/setting/widgets/popup_item.dart:70,115` 用 `onTapUp` 打开并按 TV 模式请求焦点，`common/widgets/flutter/list_tile.dart:1002` 为 TV 合成中心点回调并关闭重复的 `onTapUp` 分发。
 - 播放器设置和设置搜索两条路径都打开「整体音量」和「响度均衡」。检查左右调节、确定保存、返回取消、重开值和选中项。`pages/setting/models/play_settings.dart:35,515`、`pages/setting/widgets/tv_volume_dialog.dart:29,64`。另验倍速添加输入、已有倍速底板、全屏 `FullScreenSc` 的 TV 宽度按钮和滑块。
 - 外观 → 首页标签页、Navbar 编辑分别检查勾选、上下移动、边界和取消。两处均指向 `/barSetting`，参数不同，见 `pages/setting/models/style_settings.dart:397,410`。逐个检查字体、主题色及 Android 帧率。空间设置、视频/直播弹幕屏蔽和私信设置从各自宿主页进入。`/bubble` 由 `utils/app_scheme.dart:848` 处理带 ID 的 bubble/tribee 链接，检查分页与排序。
@@ -200,7 +201,7 @@ utils/app_scheme.dart LivePage
 utils/app_scheme.dart RankPage
 utils/extension/three_dot_ext.dart WhisperSettingsPage
 utils/extension/three_dot_ext.dart ContactPage
-utils/page_utils.dart GalleryViewer
+utils/page_utils.dart RawDialogRoute HeroDialogRoute viewer
 utils/page_utils.dart ContactPage
 utils/page_utils.dart CustomFractionallySizedBox
 common/widgets/image/image_save.dart NetworkImgLayer
@@ -248,9 +249,8 @@ pages/pgc/view.dart PgcIndexPage
 pages/pgc/view.dart DefaultTabController PgcIndexPage
 pages/save_panel/view.dart SavePanel
 pages/setting/models/play_settings.dart FullScreenSc
-pages/setting/pages/tv_diagnostics.dart _TvDiagnostics
 pages/setting/pages/tv_setting_editor.dart PageRouteBuilder content
-pages/setting/view.dart WebDavSettingPage AboutPage CommonSetting
+pages/setting/view.dart WebDavSettingPage AboutPage CommonSetting TvDiagnostics
 pages/share/view.dart ContactPage
 pages/video/controller.dart SendDanmakuPanel
 pages/video/download_panel/view.dart DownloadPage

@@ -7,11 +7,11 @@ import 'package:PiliPlus/common/widgets/image_grid/image_grid_view.dart';
 import 'package:PiliPlus/http/dynamics.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/search.dart';
-import 'package:PiliPlus/models/common/image_preview_type.dart'
-    show SourceModel;
 import 'package:PiliPlus/models/dynamics/result.dart';
 import 'package:PiliPlus/pages/article/view.dart';
+import 'package:PiliPlus/pages/dynamics/widgets/dynamic_pictures.dart';
 import 'package:PiliPlus/pages/dynamics/widgets/vote.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/parse_string.dart';
@@ -278,67 +278,61 @@ TextSpan? richNode(
               );
             break;
           case 'RICH_TEXT_NODE_TYPE_VIEW_PICTURE':
-            if (i.pics?.isNotEmpty == true) {
+            final pictures = dynamicPictures(i.pics);
+            if (pictures.isNotEmpty) {
               spanChildren
                 ..add(const TextSpan(text: '\n'))
                 ..add(
                   WidgetSpan(
-                    child: ImageGridView(
-                      fullScreen: true,
-                      picArr: i.pics!
-                          .map(
-                            (item) => ImageModel(
-                              url: item.src ?? '',
-                              width: item.width,
-                              height: item.height,
-                            ),
-                          )
-                          .toList(),
-                    ),
+                    child: ImageGridView(fullScreen: true, picArr: pictures),
                   ),
                 );
-            } else {
-              spanChildren.add(
-                TextSpan(
-                  text: i.text,
-                  style: style,
-                  recognizer: NoDeadlineTapGestureRecognizer()
-                    ..onTap = () {
-                      void onView(List<OpusPicModel> list) {
-                        PageUtils.imageView(
-                          imgList: list
-                              .map((e) => SourceModel(url: e.src!))
-                              .toList(),
-                        );
-                      }
+              break;
+            }
 
-                      if (i.pics?.isNotEmpty == true) {
-                        onView(i.pics!);
-                        return;
-                      }
-                      if (i.dynPic?.isNotEmpty == true) {
-                        onView(i.dynPic!);
-                        return;
-                      }
-
-                      DynamicsHttp.dynPic(i.rid).then((res) {
-                        if (res case Success(:final response)) {
-                          if (Platform.isAndroid) {
-                            i.pics = response;
-                          } else {
-                            i.dynPic = response;
-                          }
-                          if (response != null && response.isNotEmpty) {
-                            onView(response);
-                          }
-                        } else {
-                          res.toast();
-                        }
-                      });
-                    },
-                ),
+            Future<void> viewPictures() async {
+              var list = i.pics?.isNotEmpty == true ? i.pics : i.dynPic;
+              if (list == null || list.isEmpty) {
+                final res = await DynamicsHttp.dynPic(i.rid);
+                if (!context.mounted ||
+                    ModalRoute.isCurrentOf(context) == false) {
+                  return;
+                }
+                if (res case Success(:final response)) {
+                  list = response;
+                  if (Platform.isAndroid) {
+                    i.pics = response;
+                  } else {
+                    i.dynPic = response;
+                  }
+                } else {
+                  res.toast();
+                  return;
+                }
+              }
+              PageUtils.imageView(
+                imgList: dynamicPictures(list)
+                    .map((image) => image.toSource())
+                    .toList(),
               );
             }
+
+            spanChildren.add(
+              isTelevision && !isSave
+                  ? WidgetSpan(
+                      alignment: PlaceholderAlignment.middle,
+                      child: TextButton(
+                        onPressed: viewPictures,
+                        child: Text(i.text ?? trUi('查看图片', 'View images')),
+                      ),
+                    )
+                  : TextSpan(
+                      text: i.text,
+                      style: style,
+                      recognizer: NoDeadlineTapGestureRecognizer()
+                        ..onTap = viewPictures,
+                    ),
+            );
             break;
           case 'RICH_TEXT_NODE_TYPE_OGV_SEASON':
             spanChildren

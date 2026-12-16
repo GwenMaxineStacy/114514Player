@@ -5,6 +5,7 @@ import 'package:PiliPlus/common/widgets/image_grid/image_grid_view.dart';
 import 'package:PiliPlus/common/widgets/selection_text.dart';
 import 'package:PiliPlus/common/widgets/text_more/text_more.dart';
 import 'package:PiliPlus/models/dynamics/result.dart';
+import 'package:PiliPlus/pages/dynamics/widgets/dynamic_pictures.dart';
 import 'package:PiliPlus/pages/dynamics/widgets/rich_node_panel.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
@@ -33,7 +34,7 @@ Widget content(
     item: item,
   );
   final moduleDynamic = item.modules.moduleDynamic;
-  final pics = moduleDynamic?.major?.opus?.pics;
+  final pics = dynamicPictures(moduleDynamic?.major?.opus?.pics);
   final text =
       moduleDynamic?.desc?.text ?? moduleDynamic?.major?.opus?.summary?.text;
   return Padding(
@@ -103,20 +104,7 @@ Widget content(
                   onShowMore: () => PageUtils.pushDynDetail(item, isPush: true),
                   primary: theme.colorScheme.primary,
                 ),
-        if (pics != null && pics.isNotEmpty)
-          ImageGridView(
-            fullScreen: true,
-            picArr: pics
-                .map(
-                  (item) => ImageModel(
-                    width: item.width,
-                    height: item.height,
-                    url: item.url ?? '',
-                    liveUrl: item.liveUrl,
-                  ),
-                )
-                .toList(),
-          ),
+        if (pics.isNotEmpty) ImageGridView(fullScreen: true, picArr: pics),
       ],
     ),
   );

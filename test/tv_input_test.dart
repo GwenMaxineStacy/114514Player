@@ -552,12 +552,15 @@ void main() {
         Focus.of(tester.element(find.byWidget(icon))).hasPrimaryFocus,
         isTrue,
       );
+      expect(overlay, paintsExactlyCountTimes(#drawRRect, 1));
       final button = tester
           .getRect(find.byType(ComBtn))
           .shift(-tester.getTopLeft(outline));
       expect(
         overlay,
         paints..rrect(
+          color: const Color(0xFFFFFFFF),
+          style: PaintingStyle.stroke,
           rrect: RRect.fromRectAndRadius(
             button.deflate(1.5),
             const Radius.circular(11),

@@ -132,7 +132,7 @@ class _ViewerState extends State<Viewer> with SingleTickerProviderStateMixin {
   void _initSize() {
     _reset();
     _imageSize = applyBoxFit(
-      .scaleDown,
+      isTelevision ? .contain : .scaleDown,
       widget.childSize,
       widget.containerSize,
     ).destination;

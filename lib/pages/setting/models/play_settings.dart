@@ -217,16 +217,17 @@ List<SettingsModel> get playSettings => [
       ),
       onTap: _showSuperResolutionDialog,
     ),
-  SwitchModel(
-    title: trUi('自动播放', 'Autoplay'),
-    subtitle: trUi(
-      '进入详情页自动播放',
-      'Play automatically when opening video details',
+  if (!isTelevision)
+    SwitchModel(
+      title: trUi('自动播放', 'Autoplay'),
+      subtitle: trUi(
+        '进入详情页自动播放',
+        'Play automatically when opening video details',
+      ),
+      leading: const Icon(Icons.motion_photos_auto_outlined),
+      setKey: SettingBoxKey.autoPlayEnable,
+      defaultVal: isTelevision,
     ),
-    leading: const Icon(Icons.motion_photos_auto_outlined),
-    setKey: SettingBoxKey.autoPlayEnable,
-    defaultVal: isTelevision,
-  ),
   if (Pref.showMobileFeatures)
     SwitchModel(
       title: trUi('全屏显示锁定按钮', 'Show lock button in full screen'),
@@ -286,16 +287,17 @@ List<SettingsModel> get playSettings => [
       defaultVal: true,
     ),
   ],
-  SwitchModel(
-    title: trUi('提前初始化播放器', 'Initialize player early'),
-    subtitle: trUi(
-      '相对减少手动播放加载时间',
-      'Reduce loading time when starting playback manually',
+  if (!isTelevision)
+    SwitchModel(
+      title: trUi('提前初始化播放器', 'Initialize player early'),
+      subtitle: trUi(
+        '相对减少手动播放加载时间',
+        'Reduce loading time when starting playback manually',
+      ),
+      leading: const Icon(Icons.play_circle_outlined),
+      setKey: SettingBoxKey.preInitPlayer,
+      defaultVal: false,
     ),
-    leading: const Icon(Icons.play_circle_outlined),
-    setKey: SettingBoxKey.preInitPlayer,
-    defaultVal: false,
-  ),
   if (Pref.showMobileFeatures)
     SwitchModel(
       title: trUi('滑动跳转预览视频缩略图', 'Preview thumbnails while seeking'),

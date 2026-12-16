@@ -211,6 +211,12 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
   // 获取视频资源，初始化播放器
   void videoSourceInit() {
+    // 首帧先按入口方向布局，取流后由 initPlayerIfNeeded 按实际尺寸校正。
+    if (isTelevision) {
+      videoDetailController.plPlayerController.triggerFullScreen(
+        status: !videoDetailController.isVertical.value,
+      );
+    }
     videoDetailController.queryVideoUrl(autoFullScreenFlag: true);
     if (videoDetailController.autoPlay) {
       plPlayerController = videoDetailController.plPlayerController;
@@ -1448,17 +1454,24 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         : child;
   }
 
+  TvEndScreen? get _visibleTvEnd {
+    final end = _tvEnd.value;
+    final detail = videoDetailController;
+    if (end == null || end.cid != detail.cid.value) return null;
+    if (_coveredEndFullScreen != null ||
+        (end.media == detail.plPlayerController.nativeVideo.value &&
+            end.media.state.completed)) {
+      return end.screen;
+    }
+    return null;
+  }
+
   Widget _buildTvVideo() {
     final detail = videoDetailController;
     final player = detail.plPlayerController;
     final fullScreen = isFullScreen;
-    final end = _tvEnd.value;
-    final ended =
-        end != null &&
-        end.cid == detail.cid.value &&
-        (_coveredEndFullScreen != null ||
-            (end.media == player.nativeVideo.value &&
-                end.media.state.completed));
+    final end = _visibleTvEnd;
+    final ended = end != null;
     final panelWidth = min(
       maxWidth * 0.48,
       clampDouble(maxWidth * 0.38, 340, 512),
@@ -1556,7 +1569,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                 right: fullScreen ? 0 : panelWidth,
                 child: ExcludeFocus(
                   excluding: !fullScreen,
-                  child: end.screen,
+                  child: end,
                 ),
               ),
             ExcludeFocus(
@@ -1926,6 +1939,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     if (!isTelevision) return child;
     return Obx(
       () => TvVideoBackScope(
+        ended: _visibleTvEnd != null,
         controller: videoDetailController.plPlayerController,
         undoSkip: () => videoDetailController.toggleTvSkip(undo: true),
         child: TvPlayerFocus(

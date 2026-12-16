@@ -145,12 +145,18 @@ class ChatItem extends StatelessWidget {
       );
     }
 
-    Widget bubble = GestureDetector(
+    final imageMessage =
+        msgType == MsgType.EN_MSG_TYPE_PIC.value ||
+        msgType == MsgType.EN_MSG_TYPE_CUSTOM_FACE.value ||
+        msgType == MsgType.EN_MSG_TYPE_PICTURE_CARD.value;
+    final gestures = GestureDetector(
       behavior: .opaque,
       onLongPress: onLongPress,
       onSecondaryTapUp: onSecondaryTapUp,
       child: child,
-    ).withRemoteFocus();
+    );
+    // The image already owns OK. The surrounding TvContextMenu handles Menu.
+    Widget bubble = imageMessage ? gestures : gestures.withRemoteFocus();
     if (isTelevision) {
       bubble = isSystem
           ? ConstrainedBox(
@@ -642,24 +648,27 @@ class ChatItem extends StatelessWidget {
   }
 
   Widget msgTypePic_2(Map content) {
-    final url = content['url'];
-    final imgWidth = (content['width'] as num).toDouble();
-    final imgHeight = (content['height'] as num).toDouble();
-    final width = math.min(220.0, imgWidth);
-    final ratio = imgHeight / imgWidth;
+    final url = (content['url'] as String).trim();
+    final imgWidth = double.tryParse('${content['width']}') ?? 0;
+    final imgHeight = double.tryParse('${content['height']}') ?? 0;
+    final sized = imgWidth > 0 && imgHeight > 0;
+    final width = sized ? math.min(220.0, imgWidth) : 220.0;
+    final ratio = sized ? imgHeight / imgWidth : 1.0;
     Widget child = NetworkImgLayer(
       width: width,
       height: width * ratio,
       src: url,
     );
-    if (ratio <= Style.imgMaxRatio) {
+    if (!isTelevision && ratio <= Style.imgMaxRatio) {
       child = fromHero(
         tag: url,
         child: child,
       );
     }
     return GestureDetector(
-      onTap: () => PageUtils.imageView(imgList: [SourceModel(url: url)]),
+      onTap: () => PageUtils.imageView(
+        imgList: [SourceModel(url: url, isLongPic: ratio > Style.imgMaxRatio)],
+      ),
       child: child,
     ).withRemoteFocus();
   }
@@ -820,6 +829,8 @@ class ChatItem extends StatelessWidget {
 
   Widget msgTypePictureCard_13(dynamic content) {
     final String? url = content['jump_url'];
+    final picture = (content['pic_url'] as String).trim();
+    void preview() => PageUtils.imageView(imgList: [SourceModel(url: picture)]);
     return LayoutBuilder(
       builder: (context, constraints) {
         final maxWidth = math.max(400.0, constraints.maxWidth);
@@ -829,15 +840,26 @@ class ChatItem extends StatelessWidget {
             width: maxWidth,
             gaplessPlayback: true,
             memCacheWidth: maxWidth.cacheSize(context),
-            imageUrl: ImageUtils.thumbnailUrl(content['pic_url']),
+            imageUrl: ImageUtils.thumbnailUrl(picture),
             placeholder: (_, _) => const SizedBox.shrink(),
           ),
         );
-        if (url != null && url.isNotEmpty) {
-          child = GestureDetector(
-            onTap: () => PiliScheme.routePushFromUrl(url),
-            child: child,
-          ).withRemoteFocus();
+        final linked = url != null && url.isNotEmpty;
+        child = GestureDetector(
+          onTap: linked ? () => PiliScheme.routePushFromUrl(url) : preview,
+          child: child,
+        ).withRemoteFocus();
+        if (linked && isTelevision) {
+          child = Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              child,
+              TextButton(
+                onPressed: preview,
+                child: Text(trUi('查看图片', 'View image')),
+              ),
+            ],
+          );
         }
         return Align(
           alignment: Alignment.topCenter,

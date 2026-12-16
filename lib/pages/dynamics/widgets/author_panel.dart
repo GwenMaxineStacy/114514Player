@@ -14,6 +14,7 @@ import 'package:PiliPlus/http/user.dart';
 import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/models/dynamics/result.dart';
 import 'package:PiliPlus/pages/dynamics/controller.dart';
+import 'package:PiliPlus/pages/dynamics/widgets/dynamic_pictures.dart';
 import 'package:PiliPlus/pages/save_panel/view.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/accounts.dart';
@@ -302,6 +303,11 @@ class AuthorPanel extends StatelessWidget {
       }
     } catch (_) {}
     final commentType = item.basic?.commentType;
+    final images = dynamicPictures(
+      isTelevision
+          ? (item.orig ?? item).modules.moduleDynamic?.major?.opus?.pics
+          : null,
+    );
 
     _showActions(
       context,
@@ -336,6 +342,20 @@ class AuthorPanel extends StatelessWidget {
                       PageUtils.pushDynDetail(item, isPush: true);
                     },
                   ),
+                if (images.isNotEmpty)
+                  ListTile(
+                    autofocus: onUnfold == null && !showDetail,
+                    leading: const Icon(Icons.photo_library_outlined),
+                    title: Text(trUi('查看图片', 'View images')),
+                    onTap: () {
+                      Navigator.pop(context1);
+                      PageUtils.imageView(
+                        imgList: images
+                            .map((image) => image.toSource())
+                            .toList(),
+                      );
+                    },
+                  ),
               ] else
                 InkWell(
                   onTap: Get.back,
@@ -356,7 +376,11 @@ class AuthorPanel extends StatelessWidget {
                 ),
               if (bvid != null)
                 ListTile(
-                  autofocus: isTelevision && !showDetail && onUnfold == null,
+                  autofocus:
+                      isTelevision &&
+                      images.isEmpty &&
+                      !showDetail &&
+                      onUnfold == null,
                   onTap: () {
                     Get.back();
                     UserHttp.toViewLater(bvid: bvid);
@@ -371,6 +395,7 @@ class AuthorPanel extends StatelessWidget {
               ListTile(
                 autofocus:
                     isTelevision &&
+                    images.isEmpty &&
                     bvid == null &&
                     !showDetail &&
                     onUnfold == null,

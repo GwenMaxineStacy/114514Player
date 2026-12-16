@@ -20,23 +20,13 @@ Future<void> _open(
   addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
   addTearDown(() => AppLanguage.restore(null));
   await tester.pumpWidget(
-    MaterialApp(
-      home: Builder(
-        builder: (context) => Scaffold(
-          body: TextButton(
-            onPressed: () => showTvDiagnostics(context),
-            child: const Text('Open'),
-          ),
-        ),
-      ),
-    ),
+    const MaterialApp(home: Scaffold(body: TvDiagnostics(autofocus: true))),
   );
-  await tester.tap(find.text('Open'));
   await tester.pumpAndSettle();
 }
 
 void main() {
-  testWidgets('remote scrolls through capability groups and back exits once', (
+  testWidgets('remote scrolls through inline capability groups', (
     tester,
   ) async {
     AppLanguage.restore('zh');
@@ -52,7 +42,7 @@ void main() {
             'vendor video/avc 1920x1080 unsupported codecMaxBps=8000000',
       },
     );
-    expect(find.text('设备诊断'), findsOneWidget);
+    expect(find.byType(AppBar), findsNothing);
     expect(find.text('32-bit'), findsOneWidget);
     expect(find.text('2048 MiB'), findsOneWidget);
     final scroll = tester.widget<ListView>(find.byType(ListView)).controller!;
@@ -69,9 +59,6 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
     await tester.pumpAndSettle();
     expect(scroll.position.extentAfter, greaterThan(0));
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(find.text('Open'), findsOneWidget);
   });
 
   testWidgets('inline retry, single in-flight refresh and retained results', (
@@ -85,14 +72,14 @@ void main() {
       throw PlatformException(code: 'failed', message: 'private details');
     });
     expect(find.text('Read failed. Press OK to retry.'), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     expect(calls, 2);
     pending.complete({'model': 'Test TV'});
     await tester.pumpAndSettle();
     expect(find.text('Test TV'), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pumpAndSettle();
     expect(
       find.text('Refresh failed. Showing previous results.'),

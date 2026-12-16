@@ -2,20 +2,16 @@ import 'package:PiliPlus/utils/app_language.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-void showTvDiagnostics(BuildContext context) {
-  Navigator.of(context, rootNavigator: true).push<void>(
-    MaterialPageRoute<void>(builder: (_) => const _TvDiagnostics()),
-  );
-}
+class TvDiagnostics extends StatefulWidget {
+  const TvDiagnostics({super.key, this.autofocus = false});
 
-class _TvDiagnostics extends StatefulWidget {
-  const _TvDiagnostics();
+  final bool autofocus;
 
   @override
-  State<_TvDiagnostics> createState() => _TvDiagnosticsState();
+  State<TvDiagnostics> createState() => _TvDiagnosticsState();
 }
 
-class _TvDiagnosticsState extends State<_TvDiagnostics> {
+class _TvDiagnosticsState extends State<TvDiagnostics> {
   static const _channel = MethodChannel('piliplus/tv_diagnostics');
   final _scroll = ScrollController();
   List<_Reading> _rows = const [];
@@ -59,7 +55,10 @@ class _TvDiagnosticsState extends State<_TvDiagnostics> {
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     final key = event.logicalKey;
-    if (key == .select || key == .enter || key == .numpadEnter) {
+    if (key == .arrowRight ||
+        key == .select ||
+        key == .enter ||
+        key == .numpadEnter) {
       if (event is KeyDownEvent) _refresh();
       return .handled;
     }
@@ -83,110 +82,101 @@ class _TvDiagnosticsState extends State<_TvDiagnostics> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Focus(
-      autofocus: true,
+      autofocus: widget.autofocus,
       descendantsAreFocusable: false,
       onKeyEvent: _onKey,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(trUi('设备诊断', 'Device diagnostics')),
-          actions: [
-            FilledButton.icon(
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: FilledButton.icon(
               onPressed: _busy ? null : _refresh,
               icon: const Icon(Icons.refresh),
-              label: Text(trUi('确定键刷新', 'OK to refresh')),
+              label: Text(trUi('→ 或确定键刷新', 'Right or OK to refresh')),
             ),
-            const SizedBox(width: 24),
-          ],
-        ),
-        body: SafeArea(
-          child: Column(
-            children: [
-              SizedBox(
-                height: 4,
-                child: _busy ? const LinearProgressIndicator() : null,
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  vertical: 8,
-                  horizontal: 24,
-                ),
-                child: Text(
-                  _failed
-                      ? (_rows.isEmpty
-                            ? trUi(
-                                '读取失败，按确定键重试',
-                                'Read failed. Press OK to retry.',
-                              )
-                            : trUi(
-                                '刷新失败，仍显示上次结果',
-                                'Refresh failed. Showing previous results.',
-                              ))
-                      : trUi('↑ ↓ 滚动', '↑ ↓ Scroll'),
-                  style: _failed
-                      ? TextStyle(color: theme.colorScheme.error)
-                      : null,
-                ),
-              ),
-              Expanded(
-                child: Scrollbar(
-                  controller: _scroll,
-                  thumbVisibility: true,
-                  child: ListView.builder(
-                    controller: _scroll,
-                    padding: const EdgeInsets.fromLTRB(32, 0, 32, 32),
-                    itemCount: _rows.length,
-                    itemBuilder: (_, index) {
-                      final (label, value) = _rows[index];
-                      if (value == null) {
-                        return Container(
-                          margin: const EdgeInsets.only(top: 12, bottom: 4),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 8,
-                          ),
-                          color: theme.colorScheme.surfaceContainerHigh,
+          ),
+          SizedBox(
+            height: 4,
+            child: _busy ? const LinearProgressIndicator() : null,
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              vertical: 8,
+              horizontal: 24,
+            ),
+            child: Text(
+              _failed
+                  ? (_rows.isEmpty
+                        ? trUi(
+                            '读取失败，按确定键重试',
+                            'Read failed. Press OK to retry.',
+                          )
+                        : trUi(
+                            '刷新失败，仍显示上次结果',
+                            'Refresh failed. Showing previous results.',
+                          ))
+                  : trUi('↑ ↓ 滚动', '↑ ↓ Scroll'),
+              style: _failed ? TextStyle(color: theme.colorScheme.error) : null,
+            ),
+          ),
+          Expanded(
+            child: Scrollbar(
+              controller: _scroll,
+              thumbVisibility: true,
+              child: ListView.builder(
+                controller: _scroll,
+                padding: const EdgeInsets.fromLTRB(32, 0, 32, 32),
+                itemCount: _rows.length,
+                itemBuilder: (_, index) {
+                  final (label, value) = _rows[index];
+                  if (value == null) {
+                    return Container(
+                      margin: const EdgeInsets.only(top: 12, bottom: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                      color: theme.colorScheme.surfaceContainerHigh,
+                      child: Text(
+                        label,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                    );
+                  }
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 6,
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
                           child: Text(
                             label,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              color: theme.colorScheme.primary,
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
                             ),
                           ),
-                        );
-                      }
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 6,
                         ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                label,
-                                style: theme.textTheme.bodyLarge?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              flex: 2,
-                              child: Text(
-                                value,
-                                style: theme.textTheme.bodyLarge,
-                              ),
-                            ),
-                          ],
+                        const SizedBox(width: 16),
+                        Expanded(
+                          flex: 2,
+                          child: Text(
+                            value,
+                            style: theme.textTheme.bodyLarge,
+                          ),
                         ),
-                      );
-                    },
-                  ),
-                ),
+                      ],
+                    ),
+                  );
+                },
               ),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }

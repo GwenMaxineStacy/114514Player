@@ -1055,7 +1055,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
           return color.withValues(alpha: 0.1);
         } else if (states.contains(WidgetState.hovered)) {
           return color.withValues(alpha: 0.08);
-        } else if (states.contains(WidgetState.focused)) {
+        } else if (!isTelevision && states.contains(WidgetState.focused)) {
           return color.withValues(alpha: 0.1);
         } else {
           return Colors.transparent;

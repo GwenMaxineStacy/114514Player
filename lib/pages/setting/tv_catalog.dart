@@ -1,7 +1,6 @@
 import 'package:PiliPlus/models/common/setting_type.dart';
 import 'package:PiliPlus/pages/setting/language_dialog.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
-import 'package:PiliPlus/pages/setting/pages/tv_diagnostics.dart';
 import 'package:PiliPlus/utils/app_language.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -12,10 +11,15 @@ String tvCategoryTitle(SettingType type) => switch (type) {
   _ => type.title,
 };
 
+enum TvSettingsDestination { diagnostics }
+
+String get diagnosticsTitle => trUi('设备诊断', 'Diagnostics');
+
 NormalModel get diagnosticsSetting => NormalModel(
-  title: trUi('设备诊断', 'Diagnostics'),
+  title: diagnosticsTitle,
   leading: const Icon(Icons.monitor_heart_outlined),
-  onTap: (context, _) => showTvDiagnostics(context),
+  onTap: (context, _) =>
+      Navigator.of(context).pop(TvSettingsDestination.diagnostics),
 );
 
 List<SettingsModel> get tvSearchSettings => [

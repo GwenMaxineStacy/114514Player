@@ -30,6 +30,7 @@ import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/reply_scheme_helper.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:PiliPlus/utils/url_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:collection/collection.dart';
@@ -51,16 +52,24 @@ abstract final class PageUtils {
     ValueChanged<int>? onPageChanged,
     String tag = '',
   }) {
+    if (imgList.isEmpty) return Future<void>.value();
+    final viewer = GalleryViewer(
+      sources: imgList,
+      initIndex: initialPage.clamp(0, imgList.length - 1),
+      quality: quality ?? GlobalData().imgQuality,
+      onPageChanged: onPageChanged,
+      tag: tag,
+    );
     return Get.key.currentState!.push<void>(
-      HeroDialogRoute(
-        pageBuilder: (context, animation, secondaryAnimation) => GalleryViewer(
-          sources: imgList,
-          initIndex: initialPage,
-          quality: quality ?? GlobalData().imgQuality,
-          onPageChanged: onPageChanged,
-          tag: tag,
-        ),
-      ),
+      isTelevision
+          ? RawDialogRoute<void>(
+              barrierDismissible: false,
+              transitionDuration: Duration.zero,
+              requestFocus: true,
+              pageBuilder: (_, _, _) =>
+                  Material(color: Colors.black, child: viewer),
+            )
+          : HeroDialogRoute<void>(pageBuilder: (_, _, _) => viewer),
     );
   }
 

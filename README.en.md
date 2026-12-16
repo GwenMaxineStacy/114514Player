@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="assets/114514-portrait.svg" width="112" height="112" alt="114514Player portrait on black">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/114514-portrait-dark.svg">
+    <img src="assets/114514-portrait.svg" width="112" height="112" alt="114514Player">
+  </picture>
 </p>
 
 <h1 align="center">114514Player</h1>
