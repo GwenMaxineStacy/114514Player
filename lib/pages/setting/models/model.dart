@@ -1,16 +1,20 @@
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/models/common/enum_with_label.dart';
 import 'package:PiliPlus/pages/setting/models/setting_labels.dart';
+import 'package:PiliPlus/pages/setting/pages/tv_setting_editor.dart';
 import 'package:PiliPlus/pages/setting/widgets/normal_item.dart';
 import 'package:PiliPlus/pages/setting/widgets/popup_item.dart';
 import 'package:PiliPlus/pages/setting/widgets/select_dialog.dart';
 import 'package:PiliPlus/pages/setting/widgets/switch_item.dart';
 import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart' hide PopupMenuItemSelected;
+
+export 'package:PiliPlus/pages/setting/pages/tv_setting_editor.dart';
 
 @immutable
 sealed class SettingsModel {
@@ -233,8 +237,46 @@ SettingsModel getBanWordModel({
       }
       return subtitle;
     },
-    onTap: (context, setState) {
+    onTap: (context, setState) async {
       String editValue = banWord;
+      void save(RegExp pattern) {
+        banWord = pattern.pattern;
+        setState();
+        onChanged(pattern);
+        SmartDialog.showToast(trUi('已保存', 'Saved'));
+        GStorage.setting.put(key, banWord);
+      }
+
+      final help = trUi(
+        '使用|隔开，如：尝试|测试',
+        'Separate terms with |, for example: sample|test',
+      );
+      if (isTelevision) {
+        final pattern = await TvSettingPage.edit<RegExp>(
+          context,
+          title: title,
+          readValue: () => RegExp(editValue, caseSensitive: false),
+          fields: TextFormField(
+            autofocus: true,
+            initialValue: editValue,
+            textInputAction: TextInputAction.newline,
+            minLines: 1,
+            maxLines: 4,
+            decoration: InputDecoration(helperText: help, helperMaxLines: 3),
+            onChanged: (value) => editValue = value,
+            validator: (value) {
+              try {
+                RegExp(value ?? '', caseSensitive: false);
+                return null;
+              } on FormatException {
+                return trUi('正则表达式无效', 'Invalid regular expression');
+              }
+            },
+          ),
+        );
+        if (pattern != null) save(pattern);
+        return;
+      }
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
@@ -244,12 +286,7 @@ SettingsModel getBanWordModel({
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                trUi(
-                  '使用|隔开，如：尝试|测试',
-                  'Separate terms with |, for example: sample|test',
-                ),
-              ),
+              Text(help),
               TextFormField(
                 autofocus: true,
                 initialValue: editValue,
@@ -272,11 +309,7 @@ SettingsModel getBanWordModel({
               child: Text(trUi('保存', 'Save')),
               onPressed: () {
                 Get.back();
-                banWord = editValue;
-                setState();
-                onChanged(RegExp(banWord, caseSensitive: false));
-                SmartDialog.showToast(trUi('已保存', 'Saved'));
-                GStorage.setting.put(key, banWord);
+                save(RegExp(editValue, caseSensitive: false));
               },
             ),
           ],
@@ -328,25 +361,39 @@ SettingsModel getVideoFilterSelectModel({
           }
         : null,
     onTap: (context, setState) async {
-      var result = await showDialog<int>(
-        context: context,
-        builder: (context) => SelectDialog<int>(
-          title: trUi(
-            '选择$title${isFilter ? '（0即不过滤）' : ''}',
-            'Select $title${isFilter ? ' (0 disables filtering)' : ''}',
-          ),
-          value: value,
-          values:
-              (values
-                    ..addIf(!values.contains(value), value)
-                    ..sort())
-                  .map((e) => (e, suffix == null ? e.toString() : '$e $suffix'))
-                  .toList()
-                ..add((-1, trUi('自定义', 'Custom'))),
-        ),
+      final heading = trUi(
+        '选择$title${isFilter ? '（0即不过滤）' : ''}',
+        'Select $title${isFilter ? ' (0 disables filtering)' : ''}',
       );
-      if (result != null) {
-        if (result == -1 && context.mounted) {
+      final choices = {...values, value}.toList()..sort();
+      final options = [
+        for (final e in choices) (e, suffix == null ? '$e' : '$e $suffix'),
+        (-1, trUi('自定义', 'Custom')),
+      ];
+      var result = isTelevision
+          ? await TvSettingPage.choose<int>(
+              context,
+              title: heading,
+              current: value,
+              options: options,
+            )
+          : await showDialog<int>(
+              context: context,
+              builder: (context) => SelectDialog<int>(
+                title: heading,
+                value: value,
+                values: options,
+              ),
+            );
+      if (result == -1 && context.mounted) {
+        if (isTelevision) {
+          result = await TvSettingPage.number<int>(
+            context,
+            title: trUi('自定义$title', 'Custom $title'),
+            parse: int.tryParse,
+            suffix: suffix,
+          );
+        } else {
           String valueStr = '';
           await showDialog(
             context: context,
@@ -382,13 +429,12 @@ SettingsModel getVideoFilterSelectModel({
             ),
           );
         }
-        if (result != -1) {
-          value = result!;
-          setState();
-          onChanged?.call(value);
-          GStorage.setting.put(key, value);
-        }
       }
+      if (result == null || result == -1) return;
+      value = result!;
+      setState();
+      onChanged?.call(value);
+      GStorage.setting.put(key, value);
     },
   );
 }

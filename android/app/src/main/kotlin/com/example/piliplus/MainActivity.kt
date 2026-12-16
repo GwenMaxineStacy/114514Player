@@ -18,6 +18,7 @@ import io.flutter.embedding.android.RenderMode
 import io.flutter.embedding.android.TransparencyMode
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugin.common.StandardMethodCodec
 import java.util.WeakHashMap
 
 class MainActivity : AudioServiceActivity() {
@@ -31,6 +32,7 @@ class MainActivity : AudioServiceActivity() {
     private var useVideoUnderlay = false
     private var pointer: TvRemotePointer? = null
     private var tvChannel: MethodChannel? = null
+    private var diagnosticsChannel: MethodChannel? = null
     private val updater by lazy { TvUpdateInstaller(this) }
     private val updateToken by lazy { TvUpdateToken(this) }
     private var videoOutput: TvVideoOutput? = null
@@ -69,6 +71,20 @@ class MainActivity : AudioServiceActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         videoOutput = TvVideoOutput(flutterEngine, applicationContext)
+        val messenger = flutterEngine.dartExecutor.binaryMessenger
+        val diagnostics = TvDeviceDiagnostics(applicationContext)
+        diagnosticsChannel = MethodChannel(
+            messenger, "piliplus/tv_diagnostics", StandardMethodCodec.INSTANCE,
+            messenger.makeBackgroundTaskQueue(),
+        ).also { channel ->
+            channel.setMethodCallHandler { call, result ->
+                if (call.method == "inspect") {
+                    result.success(diagnostics.inspect())
+                } else {
+                    result.notImplemented()
+                }
+            }
+        }
         tvChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "piliplus/tv").also {
             it.setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -115,6 +131,8 @@ class MainActivity : AudioServiceActivity() {
         pointer = null
         tvChannel?.setMethodCallHandler(null)
         tvChannel = null
+        diagnosticsChannel?.setMethodCallHandler(null)
+        diagnosticsChannel = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 

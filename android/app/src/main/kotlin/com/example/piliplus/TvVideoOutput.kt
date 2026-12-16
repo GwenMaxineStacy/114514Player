@@ -381,9 +381,21 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
             }
         )
         private val sources = DefaultMediaSourceFactory(upstream)
+        @Volatile private var bufferedMs = 0L
+        @Volatile private var cdnStats: String? = null
+        private val parallelCdn = call.argument<Boolean>("parallelCdn") == true
+        private val videoBandwidth = call.argument<Number>("videoBandwidth")?.toLong() ?: 0L
         private val dashSources = call.argument<Map<String, List<String>>>("dashBackupUrls")
             .orEmpty().mapValues { (primaryUrl, backups) ->
-                DefaultMediaSourceFactory(TvDashDataSource.Factory(upstream, primaryUrl, backups))
+                DefaultMediaSourceFactory(
+                    TvDashDataSource.Factory(
+                        upstream, primaryUrl, backups,
+                        parallel = parallelCdn && primaryUrl == primary,
+                        bandwidth = videoBandwidth,
+                        bufferedMs = { bufferedMs },
+                        onStats = { if (primaryUrl == primary) cdnStats = it },
+                    )
+                )
             }
 
         private fun source(path: String): MediaSource {
@@ -794,6 +806,7 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
         }
 
         private fun sendState(exo: ExoPlayer, failed: Boolean = false) {
+            bufferedMs = exo.totalBufferedDuration
             val counters = exo.videoDecoderCounters
             counters?.ensureUpdated()
             val size = exo.videoSize
@@ -810,6 +823,7 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
                 "textureId" to texture?.id(),
                 "decoder" to videoDecoder,
                 "audioFormat" to exo.audioFormat?.sampleMimeType,
+                "cdnStats" to cdnStats,
                 "audioOutput" to if (usingFallback) "已回退 AAC · ${audioOutput ?: "检测中"}" else audioOutput,
                 "audioRate" to exo.audioFormat?.sampleRate,
                 "fps" to exo.videoFormat?.frameRate,

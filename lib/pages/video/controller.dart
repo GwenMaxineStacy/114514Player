@@ -768,7 +768,9 @@ class VideoDetailController extends GetxController
       ),
     );
     currentDecodeFormats = VideoDecodeFormatType.fromString(firstVideo.codecs!);
-    videoUrl = VideoUtils.getCdnUrl(firstVideo.playUrls);
+    videoUrl = Pref.tvParallelCdn
+        ? VideoUtils.tvDashVideoUrl(firstVideo.playUrls, VideoUtils.cdnService)
+        : VideoUtils.getCdnUrl(firstVideo.playUrls);
     final audio = _tvQuality.selectAudio(
       dash.audio,
       preferDolby: Pref.tvPreferSurround,
@@ -866,6 +868,7 @@ class VideoDetailController extends GetxController
             )
           : NetworkSource(
               videoSource: videoUrl!,
+              videoBandwidth: data.dash == null ? 0 : firstVideo.bandWidth ?? 0,
               audioSource: audioUrl,
               alternateAudio: isTelevision ? _audioSources() : const [],
               dashBackupUrls: isTelevision && data.dash != null
@@ -1001,7 +1004,8 @@ class VideoDetailController extends GetxController
 
   Map<String, List<String>> _dashBackups(AudioItem? fallback) {
     final tracks = <String, List<String>>{};
-    if (videoUrl == VideoUtils.getCdnUrl(firstVideo.playUrls)) {
+    if (firstVideo.playUrls.contains(videoUrl) ||
+        videoUrl == VideoUtils.getCdnUrl(firstVideo.playUrls)) {
       tracks[videoUrl!] = firstVideo.playUrls.toList();
     }
     final selected = {audioUrl, ..._dubUrls.values};

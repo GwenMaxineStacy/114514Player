@@ -9,6 +9,7 @@ import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
@@ -61,12 +62,39 @@ List<SettingsModel> get dmSettings => [
   ),
 ];
 
-void _showDmHeightDialog(BuildContext context, VoidCallback setState) {
+Future<void> _showDmHeightDialog(
+  BuildContext context,
+  VoidCallback setState,
+) async {
+  Future<void> save(double height) async {
+    final value = max(1.0, height.toPrecision(1));
+    await GStorage.setting.put(SettingBoxKey.danmakuLineHeight, value);
+    setState();
+  }
+
+  final title = trUi('弹幕行高', 'Danmaku line height');
   String danmakuLineHeight = Pref.danmakuLineHeight.toString();
+  if (isTelevision) {
+    final height = await TvSettingPage.number<double>(
+      context,
+      title: title,
+      initialValue: danmakuLineHeight,
+      decimal: true,
+      parse: double.tryParse,
+    );
+    if (height != null) {
+      try {
+        await save(height);
+      } catch (e) {
+        SmartDialog.showToast(e.toString());
+      }
+    }
+    return;
+  }
   showDialog(
     context: context,
     builder: (context) => AlertDialog(
-      title: Text(trUi('弹幕行高', 'Danmaku line height')),
+      title: Text(title),
       content: TextFormField(
         autofocus: true,
         initialValue: danmakuLineHeight,
@@ -85,13 +113,9 @@ void _showDmHeightDialog(BuildContext context, VoidCallback setState) {
         TextButton(
           onPressed: () async {
             try {
-              final val = max(
-                1.0,
-                double.parse(danmakuLineHeight).toPrecision(1),
-              );
+              final val = double.parse(danmakuLineHeight);
               Get.back();
-              await GStorage.setting.put(SettingBoxKey.danmakuLineHeight, val);
-              setState();
+              await save(val);
             } catch (e) {
               SmartDialog.showToast(e.toString());
             }

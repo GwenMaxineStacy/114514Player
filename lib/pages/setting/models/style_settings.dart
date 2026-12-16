@@ -95,53 +95,58 @@ List<SettingsModel> get styleSettings => [
       needReboot: true,
     ),
   ],
-  SwitchModel(
-    title: trUi('隐藏侧边栏文字', 'Hide sidebar labels'),
-    subtitle: trUi('仅显示图标，减少侧边栏占用宽度', 'Show icons only to narrow the sidebar'),
-    leading: const Icon(Icons.label_off_outlined),
-    setKey: SettingBoxKey.hideSideBarLabel,
-    defaultVal: false,
-    needReboot: true,
-  ),
-  NormalModel(
-    title: trUi('App字体设置', 'App font'),
-    subtitle: trUi('点击设置', 'Tap to configure'),
-    leading: const Icon(Icons.text_fields),
-    onTap: (context, setState) => Get.toNamed('/fontSetting'),
-  ),
-  NormalModel(
-    title: trUi('界面缩放', 'Interface scale'),
-    getSubtitle: () => trUi(
-      '当前缩放比例：${Pref.uiScale.toStringAsFixed(2)}',
-      'Current scale: ${Pref.uiScale.toStringAsFixed(2)}',
-    ),
-    leading: const Icon(Icons.zoom_in_outlined),
-    onTap: _showUiScaleDialog,
-  ),
-  SwitchModel(
-    title: trUi('首页切换页面动画', 'Animate Home tab changes'),
-    leading: const Icon(Icons.home_outlined),
-    setKey: SettingBoxKey.mainTabBarView,
-    defaultVal: false,
-    needReboot: true,
-  ),
-  if (PlatformUtils.isDesktop)
+  if (Pref.showMobileFeatures) ...[
     SwitchModel(
-      title: trUi('首页显示刷新按钮', 'Show refresh button on Home'),
-      leading: const Icon(Icons.refresh),
-      setKey: SettingBoxKey.showRefreshFAB,
-      defaultVal: true,
+      title: trUi('隐藏侧边栏文字', 'Hide sidebar labels'),
+      subtitle: trUi(
+        '仅显示图标，减少侧边栏占用宽度',
+        'Show icons only to narrow the sidebar',
+      ),
+      leading: const Icon(Icons.label_off_outlined),
+      setKey: SettingBoxKey.hideSideBarLabel,
+      defaultVal: false,
       needReboot: true,
     ),
-  NormalModel(
-    title: trUi('页面过渡动画', 'Page transitions'),
-    leading: const Icon(Icons.animation),
-    getSubtitle: () => trUi(
-      '当前：${Pref.pageTransition.name}',
-      'Current: ${Pref.pageTransition.name}',
+    NormalModel(
+      title: trUi('App字体设置', 'App font'),
+      subtitle: trUi('点击设置', 'Tap to configure'),
+      leading: const Icon(Icons.text_fields),
+      onTap: (context, setState) => Get.toNamed('/fontSetting'),
     ),
-    onTap: _showTransitionDialog,
-  ),
+    NormalModel(
+      title: trUi('界面缩放', 'Interface scale'),
+      getSubtitle: () => trUi(
+        '当前缩放比例：${Pref.uiScale.toStringAsFixed(2)}',
+        'Current scale: ${Pref.uiScale.toStringAsFixed(2)}',
+      ),
+      leading: const Icon(Icons.zoom_in_outlined),
+      onTap: _showUiScaleDialog,
+    ),
+    SwitchModel(
+      title: trUi('首页切换页面动画', 'Animate Home tab changes'),
+      leading: const Icon(Icons.home_outlined),
+      setKey: SettingBoxKey.mainTabBarView,
+      defaultVal: false,
+      needReboot: true,
+    ),
+    if (PlatformUtils.isDesktop)
+      SwitchModel(
+        title: trUi('首页显示刷新按钮', 'Show refresh button on Home'),
+        leading: const Icon(Icons.refresh),
+        setKey: SettingBoxKey.showRefreshFAB,
+        defaultVal: true,
+        needReboot: true,
+      ),
+    NormalModel(
+      title: trUi('页面过渡动画', 'Page transitions'),
+      leading: const Icon(Icons.animation),
+      getSubtitle: () => trUi(
+        '当前：${Pref.pageTransition.name}',
+        'Current: ${Pref.pageTransition.name}',
+      ),
+      onTap: _showTransitionDialog,
+    ),
+  ],
   if (!isTelevision) ...[
     SwitchModel(
       title: trUi('优化平板导航栏', 'Optimize navigation bar for tablets'),
@@ -194,15 +199,17 @@ List<SettingsModel> get styleSettings => [
       defaultVal: false,
       onChanged: (value) => enableEmoteTooltip = value,
     ),
-  NormalModel(
-    leading: const Icon(Icons.calendar_view_week_outlined),
-    title: trUi('列表宽度（dp）限制', 'Column width limit (dp)'),
-    getSubtitle: () => trUi(
-      '当前: 主页${Pref.recommendCardWidth.toInt()}dp 其他${Pref.smallCardWidth.toInt()}dp，屏幕宽度:${MediaQuery.widthOf(Get.context!).toPrecision(2)}dp。宽度越小列数越多。',
-      'Home: ${Pref.recommendCardWidth.toInt()} dp. Other pages: ${Pref.smallCardWidth.toInt()} dp. Screen: ${MediaQuery.widthOf(Get.context!).toPrecision(2)} dp. Smaller widths fit more columns.',
+  if (Pref.showMobileFeatures) ...[
+    NormalModel(
+      leading: const Icon(Icons.calendar_view_week_outlined),
+      title: trUi('列表宽度（dp）限制', 'Column width limit (dp)'),
+      getSubtitle: () => trUi(
+        '当前: 主页${Pref.recommendCardWidth.toInt()}dp 其他${Pref.smallCardWidth.toInt()}dp，屏幕宽度:${MediaQuery.widthOf(Get.context!).toPrecision(2)}dp。宽度越小列数越多。',
+        'Home: ${Pref.recommendCardWidth.toInt()} dp. Other pages: ${Pref.smallCardWidth.toInt()} dp. Screen: ${MediaQuery.widthOf(Get.context!).toPrecision(2)} dp. Smaller widths fit more columns.',
+      ),
+      onTap: _showCardWidthDialog,
     ),
-    onTap: _showCardWidthDialog,
-  ),
+  ],
   if (Pref.showMobileFeatures)
     SwitchModel(
       title: trUi('播放页移除安全边距', 'Remove safe area padding on the player page'),
@@ -210,32 +217,34 @@ List<SettingsModel> get styleSettings => [
       setKey: SettingBoxKey.removeSafeArea,
       defaultVal: false,
     ),
-  SwitchModel(
-    title: trUi('视频播放页使用深色主题', 'Use dark theme on the video page'),
-    leading: const Icon(Icons.dark_mode_outlined),
-    setKey: SettingBoxKey.darkVideoPage,
-    defaultVal: false,
-  ),
-  SwitchModel(
-    title: trUi('动态页启用瀑布流', 'Use masonry layout for posts'),
-    subtitle: trUi('关闭会显示为单列', 'Turn off to show one column'),
-    leading: const Icon(Icons.view_array_outlined),
-    setKey: SettingBoxKey.dynamicsWaterfallFlow,
-    defaultVal: Pref.horizontalScreen,
-    needReboot: true,
-  ),
-  PopupModel(
-    title: trUi('动态页UP主显示位置', 'Creator list position in the feed'),
-    leading: const Icon(Icons.person_outlined),
-    value: () => Pref.upPanelPosition,
-    items: UpPanelPosition.values,
-    onSelected: (value, setState) {
-      GStorage.setting
-          .put(SettingBoxKey.upPanelPosition, value.index)
-          .whenComplete(setState);
-      SmartDialog.showToast(trUi('重启生效', 'Restart to apply changes'));
-    },
-  ),
+  if (Pref.showMobileFeatures) ...[
+    SwitchModel(
+      title: trUi('视频播放页使用深色主题', 'Use dark theme on the video page'),
+      leading: const Icon(Icons.dark_mode_outlined),
+      setKey: SettingBoxKey.darkVideoPage,
+      defaultVal: false,
+    ),
+    SwitchModel(
+      title: trUi('动态页启用瀑布流', 'Use masonry layout for posts'),
+      subtitle: trUi('关闭会显示为单列', 'Turn off to show one column'),
+      leading: const Icon(Icons.view_array_outlined),
+      setKey: SettingBoxKey.dynamicsWaterfallFlow,
+      defaultVal: Pref.horizontalScreen,
+      needReboot: true,
+    ),
+    PopupModel(
+      title: trUi('动态页UP主显示位置', 'Creator list position in the feed'),
+      leading: const Icon(Icons.person_outlined),
+      value: () => Pref.upPanelPosition,
+      items: UpPanelPosition.values,
+      onSelected: (value, setState) {
+        GStorage.setting
+            .put(SettingBoxKey.upPanelPosition, value.index)
+            .whenComplete(setState);
+        SmartDialog.showToast(trUi('重启生效', 'Restart to apply changes'));
+      },
+    ),
+  ],
   SwitchModel(
     title: trUi('动态页显示所有已关注UP主', 'Show all followed creators in the feed'),
     leading: const Icon(Icons.people_alt_outlined),
@@ -380,19 +389,21 @@ List<SettingsModel> get styleSettings => [
       ),
     ),
   ),
-  NormalModel(
-    leading: const Icon(Icons.opacity_outlined),
-    title: trUi('气泡提示不透明度', 'Toast opacity'),
-    subtitle: trUi(
-      '自定义气泡提示(Toast)不透明度',
-      'Adjust the opacity of pop-up messages',
+  if (Pref.showMobileFeatures) ...[
+    NormalModel(
+      leading: const Icon(Icons.opacity_outlined),
+      title: trUi('气泡提示不透明度', 'Toast opacity'),
+      subtitle: trUi(
+        '自定义气泡提示(Toast)不透明度',
+        'Adjust the opacity of pop-up messages',
+      ),
+      getTrailing: (theme) => Text(
+        CustomToast.toastOpacity.toStringAsFixed(1),
+        style: theme.textTheme.titleSmall,
+      ),
+      onTap: _showToastDialog,
     ),
-    getTrailing: (theme) => Text(
-      CustomToast.toastOpacity.toStringAsFixed(1),
-      style: theme.textTheme.titleSmall,
-    ),
-    onTap: _showToastDialog,
-  ),
+  ],
   PopupModel(
     leading: const Icon(Icons.flashlight_on_outlined),
     title: trUi('主题模式', 'Theme mode'),
@@ -461,30 +472,32 @@ List<SettingsModel> get styleSettings => [
     subtitle: trUi('删除或调换首页标签页', 'Remove or reorder Home tabs'),
     leading: const Icon(Icons.toc_outlined),
   ),
-  NormalModel(
-    onTap: (context, setState) => Get.toNamed(
-      '/barSetting',
-      arguments: {
-        'key': SettingBoxKey.navBarSort,
-        'defaultBars': NavigationBarType.values,
-        'title': trUi('Navbar', 'navigation bar'),
-      },
+  if (Pref.showMobileFeatures) ...[
+    NormalModel(
+      onTap: (context, setState) => Get.toNamed(
+        '/barSetting',
+        arguments: {
+          'key': SettingBoxKey.navBarSort,
+          'defaultBars': NavigationBarType.values,
+          'title': trUi('Navbar', 'navigation bar'),
+        },
+      ),
+      title: trUi('Navbar编辑', 'Edit navigation bar'),
+      subtitle: trUi('删除或调换Navbar', 'Remove or reorder navigation items'),
+      leading: const Icon(Icons.toc_outlined),
     ),
-    title: trUi('Navbar编辑', 'Edit navigation bar'),
-    subtitle: trUi('删除或调换Navbar', 'Remove or reorder navigation items'),
-    leading: const Icon(Icons.toc_outlined),
-  ),
-  SwitchModel(
-    title: trUi('返回时直接退出', 'Exit immediately on Back'),
-    subtitle: trUi(
-      '开启后在主页任意tab按返回键都直接退出，关闭则先回到Navbar的第一个tab',
-      'Press Back on any Home tab to exit. When off, Back first returns to the first navigation tab.',
+    SwitchModel(
+      title: trUi('返回时直接退出', 'Exit immediately on Back'),
+      subtitle: trUi(
+        '开启后在主页任意tab按返回键都直接退出，关闭则先回到Navbar的第一个tab',
+        'Press Back on any Home tab to exit. When off, Back first returns to the first navigation tab.',
+      ),
+      leading: const Icon(Icons.exit_to_app_outlined),
+      setKey: SettingBoxKey.directExitOnBack,
+      defaultVal: false,
+      onChanged: (value) => Get.find<MainController>().directExitOnBack = value,
     ),
-    leading: const Icon(Icons.exit_to_app_outlined),
-    setKey: SettingBoxKey.directExitOnBack,
-    defaultVal: false,
-    onChanged: (value) => Get.find<MainController>().directExitOnBack = value,
-  ),
+  ],
   if (Platform.isAndroid)
     NormalModel(
       onTap: (context, setState) => Get.toNamed('/displayModeSetting'),

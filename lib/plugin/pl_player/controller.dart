@@ -1046,6 +1046,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       await player.start({
         'video': dataSource.videoSource,
         if (dataSource is NetworkSource) ...{
+          'videoBandwidth': dataSource.videoBandwidth,
           'segments': ?dataSource.segments,
           'fallbackAudio': ?dataSource.fallbackAudio,
           'alternateAudio': dataSource.alternateAudio,

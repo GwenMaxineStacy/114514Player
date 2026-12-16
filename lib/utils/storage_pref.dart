@@ -281,6 +281,9 @@ abstract final class Pref {
   static bool get tvPassthrough =>
       _setting.get(SettingBoxKey.tvPassthrough, defaultValue: false);
 
+  static bool get tvParallelCdn =>
+      _setting.get(SettingBoxKey.tvParallelCdn, defaultValue: true);
+
   static bool get tvPreferSurround =>
       _setting.get(SettingBoxKey.tvPreferSurround, defaultValue: true);
 

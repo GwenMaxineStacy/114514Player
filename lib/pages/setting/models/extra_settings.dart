@@ -59,7 +59,7 @@ List<SettingsModel> get extraSettings => [
       leading: const Icon(Icons.storage),
       onTap: _showDownPathDialog,
     ),
-  ] else if (Platform.isAndroid)
+  ] else if (Platform.isAndroid && Pref.showMobileFeatures)
     SwitchModel(
       title: trUi(
         '允许三方APP访问私有存储',
@@ -74,27 +74,8 @@ List<SettingsModel> get extraSettings => [
       defaultVal: Pref.enableDocProvider,
       onChanged: AndroidHelper.updateDocProvider,
     ),
-  SplitModel(
-    normalModel: NormalModel.split(
-      title: trUi('空降助手', 'SponsorBlock'),
-      subtitle: trUi('点击配置', 'Tap to configure'),
-      leading: const Icon(CustomIcons.shield_play_arrow),
-    ),
-    switchModel: SwitchModel.split(
-      defaultVal: false,
-      setKey: SettingBoxKey.enableSponsorBlock,
-      onTap: (context) => Get.toNamed('/sponsorBlock'),
-    ),
-  ),
-  PopupModel<SkipType>(
-    title: trUi('番剧片头/片尾跳过类型', 'Anime intro and outro skipping'),
-    leading: const Icon(MdiIcons.debugStepOver),
-    value: () => Pref.pgcSkipType,
-    items: SkipType.values,
-    onSelected: (value, setState) => GStorage.setting
-        .put(SettingBoxKey.pgcSkipType, value.index)
-        .whenComplete(setState),
-  ),
+  if (!isTelevision) ...skipSettings,
+  if (Pref.showMobileFeatures) ...[
   SwitchModel(
     title: trUi('禁用 SSL 证书验证', 'Disable SSL certificate verification'),
     subtitle: trUi(
@@ -111,6 +92,7 @@ List<SettingsModel> get extraSettings => [
     setKey: SettingBoxKey.openInBrowser,
     defaultVal: false,
   ),
+  ],
   if (Pref.showMobileFeatures) ...[
     NormalModel(
       title: trUi('横向滑动阈值', 'Horizontal swipe threshold'),
@@ -154,6 +136,7 @@ List<SettingsModel> get extraSettings => [
     setKey: SettingBoxKey.recordSearchHistory,
     defaultVal: true,
   ),
+  if (Pref.showMobileFeatures) ...[
   SwitchModel(
     title: trUi('预览 Live Photo', 'Preview Live Photos'),
     subtitle: trUi(
@@ -165,6 +148,7 @@ List<SettingsModel> get extraSettings => [
     defaultVal: true,
     onChanged: (value) => ImageModel.enableLivePhoto = value,
   ),
+  ],
   if (Pref.showMobileFeatures)
     SwitchModel(
       title: trUi('侧滑关闭二级页面', 'Swipe back from subpages'),
@@ -180,6 +164,7 @@ List<SettingsModel> get extraSettings => [
     defaultVal: true,
     needReboot: true,
   ),
+  if (Pref.showMobileFeatures) ...[
   SwitchModel(
     title: trUi('静默下载图片', 'Download images silently'),
     subtitle: trUi('不显示下载 Loading 弹窗', 'Hide the download progress dialog'),
@@ -188,6 +173,7 @@ List<SettingsModel> get extraSettings => [
     defaultVal: false,
     onChanged: (value) => ImageUtils.silentDownImg = value,
   ),
+  ],
   if (Pref.showMobileFeatures) ...[
     SwitchModel(
       title: trUi('长按/右键显示图片菜单', 'Long-press or right-click for image options'),
@@ -269,6 +255,35 @@ List<SettingsModel> get extraSettings => [
     setKey: SettingBoxKey.disableLikeMsg,
     defaultVal: false,
   ),
+  if (!isTelevision) ...connectionSettings,
+  if (!isTelevision) ...updateSettings,
+];
+
+List<SettingsModel> get skipSettings => [
+  SplitModel(
+    normalModel: NormalModel.split(
+      title: trUi('空降助手', 'SponsorBlock'),
+      subtitle: trUi('点击配置', 'Tap to configure'),
+      leading: const Icon(CustomIcons.shield_play_arrow),
+    ),
+    switchModel: SwitchModel.split(
+      defaultVal: false,
+      setKey: SettingBoxKey.enableSponsorBlock,
+      onTap: (context) => Get.toNamed('/sponsorBlock'),
+    ),
+  ),
+  PopupModel<SkipType>(
+    title: trUi('番剧片头/片尾跳过类型', 'Anime intro and outro skipping'),
+    leading: const Icon(MdiIcons.debugStepOver),
+    value: () => Pref.pgcSkipType,
+    items: SkipType.values,
+    onSelected: (value, setState) => GStorage.setting
+        .put(SettingBoxKey.pgcSkipType, value.index)
+        .whenComplete(setState),
+  ),
+];
+
+List<SettingsModel> get connectionSettings => [
   SwitchModel(
     title: trUi('启用HTTP/2', 'Enable HTTP/2'),
     leading: const Icon(Icons.swap_horizontal_circle_outlined),
@@ -312,6 +327,9 @@ List<SettingsModel> get extraSettings => [
     leading: const Icon(Icons.delete_outlined),
     onTap: _showCacheDialog,
   ),
+];
+
+List<SettingsModel> get updateSettings => [
   SwitchModel(
     title: trUi('检查更新', 'Check for updates'),
     subtitle: isTelevision
@@ -408,41 +426,24 @@ Future<void> _editUpdateToken(
   VoidCallback refresh,
 ) async {
   var token = '';
-  final value = await showDialog<String>(
-    context: context,
-    builder: (dialog) => AlertDialog(
-      title: Text(trUi('GitHub 令牌', 'GitHub token')),
-      content: TextField(
-        autofocus: true,
-        obscureText: true,
-        enableSuggestions: false,
-        autocorrect: false,
-        inputFormatters: [FilteringTextInputFormatter.deny(RegExp(r'\s'))],
-        decoration: InputDecoration(
-          hintText: trUi('输入新令牌', 'Enter a new token'),
-        ),
-        onChanged: (text) => token = text,
+  final value = await TvSettingPage.edit<String>(
+    context,
+    title: trUi('GitHub 令牌', 'GitHub token'),
+    readValue: () => token,
+    clearValue: '',
+    fields: TextFormField(
+      autofocus: true,
+      obscureText: true,
+      enableSuggestions: false,
+      autocorrect: false,
+      inputFormatters: [FilteringTextInputFormatter.deny(RegExp(r'\s'))],
+      decoration: InputDecoration(
+        hintText: trUi('输入新令牌', 'Enter a new token'),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialog),
-          child: Text(trUi('取消', 'Cancel')),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(dialog, ''),
-          child: Text(trUi('清除', 'Clear')),
-        ),
-        TextButton(
-          onPressed: () {
-            if (token.isEmpty) {
-              SmartDialog.showToast(trUi('请输入令牌', 'Enter a token'));
-              return;
-            }
-            Navigator.pop(dialog, token);
-          },
-          child: Text(trUi('保存', 'Save')),
-        ),
-      ],
+      onChanged: (text) => token = text,
+      validator: (text) => text == null || text.isEmpty
+          ? trUi('请输入令牌', 'Enter a token')
+          : null,
     ),
   );
   if (value == null) return;
@@ -472,20 +473,13 @@ Future<void> _selectUpdateSource(
   VoidCallback refresh,
 ) async {
   final current = TvUpdateSource.selected;
-  final source = await showDialog<TvUpdateSource>(
-    context: context,
-    builder: (dialog) => SimpleDialog(
-      title: Text(trUi('更新包下载源', 'Update download source')),
-      children: [
-        for (final item in TvUpdateSource.values)
-          ListTile(
-            autofocus: item == current,
-            title: Text(settingLabel(item.label)),
-            trailing: item == current ? const Icon(Icons.check) : null,
-            onTap: () => Navigator.pop(dialog, item),
-          ),
-      ],
-    ),
+  final source = await TvSettingPage.choose<TvUpdateSource>(
+    context,
+    title: trUi('更新包下载源', 'Update download source'),
+    current: current,
+    options: [
+      for (final item in TvUpdateSource.values) (item, settingLabel(item.label)),
+    ],
   );
   if (source == null || !context.mounted) return;
   final changes = <String, dynamic>{
@@ -508,67 +502,52 @@ Future<void> _selectUpdateSource(
 Future<String?> _editUpdateAddress(
   BuildContext context, {
   required bool proxy,
-}) async {
-  final form = GlobalKey<FormState>();
+}) {
   var address = proxy ? TvUpdateProxy.saved : TvUpdateSource.mirrorAddress;
-  final saved = await showDialog<bool>(
-    context: context,
-    builder: (dialog) => AlertDialog(
-      title: Text(
-        proxy
-            ? trUi('更新网络代理', 'Update proxy')
-            : trUi('自定义下载源', 'Custom download source'),
+  return TvSettingPage.edit<String>(
+    context,
+    title: proxy
+        ? trUi('更新网络代理', 'Update proxy')
+        : trUi('自定义下载源', 'Custom download source'),
+    readValue: () => address,
+    fields: TextFormField(
+      initialValue: address,
+      autofocus: true,
+      keyboardType: TextInputType.url,
+      decoration: InputDecoration(
+        hintText: proxy ? '192.168.1.2:7890' : 'https://mirror.example.com',
+        helperText: proxy
+            ? trUi(
+                '例如 socks5://192.168.1.2:1080 或 https://proxy.example.com:443。留空关闭。',
+                'Example: socks5://192.168.1.2:1080 or https://proxy.example.com:443. Leave blank to disable.',
+              )
+            : trUi(
+                '填写 HTTP 或 HTTPS 镜像前缀，自动拼接完整 GitHub 下载链接。留空清除并恢复官方源。',
+                'Enter an HTTP or HTTPS mirror prefix. The full GitHub download URL is appended automatically. Leave blank to restore GitHub as the source.',
+              ),
+        helperMaxLines: 5,
+        errorMaxLines: 4,
       ),
-      content: Form(
-        key: form,
-        child: TextFormField(
-          initialValue: address,
-          autofocus: true,
-          keyboardType: TextInputType.url,
-          decoration: InputDecoration(
-            hintText: proxy ? '192.168.1.2:7890' : 'https://mirror.example.com',
-            helperText: proxy
-                ? trUi(
-                    '例如 socks5://192.168.1.2:1080 或 https://proxy.example.com:443。留空关闭。',
-                    'Example: socks5://192.168.1.2:1080 or https://proxy.example.com:443. Leave blank to disable.',
-                  )
-                : trUi(
-                    '填写 HTTP 或 HTTPS 镜像前缀，自动拼接完整 GitHub 下载链接。留空清除并恢复官方源。',
-                    'Enter an HTTP or HTTPS mirror prefix. The full GitHub download URL is appended automatically. Leave blank to restore GitHub as the source.',
-                  ),
-            helperMaxLines: 3,
-          ),
-          onChanged: (value) => address = value.trim(),
-          validator: (_) => proxy
-              ? (address.isEmpty || TvUpdateProxy.parse(address) != null
-                    ? null
-                    : trUi(
-                        '请检查代理协议、地址和端口',
-                        'Check the proxy protocol, address and port',
-                      ))
-              : address.isEmpty || TvUpdateSource.validAddress(address)
+      onChanged: (value) => address = value.trim(),
+      validator: (_) {
+        if (address.isEmpty) return null;
+        if (proxy) {
+          return TvUpdateProxy.parse(address) != null
               ? null
               : trUi(
-                  '请输入有效的 HTTP 或 HTTPS 地址，去掉账号、参数和片段',
-                  'Enter a valid HTTP or HTTPS URL without credentials, query parameters or fragments',
-                ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialog),
-          child: Text(trUi('取消', 'Cancel')),
-        ),
-        TextButton(
-          onPressed: () {
-            if (form.currentState!.validate()) Navigator.pop(dialog, true);
-          },
-          child: Text(trUi('保存', 'Save')),
-        ),
-      ],
+                  '请检查代理协议、地址和端口',
+                  'Check the proxy protocol, address and port',
+                );
+        }
+        return TvUpdateSource.validAddress(address)
+            ? null
+            : trUi(
+                '请输入有效的 HTTP 或 HTTPS 地址，去掉账号、参数和片段',
+                'Enter a valid HTTP or HTTPS URL without credentials, query parameters or fragments',
+              );
+      },
     ),
   );
-  return saved == true ? address : null;
 }
 
 Future<void> _saveUpdateSettings(
@@ -645,8 +624,29 @@ void _showDownPathDialog(BuildContext context, VoidCallback setState) {
   );
 }
 
-void _showTouchSlopDialog(BuildContext context, VoidCallback setState) {
+Future<void> _showTouchSlopDialog(
+  BuildContext context,
+  VoidCallback setState,
+) async {
   String initialValue = Pref.touchSlopH.toString();
+  if (isTelevision) {
+    final value = await TvSettingPage.number<double>(
+      context,
+      title: trUi('横向滑动阈值', 'Horizontal swipe threshold'),
+      initialValue: initialValue,
+      decimal: true,
+      parse: double.tryParse,
+    );
+    if (value == null) return;
+    try {
+      await GStorage.setting.put(SettingBoxKey.touchSlopH, value);
+      touchSlopH = value;
+      setState();
+    } catch (e) {
+      SmartDialog.showToast(e.toString());
+    }
+    return;
+  }
   showDialog(
     context: context,
     builder: (context) => AlertDialog(
@@ -685,19 +685,67 @@ void _showTouchSlopDialog(BuildContext context, VoidCallback setState) {
   );
 }
 
+Future<double?> _editSlider(
+  BuildContext context, {
+  required String title,
+  required double min,
+  required double max,
+  required int divisions,
+  required double initialValue,
+  int precise = 0,
+  String suffix = '',
+}) {
+  if (!isTelevision) {
+    return showDialog<double>(
+      context: context,
+      builder: (_) => SliderDialog(
+        title: Text(title),
+        min: min,
+        max: max,
+        divisions: divisions,
+        value: initialValue,
+        precise: precise,
+        suffix: suffix,
+      ),
+    );
+  }
+  var value = initialValue;
+  return TvSettingPage.edit<double>(
+    context,
+    title: title,
+    readValue: () => value,
+    fields: StatefulBuilder(
+      builder: (context, rebuild) => Column(
+        children: [
+          Text('${value.toStringAsFixed(precise)}$suffix'),
+          Slider(
+            autofocus: true,
+            min: min,
+            max: max,
+            divisions: divisions,
+            value: value,
+            onChanged: (next) => rebuild(() {
+              value = next.toPrecision(precise);
+            }),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 Future<void> _showRefreshDialog(
   BuildContext context,
   VoidCallback setState,
 ) async {
-  final res = await showDialog<double>(
-    context: context,
-    builder: (context) => SliderDialog(
-      title: Text(trUi('刷新指示器高度', 'Refresh indicator height')),
-      min: 10.0,
-      max: 100.0,
-      divisions: 9,
-      value: Pref.refreshDisplacement,
-    ),
+  final res = await _editSlider(
+    context,
+    title: trUi('刷新指示器高度', 'Refresh indicator height'),
+    min: 10.0,
+    max: 100.0,
+    divisions: 9,
+    initialValue: Pref.refreshDisplacement,
+    precise: 1,
   );
   if (res != null) {
     displacement = res;
@@ -768,16 +816,13 @@ Future<void> _showReplyCountDialog(
   BuildContext context,
   VoidCallback setState,
 ) async {
-  final res = await showDialog<double>(
-    context: context,
-    builder: (context) => SliderDialog(
-      title: Text(trUi('连接重试次数', 'Connection retries')),
-      min: 0,
-      max: 8,
-      divisions: 8,
-      precise: 0,
-      value: Pref.retryCount.toDouble(),
-    ),
+  final res = await _editSlider(
+    context,
+    title: trUi('连接重试次数', 'Connection retries'),
+    min: 0,
+    max: 8,
+    divisions: 8,
+    initialValue: Pref.retryCount.toDouble(),
   );
   if (res != null) {
     await GStorage.setting.put(SettingBoxKey.retryCount, res.toInt());
@@ -790,17 +835,14 @@ Future<void> _showReplyDelayDialog(
   BuildContext context,
   VoidCallback setState,
 ) async {
-  final res = await showDialog<double>(
-    context: context,
-    builder: (context) => SliderDialog(
-      title: Text(trUi('连接重试间隔', 'Retry interval')),
-      min: 0,
-      max: 1000,
-      divisions: 10,
-      precise: 0,
-      value: Pref.retryDelay.toDouble(),
-      suffix: 'ms',
-    ),
+  final res = await _editSlider(
+    context,
+    title: trUi('连接重试间隔', 'Retry interval'),
+    min: 0,
+    max: 1000,
+    divisions: 10,
+    initialValue: Pref.retryDelay.toDouble(),
+    suffix: 'ms',
   );
   if (res != null) {
     await GStorage.setting.put(SettingBoxKey.retryDelay, res.toInt());
@@ -809,9 +851,50 @@ Future<void> _showReplyDelayDialog(
   }
 }
 
-void _showProxyDialog(BuildContext context) {
+Future<void> _showProxyDialog(BuildContext context) async {
   String systemProxyHost = Pref.systemProxyHost;
   String systemProxyPort = Pref.systemProxyPort;
+
+  if (isTelevision) {
+    final saved = await TvSettingPage.edit<bool>(
+      context,
+      title: trUi('设置代理', 'Set proxy'),
+      readValue: () => true,
+      fields: Column(
+        children: [
+          TextFormField(
+            autofocus: true,
+            initialValue: systemProxyHost,
+            textInputAction: TextInputAction.next,
+            decoration: InputDecoration(
+              labelText: trUi(
+                '请输入Host，使用 . 分割',
+                'Enter a host with dots between segments',
+              ),
+            ),
+            onChanged: (value) => systemProxyHost = value,
+          ),
+          const SizedBox(height: 16),
+          TextFormField(
+            initialValue: systemProxyPort,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+              labelText: trUi('请输入Port', 'Enter port'),
+            ),
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            onChanged: (value) => systemProxyPort = value,
+          ),
+        ],
+      ),
+    );
+    if (saved == true) {
+      await GStorage.setting.putAll({
+        SettingBoxKey.systemProxyHost: systemProxyHost,
+        SettingBoxKey.systemProxyPort: systemProxyPort,
+      });
+    }
+    return;
+  }
 
   showDialog(
     context: context,
@@ -878,7 +961,31 @@ void _showProxyDialog(BuildContext context) {
   );
 }
 
-void _showCacheDialog(BuildContext context, VoidCallback setState) {
+Future<void> _showCacheDialog(
+  BuildContext context,
+  VoidCallback setState,
+) async {
+  if (isTelevision) {
+    final value = await TvSettingPage.number<num>(
+      context,
+      title: trUi('最大缓存大小', 'Maximum cache size'),
+      maxLength: 6,
+      decimal: true,
+      parse: num.tryParse,
+      suffix: 'MB',
+    );
+    if (value == null) return;
+    try {
+      await GStorage.setting.put(
+        SettingBoxKey.maxCacheSize,
+        value * 1024 * 1024,
+      );
+      setState();
+    } catch (e) {
+      SmartDialog.showToast(e.toString());
+    }
+    return;
+  }
   String valueStr = '';
   showDialog(
     context: context,

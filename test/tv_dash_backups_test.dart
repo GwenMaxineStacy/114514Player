@@ -1,9 +1,44 @@
 import 'package:PiliPlus/models/common/video/cdn_type.dart';
+import 'package:PiliPlus/models/video/play/url.dart';
 import 'package:PiliPlus/utils/tv.dart';
 import 'package:PiliPlus/utils/video_utils.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('DASH keeps distinct signed CDN hosts ahead of repeats and peers', () {
+    const peer = 'https://a.mcdn.bilivideo.cn:1234/v1/resource/x';
+    const ali = 'https://upos-sz-mirrorali.bilivideo.com/upgcxcode/x?a=%2b';
+    const cos = 'https://upos-sz-mirrorcos.bilivideo.com/upgcxcode/x?b=%3D';
+    const other = 'https://upos-sz-mirrorhw.bilivideo.com/upgcxcode/y';
+    const repeat = '$ali&retry=1';
+    final data = PlayUrlModel.fromJson({
+      'dash': {
+        'video': [
+          for (final url in [ali, cos, other])
+            {
+              'id': 80,
+              'codecs': 'avc1',
+              'bandwidth': 4500000,
+              'base_url': url,
+              if (url == ali) 'backup_url': [peer, repeat, ali],
+            },
+        ],
+      },
+    });
+    VideoUtils.prepareTvDash(data, [.AVC]);
+    final video = data.dash!.video!.single;
+    expect(video.bandWidth, 4500000);
+    expect(VideoUtils.tvDashVideoUrl(video.playUrls, CDNService.cos), cos);
+    expect(VideoUtils.tvDashVideoUrl([peer, ali], CDNService.hw), ali);
+    expect(
+      VideoUtils.tvDashVideoUrl([peer, 'https://cdn.test/x'], CDNService.baseUrl),
+      'https://cdn.test/x',
+    );
+    expect(VideoUtils.tvDashBackups({ali: video.playUrls.toList()}), {
+      ali: [cos, repeat, peer],
+    });
+  });
+
   test('TV backup mode prefers direct CDN and retains peer-only fallback', () {
     final previous = isTelevision;
     addTearDown(() => isTelevision = previous);
@@ -39,7 +74,7 @@ void main() {
         '/local': [video],
       }),
       {
-        video: [signed, mirror, peer, relay],
+        video: [mirror, signed, peer, relay],
         dub: [audio],
       },
     );

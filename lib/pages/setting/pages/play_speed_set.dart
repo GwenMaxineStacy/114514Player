@@ -3,7 +3,7 @@ import 'dart:math';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
-import 'package:PiliPlus/pages/setting/pages/tv_settings_controls.dart';
+import 'package:PiliPlus/pages/setting/pages/tv_setting_editor.dart';
 import 'package:PiliPlus/pages/setting/widgets/switch_item.dart';
 import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/filtering_text.dart';
@@ -58,12 +58,30 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
   Box video = GStorage.video;
 
   // 添加自定义倍速
-  void onAddSpeed() {
+  Future<void> onAddSpeed() async {
+    if (isTelevision) {
+      final speed = await TvSettingPage.number<double>(
+        context,
+        title: trUi('添加倍速', 'Add speed'),
+        decimal: true,
+        suffix: '×',
+        parse: (text) {
+          final value = double.tryParse(text);
+          return value != null && value.isFinite && value > 0 ? value : null;
+        },
+      );
+      if (!mounted || speed == null) return;
+      if (speedList.contains(speed)) {
+        SmartDialog.showToast(trUi('该倍速已存在', 'This speed already exists'));
+        return;
+      }
+      _addSpeed(speed);
+      return;
+    }
     String initialValue = '';
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        scrollable: isTelevision,
         title: Text(trUi('添加倍速', 'Add speed')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -80,11 +98,9 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
                 ),
               ),
               onChanged: (value) => initialValue = value,
-              onEditingComplete: isTelevision
-                  ? () => primaryFocus?.focusInDirection(.down)
-                  : null,
+
               inputFormatters: FilteringText.decimal,
-            ).withTvEditing(),
+            ),
           ],
         ),
         actions: [
@@ -109,11 +125,7 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
                   );
                 } else {
                   Get.back();
-                  speedList
-                    ..add(val)
-                    ..sort();
-                  video.put(VideoBoxKey.speedsList, speedList);
-                  setState(() {});
+                  _addSpeed(val);
                 }
               } catch (e) {
                 SmartDialog.showToast(e.toString());
@@ -167,6 +179,14 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
     );
   }
 
+  void _addSpeed(double value) {
+    speedList
+      ..add(value)
+      ..sort();
+    video.put(VideoBoxKey.speedsList, speedList);
+    setState(() {});
+  }
+
   void _setDefault(double speed, {required bool longPress}) {
     if (longPress) {
       longPressSpeedDefault = speed;
@@ -208,21 +228,11 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
     double? current,
     required ValueChanged<double> onSelected,
   }) async {
-    final speed = await showDialog<double>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: Text(title),
-        children: [
-          for (final value in choices)
-            ListTile(
-              autofocus: value == (current ?? choices.first),
-              selected: value == current,
-              title: Text('$value×'),
-              trailing: value == current ? const Icon(Icons.check) : null,
-              onTap: () => Navigator.pop(context, value),
-            ),
-        ],
-      ),
+    final speed = await TvSettingPage.choose<double>(
+      context,
+      title: title,
+      current: current ?? choices.first,
+      options: [for (final value in choices) (value, '$value×')],
     );
     if (mounted && speed != null) onSelected(speed);
   }

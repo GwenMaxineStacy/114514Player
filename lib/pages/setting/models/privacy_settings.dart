@@ -8,6 +8,7 @@ import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/accounts/api_type.dart';
 import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/login_utils.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart' hide StatefulBuilder;
@@ -89,44 +90,66 @@ void _showBuvidDialog(BuildContext context, VoidCallback setState) {
       (i) => (i, TextEditingController(text: i.buvid)),
     ),
   ];
+  Widget fields() => Column(
+    spacing: 8,
+    mainAxisSize: .min,
+    children: controllers
+        .map(
+          (i) => TextField(
+            controller: i.$2,
+            decoration: InputDecoration(
+              isDense: true,
+              labelText: 'mid: ${i.$1.mid}',
+              labelStyle: Theme.of(context).textTheme.titleMedium,
+              suffixIcon: IconButton(
+                onPressed: () => i.$2.text = LoginUtils.generateBuvid(),
+                iconSize: 24,
+                tooltip: trUi('随机', 'Randomize'),
+                icon: const Icon(Icons.casino_outlined),
+              ),
+            ),
+            inputFormatters: filter,
+          ),
+        )
+        .toList(),
+  );
+  void save() {
+    for (final (account, controller) in controllers) {
+      if (controller.text.isNotEmpty) account.buvid = controller.text;
+    }
+  }
+
+  void disposeFields() {
+    for (final (_, controller) in controllers) {
+      controller.dispose();
+    }
+  }
+
+  if (isTelevision) {
+    TvSettingPage.edit<bool>(
+      context,
+      title: trUi('buvid设置', 'BUVID settings'),
+      fields: StatefulBuilder(
+        onDispose: disposeFields,
+        builder: (_, _) => fields(),
+      ),
+      readValue: () {
+        save();
+        return true;
+      },
+    );
+    return;
+  }
   showDialog<bool>(
     context: context,
     builder: (context) {
       final theme = Theme.of(context);
       return StatefulBuilder(
-        onDispose: () {
-          for (var (_, ctr) in controllers) {
-            ctr.dispose();
-          }
-          controllers.clear();
-        },
+        onDispose: disposeFields,
         builder: (context, _) => AlertDialog(
           title: const Text('buvid'),
           content: SingleChildScrollView(
-            child: Column(
-              spacing: 8,
-              mainAxisSize: .min,
-              children: controllers
-                  .map(
-                    (i) => TextField(
-                      controller: i.$2,
-                      decoration: InputDecoration(
-                        isDense: true,
-                        labelText: 'mid: ${i.$1.mid}',
-                        labelStyle: theme.textTheme.titleMedium,
-                        suffixIcon: IconButton(
-                          onPressed: () =>
-                              i.$2.text = LoginUtils.generateBuvid(),
-                          iconSize: 24,
-                          tooltip: trUi('随机', 'Randomize'),
-                          icon: const Icon(Icons.casino_outlined),
-                        ),
-                      ),
-                      inputFormatters: filter,
-                    ),
-                  )
-                  .toList(),
-            ),
+            child: fields(),
           ),
           actions: [
             TextButton(
@@ -139,11 +162,7 @@ void _showBuvidDialog(BuildContext context, VoidCallback setState) {
             TextButton(
               onPressed: () {
                 Get.back();
-                for (var (account, ctr) in controllers) {
-                  if (ctr.text case final text when text.isNotEmpty) {
-                    account.buvid = text;
-                  }
-                }
+                save();
               },
               child: Text(trUi('确定', 'OK')),
             ),

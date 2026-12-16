@@ -158,6 +158,10 @@ void main() {
         '侧滑关闭二级页面',
         '震动反馈',
         '点击表情显示 Tooltip',
+        '界面缩放',
+        '动态页启用瀑布流',
+        'Navbar编辑',
+        '页面过渡动画',
       ];
       for (final enabled in [false, true, false]) {
         await GStorage.setting.put(SettingBoxKey.showMobileFeatures, enabled);
@@ -184,7 +188,7 @@ void main() {
         for (final title in ['横屏适配', '改用侧边栏', '默认全屏方向', '后台音频服务', '悬浮底栏']) {
           expect(categories, isNot(contains(title)));
         }
-        expect(categories, containsAll(['倍速设置', '整体音量', '弹幕开关', '界面缩放']));
+        expect(categories, containsAll(['倍速设置', '整体音量', '弹幕开关', '主题模式']));
       }
     },
   );

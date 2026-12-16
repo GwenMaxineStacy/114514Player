@@ -289,6 +289,10 @@ void main() {
       addTearDown(() => AppLanguage.restore(null));
       Future<void> switchTo(String code) async {
         AppLanguage.restore(code);
+        await GStorage.setting.put(
+          SettingBoxKey.showMobileFeatures,
+          code == 'en',
+        );
         await tester.pumpWidget(
           MaterialApp(
             locale: AppLanguage.current.locale,
@@ -298,6 +302,10 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        expect(
+          find.textContaining('WebDAV', skipOffstage: false),
+          findsNothing,
+        );
       }
 
       await switchTo('zh');
@@ -406,7 +414,8 @@ void main() {
       await tester.pumpWidget(const MaterialApp(home: PlaySpeedPage()));
       await tester.pumpAndSettle();
       await _press(tester, LogicalKeyboardKey.select);
-      expect(find.byType(SimpleDialog), findsOneWidget);
+      expect(find.text('2.5×'), findsOneWidget);
+      expect(find.byType(SimpleDialog), findsNothing);
       await _press(tester, LogicalKeyboardKey.arrowUp);
       await _press(tester, LogicalKeyboardKey.select);
       expect(Pref.longPressSpeedDefault, 2);

@@ -239,8 +239,9 @@ void main() {
                 query == title ? findsNothing : findsOneWidget,
               );
               expect(find.widgetWithText(NormalItem, title), findsNothing);
+              expect(find.byType(HttpError), findsNothing, reason: query);
               expect(
-                find.byType(HttpError),
+                find.text('未找到匹配的设置'),
                 query == title ? findsOneWidget : findsNothing,
                 reason: query,
               );

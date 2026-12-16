@@ -1,14 +1,82 @@
 import 'dart:async';
 
 import 'package:PiliPlus/plugin/pl_player/tv_media3.dart';
+import 'package:PiliPlus/plugin/pl_player/widgets/tv_playback_info.dart';
+import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/storage_key.dart';
+import 'package:PiliPlus/utils/tv.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_ce/hive.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('piliplus/media3');
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+
+  testWidgets('TV DASH sends bitrate and refreshes CDN stats on state', (
+    tester,
+  ) async {
+    final previous = isTelevision;
+    addTearDown(() => isTelevision = previous);
+    isTelevision = true;
+    GStorage.setting = await Hive.openBox('setting', bytes: Uint8List(0));
+    addTearDown(GStorage.setting.close);
+    final opens = <Map>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'open') opens.add(call.arguments as Map);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final player = TvMedia3();
+    addTearDown(player.dispose);
+    const video = 'https://cdn.test/v';
+    await player.start({
+      'video': video,
+      'videoBandwidth': 4500000,
+      'dashBackupUrls': {video: ['https://other.test/v']},
+    });
+    expect(opens.single['parallelCdn'], isTrue);
+    expect(opens.single['videoBandwidth'], 4500000);
+    await tester.pumpWidget(MaterialApp(home: TvPlaybackInfo(player: player)));
+    const stats = '2 · 4.5 MB/s';
+
+    Future<void> state(String? value) async {
+      final call = MethodCall('state', {
+        'id': player.id,
+        'position': 0,
+        'duration': 9000,
+        'buffer': 0,
+        'playing': false,
+        'ended': false,
+        'buffering': true,
+        'width': 0,
+        'height': 0,
+        'cdnStats': ?value,
+      });
+      await messenger.handlePlatformMessage(
+        channel.name,
+        channel.codec.encodeMethodCall(call),
+        (_) {},
+      );
+      await tester.pump();
+    }
+
+    await state(stats);
+    expect(find.text(stats), findsOneWidget);
+    await state(null);
+    expect(find.text(stats), findsNothing);
+    await state(stats);
+    await GStorage.setting.put(SettingBoxKey.tvParallelCdn, false);
+    await player.reload();
+    expect(player.cdnStats, isNull);
+    expect(opens.last['parallelCdn'], isFalse);
+    expect(opens.last['videoBandwidth'], 4500000);
+    await player.start({'video': 'local'});
+    expect(opens.last['videoBandwidth'], 0);
+  });
 
   test('audio resumes paused and live photos start immediately', () async {
     final calls = <MethodCall>[];

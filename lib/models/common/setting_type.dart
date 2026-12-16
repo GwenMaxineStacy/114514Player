@@ -20,6 +20,7 @@ enum SettingType {
   dynSetting('动态设置', 'Feed'),
   styleSetting('外观设置', 'Appearance'),
   extraSetting('其它设置', 'Other settings'),
+  updateSetting('应用更新', 'App updates'),
   webdavSetting('WebDAV 设置', 'WebDAV settings'),
   about('关于', 'About'),
   ;
@@ -40,6 +41,7 @@ enum SettingType {
     .replySetting => replySettings,
     .styleSetting => styleSettings,
     .extraSetting => extraSettings,
+    .updateSetting => updateSettings,
     .webdavSetting || .about => throw UnimplementedError(),
   };
 }

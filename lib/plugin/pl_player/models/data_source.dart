@@ -15,6 +15,7 @@ class NetworkSource extends DataSource {
   final String? fallbackAudio;
   final List<String> alternateAudio;
   final Map<String, List<String>> dashBackupUrls;
+  final int videoBandwidth;
   final List<Map<String, Object>>? segments;
   final double? frameRate;
   final String? videoCodec;
@@ -26,6 +27,7 @@ class NetworkSource extends DataSource {
     this.fallbackAudio,
     this.alternateAudio = const [],
     this.dashBackupUrls = const {},
+    this.videoBandwidth = 0,
     this.segments,
     this.frameRate,
     this.videoCodec,

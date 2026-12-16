@@ -65,9 +65,13 @@ android {
 
         // Clean this module once before a TV build. The root build directory
         // also contains the local Flutter SDK and device verification files.
-        val cleanApp = project.tasks.named("clean")
+        // Android's clean depends on native clean tasks, so ordering every
+        // native task after it would introduce a cycle.
+        val cleanApp = project.tasks.register<Delete>("cleanTvOutputs") {
+            delete(layout.buildDirectory)
+        }
         project.tasks.configureEach {
-            if (name != "clean") mustRunAfter(cleanApp)
+            if (name != "cleanTvOutputs") mustRunAfter(cleanApp)
             if (name.startsWith("assemble") || name.startsWith("bundle")) {
                 dependsOn(cleanApp)
             }

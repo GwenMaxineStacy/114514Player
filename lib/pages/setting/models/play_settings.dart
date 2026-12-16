@@ -1,5 +1,8 @@
 import 'dart:io' show Platform;
 
+import 'package:PiliPlus/pages/setting/models/extra_settings.dart'
+    show skipSettings;
+
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/image_grid/image_grid_view.dart';
 import 'package:PiliPlus/models/common/audio_normalization.dart';
@@ -133,8 +136,8 @@ List<SettingsModel> get playSettings => [
       title: trUi('左右键快进快退', 'Left/right seek interval'),
       leading: const Icon(Icons.fast_forward_outlined),
       getSubtitle: () => trUi(
-        '每次 ${Pref.fastForBackwardDuration} 秒 · 长按连续跳转',
-        '${Pref.fastForBackwardDuration} seconds per press · Hold to keep seeking',
+        '每次 ${Pref.fastForBackwardDuration} 秒 · 进度条展开时可长按预览',
+        '${Pref.fastForBackwardDuration} seconds per press · Hold to preview with the seek bar open',
       ),
       onTap: (context, refresh) {
         final current = Pref.fastForBackwardDuration;
@@ -171,6 +174,7 @@ List<SettingsModel> get playSettings => [
           )
         : trUi('设置视频播放速度', 'Set video playback speed'),
   ),
+  if (isTelevision) ...skipSettings,
   if (!isTelevision && (kDebugMode || Platform.isAndroid))
     NormalModel(
       onTap: _showAngleDegreesDialog,
@@ -329,43 +333,45 @@ List<SettingsModel> get playSettings => [
     setKey: SettingBoxKey.showRelatedVideo,
     defaultVal: true,
   ),
-  SwitchModel(
-    title: trUi('默认展开视频简介', 'Expand video descriptions by default'),
-    leading: const Icon(Icons.expand_more),
-    setKey: SettingBoxKey.alwaysExpandIntroPanel,
-    defaultVal: false,
-  ),
-  SwitchModel(
-    title: trUi('横屏自动展开视频简介', 'Expand video descriptions in landscape'),
-    leading: const Icon(Icons.expand_more),
-    setKey: SettingBoxKey.expandIntroPanelH,
-    defaultVal: false,
-  ),
-  SwitchModel(
-    title: trUi(
-      '横屏分P/合集列表显示在Tab栏',
-      'Show parts and collections as tabs in landscape',
+  if (Pref.showMobileFeatures) ...[
+    SwitchModel(
+      title: trUi('默认展开视频简介', 'Expand video descriptions by default'),
+      leading: const Icon(Icons.expand_more),
+      setKey: SettingBoxKey.alwaysExpandIntroPanel,
+      defaultVal: false,
     ),
-    leading: const Icon(Icons.format_list_numbered_rtl_sharp),
-    setKey: SettingBoxKey.horizontalSeasonPanel,
-    defaultVal: Pref.horizontalScreen,
-  ),
-  SwitchModel(
-    title: trUi(
-      '横屏播放页在侧栏打开UP主页',
-      'Open creator profiles in the sidebar in landscape',
+    SwitchModel(
+      title: trUi('横屏自动展开视频简介', 'Expand video descriptions in landscape'),
+      leading: const Icon(Icons.expand_more),
+      setKey: SettingBoxKey.expandIntroPanelH,
+      defaultVal: false,
     ),
-    leading: const Icon(Icons.account_circle_outlined),
-    setKey: SettingBoxKey.horizontalMemberPage,
-    defaultVal: Pref.horizontalScreen,
-  ),
-  SwitchModel(
-    title: trUi('横屏在侧栏打开图片预览', 'Preview images in the sidebar in landscape'),
-    leading: const Icon(Icons.photo_outlined),
-    setKey: SettingBoxKey.horizontalPreview,
-    defaultVal: false,
-    onChanged: (value) => ImageGridView.horizontalPreview = value,
-  ),
+    SwitchModel(
+      title: trUi(
+        '横屏分P/合集列表显示在Tab栏',
+        'Show parts and collections as tabs in landscape',
+      ),
+      leading: const Icon(Icons.format_list_numbered_rtl_sharp),
+      setKey: SettingBoxKey.horizontalSeasonPanel,
+      defaultVal: Pref.horizontalScreen,
+    ),
+    SwitchModel(
+      title: trUi(
+        '横屏播放页在侧栏打开UP主页',
+        'Open creator profiles in the sidebar in landscape',
+      ),
+      leading: const Icon(Icons.account_circle_outlined),
+      setKey: SettingBoxKey.horizontalMemberPage,
+      defaultVal: Pref.horizontalScreen,
+    ),
+    SwitchModel(
+      title: trUi('横屏在侧栏打开图片预览', 'Preview images in the sidebar in landscape'),
+      leading: const Icon(Icons.photo_outlined),
+      setKey: SettingBoxKey.horizontalPreview,
+      defaultVal: false,
+      onChanged: (value) => ImageGridView.horizontalPreview = value,
+    ),
+  ],
   SwitchModel(
     title: trUi('显示视频警告/争议信息', 'Show video warnings and controversy notices'),
     leading: const Icon(Icons.warning_amber_rounded),
@@ -526,16 +532,18 @@ List<SettingsModel> get playSettings => [
       setKey: SettingBoxKey.enableAutoExit,
       defaultVal: true,
     ),
-  SwitchModel(
-    title: trUi('延长播放控件显示时间', 'Keep playback controls visible longer'),
-    subtitle: trUi(
-      '开启后延长至30秒，便于屏幕阅读器滑动切换控件焦点',
-      'Show controls for 30 seconds so screen reader users have time to move between controls',
+  if (Pref.showMobileFeatures) ...[
+    SwitchModel(
+      title: trUi('延长播放控件显示时间', 'Keep playback controls visible longer'),
+      subtitle: trUi(
+        '开启后延长至30秒，便于屏幕阅读器滑动切换控件焦点',
+        'Show controls for 30 seconds so screen reader users have time to move between controls',
+      ),
+      leading: const Icon(Icons.timer_outlined),
+      setKey: SettingBoxKey.enableLongShowControl,
+      defaultVal: false,
     ),
-    leading: const Icon(Icons.timer_outlined),
-    setKey: SettingBoxKey.enableLongShowControl,
-    defaultVal: false,
-  ),
+  ],
   if (Pref.showMobileFeatures && PlatformUtils.isMobile)
     SwitchModel(
       title: trUi('后台播放', 'Background playback'),
@@ -619,15 +627,17 @@ List<SettingsModel> get playSettings => [
       ),
       onTap: _showFullScreenModeDialog,
     ),
-  PopupModel(
-    title: trUi('底部进度条展示', 'Bottom progress bar'),
-    leading: const Icon(Icons.border_bottom_outlined),
-    value: () => Pref.btmProgressBehavior,
-    items: BtmProgressBehavior.values,
-    onSelected: (value, setState) => GStorage.setting
-        .put(SettingBoxKey.btmProgressBehavior, value.index)
-        .whenComplete(setState),
-  ),
+  if (Pref.showMobileFeatures) ...[
+    PopupModel(
+      title: trUi('底部进度条展示', 'Bottom progress bar'),
+      leading: const Icon(Icons.border_bottom_outlined),
+      value: () => Pref.btmProgressBehavior,
+      items: BtmProgressBehavior.values,
+      onSelected: (value, setState) => GStorage.setting
+          .put(SettingBoxKey.btmProgressBehavior, value.index)
+          .whenComplete(setState),
+    ),
+  ],
   if (!isTelevision && PlatformUtils.isMobile)
     SwitchModel(
       title: trUi('后台音频服务', 'Background audio service'),

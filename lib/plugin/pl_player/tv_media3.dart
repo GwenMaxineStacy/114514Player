@@ -81,6 +81,9 @@ class TvMedia3 extends PlaybackPublisher
   String? videoFormat;
   String? audioFormat;
   String? audioOutput;
+  String? cdnStats;
+  // Throughput can change while playback is stalled at the same position.
+  Stream<Duration> get statsUpdates => positionController.stream;
   double? frameRate;
   int? audioSampleRate;
   int? frames;
@@ -102,15 +105,28 @@ class TvMedia3 extends PlaybackPublisher
     switchingAudio = false;
     summary = 'Media3';
     videoDecoder = videoFormat = audioFormat = audioOutput = null;
+    cdnStats = null;
     frameRate = null;
     frames = droppedFrames = skippedFrames = audioSampleRate = null;
     _output.value = (null, null);
     _underlayBounds = _RenderVideoHole.visible[id]?.bounds;
+    final backups = options['dashBackupUrls'];
     await _channel.invokeMethod<void>('open', {
       ...options,
       'id': id,
       'volume': gain,
       'passthrough': isTelevision && Pref.tvPassthrough,
+      'parallelCdn':
+          isTelevision &&
+          options['live'] != true &&
+          options['audioOnly'] != true &&
+          backups is Map &&
+          backups.containsKey(options['video']) &&
+          Pref.tvParallelCdn,
+      'videoBandwidth': switch (options['videoBandwidth']) {
+        final int bits when bits > 0 => bits,
+        _ => 0,
+      },
       'leveling': _leveling,
       'multichannelDb': _multichannelDb,
       'measuredGain': _measuredGain,
@@ -282,6 +298,7 @@ class TvMedia3 extends PlaybackPublisher
     videoFormat = data['format'] as String?;
     audioFormat = data['audioFormat'] as String?;
     audioOutput = data['audioOutput'] as String?;
+    cdnStats = data['cdnStats'] as String?;
     audioSampleRate = data['audioRate'] as int?;
     frames = data['frames'] as int?;
     droppedFrames = data['drops'] as int?;

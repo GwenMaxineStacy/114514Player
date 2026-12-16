@@ -237,7 +237,10 @@ class RouteCoverage(unittest.TestCase):
         self.assertRegex(page, r"_type\s*=\s*type\s*;\s*setState\(")
         models = {key: value for key, value in sections.items() if value.endswith("Settings")}
         self.assertCountEqual(re.findall(r"\.(\w+)\s*=>\s*(\w+Settings)\b", types), models.items())
-        self.assertCountEqual(re.findall(r"\.\.\.(\w+Settings)\b", search), models.values())
+        self.assertCountEqual(re.findall(r"\.\.\.(\w+Settings)\b", search),
+                              [model for key, model in models.items() if key != "updateSetting"])
+        self.assertIn("tvSearchSettings", search)
+        self.assertIn("SettingType.updateSetting", page)
         for variable in ("_type", "type"):
             branch = re.search(rf"switch\s*\({variable}\)\s*{{([^}}]+)}}", page)
             self.assertIsNotNone(branch, f"Missing setting switch for {variable}")

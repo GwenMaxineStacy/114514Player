@@ -7,6 +7,7 @@ abstract final class SettingBoxKey {
   static const tvEnableHdr = 'tvEnableHdr';
   static const tvSmartMask = 'tvSmartMask';
   static const tvPassthrough = 'tvPassthrough';
+  static const tvParallelCdn = 'tvParallelCdn';
   static const tvPreferSurround = 'tvPreferSurround';
   static const tvMultichannelDb = 'tvMultichannelDb';
   static const String btmProgressBehavior = 'btmProgressBehavior',

@@ -10,6 +10,7 @@ import 'package:PiliPlus/models/common/setting_type.dart';
 import 'package:PiliPlus/pages/about/view.dart';
 import 'package:PiliPlus/pages/login/controller.dart';
 import 'package:PiliPlus/pages/setting/common_setting.dart';
+import 'package:PiliPlus/pages/setting/tv_catalog.dart';
 import 'package:PiliPlus/pages/setting/language_dialog.dart';
 import 'package:PiliPlus/pages/setting/widgets/multi_select_dialog.dart';
 import 'package:PiliPlus/pages/webdav/view.dart';
@@ -51,7 +52,17 @@ class _SettingPageState extends State<SettingPage> {
   late bool _isPortrait;
   late ThemeData theme;
 
-  static const List<_SettingsModel> _items = [
+  static List<_SettingsModel> get _items => [
+    if (isTelevision)
+      const _SettingsModel(
+        type: .updateSetting,
+        icon: Icon(Icons.system_update_alt),
+      ),
+    for (final item in _sharedItems)
+      if (!isTelevision || item.type != SettingType.webdavSetting) item,
+  ];
+
+  static const _sharedItems = [
     _SettingsModel(
       type: .privacySetting,
       subtitle: ('账号、黑名单', 'Accounts and blocklist'),
@@ -202,6 +213,7 @@ class _SettingPageState extends State<SettingPage> {
       SettingType.playSetting,
       SettingType.videoSetting,
       SettingType.dmSetting,
+      SettingType.updateSetting,
     ];
     Widget category(_SettingsModel item) {
       final selected = _type == item.type;
@@ -214,7 +226,7 @@ class _SettingPageState extends State<SettingPage> {
           selectedTileColor: colors.secondaryContainer,
           selectedColor: colors.onSecondaryContainer,
           leading: player ? const Icon(Icons.play_circle_outline) : item.icon,
-          title: Text(item.type.title),
+          title: Text(tvCategoryTitle(item.type)),
           onTap: () => _toPage(item.type),
         ),
       );
@@ -240,6 +252,7 @@ class _SettingPageState extends State<SettingPage> {
             ),
             child: Column(
               children: [
+                const LanguageTile(),
                 ListTile(
                   leading: const Icon(Icons.search),
                   title: Text(trUi('搜索设置', 'Search settings')),
@@ -248,6 +261,8 @@ class _SettingPageState extends State<SettingPage> {
                 const Divider(),
                 for (final type in playback)
                   category(_items.firstWhere((item) => item.type == type)),
+                diagnosticsSetting.widget,
+                const Divider(),
                 for (final item in _items)
                   if (!playback.contains(item.type)) category(item),
                 const Divider(),
@@ -262,7 +277,7 @@ class _SettingPageState extends State<SettingPage> {
                         ? Icons.visibility_outlined
                         : Icons.visibility_off_outlined,
                   ),
-                  title: Text(trUi('显示隐藏功能', 'Show hidden features')),
+                  title: Text(trUi('显示手机专用设置', 'Show mobile settings')),
                   trailing: Text(
                     Pref.showMobileFeatures
                         ? trUi('开', 'On')
@@ -278,7 +293,6 @@ class _SettingPageState extends State<SettingPage> {
                   onTap: () => LoginPageController.switchAccountDialog(context),
                 ),
                 _logoutTile(),
-                const LanguageTile(),
               ],
             ),
           ),

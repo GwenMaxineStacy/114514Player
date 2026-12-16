@@ -182,4 +182,5 @@ fun main() {
         checkRange(request, urls, wrongStart = false)
         checkRange(request, urls, wrongStart = true)
     }
+    checkParallelDash()
 }

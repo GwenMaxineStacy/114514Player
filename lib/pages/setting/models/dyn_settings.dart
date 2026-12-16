@@ -8,6 +8,7 @@ import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
@@ -59,15 +60,16 @@ List<SettingsModel> get dynSettings => [
     defaultVal: false,
     onChanged: (value) => DynamicsDataModel.antiGoodsDyn = value,
   ),
-  SwitchModel(
-    title: trUi(
-      '动态/专栏详情页展示底部操作栏',
-      'Show bottom action bar on posts and articles',
+  if (Pref.showMobileFeatures)
+    SwitchModel(
+      title: trUi(
+        '动态/专栏详情页展示底部操作栏',
+        'Show bottom action bar on posts and articles',
+      ),
+      leading: const Icon(Icons.more_horiz),
+      setKey: SettingBoxKey.showDynActionBar,
+      defaultVal: true,
     ),
-    leading: const Icon(Icons.more_horiz),
-    setKey: SettingBoxKey.showDynActionBar,
-    defaultVal: true,
-  ),
   PopupModel(
     title: trUi('动态展示', 'Feed view'),
     leading: const Icon(Icons.dynamic_feed_rounded),
@@ -77,25 +79,49 @@ List<SettingsModel> get dynSettings => [
         .put(SettingBoxKey.defaultDynamicType, value.index)
         .whenComplete(setState),
   ),
-  SwitchModel(
-    title: trUi('显示动态互动内容', 'Show interactions on posts'),
-    subtitle: trUi(
-      '开启后则在动态卡片底部显示互动内容（如关注的人点赞、热评等）',
-      'Show likes from people you follow, top comments and other activity below each post',
+  if (Pref.showMobileFeatures)
+    SwitchModel(
+      title: trUi('显示动态互动内容', 'Show interactions on posts'),
+      subtitle: trUi(
+        '开启后则在动态卡片底部显示互动内容（如关注的人点赞、热评等）',
+        'Show likes from people you follow, top comments and other activity below each post',
+      ),
+      leading: const Icon(Icons.quickreply_outlined),
+      setKey: SettingBoxKey.showDynInteraction,
+      defaultVal: true,
+      onChanged: (val) => ItemModulesModel.showDynInteraction = val,
     ),
-    leading: const Icon(Icons.quickreply_outlined),
-    setKey: SettingBoxKey.showDynInteraction,
-    defaultVal: true,
-    onChanged: (val) => ItemModulesModel.showDynInteraction = val,
-  ),
 ];
 
-void _showDynDialog(BuildContext context) {
+Future<void> _showDynDialog(BuildContext context) async {
+  void save(int minutes) {
+    GStorage.setting.put(SettingBoxKey.dynamicPeriod, minutes);
+    Get.find<MainController>().dynamicPeriod = minutes * 60 * 1000;
+  }
+
+  final title = trUi('检查周期', 'Check interval');
   String dynamicPeriod = Pref.dynamicPeriod.toString();
+  if (isTelevision) {
+    final minutes = await TvSettingPage.number<int>(
+      context,
+      title: title,
+      initialValue: dynamicPeriod,
+      suffix: 'min',
+      parse: int.tryParse,
+    );
+    if (minutes != null) {
+      try {
+        save(minutes);
+      } catch (e) {
+        SmartDialog.showToast(e.toString());
+      }
+    }
+    return;
+  }
   showDialog(
     context: context,
     builder: (context) => AlertDialog(
-      title: Text(trUi('检查周期', 'Check interval')),
+      title: Text(title),
       content: TextFormField(
         autofocus: true,
         initialValue: dynamicPeriod,
@@ -117,8 +143,7 @@ void _showDynDialog(BuildContext context) {
             try {
               final val = int.parse(dynamicPeriod);
               Get.back();
-              GStorage.setting.put(SettingBoxKey.dynamicPeriod, val);
-              Get.find<MainController>().dynamicPeriod = val * 60 * 1000;
+              save(val);
             } catch (e) {
               SmartDialog.showToast(e.toString());
             }

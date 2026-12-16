@@ -68,6 +68,20 @@ abstract final class ThemeUtils {
 
     final theme = ThemeData(
       useMaterial3: true,
+      inputDecorationTheme: isTelevision
+          ? InputDecorationThemeData(
+              filled: true,
+              fillColor: colorScheme.surfaceContainerHighest,
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide.none,
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: colorScheme.primary, width: 1.8),
+              ),
+            )
+          : null,
       colorScheme: colorScheme,
       fontFamily: fontFamily,
       textTheme: textTheme,

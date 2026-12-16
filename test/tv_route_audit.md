@@ -33,7 +33,7 @@
 - 未自动识别为电视的 Android 设备检查「电视遥控模式」和重启提示。在已识别的 TV 模式检查「遥控器指针」。长按返回分别验证取消和确认回到一级页面，输入法可见或窗口无焦点时检查原生限制，见 `utils/tv.dart` 和仓库根目录 `android/app/src/main/kotlin/com/example/piliplus/TvRemotePointer.kt:104`。
 - 首次启动检查 `LanguageGate` 默认选中简体中文，按下、确定选择 English 后进入 `MainApp`。从设置末尾的 Language 切回中文，检查焦点恢复和重启后语言保留。
 - 检查「切换账号」、有账号时的「退出登录」弹窗及取消回焦。「关于」→ 日志，长列表和菜单分别返回。WebDAV 的地址、用户、密码、显隐按钮、路径、备份、恢复和保存浮钮逐项导航，见 `pages/webdav/view.dart:54`。
-- 「搜索」→ 输入「音量」→ 收键盘 → 下移至瀑布流结果 → 确定 → 返回 → 清空 → 再次关闭。检查无匹配及快速清空后旧结果是否回流。`pages/settings_search/view.dart:32,73,85,99` 只合并下表九个设置列表，WebDAV、关于、电视模式、指针和账号操作需从设置首页单测。搜索框自动获焦，结果区能否接收方向键待测。
+- 「搜索」→ 输入「音量」→ 收键盘 → 下移至结果列表 → 确定 → 返回 → 清空 → 再次关闭。检查无匹配及快速清空后旧结果是否回流。电视搜索包含语言、设备诊断及可见设置项。WebDAV 在电视设置和搜索中均隐藏，开启手机功能后仍隐藏。
 - 任选一项使用 `PopupListTile` 的设置，确定应只弹一次菜单，上下能移动选中项，返回后原值保留。`pages/setting/widgets/popup_item.dart:70,115` 用 `onTapUp` 打开并按 TV 模式请求焦点，`common/widgets/flutter/list_tile.dart:1002` 为 TV 合成中心点回调并关闭重复的 `onTapUp` 分发。
 - 播放器设置和设置搜索两条路径都打开「整体音量」和「响度均衡」。检查左右调节、确定保存、返回取消、重开值和选中项。`pages/setting/models/play_settings.dart:35,515`、`pages/setting/widgets/tv_volume_dialog.dart:29,64`。另验倍速添加输入、已有倍速底板、全屏 `FullScreenSc` 的 TV 宽度按钮和滑块。
 - 外观 → 首页标签页、Navbar 编辑分别检查勾选、上下移动、边界和取消。两处均指向 `/barSetting`，参数不同，见 `pages/setting/models/style_settings.dart:397,410`。逐个检查字体、主题色及 Android 帧率。空间设置、视频/直播弹幕屏蔽和私信设置从各自宿主页进入。`/bubble` 由 `utils/app_scheme.dart:848` 处理带 ID 的 bubble/tribee 链接，检查分页与排序。
@@ -50,6 +50,7 @@ replySetting replySettings
 dynSetting dynSettings
 styleSetting styleSettings
 extraSetting extraSettings
+updateSetting updateSettings
 webdavSetting WebDavSettingPage
 about AboutPage
 ```
@@ -247,6 +248,8 @@ pages/pgc/view.dart PgcIndexPage
 pages/pgc/view.dart DefaultTabController PgcIndexPage
 pages/save_panel/view.dart SavePanel
 pages/setting/models/play_settings.dart FullScreenSc
+pages/setting/pages/tv_diagnostics.dart _TvDiagnostics
+pages/setting/pages/tv_setting_editor.dart PageRouteBuilder content
 pages/setting/view.dart WebDavSettingPage AboutPage CommonSetting
 pages/share/view.dart ContactPage
 pages/video/controller.dart SendDanmakuPanel
@@ -339,6 +342,7 @@ pages/search_panel/pgc/view.dart SearchPgcPanel
 pages/search_panel/user/view.dart SearchUserPanel
 pages/search_panel/video/view.dart SearchVideoPanel
 pages/setting/language_dialog.dart LanguageDialog
+pages/settings_search/view.dart TvSettingsSearch
 pages/setting/widgets/dual_slider_dialog.dart DualSliderDialog
 pages/setting/widgets/multi_select_dialog.dart MultiSelectDialog
 pages/setting/widgets/ordered_multi_select_dialog.dart OrderedMultiSelectDialog
@@ -434,21 +438,22 @@ pages/msg_feed_top/like_detail/view.dart scroll
 pages/pgc_review/child/view.dart dialog sheet scroll
 pages/pgc_review/post/view.dart input
 pages/pgc_review/view.dart dialog sheet scroll
-pages/search/view.dart input dialog scroll
+pages/search/view.dart input scroll
+pages/search/widgets/tv_search_controls.dart input
 pages/search_panel/article/controller.dart sheet scroll
 pages/search_panel/user/controller.dart sheet scroll
 pages/search_panel/video/controller.dart sheet picker scroll
 pages/setting/common_setting.dart scroll
 pages/setting/models/dm_settings.dart input dialog
 pages/setting/models/dyn_settings.dart input dialog
-pages/setting/models/extra_settings.dart input input input input input input dialog scroll
-pages/setting/models/model.dart input input dialog
+pages/setting/models/extra_settings.dart input input input input input input input input dialog scroll
+pages/setting/models/model.dart input input input dialog
 pages/setting/models/play_settings.dart input dialog
 pages/setting/models/privacy_settings.dart input dialog scroll
 pages/setting/models/recommend_settings.dart dialog
-pages/setting/models/reply_settings.dart input input dialog
+pages/setting/models/reply_settings.dart input input input dialog
 pages/setting/models/style_settings.dart input input dialog
-pages/setting/models/video_settings.dart input input input dialog
+pages/setting/models/video_settings.dart input input input input dialog
 pages/setting/pages/bar_set.dart scroll
 pages/setting/pages/color_select.dart dialog scroll
 pages/setting/pages/display_mode.dart scroll
@@ -461,7 +466,8 @@ pages/setting/widgets/multi_select_dialog.dart scroll
 pages/setting/widgets/ordered_multi_select_dialog.dart scroll
 pages/setting/widgets/popup_item.dart menu
 pages/setting/widgets/select_dialog.dart scroll
-pages/settings_search/view.dart input scroll
+pages/setting/pages/tv_setting_editor.dart input scroll
+pages/settings_search/view.dart input input scroll
 pages/share/view.dart input
 pages/sponsor_block/view.dart input input input dialog menu scroll
 pages/video/ai_conclusion/view.dart scroll

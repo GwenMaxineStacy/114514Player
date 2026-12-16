@@ -100,14 +100,12 @@ class _SearchPageState extends State<SearchPage> {
     return TvPageColumns(
       width: 212,
       actions: [
-        ValueListenableBuilder(
-          valueListenable: search.controller,
-          builder: (_, value, _) => TvSearchQuery(
-            focusNode: search.searchFocusNode,
-            onPressed: _editTvQuery,
-            text: value.text,
-            hint: search.hintText,
-          ),
+        TvSearchInput(
+          controller: search.controller,
+          focusNode: search.searchFocusNode,
+          hint: search.hintText,
+          onChanged: search.onChange,
+          onSearch: search.submit,
         ),
         FilledButton(
           style: FilledButton.styleFrom(
@@ -362,10 +360,9 @@ class _SearchPageState extends State<SearchPage> {
     title: _queryField(),
   );
 
-  Widget _queryField({BuildContext? dialogContext}) => TextField(
+  Widget _queryField() => TextField(
     autofocus: true,
-    style: dialogContext == null ? null : const TextStyle(fontSize: 17),
-    focusNode: dialogContext == null ? _searchController.searchFocusNode : null,
+    focusNode: _searchController.searchFocusNode,
     controller: _searchController.controller,
     textInputAction: TextInputAction.search,
     onChanged: _searchController.onChange,
@@ -374,37 +371,8 @@ class _SearchPageState extends State<SearchPage> {
       hintText: _searchController.hintText ?? trUi('搜索', 'Search'),
       border: InputBorder.none,
     ),
-    onSubmitted: (_) {
-      if (dialogContext != null) {
-        Navigator.of(dialogContext).pop(true);
-      } else {
-        _searchController.submit();
-      }
-    },
+    onSubmitted: (_) => _searchController.submit(),
   );
-
-  Future<void> _editTvQuery() async {
-    final submit = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        shape: const RoundedRectangleBorder(borderRadius: .all(.circular(12))),
-        titleTextStyle: theme.textTheme.titleMedium?.copyWith(fontSize: 17),
-        title: Text(trUi('搜索', 'Search')),
-        content: _queryField(dialogContext: dialogContext),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(trUi('完成输入', 'Done')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(trUi('搜索', 'Search')),
-          ),
-        ],
-      ),
-    );
-    if (mounted && submit == true) await _searchController.submit();
-  }
 
   Widget _buildSearchSuggest() {
     return Obx(() {

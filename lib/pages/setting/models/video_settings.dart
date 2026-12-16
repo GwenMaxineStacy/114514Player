@@ -1,5 +1,8 @@
 import 'dart:io';
 
+import 'package:PiliPlus/pages/setting/models/extra_settings.dart'
+    show connectionSettings;
+
 import 'package:PiliPlus/pages/setting/models/setting_labels.dart';
 import 'package:PiliPlus/models/common/video/base_quality.dart';
 import 'package:PiliPlus/models/common/video/cdn_type.dart';
@@ -64,6 +67,17 @@ List<SettingsModel> get videoSettings => [
         ),
       ),
     ),
+  if (isTelevision)
+    SwitchModel(
+      title: trUi('多 CDN 并行加速', 'Parallel CDN downloads'),
+      subtitle: trUi(
+        '下次点播时，最多同时从三个节点分段加载视频。节点不足或异常时自动切回单路。',
+        'Use up to three servers for the next on-demand video. Falls back to one when necessary.',
+      ),
+      leading: const Icon(Icons.hub_outlined),
+      setKey: SettingBoxKey.tvParallelCdn,
+      defaultVal: true,
+    ),
   NormalModel(
     title: trUi('CDN 设置', 'CDN settings'),
     leading: const Icon(MdiIcons.cloudPlusOutline),
@@ -103,6 +117,7 @@ List<SettingsModel> get videoSettings => [
     defaultVal: false,
     onChanged: (value) => VideoUtils.disableAudioCDN = value,
   ),
+  if (isTelevision) ...connectionSettings,
   if (!isTelevision) ...[
     NormalModel(
       title: trUi('默认画质', 'Default video quality'),
@@ -267,30 +282,43 @@ Future<void> _showLiveCDNDialog(
   VoidCallback setState,
 ) async {
   String host = Pref.liveCdnUrl ?? '';
-  String? res = await showDialog<String>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(trUi('输入CDN host', 'Enter CDN host')),
-      content: TextFormField(
-        initialValue: host,
-        autofocus: true,
-        onChanged: (value) => host = value,
-      ),
-      actions: [
-        TextButton(
-          onPressed: Get.back,
-          child: Text(
-            trUi('取消', 'Cancel'),
-            style: TextStyle(color: ColorScheme.of(context).outline),
+  String? res = isTelevision
+      ? await TvSettingPage.edit<String>(
+          context,
+          title: trUi('直播 CDN 设置', 'Live CDN settings'),
+          readValue: () => host.trim(),
+          clearValue: '',
+          fields: TextFormField(
+            initialValue: host,
+            autofocus: true,
+            onChanged: (value) => host = value,
+            decoration: const InputDecoration(hintText: 'https://…'),
           ),
-        ),
-        TextButton(
-          onPressed: () => Get.back(result: host),
-          child: Text(trUi('确定', 'OK')),
-        ),
-      ],
-    ),
-  );
+        )
+      : await showDialog<String>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text(trUi('输入CDN host', 'Enter CDN host')),
+            content: TextFormField(
+              initialValue: host,
+              autofocus: true,
+              onChanged: (value) => host = value,
+            ),
+            actions: [
+              TextButton(
+                onPressed: Get.back,
+                child: Text(
+                  trUi('取消', 'Cancel'),
+                  style: TextStyle(color: ColorScheme.of(context).outline),
+                ),
+              ),
+              TextButton(
+                onPressed: () => Get.back(result: host),
+                child: Text(trUi('确定', 'OK')),
+              ),
+            ],
+          ),
+        );
   if (res != null) {
     if (res.isEmpty) {
       res = null;

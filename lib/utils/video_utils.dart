@@ -124,27 +124,50 @@ abstract final class VideoUtils {
         uri.queryParameters['os'] != 'mcdn';
   }
 
+  static bool _isPeer(String url) {
+    final uri = Uri.parse(url);
+    return uri.host == _proxyTf ||
+        uri.host.contains('.mcdn.') ||
+        uri.host.endsWith('.szbdyd.com') ||
+        uri.queryParameters['os'] == 'mcdn' ||
+        _mCdnTfRegex.hasMatch(url);
+  }
+
+  static String tvDashVideoUrl(Iterable<String> urls, CDNService service) {
+    // Use the signed URL supplied for this host, including its original query.
+    final direct = urls.where(isDirectCdn);
+    return direct.firstWhere(
+      (url) => Uri.parse(url).host == service.host,
+      orElse: () =>
+          direct.firstOrNull ??
+          urls.firstWhere((url) => !_isPeer(url), orElse: () => urls.first),
+    );
+  }
+
   static Map<String, List<String>> tvDashBackups(
     Map<String, List<String>> tracks,
   ) {
     final result = <String, List<String>>{};
     for (final MapEntry(key: primary, value: urls) in tracks.entries) {
       if (!isStreamUrl(primary)) continue;
+      final hosts = {if (!_isPeer(primary)) Uri.parse(primary).host};
       final preferred = <String>[];
+      final sameHost = <String>[];
       final peers = <String>[];
       for (final url in urls.toSet()) {
         if (url == primary || !isStreamUrl(url)) continue;
         // Keep each signed URL byte-for-byte, including query escape casing.
-        final uri = Uri.parse(url);
-        final peer = uri.host == _proxyTf ||
-            uri.host.contains('.mcdn.') ||
-            uri.host.endsWith('.szbdyd.com') ||
-            uri.queryParameters['os'] == 'mcdn' ||
-            _mCdnTfRegex.hasMatch(url);
-        (peer ? peers : preferred).add(url);
+        if (_isPeer(url)) {
+          peers.add(url);
+        } else if (hosts.add(Uri.parse(url).host)) {
+          preferred.add(url);
+        } else {
+          sameHost.add(url);
+        }
       }
-      if (preferred.isNotEmpty || peers.isNotEmpty) {
-        result[primary] = [...preferred, ...peers];
+      final backups = [...preferred, ...sameHost, ...peers];
+      if (backups.isNotEmpty) {
+        result[primary] = backups;
       }
     }
     return result;
@@ -157,7 +180,7 @@ abstract final class VideoUtils {
   }) {
     defaultCDNService ??= cdnService;
     if (isTelevision && defaultCDNService == CDNService.backupUrl) {
-      return urls.firstWhere(isDirectCdn, orElse: () => urls.first);
+      return tvDashVideoUrl(urls, defaultCDNService);
     }
 
     if (defaultCDNService == CDNService.baseUrl) {
@@ -627,10 +650,30 @@ abstract final class VideoUtils {
             if (codec != 0) return codec;
             return (right.bandWidth ?? 0).compareTo(left.bandWidth ?? 0);
           });
-    final seen = <(TvVideoQuality, VideoDecodeFormatType)>{};
-    dash.video = videos.where((video) {
-      return seen.add((video.tvQuality, tvBaseCodec(video.codecs!)));
-    }).toList();
+    final selected = <(TvVideoQuality, VideoDecodeFormatType), VideoItem>{};
+    for (final video in videos) {
+      final key = (video.tvQuality, tvBaseCodec(video.codecs!));
+      final track = selected.putIfAbsent(key, () => video);
+      if (identical(track, video) ||
+          track.codecs != video.codecs ||
+          track.bandWidth != video.bandWidth) {
+        continue;
+      }
+      // A shared quality/codec alone does not guarantee identical media bytes.
+      final paths = track.playUrls
+          .where(isDirectCdn)
+          .map((url) => Uri.parse(url).path)
+          .toSet();
+      if (video.playUrls.where(isDirectCdn).any(
+        (url) => paths.contains(Uri.parse(url).path),
+      )) {
+        track.backupUrl = {
+          ...track.playUrls,
+          ...video.playUrls,
+        }.skip(1).toList();
+      }
+    }
+    dash.video = selected.values.toList();
 
     final formats = {
       for (final item in data.supportFormats ?? <FormatItem>[])

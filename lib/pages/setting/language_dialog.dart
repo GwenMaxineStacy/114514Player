@@ -21,6 +21,12 @@ Future<void> saveAppLanguage(AppLanguage language) async {
   Get.key.currentContext?.visitChildElements(refresh);
 }
 
+Future<void> showLanguagePicker(BuildContext context) => showDialog<void>(
+  context: context,
+  builder: (dialogContext) =>
+      LanguageDialog(onSaved: () => Navigator.of(dialogContext).pop()),
+);
+
 class LanguageTile extends StatelessWidget {
   const LanguageTile({super.key});
 
@@ -31,12 +37,7 @@ class LanguageTile extends StatelessWidget {
       leading: const Icon(Icons.language),
       title: Text(english ? 'Language' : '语言'),
       subtitle: Text(english ? 'English' : '简体中文'),
-      onTap: () => showDialog<void>(
-        context: context,
-        builder: (dialogContext) => LanguageDialog(
-          onSaved: () => Navigator.of(dialogContext).pop(),
-        ),
-      ),
+      onTap: () => showLanguagePicker(context),
     );
   }
 }

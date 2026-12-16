@@ -10,6 +10,7 @@ import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/utils/tv.dart' show isTelevision;
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -120,16 +121,17 @@ List<SettingsModel> get replySettings => [
     defaultVal: false,
     onChanged: (value) => ReplyItemGrpc.enableWordRe = value,
   ),
-  SwitchModel(
-    title: trUi('默认展示评论区', 'Open comments by default'),
-    subtitle: trUi(
-      '在视频详情页默认切换至评论区页（仅Tab型布局）',
-      'Open the comments tab on video details pages with a tabbed layout',
+  if (Pref.showMobileFeatures)
+    SwitchModel(
+      title: trUi('默认展示评论区', 'Open comments by default'),
+      subtitle: trUi(
+        '在视频详情页默认切换至评论区页（仅Tab型布局）',
+        'Open the comments tab on video details pages with a tabbed layout',
+      ),
+      leading: const Icon(Icons.mode_comment_outlined),
+      setKey: SettingBoxKey.defaultShowComment,
+      defaultVal: false,
     ),
-    leading: const Icon(Icons.mode_comment_outlined),
-    setKey: SettingBoxKey.defaultShowComment,
-    defaultVal: false,
-  ),
   PopupModel(
     title: trUi('评论展示', 'Comment order'),
     leading: const Icon(Icons.whatshot_outlined),
@@ -150,19 +152,47 @@ List<SettingsModel> get replySettings => [
   ),
 ];
 
-void _showReplyLengthDialog(BuildContext context, VoidCallback setState) {
+Future<void> _showReplyLengthDialog(
+  BuildContext context,
+  VoidCallback setState,
+) async {
+  Future<void> save(int lines) async {
+    ReplyItemGrpc.replyLengthLimit = lines == 0 ? null : lines;
+    await GStorage.setting.put(SettingBoxKey.replyLengthLimit, lines);
+    setState();
+  }
+
+  final title = trUi('评论折叠行数', 'Collapse comments after this many lines');
+  final suffix = trUi('行', 'lines');
+  if (isTelevision) {
+    final lines = await TvSettingPage.number<int>(
+      context,
+      title: title,
+      initialValue: (ReplyItemGrpc.replyLengthLimit ?? 0).toString(),
+      suffix: suffix,
+      parse: int.tryParse,
+    );
+    if (lines != null) {
+      try {
+        await save(lines);
+      } catch (e) {
+        SmartDialog.showToast(e.toString());
+      }
+    }
+    return;
+  }
   String replyLengthLimit = ReplyItemGrpc.replyLengthLimit.toString();
   showDialog(
     context: context,
     builder: (context) => AlertDialog(
-      title: Text(trUi('评论折叠行数', 'Collapse comments after this many lines')),
+      title: Text(title),
       content: TextFormField(
         autofocus: true,
         initialValue: replyLengthLimit,
         keyboardType: TextInputType.number,
         onChanged: (value) => replyLengthLimit = value,
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        decoration: InputDecoration(suffixText: trUi('行', 'lines')),
+        decoration: InputDecoration(suffixText: suffix),
       ),
       actions: [
         TextButton(
@@ -177,9 +207,7 @@ void _showReplyLengthDialog(BuildContext context, VoidCallback setState) {
             try {
               final val = int.parse(replyLengthLimit);
               Get.back();
-              ReplyItemGrpc.replyLengthLimit = val == 0 ? null : val;
-              await GStorage.setting.put(SettingBoxKey.replyLengthLimit, val);
-              setState();
+              await save(val);
             } catch (e) {
               SmartDialog.showToast(e.toString());
             }
@@ -206,8 +234,7 @@ Future<void> _showReplyAtBlockDialog(
   BuildContext context,
   VoidCallback setState,
 ) async {
-  void onChanged([int? value]) {
-    Get.back();
+  void save(int? value) {
     ReplyGrpc.blockReplyAtCount = value;
     GStorage.setting
         .put(SettingBoxKey.blockReplyAtCount, value)
@@ -215,10 +242,41 @@ Future<void> _showReplyAtBlockDialog(
   }
 
   var countStr = Pref.blockReplyAtCount?.toString();
+  final title = trUi('屏蔽@的数量', 'Mention threshold');
+  if (isTelevision) {
+    int? count;
+    final result = await TvSettingPage.edit<int>(
+      context,
+      title: title,
+      clearValue: 0,
+      readValue: () => count!,
+      fields: TextFormField(
+        autofocus: true,
+        keyboardType: .number,
+        initialValue: countStr,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        decoration: InputDecoration(
+          helperText: trUi('清除或输入 0 可禁用', 'Clear or enter 0 to disable'),
+        ),
+        validator: (text) {
+          count = int.tryParse(text ?? '');
+          return count == null ? trUi('请输入有效数字', 'Enter a valid number') : null;
+        },
+      ),
+    );
+    if (result != null) save(result > 0 ? result : null);
+    return;
+  }
+
+  void onChanged([int? value]) {
+    Get.back();
+    save(value);
+  }
+
   await showDialog<String>(
     context: context,
     builder: (context) => AlertDialog(
-      title: Text(trUi('屏蔽@的数量', 'Mention threshold')),
+      title: Text(title),
       content: TextFormField(
         autofocus: true,
         keyboardType: .number,

@@ -88,7 +88,7 @@ class _TvPlaybackInfoState extends State<TvPlaybackInfo> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         StreamBuilder<Duration>(
-                          stream: player.stream.position,
+                          stream: player.statsUpdates,
                           builder: (_, _) => _metrics(player, theme),
                         ),
                         if (controller != null) ...[
@@ -138,6 +138,8 @@ class _TvPlaybackInfoState extends State<TvPlaybackInfo> {
           ?player.videoFormat,
         ].join('   '),
         trUi('解码器', 'Decoder'): player.videoDecoder ?? '—',
+        if (player.cdnStats?.trim() case final stats? when stats.isNotEmpty)
+          trUi('多 CDN', 'Multi-CDN'): stats,
         trUi('输出帧数', 'Frames'): trUi(
           '${player.frames ?? '—'}     丢帧 ${player.droppedFrames ?? '—'}'
               '     跳过 ${player.skippedFrames ?? '—'}',
