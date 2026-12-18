@@ -55,6 +55,7 @@ class _TvDanmakuScreenState extends State<TvDanmakuScreen>
   int _lastPaintSlot = -1;
   Timer? _expiry;
   late DanmakuOption _option;
+  late Size _layoutSize;
   late double _lineHeight;
   bool _playing = true;
   bool _running = false;
@@ -153,15 +154,36 @@ class _TvDanmakuScreenState extends State<TvDanmakuScreen>
     if (!widget.visible || widget.size.isEmpty) {
       _clear();
     }
-    if (oldWidget.size != widget.size || oldWidget.option != widget.option) {
+    final optionChanged =
+        oldWidget.option != widget.option &&
+        !_sameOption(oldWidget.option, widget.option);
+    if (oldWidget.size != widget.size || optionChanged) {
       _updateOption(
-        oldWidget.option != widget.option ? widget.option : _option,
+        optionChanged ? widget.option : _option,
         previousWidth: oldWidget.size.width,
       );
     }
   }
 
+  static bool _sameOption(DanmakuOption left, DanmakuOption right) =>
+      left.fontSize == right.fontSize &&
+      left.fontWeight == right.fontWeight &&
+      left.area == right.area &&
+      left.durationInMilliseconds == right.durationInMilliseconds &&
+      left.staticDurationInMilliseconds == right.staticDurationInMilliseconds &&
+      left.hideTop == right.hideTop &&
+      left.hideBottom == right.hideBottom &&
+      left.hideScroll == right.hideScroll &&
+      left.hideSpecial == right.hideSpecial &&
+      left.strokeWidth == right.strokeWidth &&
+      left.scrollFixedVelocity == right.scrollFixedVelocity &&
+      left.massiveMode == right.massiveMode &&
+      left.static2Scroll == right.static2Scroll &&
+      left.safeArea == right.safeArea &&
+      left.lineHeight == right.lineHeight;
+
   void _layoutTracks() {
+    _layoutSize = widget.size;
     DmUtils.updateSelfSendPaint(_option.strokeWidth);
     final text = TextPainter(
       text: TextSpan(
@@ -205,8 +227,16 @@ class _TvDanmakuScreenState extends State<TvDanmakuScreen>
   void _updateOption(DanmakuOption option, {double? previousWidth}) {
     if (!mounted) return;
     final old = _option;
+    if (_sameOption(old, option) && _layoutSize == widget.size) return;
     _option = option;
-    _layoutTracks();
+    final layoutChanged =
+        old.fontSize != option.fontSize ||
+        old.lineHeight != option.lineHeight ||
+        old.area != option.area ||
+        old.strokeWidth != option.strokeWidth ||
+        old.safeArea != option.safeArea ||
+        _layoutSize != widget.size;
+    if (layoutChanged) _layoutTracks();
     if (option.hideScroll) _clearScroll();
     if (option.hideSpecial) _clearSpecial();
     for (int index = 0; index < _fixed.length; index++) {

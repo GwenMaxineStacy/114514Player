@@ -77,6 +77,19 @@ void main() {
     expect(segment.frameAt(11000), isNull);
   });
 
+  test('base64 SVG payloads tolerate embedded whitespace', () {
+    final encoded = base64.encode(
+      utf8.encode('<svg viewBox="0 0 20 20"><path d="M0 0h10v10z"/></svg>'),
+    );
+    final frame = MaskFrame.parse(
+      ascii.encode(
+        'data:image/svg+xml;base64,${encoded.substring(0, 8)}\n '
+        '${encoded.substring(8)}\n',
+      ),
+    );
+    expect(frame?.materialize()?.path.getBounds().width, 10);
+  });
+
   test('damaged segments and malformed frames fail open', () async {
     await expectLater(MaskSegment.decode(Uint8List(3)), throwsA(anything));
     await expectLater(

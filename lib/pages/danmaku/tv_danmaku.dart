@@ -380,31 +380,34 @@ class TvDanmakuBudget {
     final minimum = weight(manual);
     final eligible = <DanmakuElem>[];
     int remaining = cap - active;
+    int nonSelf = 0;
     for (final item in items) {
       if (item.isSelf) {
         remaining--;
-      } else if (item.weight < minimum) {
-        continue;
+        eligible.add(item);
+      } else if (item.weight >= minimum) {
+        nonSelf++;
+        eligible.add(item);
       }
-      eligible.add(item);
     }
     if (eligible.length + active <= cap) return eligible;
-    if (eligible.isNotEmpty) {
-      _rejected += math.max(
-        0,
-        eligible.where((e) => !e.isSelf).length - math.max(0, remaining),
-      );
+    if (nonSelf > 0) {
+      _rejected += math.max(0, nonSelf - math.max(0, remaining));
     }
     if (remaining <= 0) return eligible.where((item) => item.isSelf);
 
-    final ranked = eligible.indexed.where((entry) => !entry.$2.isSelf).toList()
-      ..sort((left, right) {
-        final order = right.$2.weight.compareTo(left.$2.weight);
-        return order != 0 ? order : left.$1.compareTo(right.$1);
-      });
-    final keep = ranked.take(remaining).map((entry) => entry.$1).toSet();
-    return eligible.indexed
-        .where((entry) => entry.$2.isSelf || keep.contains(entry.$1))
-        .map((entry) => entry.$2);
+    final ranked = <int>[];
+    for (int index = 0; index < eligible.length; index++) {
+      if (!eligible[index].isSelf) ranked.add(index);
+    }
+    ranked.sort((left, right) {
+      final order = eligible[right].weight.compareTo(eligible[left].weight);
+      return order != 0 ? order : left.compareTo(right);
+    });
+    final keep = ranked.take(remaining).toSet();
+    return <DanmakuElem>[
+      for (int index = 0; index < eligible.length; index++)
+        if (eligible[index].isSelf || keep.contains(index)) eligible[index],
+    ];
   }
 }

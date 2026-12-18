@@ -142,6 +142,7 @@ class MaskFrame {
     r'transform="translate\(([-\d.]+)[,\s]+([-\d.]+)\)\s*scale\(([-\d.]+)[,\s]+([-\d.]+)\)"',
   );
   static final _paths = RegExp(r'<path\s+[^>]*?\bd="([^"]+)"');
+  static final _whitespace = RegExp(r'\s');
 
   static MaskFrame? parse(Uint8List? bytes) {
     if (bytes == null || bytes.isEmpty) return null;
@@ -150,7 +151,7 @@ class MaskFrame {
       if (!uri.startsWith(_prefix)) return null;
       final svg = utf8.decode(
         base64.decode(
-          uri.substring(_prefix.length).replaceAll(RegExp(r'\s'), ''),
+          uri.substring(_prefix.length).replaceAll(_whitespace, ''),
         ),
       );
       final box = _viewBox.firstMatch(svg);
@@ -269,9 +270,21 @@ class _PathBuilder implements PathProxy {
   @override
   void close() => commands.add(end.toDouble());
   @override
-  void lineTo(double x, double y) => commands.addAll([line.toDouble(), x, y]);
+  void lineTo(double x, double y) {
+    commands
+      ..add(line.toDouble())
+      ..add(x)
+      ..add(y);
+  }
+
   @override
-  void moveTo(double x, double y) => commands.addAll([move.toDouble(), x, y]);
+  void moveTo(double x, double y) {
+    commands
+      ..add(move.toDouble())
+      ..add(x)
+      ..add(y);
+  }
+
   @override
   void cubicTo(
     double x1,
@@ -280,5 +293,14 @@ class _PathBuilder implements PathProxy {
     double y2,
     double x3,
     double y3,
-  ) => commands.addAll([curve.toDouble(), x1, y1, x2, y2, x3, y3]);
+  ) {
+    commands
+      ..add(curve.toDouble())
+      ..add(x1)
+      ..add(y1)
+      ..add(x2)
+      ..add(y2)
+      ..add(x3)
+      ..add(y3);
+  }
 }

@@ -446,6 +446,30 @@ void main() {
       expect(retained.every((item) => item.weight >= budget.weight(7)), isTrue);
       expect(retained.last.progress, 200);
     });
+
+    test(
+      'large candidate bucket keeps top weights and self deterministically',
+      () {
+        frames(61, build: 21000);
+        final items = List.generate(
+          300,
+          (index) => DanmakuElem(weight: index.isEven ? 9 : 4, mode: 1),
+        );
+        items[150] = DanmakuElem(weight: 0, mode: 5, isSelf: true);
+        final retained = budget.select(items, manual: 5, active: 2).toList();
+        expect(retained.length + 2, budget.cap);
+        expect(retained.where((item) => item.isSelf), hasLength(1));
+        expect(retained.last.isSelf, isTrue);
+        expect(
+          retained.take(retained.length - 1),
+          [for (int i = 0; i < retained.length - 1; i++) items[i * 2]],
+        );
+        expect(
+          retained.every((item) => item.isSelf || item.weight >= 9),
+          isTrue,
+        );
+      },
+    );
   });
 
   group('TV danmaku viewport', () {
@@ -456,6 +480,7 @@ void main() {
     Widget screen({
       double width = 720,
       double fontSize = 20,
+      DanmakuOption? option,
       bool blocked = false,
       bool visible = true,
     }) {
@@ -469,7 +494,7 @@ void main() {
             child: TvDanmakuScreen(
               createdController: (value) => controller = value,
               budget: budget,
-              option: DanmakuOption(fontSize: fontSize),
+              option: option ?? DanmakuOption(fontSize: fontSize),
               size: size,
               visible: visible,
               blocked: blocked,
@@ -652,6 +677,24 @@ void main() {
         controller.addDanmaku(DanmakuContentItem('mine', selfSend: true)),
         isTrue,
       );
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('equal option instances do not dirty the layers', (
+      tester,
+    ) async {
+      double optionSize = 20;
+      final first = DanmakuOption(fontSize: optionSize);
+      await tester.pumpWidget(screen(option: first));
+      controller.pause();
+      controller.addDanmaku(DanmakuContentItem('fixed', type: .top));
+      await tester.pump();
+      await tester.pump();
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      final second = DanmakuOption(fontSize: optionSize);
+      expect(identical(first, second), isFalse);
+      await tester.pumpWidget(screen(option: second));
+      expect(tester.binding.hasScheduledFrame, isFalse);
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
