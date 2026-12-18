@@ -19,10 +19,8 @@ Package.resolved
 *.iws
 .idea/
 
-# The .vscode folder contains launch configuration and tasks you configure in
-# VS Code which you may wish to be included in version control, so this line
-# is commented out by default.
-.vscode/
+# Allow the shared VS Code files listed below.
+.vscode/*
 
 # Flutter repo-specific
 /bin/cache/
@@ -149,6 +147,36 @@ pili_release.json
 
 dist
 
-test*
-!/test/
-!/test/**
+# Local assistant settings, device notes and recoverable archives
+/.codex/
+/.claude/settings.local.json
+/TODO.md
+/.local-recovery/
+
+# Local overrides and credentials
+.env
+.env.*
+!.env.example
+!.env.sample
+key.properties
+keystore.properties
+*.keystore
+*.p12
+*.pfx
+*.key
+*.pem
+google-services.json
+GoogleService-Info.plist
+pubspec_overrides.yaml
+
+# Android and Flutter outputs
+**/.cxx/
+**/.externalNativeBuild/
+**/.kotlin/
+android/app/build/
+*.apk
+*.aab
+*.apks
+*.idsig
+*.hprof
+__pycache__/
