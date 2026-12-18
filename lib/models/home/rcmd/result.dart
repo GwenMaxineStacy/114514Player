@@ -17,6 +17,7 @@ class RcmdVideoItemAppModel extends BaseRcmdVideoItemModel {
     cid = json['player_args']?['cid'];
     cover = json['cover'];
     stat = RcmdStat.fromJson(json);
+    category = json['args']?['rname']?.toString();
     // 改用player_args中的duration作为原始数据（秒数）
     duration = json['player_args']?['duration'] ?? 0;
     //duration = json['cover_right_text'];

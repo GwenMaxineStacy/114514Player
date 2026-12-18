@@ -3,6 +3,7 @@ import 'package:PiliPlus/models/common/rcmd_source.dart';
 import 'package:PiliPlus/pages/rcmd/controller.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
 import 'package:PiliPlus/pages/setting/models/setting_labels.dart';
+import 'package:PiliPlus/pages/setting/pages/screening_page.dart';
 import 'package:PiliPlus/pages/setting/widgets/select_dialog.dart';
 import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/recommend_filter.dart';
@@ -55,6 +56,14 @@ List<SettingsModel> get recommendSettings => [
     getSubtitle: () => settingLabel(Pref.rcmdSource.label),
     leading: const Icon(Icons.swap_horiz_outlined),
     onTap: _showRcmdSourceDialog,
+  ),
+  NormalModel(
+    title: trUi('智能筛选与云同步', 'Smart screening and cloud sync'),
+    leading: const Icon(Icons.filter_alt_outlined),
+    onTap: (context, setState) async {
+      await Get.to(() => ScreeningPage(showAppBar: !isTelevision));
+      if (context.mounted) setState();
+    },
   ),
   SwitchModel(
     title: trUi('保留首页推荐刷新', 'Keep previous recommendations'),

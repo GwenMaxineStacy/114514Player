@@ -4,6 +4,7 @@ import 'package:PiliPlus/models/common/rcmd_source.dart';
 import 'package:PiliPlus/pages/common/common_controller.dart'
     show RefreshImplMixin;
 import 'package:PiliPlus/pages/common/common_list_controller.dart';
+import 'package:PiliPlus/services/screening/screening.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 
@@ -22,8 +23,26 @@ class RcmdController extends CommonListController with RefreshImplMixin {
   @override
   void onInit() {
     super.onInit();
+    Screening.changes.addListener(_filterVisible);
     page = 0;
     queryData();
+  }
+
+  void _filterVisible() {
+    if (loadingState.value case Success(:final response?)) {
+      final count = response.length;
+      Screening.apply(response, enqueue: false);
+      if (count != response.length) {
+        lastRefreshAt = null;
+        loadingState.refresh();
+      }
+    }
+  }
+
+  @override
+  void onClose() {
+    Screening.changes.removeListener(_filterVisible);
+    super.onClose();
   }
 
   @override
@@ -47,16 +66,19 @@ class RcmdController extends CommonListController with RefreshImplMixin {
 
   @override
   void handleListResponse(List dataList) {
+    Screening.apply(dataList);
     if (enableSaveLastData && page == 0) {
       if (loadingState.value case Success(:final response)) {
         if (response != null && response.isNotEmpty) {
+          final previous = response.take(200).toList();
+          Screening.apply(previous, enqueue: false);
           if (savedRcmdTip) {
             lastRefreshAt = dataList.length;
           }
           if (response.length > 200) {
-            dataList.addAll(response.take(50));
+            dataList.addAll(previous.take(50));
           } else {
-            dataList.addAll(response);
+            dataList.addAll(previous);
           }
         }
       }

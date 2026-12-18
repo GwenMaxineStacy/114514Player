@@ -5,6 +5,10 @@ abstract class BaseRcmdVideoItemModel extends BaseVideoItemModel {
   String? goto;
   String? uri;
   String? rcmdReason;
+  String? category;
+  int? coin;
+  int? favorite;
+  int? reply;
 
   // app推荐专属
   int? param;
@@ -24,6 +28,10 @@ class RcmdVideoItemModel extends BaseRcmdVideoItemModel {
     pubdate = json["pubdate"];
     owner = Owner.fromJson(json["owner"]);
     stat = Stat.fromJson(json["stat"]);
+    category = json['tname']?.toString() ?? json['tid']?.toString();
+    coin = json['stat']['coin'] as int?;
+    favorite = json['stat']['favorite'] as int?;
+    reply = json['stat']['reply'] as int?;
     isFollowed = json["is_followed"] == 1;
     // rcmdReason = json["rcmd_reason"] != null
     //     ? RcmdReason.fromJson(json["rcmd_reason"])
