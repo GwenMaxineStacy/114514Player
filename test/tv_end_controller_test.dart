@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/model_hot_video_item.dart';
@@ -46,6 +44,7 @@ class _Detail extends VideoDetailController {
 class _Intro extends UgcIntroController {
   _Intro(this.videoDetailCtr);
   @override
+  // ignore: overridden_fields
   final VideoDetailController videoDetailCtr;
   final changes = <BaseEpisodeItem>[];
 
@@ -128,18 +127,67 @@ void main() {
     player.tvResumePosition.value = const Duration(seconds: 30);
   });
   tearDown(() async {
+    detail.stopTvPlaybackLayout();
     player.nativeVideo.value = null;
     await native.dispose();
     messenger.setMockMethodCallHandler(channel, null);
     Get.reset();
   });
 
+  Future<void> sendNativeState({
+    required int width,
+    required int height,
+  }) async {
+    final call = MethodCall('state', {
+      'id': native.id,
+      'position': 0,
+      'duration': 9000,
+      'buffer': 0,
+      'playing': true,
+      'ended': false,
+      'buffering': false,
+      'width': width,
+      'height': height,
+    });
+    await messenger.handlePlatformMessage(
+      channel.name,
+      channel.codec.encodeMethodCall(call),
+      (_) {},
+    );
+    await Future<void>.delayed(Duration.zero);
+  }
+
   for (final vertical in [false, true]) {
-    test('TV entry sets layout before stream lookup (vertical=$vertical)', () {
-      // Start with the opposite layout left by the shared player.
-      player.isFullScreen.value = vertical;
-      detail.isVertical.value = vertical;
-      detail.fullScreenAtQuery = null;
+    test(
+      'TV entry starts fullscreen before stream lookup (entry vertical=$vertical)',
+      () {
+        player.isFullScreen.value = vertical;
+        detail.isVertical.value = vertical;
+        detail.fullScreenAtQuery = null;
+        final autoPlay = detail.autoPlay;
+        addTearDown(() {
+          detail.autoPlay = autoPlay;
+          detail.isVertical.value = false;
+        });
+        detail.autoPlay = false;
+        // ignore: invalid_use_of_protected_member
+        final dynamic page = const VideoDetailPageV().createState();
+        // ignore: cascade_invocations
+        page
+          ..videoDetailController = detail
+          ..videoSourceInit();
+        expect(detail.fullScreenAtQuery, isTrue);
+        expect(player.isFullScreen.value, isTrue);
+        expect(detail.isVertical.value, vertical);
+      },
+    );
+  }
+
+  test(
+    'TV portrait is confirmed by loaded media before sidebar opens',
+    () async {
+      player.isFullScreen.value = false;
+      detail.isVertical.value = false;
       final autoPlay = detail.autoPlay;
       addTearDown(() {
         detail.autoPlay = autoPlay;
@@ -148,21 +196,115 @@ void main() {
       detail.autoPlay = false;
       // ignore: invalid_use_of_protected_member
       final dynamic page = const VideoDetailPageV().createState();
-      page.videoDetailController = detail;
-      page.videoSourceInit();
-      expect(detail.fullScreenAtQuery, !vertical);
-      expect(player.isFullScreen.value, !vertical);
+      // ignore: cascade_invocations
+      page
+        ..videoDetailController = detail
+        ..videoSourceInit();
+      expect(player.isFullScreen.value, isTrue);
+      await sendNativeState(width: 720, height: 1280);
+      expect(detail.isVertical.value, isTrue);
+      expect(player.isFullScreen.value, isFalse);
+    },
+  );
+
+  test('TV loaded landscape keeps fullscreen despite portrait entry', () async {
+    player.isFullScreen.value = false;
+    detail.isVertical.value = true;
+    final autoPlay = detail.autoPlay;
+    addTearDown(() {
+      detail.autoPlay = autoPlay;
+      detail.isVertical.value = false;
     });
-  }
+    detail.autoPlay = false;
+    // ignore: invalid_use_of_protected_member
+    final dynamic page = const VideoDetailPageV().createState();
+    // ignore: cascade_invocations
+    page
+      ..videoDetailController = detail
+      ..videoSourceInit();
+    await sendNativeState(width: 1920, height: 1080);
+    expect(detail.isVertical.value, isFalse);
+    expect(player.isFullScreen.value, isTrue);
+  });
+
+  test('TV stale shared size waits for the next loaded media', () async {
+    await sendNativeState(width: 720, height: 1280);
+    player.isFullScreen.value = true;
+    detail.isVertical.value = false;
+    final autoPlay = detail.autoPlay;
+    addTearDown(() {
+      detail.autoPlay = autoPlay;
+      detail.isVertical.value = false;
+    });
+    detail.autoPlay = false;
+    // ignore: invalid_use_of_protected_member
+    final dynamic page = const VideoDetailPageV().createState();
+    // ignore: cascade_invocations
+    page
+      ..videoDetailController = detail
+      ..videoSourceInit();
+    await Future<void>.delayed(Duration.zero);
+    expect(player.isFullScreen.value, isTrue);
+    await native.start({'video': 'next-fixture'});
+    await sendNativeState(width: 720, height: 1280);
+    expect(player.isFullScreen.value, isFalse);
+  });
+
+  test('TV manual sidebar during loading is not overridden by load', () async {
+    player.isFullScreen.value = true;
+    detail.isVertical.value = false;
+    final autoPlay = detail.autoPlay;
+    addTearDown(() {
+      detail.autoPlay = autoPlay;
+      detail.isVertical.value = false;
+    });
+    detail.autoPlay = false;
+    // ignore: invalid_use_of_protected_member
+    final dynamic page = const VideoDetailPageV().createState();
+    // ignore: cascade_invocations
+    page
+      ..videoDetailController = detail
+      ..videoSourceInit();
+    await player.triggerFullScreen(status: false);
+    await sendNativeState(width: 1920, height: 1080);
+    expect(player.isFullScreen.value, isFalse);
+    await sendNativeState(width: 720, height: 1280);
+    expect(player.isFullScreen.value, isFalse);
+  });
+
+  test('TV back restoring fullscreen is not reopened by later media', () async {
+    player.isFullScreen.value = false;
+    detail.isVertical.value = false;
+    final autoPlay = detail.autoPlay;
+    addTearDown(() {
+      detail.autoPlay = autoPlay;
+      detail.isVertical.value = false;
+    });
+    detail.autoPlay = false;
+    // ignore: invalid_use_of_protected_member
+    final dynamic page = const VideoDetailPageV().createState();
+    // ignore: cascade_invocations
+    page
+      ..videoDetailController = detail
+      ..videoSourceInit();
+    await sendNativeState(width: 720, height: 1280);
+    expect(player.isFullScreen.value, isFalse);
+    // Back from the sidebar enters fullscreen through TvVideoBackScope.
+    await player.triggerFullScreen(status: true);
+    await sendNativeState(width: 720, height: 1280);
+    expect(player.isFullScreen.value, isTrue);
+  });
 
   Future<void> complete(TvEndAction action) async {
     await GStorage.video.put(intro.tvQueue.key, action.name);
     // Invoke the production listener without mounting the network-backed page.
     // ignore: invalid_use_of_protected_member
     final dynamic page = const VideoDetailPageV().createState();
-    page.videoDetailController = detail;
-    page.introController = intro;
-    page.plPlayerController = player;
+    // ignore: cascade_invocations
+    page
+      ..videoDetailController = detail
+      ..introController = intro
+      ..plPlayerController = player;
     await page.playerListener(PlayerStatus.completed);
     await Future<void>.delayed(Duration.zero);
   }

@@ -158,6 +158,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   final _tvEnd = Rxn<({TvMedia3 media, int cid, TvEndScreen screen})>();
   StreamSubscription<bool>? _completion;
   bool? _coveredEndFullScreen;
+  bool? _coveredPlaybackFullScreen;
 
   void _showTvEnd(TvMedia3 media) {
     _completion?.cancel();
@@ -211,11 +212,9 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
   // 获取视频资源，初始化播放器
   void videoSourceInit() {
-    // 首帧先按入口方向布局，取流后由 initPlayerIfNeeded 按实际尺寸校正。
+    // TV 起播先保持全屏，实际加载确认竖屏后再由控制器展出侧栏。
     if (isTelevision) {
-      videoDetailController.plPlayerController.triggerFullScreen(
-        status: !videoDetailController.isVertical.value,
-      );
+      videoDetailController.startTvPlaybackLayout();
     }
     videoDetailController.queryVideoUrl(autoFullScreenFlag: true);
     if (videoDetailController.autoPlay) {
@@ -419,6 +418,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   void dispose() {
     _completion?.cancel();
     _tvEnd.close();
+    videoDetailController.stopTvPlaybackLayout();
     plPlayerController
       ?..removeStatusLister(playerListener)
       ..removePositionListener(positionListener);
@@ -471,6 +471,10 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   void didPushNext() {
     super.didPushNext();
     videoDetailController.tvCovered = true;
+    if (isTelevision) {
+      _coveredPlaybackFullScreen = isFullScreen;
+      videoDetailController.stopTvPlaybackLayout();
+    }
     // A recommendation reuses the native player. Its events belong to the
     // new route, while the selected end card belongs to this one.
     if (_tvEnd.value != null) {
@@ -507,6 +511,13 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   void didPopNext() {
     super.didPopNext();
     videoDetailController.tvCovered = false;
+    final previousLayout = _coveredPlaybackFullScreen;
+    _coveredPlaybackFullScreen = null;
+    if (previousLayout != null && previousLayout != isFullScreen) {
+      videoDetailController.plPlayerController.triggerFullScreen(
+        status: previousLayout,
+      );
+    }
 
     if (videoDetailController.plPlayerController.isCloseAll) {
       return;

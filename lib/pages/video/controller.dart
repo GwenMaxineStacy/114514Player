@@ -212,6 +212,88 @@ class VideoDetailController extends GetxController
   late double videoHeight;
   late double animHeight;
 
+  // TV 起播先保持全屏；只有实际加载元数据确认竖屏后才展出侧栏。
+  // 用户手动切换或返回恢复后，不再由加载结果覆盖当前状态。
+  bool _tvLayoutPending = false;
+  StreamSubscription<bool>? _tvFullScreenSub;
+  StreamSubscription<TvMedia3?>? _tvNativeSub;
+  TvMedia3? _tvWatchedNative;
+  bool _tvWaitNativeReset = false;
+
+  void startTvPlaybackLayout() {
+    if (!isTelevision) return;
+    _stopTvLayoutWatch();
+    _tvLayoutPending = true;
+    if (!isFullScreen) plPlayerController.triggerFullScreen(status: true);
+    _tvFullScreenSub = plPlayerController.isFullScreen.listen(
+      (fullScreen) {
+        if (!fullScreen) stopTvPlaybackLayout();
+      },
+    );
+    _tvNativeSub = plPlayerController.nativeVideo.listen(_watchTvNative);
+    _watchTvNative(plPlayerController.nativeVideo.value);
+  }
+
+  void stopTvPlaybackLayout() {
+    _tvLayoutPending = false;
+    _stopTvLayoutWatch();
+  }
+
+  void _stopTvLayoutWatch() {
+    _tvFullScreenSub?.cancel();
+    _tvFullScreenSub = null;
+    _tvNativeSub?.cancel();
+    _tvNativeSub = null;
+    _tvWatchedNative?.output.removeListener(_onTvNativeOutput);
+    _tvWatchedNative = null;
+    _tvWaitNativeReset = false;
+  }
+
+  void _watchTvNative(TvMedia3? native) {
+    if (identical(native, _tvWatchedNative)) return;
+    _tvWatchedNative?.output.removeListener(_onTvNativeOutput);
+    _tvWatchedNative = native;
+    if (native == null) {
+      _tvWaitNativeReset = false;
+      return;
+    }
+    // 复用的共享播放器仍保留上一个视频的尺寸，等待下一次 start 清空输出。
+    _tvWaitNativeReset = native.output.value.$1 != null;
+    native.output.addListener(_onTvNativeOutput);
+    if (!_tvWaitNativeReset) _onTvNativeOutput();
+  }
+
+  void _onTvNativeOutput() {
+    final native = _tvWatchedNative;
+    if (native == null || !_tvLayoutPending || !_ownsPlayer) return;
+    final ratio = native.output.value.$1;
+    if (ratio == null) {
+      _tvWaitNativeReset = false;
+      return;
+    }
+    if (_tvWaitNativeReset) return;
+    final width = native.state.width;
+    final height = native.state.height;
+    if (width > 0 && height > 0) {
+      _confirmTvLoadedSize(width, height);
+    }
+  }
+
+  void _confirmTvLoadedSize(int width, int height) {
+    if (!isTelevision || width <= 0 || height <= 0) return;
+    final portrait = height > width;
+    if (isVertical.value != portrait) {
+      isVertical.value = portrait;
+      plPlayerController.isVertical = portrait;
+    }
+    if (!_tvLayoutPending) return;
+    _tvLayoutPending = false;
+    _stopTvLayoutWatch();
+    if (portrait) {
+      plPlayerController.triggerFullScreen(status: false);
+    }
+  }
+
   AnimationController? animController;
   AnimationController get animationController =>
       animController ??= (AnimationController(
@@ -827,9 +909,6 @@ class VideoDetailController extends GetxController
 
   Future<void>? initPlayerIfNeeded(bool autoFullScreenFlag) {
     if (!_ownsPlayer) return null;
-    if (isTelevision && autoFullScreenFlag) {
-      plPlayerController.triggerFullScreen(status: !isVertical.value);
-    }
     if (_autoPlay.value ||
         (plPlayerController.preInitPlayer && !plPlayerController.processing) &&
             (isFileSource
@@ -951,6 +1030,7 @@ class VideoDetailController extends GetxController
   bool get _ownsPlayer => !isTelevision || (!tvCovered && !_tvRoutePopped);
 
   void retireTvRoute() {
+    stopTvPlaybackLayout();
     _tvRoutePopped = true;
     _sourceGeneration++;
     cancelBlockListener();
@@ -1342,7 +1422,7 @@ class VideoDetailController extends GetxController
           SmartDialog.showToast(trUi('视频资源不存在', 'Video unavailable'));
           _autoPlay.value = false;
           videoState.value = false;
-          if (plPlayerController.isFullScreen.value) {
+          if (!isTelevision && plPlayerController.isFullScreen.value) {
             plPlayerController.triggerFullScreen(status: false);
           }
           return;
@@ -1402,7 +1482,7 @@ class VideoDetailController extends GetxController
       }
       _autoPlay.value = false;
       videoState.value = false;
-      if (plPlayerController.isFullScreen.value) {
+      if (!isTelevision && plPlayerController.isFullScreen.value) {
         plPlayerController.triggerFullScreen(status: false);
       }
       result.toast();
@@ -1786,6 +1866,7 @@ class VideoDetailController extends GetxController
 
   @override
   void onClose() {
+    stopTvPlaybackLayout();
     _clearTvSubtitle();
     cid.close();
     if (isFileSource) {
