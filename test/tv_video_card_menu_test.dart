@@ -54,6 +54,28 @@ void main() {
     MineController.anonymity = RxBool(false);
   });
 
+  testWidgets('related video counts fit the narrow TV sidebar', (tester) async {
+    final item = _SearchItem()
+      ..title = 'Related'
+      ..pubdate = 1700000000
+      ..bvid = 'BVrelated'
+      ..owner = Owner(name: 'Uploader')
+      ..stat = Stat.fromJson({'view': 1484000, 'danmaku': 3437});
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 282,
+            height: 100,
+            child: VideoCardH(videoItem: item),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('Related'), findsOneWidget);
+  });
+
   testWidgets('TV has one stop per card and opens only its own menu', (
     tester,
   ) async {

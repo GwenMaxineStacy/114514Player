@@ -183,20 +183,37 @@ class TvDanmakuBudget {
     // When callbacks arrive late but rendering is cheap, try one reduction.
     // If it buys less than 5% throughput, probe upward while the same
     // scheduling delay persists. A real increase in draw cost cancels this.
+    // Keep a probe alive across small swings in callback latency.
+    final delayThreshold = _delayedFps == null ? 0.35 : 0.30;
+    // With only a handful of comments, a few busy frames can coincide
+    // with much more frequent late callbacks. Keep spare slots in that case.
+    final sparse = load <= 2 * _minCap && load < _cap;
     final delayed =
-        _vsyncDelayUs > _frames * _frameBudgetUs * 0.35 &&
+        _vsyncDelayUs > _frames * _frameBudgetUs * delayThreshold &&
         _buildUs + _rasterUs < _frames * _frameBudgetUs * 0.65 &&
-        _busyFrames <= _frames * 0.05 &&
+        _busyFrames <= _frames * (sparse ? 0.10 : 0.05) &&
         deficit > 0.05;
     if (!delayed) {
       _delayedFps = null;
-    } else if (_delayedFps == null ||
-        fps < _delayedFps! * 0.85 ||
-        fps > _delayedFps! * 1.15) {
+    } else if (_cap == _minCap && load <= _minCap) {
+      // Rebuffering resets the timing window. At the floor a single full
+      // window of cheap, late frames is enough to try one more comment.
+      _delayedFps = fps;
+      _delayedLoad = 0;
+      _recentDeficits = _healthyWindows = 0;
+      _lastOverload = _minCap + 1;
+      _recover();
+      return;
+    } else if (!sparse &&
+        (_delayedFps == null ||
+            fps < _delayedFps! * 0.85 ||
+            fps > _delayedFps! * 1.15)) {
       _delayedFps = fps;
       _delayedLoad = load;
-    } else if (_delayedLoad == 0 ||
+    } else if (sparse ||
+        _delayedLoad == 0 ||
         (load < _delayedLoad && fps <= _delayedFps! * 1.05)) {
+      _delayedFps ??= fps;
       _delayedLoad = 0;
       _lastOverload = _maxCap + 1;
       _recentDeficits = 0;

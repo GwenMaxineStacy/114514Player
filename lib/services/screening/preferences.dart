@@ -220,7 +220,10 @@ abstract final class Preferences {
   /// whitelisted state is saved under [snapshotKey] in [GStorage.localCache].
   /// If any write fails, that snapshot is restored and the original error is
   /// rethrown.
-  static Future<void> importSettings(Map<String, dynamic> data) async {
+  static Future<void> importSettings(
+    Map<String, dynamic> data, {
+    void Function()? checkSession,
+  }) async {
     final box = GStorage.setting;
     final incoming = <String, dynamic>{
       for (final entry in data.entries)
@@ -238,8 +241,10 @@ abstract final class Preferences {
 
     try {
       for (final entry in incoming.entries) {
+        checkSession?.call();
         await box.put(entry.key, entry.value);
       }
+      checkSession?.call();
     } catch (error, stackTrace) {
       final stored = localCache.get(snapshotKey);
       final restore = stored is Map

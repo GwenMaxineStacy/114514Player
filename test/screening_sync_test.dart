@@ -1,13 +1,24 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:PiliPlus/models/common/account_type.dart';
+import 'package:PiliPlus/models/model_rec_video_item.dart';
 import 'package:PiliPlus/services/screening/cloud.dart';
+import 'package:PiliPlus/services/screening/preferences.dart';
+import 'package:PiliPlus/services/screening/screening.dart';
 import 'package:PiliPlus/services/screening/sync.dart';
+import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
+
+class _OtherAccount extends Fake implements LoginAccount {
+  @override
+  int get mid => 42;
+}
 
 class _FakeCloud {
   _FakeCloud(this.data);
@@ -74,6 +85,8 @@ Map<String, dynamic> _rating(
 }
 
 void main() {
+  // Anonymous account initialization must not contact the device ID service.
+  TestWidgetsFlutterBinding.ensureInitialized();
   late Directory directory;
 
   setUpAll(() async {
@@ -97,6 +110,139 @@ void main() {
     await Hive.close();
     await directory.delete(recursive: true);
   });
+
+  test(
+    'persisted ratings filter the restored feed only for their account',
+    () async {
+      final original = Accounts.main;
+      final slot = AccountType.main.index;
+      addTearDown(() => Accounts.accountMode[slot] = original);
+      Accounts.accountMode[slot] = _OtherAccount();
+      const prompt = '原创优先';
+      const bv = 'BV1GJ411x7h7';
+      final hash = sha256
+          .convert(utf8.encode(jsonEncode(['v1', prompt])))
+          .toString();
+      final cloud = _FakeCloud(null);
+      await Screening.save({'prompt': prompt, 'threshold': 75, 'ai': true});
+      await GStorage.localCache.put(_ratingsKey('42'), {
+        bv: _rating(bv, quality: 60, interest: 60, profileHash: hash),
+      });
+      await ScreenSync.run(_config(cloud), '42', 'backup');
+      await GStorage.localCache.clear();
+      await GStorage.setting.clear();
+      await ScreenSync.run(
+        _config(cloud, deviceId: 'device-b'),
+        '42',
+        'restore',
+      );
+      // The app binds localCache once. Reopen its flushed bytes in a separate box.
+      final cache = GStorage.localCache;
+      await cache.flush();
+      await File(cache.path!).copy('${directory.path}/restored.hive');
+      final restored = await Hive.openBox('restored');
+      await cache.clear();
+      await cache.putAll(restored.toMap());
+      await restored.close();
+      await Screening.community.setEnabled(false);
+
+      bool visible({bool enqueue = true}) {
+        final feed = [
+          RcmdVideoItemModel.fromJson({
+            'id': 7,
+            'bvid': bv,
+            'goto': 'av',
+            'title': 'video',
+            'duration': 60,
+            'owner': {'mid': 42, 'name': 'author'},
+            'stat': {'view': 5000, 'like': 20},
+          }),
+        ];
+        Screening.apply(feed, enqueue: enqueue);
+        return feed.isNotEmpty;
+      }
+
+      expect(visible(), isTrue);
+      await Screening.save({'ai': true});
+      await ScreenSync.run(_config(cloud, deviceId: 'device-b'), '42', 'sync');
+      expect(visible(), isFalse);
+      Accounts.accountMode[slot] = original;
+      await Screening.save({'ai': true, 'prompt': prompt, 'threshold': 75});
+      expect(visible(enqueue: false), isTrue);
+      Accounts.accountMode[slot] = _OtherAccount();
+      expect(visible(), isFalse);
+    },
+  );
+
+  for (final mode in ['backup', 'sync', 'restore', 'snapshots']) {
+    test('$mode stops if the main account changes during cloud read', () async {
+      final slot = AccountType.main.index;
+      final original = Accounts.main;
+      addTearDown(() => Accounts.accountMode[slot] = original);
+      const language = SettingBoxKey.appLanguage;
+      await GStorage.setting.put(language, 'zh');
+      final cloud =
+          _FakeCloud({
+              'account': '0',
+              'preferences': {language: 'en'},
+              'ratings': {'BV1': _rating('BV1')},
+            })
+            ..onRead = (_) async {
+              Accounts.accountMode[slot] = _OtherAccount();
+            };
+      final config = _config(cloud);
+      await expectLater(
+        mode == 'snapshots'
+            ? ScreenSync.snapshots(config, '0')
+            : ScreenSync.run(config, '0', mode),
+        throwsStateError,
+      );
+      expect(cloud.writes, isEmpty);
+      expect(GStorage.setting.get(language), 'zh');
+      expect(GStorage.localCache.get(_ratingsKey('0')), isNull);
+      expect(GStorage.localCache.get(_ratingsKey('42')), isNull);
+    });
+  }
+
+  test('an unowned document cannot be claimed by the next sync', () async {
+    final cloud = _FakeCloud({
+      'preferences': {SettingBoxKey.appLanguage: 'en'},
+      'ratings': {'BV1': _rating('BV1')},
+    });
+    await expectLater(
+      ScreenSync.run(_config(cloud), '42', 'sync'),
+      throwsFormatException,
+    );
+    expect(cloud.writes, isEmpty);
+    expect(GStorage.setting.isEmpty, isTrue);
+  });
+
+  test(
+    'switching accounts during local restore rolls back preferences',
+    () async {
+      final slot = AccountType.main.index;
+      final original = Accounts.main;
+      addTearDown(() => Accounts.accountMode[slot] = original);
+      const language = SettingBoxKey.appLanguage;
+      await GStorage.setting.put(language, 'zh');
+      final cloud = _FakeCloud({
+        'account': '0',
+        'preferences': {language: 'en'},
+        'ratings': {'BV1': _rating('BV1')},
+      });
+      final subscription = GStorage.localCache
+          .watch(key: Preferences.snapshotKey)
+          .listen((_) => Accounts.accountMode[slot] = _OtherAccount());
+      addTearDown(subscription.cancel);
+      await expectLater(
+        ScreenSync.run(_config(cloud), '0', 'restore'),
+        throwsStateError,
+      );
+      expect(Accounts.main.mid, 42);
+      expect(GStorage.setting.get(language), 'zh');
+      expect(GStorage.localCache.get(_ratingsKey('0')), isNull);
+    },
+  );
 
   test('backup filters settings and rating fields strictly', () async {
     await GStorage.setting.putAll({
@@ -351,6 +497,89 @@ void main() {
     expect(ids, hasLength(10));
     expect(ids.toSet(), hasLength(10));
   });
+
+  test('latest and explicit restores choose the newest duplicate', () async {
+    Map<String, dynamic> snapshot(int time) => {
+      'id': 'shared',
+      'createdAt': time,
+      'preferences': <String, dynamic>{},
+      'ratings': {'BV1': _rating('BV1', updated: time)},
+      'config': {'threshold': time},
+    };
+    final cloud = _FakeCloud({
+      'account': 'acc',
+      'preferences': <String, dynamic>{},
+      'ratings': <String, dynamic>{},
+      'devices': {
+        'a': [snapshot(10)],
+        'b': [snapshot(20), snapshot(30)],
+      },
+    });
+    expect(await ScreenSync.snapshots(_config(cloud), 'acc'), ['shared']);
+    for (final id in [null, 'shared']) {
+      await GStorage.localCache.put(_screeningConfigKey('acc'), {
+        'prompt': 'stale',
+        'token': 'local',
+      });
+      await ScreenSync.run(_config(cloud), 'acc', 'restore', id);
+      expect(GStorage.localCache.get(_screeningConfigKey('acc')), {
+        'threshold': 30,
+        'token': 'local',
+      });
+      expect(GStorage.localCache.get(_ratingsKey('acc'))['BV1']['updated'], 30);
+    }
+  });
+
+  test('duplicate snapshot ties ignore device insertion order', () async {
+    for (final order in [
+      [40, 50],
+      [50, 40],
+    ]) {
+      final cloud = _FakeCloud({
+        'account': 'acc',
+        'preferences': {},
+        'ratings': {},
+        'devices': {
+          for (final threshold in order)
+            'device-$threshold': [
+              {
+                'id': 'same',
+                'createdAt': 100,
+                'preferences': {},
+                'ratings': {},
+                'config': {'threshold': threshold},
+              },
+            ],
+        },
+      });
+      await ScreenSync.run(_config(cloud), 'acc', 'restore', 'same');
+      expect(
+        GStorage.localCache.get(_screeningConfigKey('acc'))['threshold'],
+        40,
+      );
+    }
+  });
+
+  test(
+    'equal timestamps converge across devices and isolate accounts',
+    () async {
+      final cloud = _FakeCloud(null);
+      final box = GStorage.localCache;
+      await box.put(_ratingsKey('other'), {
+        'BV1': _rating('BV1', title: 'private'),
+      });
+      for (final device in ['a', 'b', 'a']) {
+        await box.put(_ratingsKey('acc'), {
+          'BV1': _rating('BV1', title: device),
+        });
+        await ScreenSync.run(_config(cloud, deviceId: device), 'acc', 'sync');
+        expect(box.get(_ratingsKey('acc'))['BV1']['title'], 'a');
+      }
+      expect(cloud.writes, hasLength(1));
+      expect(box.get(_ratingsKey('other'))['BV1']['title'], 'private');
+      expect(jsonEncode(cloud.data), isNot(contains('private')));
+    },
+  );
 
   test('restore filters untrusted remote fields', () async {
     final cloud = _FakeCloud({

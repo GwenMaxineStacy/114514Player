@@ -239,11 +239,19 @@ class _TvDanmakuScreenState extends State<TvDanmakuScreen>
     if (layoutChanged) _layoutTracks();
     if (option.hideScroll) _clearScroll();
     if (option.hideSpecial) _clearSpecial();
+    final now = _clock.elapsedMilliseconds;
+    final oldDuration = old.staticDurationInMilliseconds;
+    final newDuration = option.staticDurationInMilliseconds;
     for (int index = 0; index < _fixed.length; index++) {
       final item = _fixed[index];
-      if (item != null && option.hideWhat(item.content.type)) {
+      if (item == null) continue;
+      if (option.hideWhat(item.content.type)) {
         item.dispose();
         _fixed[index] = null;
+      } else if (oldDuration > 0 && oldDuration != newDuration) {
+        // Preserve the fraction already displayed across playback speed changes.
+        final elapsed = now - item.drawTick!;
+        item.drawTick = now - (elapsed * newDuration / oldDuration).round();
       }
     }
     final textChanged =

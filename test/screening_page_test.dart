@@ -1,7 +1,10 @@
 import 'dart:convert';
 
+import 'package:PiliPlus/models/common/account_type.dart';
 import 'package:PiliPlus/pages/setting/pages/screening_page.dart';
 import 'package:PiliPlus/services/screening/screening.dart';
+import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/tv.dart';
@@ -13,6 +16,11 @@ import 'package:material_ui/material_ui.dart';
 
 const _customUrl = 'https://custom.example/list.txt';
 const _newUrl = 'https://new.example/rules.txt';
+
+class _OtherAccount extends Fake implements LoginAccount {
+  @override
+  int get mid => 42;
+}
 
 Map<String, dynamic> _defaultConfig() => {
   'ai': false,
@@ -385,6 +393,17 @@ void main() {
     expect(find.text('已解除'), findsWidgets);
   });
 
+  testWidgets('a stale toggle cannot enable AI for a new account', (tester) async {
+    await pumpPage(tester);
+    final original = Accounts.main;
+    final slot = AccountType.main.index;
+    addTearDown(() => Accounts.accountMode[slot] = original);
+    Accounts.accountMode[slot] = _OtherAccount();
+    await tapKey(tester, 'screening.ai');
+    expect(Screening.config['ai'], isFalse);
+    expect(find.textContaining('账号或设置已变更'), findsWidgets);
+  });
+
   testWidgets('AI and sync settings save incremental config values', (
     tester,
   ) async {
@@ -565,5 +584,16 @@ void main() {
     await settle(tester);
     expect(find.text('已双向同步'), findsOneWidget);
     expect(adapter.methods, containsAll(<String>['GET', 'PUT']));
+
+    await tester.ensureVisible(snapshots);
+    await settle(tester);
+    await tester.tap(snapshots);
+    await settle(tester);
+    final requests = adapter.methods.length;
+    await tester.runAsync(() => Screening.save({'path': 'different-folder'}));
+    await tester.tap(find.text(snapshotId));
+    await settle(tester);
+    expect(find.text('账号或设置已变更，请重新选择'), findsOneWidget);
+    expect(adapter.methods, hasLength(requests));
   });
 }

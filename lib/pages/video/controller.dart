@@ -1886,6 +1886,8 @@ class VideoDetailController extends GetxController
 
   void onReset({bool isStein = false}) {
     if (isTelevision) {
+      // Episode changes reuse this route and bypass videoSourceInit.
+      if (_ownsPlayer) startTvPlaybackLayout();
       plPlayerController.tvMask.value = null;
       _sourceGeneration++;
       _dubTracks.clear();

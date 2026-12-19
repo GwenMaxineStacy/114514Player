@@ -457,8 +457,14 @@ class _RenderVideoHole extends RenderBox {
       if (ancestor.describeClipBounds() case final rect?) {
         clip = clip.intersect(MatrixUtils.transformRect(_transform, rect));
       }
-      final child = index == 0 ? container.firstChild : _layers[index - 1];
-      ancestor.applyTransform(child, _transform);
+      // A transparent repaint boundary has no picture child. Its OffsetLayer
+      // still positions the native surface, including letterbox offsets.
+      if (index == 0) {
+        final offset = (container as OffsetLayer).offset;
+        _transform.translateByDouble(offset.dx, offset.dy, 0, 1);
+      } else {
+        ancestor.applyTransform(_layers[index - 1], _transform);
+      }
     }
     final frame = MatrixUtils.transformRect(_transform, Offset.zero & size);
     clip = clip.intersect(frame);

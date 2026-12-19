@@ -673,6 +673,7 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
   /// 列表循环或者顺序播放时，自动播放下一个
   @override
   bool nextPlay({bool skipPart = false}) {
+    pendingTvRelated = null;
     try {
       final List<BaseEpisodeItem> episodes = <BaseEpisodeItem>[];
       bool isPart = false;
@@ -756,13 +757,24 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
     }
   }
 
+  Future<void>? pendingTvRelated;
+
   bool playRelated() {
     RelatedController relatedCtr;
     if (Get.isRegistered<RelatedController>(tag: heroTag)) {
       relatedCtr = Get.find<RelatedController>(tag: heroTag);
     } else {
-      relatedCtr = Get.put(RelatedController(autoQuery: false), tag: heroTag)
-        ..queryData().whenComplete(playRelated);
+      relatedCtr = Get.put(RelatedController(autoQuery: false), tag: heroTag);
+      if (!isTelevision) {
+        relatedCtr.queryData().whenComplete(playRelated);
+        return false;
+      }
+    }
+    if (isTelevision &&
+        (relatedCtr.bvid != videoDetailCtr.bvid ||
+            relatedCtr.loadingState.value is Loading)) {
+      relatedCtr.bvid = videoDetailCtr.bvid;
+      pendingTvRelated = relatedCtr.queryData();
       return false;
     }
 

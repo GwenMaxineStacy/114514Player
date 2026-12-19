@@ -15,6 +15,7 @@ class RcmdController extends CommonListController with RefreshImplMixin {
   RcmdSource rcmdSource = Pref.rcmdSource;
 
   int? lastRefreshAt;
+  int _screeningRevision = Screening.revision;
   late bool savedRcmdTip = Pref.savedRcmdTip;
 
   @override
@@ -31,8 +32,10 @@ class RcmdController extends CommonListController with RefreshImplMixin {
   void _filterVisible() {
     if (loadingState.value case Success(:final response?)) {
       final count = response.length;
-      Screening.apply(response, enqueue: false);
-      if (count != response.length) {
+      final rulesChanged = _screeningRevision != Screening.revision;
+      _screeningRevision = Screening.revision;
+      Screening.apply(response, enqueue: rulesChanged);
+      if (rulesChanged || count != response.length) {
         lastRefreshAt = null;
         loadingState.refresh();
       }
@@ -67,6 +70,7 @@ class RcmdController extends CommonListController with RefreshImplMixin {
   @override
   void handleListResponse(List dataList) {
     Screening.apply(dataList);
+    _screeningRevision = Screening.revision;
     if (enableSaveLastData && page == 0) {
       if (loadingState.value case Success(:final response)) {
         if (response != null && response.isNotEmpty) {

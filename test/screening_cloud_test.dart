@@ -1,11 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:PiliPlus/services/screening/cloud.dart';
+import 'package:PiliPlus/services/screening/sync.dart';
+import 'package:PiliPlus/utils/storage.dart';
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_ce/hive.dart';
 
 class _Adapter implements HttpClientAdapter {
   _Adapter(this.respond);
@@ -108,7 +112,218 @@ bool _samePath(RequestOptions request, String path) => request.uri.path == path;
 bool _isRepoRequest(RequestOptions request) =>
     request.method == 'GET' && _samePath(request, '/repos/owner/repo');
 
+// Opt-in integration transport. gh keeps credentials outside the test process.
+// Only the synthetic fixture below can use this disposable directory.
+const _privateRepo = String.fromEnvironment('test.syncRepo');
+const _githubCli = String.fromEnvironment('test.gh', defaultValue: 'gh');
+
+Future<ResponseBody> _githubRequest(
+  RequestOptions request, [
+  Map<String, dynamic>? body,
+]) async {
+  final path = request.uri.path;
+  final result = await Process.run(_githubCli, [
+    'api',
+    '--hostname', 'github.com',
+    '--include',
+    for (final name in ['accept', 'x-github-api-version'])
+      if (_header(request, name) case final String value)
+        ...['-H', '$name: $value'],
+    path.substring(1),
+    if (body != null) ...[
+      '--method', 'PUT',
+      for (final entry in body.entries) ...['-f', '${entry.key}=${entry.value}'],
+    ],
+  ], stdoutEncoding: utf8, stderrEncoding: null).onError<ProcessException>(
+    (error, stack) => throw DioException.connectionError(
+      requestOptions: request,
+      reason: 'GitHub CLI launch error ${error.errorCode}',
+    ),
+  );
+  return _githubResponse(request, result.stdout as String, result.exitCode);
+}
+
+ResponseBody _githubResponse(RequestOptions request, String response, int exitCode) {
+  final status = RegExp(r'^HTTP/\S+ (\d{3})\b').firstMatch(response);
+  final separator = RegExp(r'\r?\n\r?\n').firstMatch(response);
+  if (status == null || separator == null) {
+    throw DioException.connectionError(
+      requestOptions: request,
+      reason: 'Missing GitHub HTTP response (exit $exitCode)',
+    );
+  }
+  final code = int.parse(status[1]!);
+  final headers = <String, List<String>>{};
+  final head = response.substring(0, separator.start);
+  for (final line in const LineSplitter().convert(head)) {
+    final colon = line.indexOf(':');
+    if (colon <= 0 || line.startsWith('HTTP/')) continue;
+    final name = line.substring(0, colon).toLowerCase();
+    (headers[name] ??= []).add(line.substring(colon + 1).trim());
+  }
+  stdout.writeln('GitHub ${request.method} $code');
+  return ResponseBody.fromString(
+    response.substring(separator.end),
+    code,
+    headers: headers,
+  );
+}
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  test('GitHub CLI keeps conflict status, headers and raw data', () async {
+    final request = RequestOptions(path: '/fixture');
+    const body = 'first\r\nsecond';
+    final response = _githubResponse(
+      request,
+      'HTTP/2.0 409 Conflict\r\nETag: "old"\r\n\r\n$body',
+      1,
+    );
+    expect(response.statusCode, 409);
+    expect(response.headers['etag'], ['"old"']);
+    expect(await utf8.decoder.bind(response.stream).join(), body);
+    expect(() => _githubResponse(request, '', 1), throwsA(isA<DioException>()));
+  });
+
+  test('GitHub restore and stale writes converge across device stores', () async {
+    final directory = await Directory.systemTemp.createTemp('cloud_devices_');
+    addTearDown(() async {
+      await Hive.close();
+      await directory.delete(recursive: true);
+    });
+    Hive.init(directory.path);
+    GStorage.setting = await Hive.openBox('settings');
+    GStorage.localCache = await Hive.openBox('cache');
+    // GStorage owns final boxes. Swap their contents between device runs.
+    final cache = GStorage.localCache;
+    final settings = GStorage.setting;
+    const key = '${ScreenSync.ratingsKeyPrefix}42';
+    const configKey = 'screening.config.42';
+    Map<String, dynamic> score(String id, int time) => {
+      'bvid': id,
+      'title': id,
+      'uid': 7,
+      'quality': 70,
+      'interest': 80,
+      'reason': 'fixture',
+      'profileHash': 'test',
+      'updated': time,
+    };
+
+    Map<String, dynamic>? document;
+    var writes = 0;
+    var conflicts = 0;
+    var offline = false;
+    const live = _privateRepo != '';
+    final path = live ? 'acceptance/${DateTime.now().microsecondsSinceEpoch}' : 'test';
+    const repo = live ? _privateRepo : 'owner/repo';
+    const root = '/repos/$repo';
+    final file = '$root/contents/$path/screening.json';
+    if (live) {
+      expect(repo, matches(RegExp(r'^[a-zA-Z0-9-]+/[a-zA-Z0-9._-]+$')));
+    }
+    var privateVerified = false;
+    var needsFreshRead = false;
+    final adapter = _Adapter((request) {
+      if (offline) {
+        throw DioException(
+          requestOptions: request,
+          type: DioExceptionType.connectionError,
+        );
+      }
+      if (request.uri.path == root) {
+        expect(request.method, 'GET');
+        privateVerified = true;
+        return live ? _githubRequest(request) : _json({'private': true});
+      }
+      expect(privateVerified, isTrue);
+      privateVerified = false;
+      expect(request.uri.path, file);
+      final bytes = utf8.encode(jsonEncode(document));
+      final revision = document == null ? null : _gitBlobSha(bytes);
+      if (request.method == 'GET') {
+        needsFreshRead = false;
+        if (live) return _githubRequest(request);
+        if (document == null) return _empty(404);
+        return _json({'sha': revision, 'content': base64Encode(bytes)});
+      }
+      expect(request.method, 'PUT');
+      expect(needsFreshRead, isFalse, reason: 'Retry requires a fresh GET');
+      final body = _bodyJson(request);
+      expect(body['sha'], revision);
+      final payload = utf8.decode(base64Decode(body['content'] as String));
+      expect(payload, isNot(contains('local-secret')));
+      if (writes == 0) expect(body.containsKey('sha'), isFalse);
+      if (writes == 1 && conflicts == 0) {
+        // Another client committed after the read. Retrying the stale body
+        // would lose its new video and the newer score for the same BV.
+        final ratings = document!['ratings'] as Map;
+        ratings['BV1'] = score('BV1', 3);
+        ratings['BV3'] = score('BV3', 1);
+        conflicts++;
+        needsFreshRead = true;
+        if (live) {
+          return _githubRequest(request, {
+            ...body,
+            'content': base64Encode(utf8.encode(jsonEncode(document))),
+          }).then((response) async {
+            expect(response.statusCode, 200);
+            final stale = await _githubRequest(request, body);
+            expect(stale.statusCode, 409);
+            return stale;
+          });
+        }
+        return _empty(409);
+      }
+      document = jsonDecode(payload) as Map<String, dynamic>;
+      writes++;
+      if (live) return _githubRequest(request, body);
+      return _json({});
+    });
+    final client = _dio(adapter);
+    addTearDown(() => client.close(force: true));
+    Future<void> run(String device, String mode) => ScreenSync.run({
+      'provider': 'github',
+      'repo': repo,
+      'path': path,
+      'token': 'local-secret-token',
+      'deviceId': device,
+      'dio': client,
+    }, '42', mode);
+
+    await cache.put(key, {'BV1': score('BV1', 1)});
+    await cache.put(configKey, {'threshold': 45, 'key': 'local-secret-a'});
+    await run('a', 'backup');
+    final savedCache = cache.toMap();
+    final savedSettings = settings.toMap();
+    await cache.clear();
+    await settings.clear();
+    await cache.put(configKey, {'key': 'local-secret-b'});
+    await run('b', 'restore');
+    expect(cache.get(configKey)['threshold'], 45);
+    expect(cache.get(configKey)['key'], 'local-secret-b');
+    expect(cache.get(key)['BV1']['updated'], 1);
+    await cache.put(key, {'BV1': score('BV1', 2), 'BV2': score('BV2', 2)});
+    offline = true;
+    await expectLater(run('b', 'sync'), throwsA(isA<CloudException>()));
+    expect(cache.get(key)['BV1']['updated'], 2);
+    offline = false;
+    await run('b', 'sync');
+    expect(conflicts, 1);
+    expect(cache.get(key)['BV1']['updated'], 3);
+    final merged = cache.get(key) as Map;
+    expect(merged.keys, unorderedEquals(['BV1', 'BV2', 'BV3']));
+    await cache.clear();
+    await settings.clear();
+    await cache.putAll(savedCache);
+    await settings.putAll(savedSettings);
+    await run('a', 'sync');
+    expect(cache.get(key), merged);
+    expect(cache.get(configKey)['key'], 'local-secret-a');
+    await run('a', 'sync');
+    expect(writes, 2);
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
   group('configuration', () {
     test('rejects unsupported providers and invalid configuration', () {
       expect(
@@ -158,7 +373,7 @@ void main() {
               {
                 'type': 'file',
                 'encoding': 'base64',
-                'sha': 'sha-one',
+                'sha': _gitBlobSha(base64Decode(_encodedDoc(1))),
                 'content': '${_encodedDoc(1)}\n',
               },
               200,
@@ -211,7 +426,7 @@ void main() {
         expect(adapter.requests[2].method, 'GET');
         expect(adapter.requests[3].method, 'PUT');
         final body = _bodyJson(adapter.requests[3]);
-        expect(body['sha'], 'sha-one');
+        expect(body['sha'], _gitBlobSha(base64Decode(_encodedDoc(1))));
         expect(body['message'], isNotEmpty);
         expect(
           utf8.decode(base64Decode(body['content'] as String)),
@@ -255,6 +470,26 @@ void main() {
         );
       },
     );
+
+    test('blocks upload if the repository became public after read', () async {
+      var private = true;
+      final adapter = _Adapter((request) {
+        if (_isRepoRequest(request)) return _json({'private': private});
+        return _empty(404);
+      });
+      final cloud = Cloud({
+        'provider': 'github',
+        'repo': 'owner/repo',
+        'token': 'github-token',
+      }, dio: _dio(adapter));
+
+      expect(await cloud.read(), isNull);
+      private = false;
+      await expectLater(cloud.write(_doc(2)), throwsA(isA<CloudException>()));
+      expect(adapter.requests.where(_isRepoRequest), hasLength(2));
+      expect(adapter.requests.every((r) => r.method == 'GET'), isTrue);
+      await expectLater(cloud.write(_doc(2)), throwsStateError);
+    });
 
     test('rejects public repositories before touching contents', () async {
       final adapter = _Adapter((request) {
@@ -334,6 +569,30 @@ void main() {
       expect(adapter.requests, hasLength(2));
     });
 
+    test('only a missing SHA on concurrent create is a 422 conflict', () async {
+      for (final conflict in [false, true]) {
+        final adapter = _Adapter((request) {
+          if (_isRepoRequest(request)) return _json({'private': true});
+          if (request.method == 'GET') return _empty(404);
+          return _json({
+            'message': conflict ? '"sha" was not supplied' : 'Invalid path',
+          }, 422);
+        });
+        final cloud = Cloud({
+          'provider': 'github',
+          'repo': 'owner/repo',
+          'token': 'test',
+        }, dio: _dio(adapter));
+        expect(await cloud.read(), isNull);
+        await expectLater(
+          cloud.write(_doc(2)),
+          throwsA(isA<CloudException>()
+              .having((e) => e.statusCode, 'status', 422)
+              .having((e) => e is CloudConflictException, 'conflict', conflict)),
+        );
+      }
+    });
+
     test('raises a conflict instead of retrying with a newer sha', () async {
       final adapter = _Adapter((request) {
         if (_isRepoRequest(request)) return _json({'private': true});
@@ -341,7 +600,7 @@ void main() {
           return _json({
             'type': 'file',
             'encoding': 'base64',
-            'sha': 'stale-sha',
+            'sha': _gitBlobSha(base64Decode(_encodedDoc(1))),
             'content': _encodedDoc(1),
           });
         }
@@ -363,7 +622,7 @@ void main() {
       );
       final puts = adapter.requests.where((request) => request.method == 'PUT');
       expect(puts, hasLength(1));
-      expect(_bodyJson(puts.single)['sha'], 'stale-sha');
+      expect(_bodyJson(puts.single)['sha'], _gitBlobSha(base64Decode(_encodedDoc(1))));
       await expectLater(cloud.write(_doc(3)), throwsStateError);
     });
 
@@ -379,6 +638,24 @@ void main() {
 
       await expectLater(cloud.write({'value': 1}), throwsStateError);
       expect(adapter.requests, isEmpty);
+    });
+
+    test('a mismatched inline blob cannot authorize a write', () async {
+      final adapter = _Adapter((request) {
+        if (_isRepoRequest(request)) return _json({'private': true});
+        return _json({
+          'type': 'file',
+          'sha': _gitBlobSha(base64Decode(_encodedDoc(2))),
+          'content': _encodedDoc(1),
+        });
+      });
+      final cloud = Cloud({
+        'provider': 'github',
+        'repo': 'owner/repo',
+        'token': 'github-token',
+      }, dio: _dio(adapter));
+      await expectLater(cloud.read(), throwsA(isA<CloudException>()));
+      await expectLater(cloud.write(_doc(3)), throwsStateError);
     });
 
     test('rejects malformed contents without a sha', () async {

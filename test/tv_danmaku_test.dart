@@ -136,6 +136,85 @@ void main() {
       expect(budget.cap, lessThan(40));
     });
 
+    test('late callbacks recover the minimum cap after raster load clears', () {
+      budget.updateRefreshRate(59.94);
+      for (var i = 0; i < 2400; i++) {
+        frames(1, interval: 33367, active: budget.cap, raster: 24000);
+      }
+      expect(budget.cap, 3);
+      // Chromecast: callback delay fluctuates across 35% of a refresh
+      // even when build and raster together take less than 10 ms.
+      for (var i = 0; i < 450; i++) {
+        timestamp += i % 3 == 0 ? 33367 : 16684;
+        budget.recordFrame(
+          vsyncUs: timestamp,
+          vsyncDelayUs: (i ~/ 45).isEven ? 7350 : 5340,
+          buildUs: 2600,
+          rasterUs: 6800,
+          manual: 0,
+          active: budget.cap,
+        );
+      }
+      expect(budget.cap, greaterThan(3));
+      final recovered = budget.cap;
+      frames(90, interval: 33367, active: recovered, raster: 24000);
+      expect(budget.cap, lessThan(recovered));
+    });
+
+    test('late callbacks during sparse scenes preserve spare capacity', () {
+      budget.updateRefreshRate(59.94);
+      // Chromecast 1080p25: 3–5 visible comments at 46–49 callbacks/s.
+      for (final (load, build, raster, delay) in [
+        (5, 1615, 8513, 7102),
+        (4, 1357, 7232, 8780),
+        (3, 1382, 5495, 7341),
+        (3, 1268, 6951, 8438),
+        (4, 1192, 6985, 6938),
+      ]) {
+        for (var i = 0; i < 48; i++) {
+          timestamp += i % 4 == 0 ? 33367 : 16684;
+          budget.recordFrame(
+            vsyncUs: timestamp,
+            vsyncDelayUs: delay,
+            buildUs: build,
+            rasterUs: i % 16 == 0 ? 18000 : raster,
+            manual: 0,
+            active: load,
+          );
+        }
+      }
+      expect(budget.cap, 48);
+      expect(budget.weight(0), 0);
+      frames(100, active: 5, interval: 33367, raster: 24000);
+      expect(budget.cap, lessThan(5));
+    });
+
+    test('short playback bursts after buffering can leave the floor', () {
+      budget.updateRefreshRate(59.94);
+      for (var i = 0; i < 2400; i++) {
+        frames(1, interval: 33367, active: budget.cap, raster: 24000);
+      }
+      expect(budget.cap, 3);
+      // Chromecast repeatedly buffered after only one or two valid windows.
+      for (final delay in [7272, 8552, 9242]) {
+        timestamp += 7000000;
+        for (var i = 0; i < 47; i++) {
+          timestamp += i % 3 == 0 ? 33367 : 16684;
+          budget.recordFrame(
+            vsyncUs: timestamp,
+            vsyncDelayUs: delay,
+            buildUs: 1372,
+            rasterUs: 6210,
+            manual: 0,
+            active: 3,
+          );
+        }
+        expect(budget.cap, 4);
+      }
+      frames(120, interval: 33367, active: 4, raster: 24000);
+      expect(budget.cap, 3);
+    });
+
     test('Hisense partial refresh gaps do not ratchet the filter up', () {
       for (var second = 0; second < 40; second++) {
         frames(57, active: budget.cap, raster: 9200);
@@ -530,6 +609,53 @@ void main() {
         await tester.pumpWidget(const SizedBox.shrink());
       });
     }
+
+    testWidgets('fixed comments keep their progress across speed changes', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        screen(option: const DanmakuOption(staticDuration: 4)),
+      );
+      controller.pause();
+      controller.addDanmaku(DanmakuContentItem('fixed', type: .top));
+      final item = controller.staticDanmaku.nonNulls.single;
+      final now = item.drawTick!;
+      item.drawTick = now - 3000;
+      await tester.pumpWidget(
+        screen(option: const DanmakuOption(staticDuration: 2)),
+      );
+      expect(now - item.drawTick!, 1500);
+      await tester.pumpWidget(
+        screen(option: const DanmakuOption(staticDuration: 4)),
+      );
+      expect(now - item.drawTick!, 3000);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('speed changes only affect future scroll distance', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        screen(option: const DanmakuOption(duration: 10)),
+      );
+      controller.addDanmaku(DanmakuContentItem('scroll'));
+      await tester.pump();
+      final item = controller.scrollDanmaku.first.single;
+      const frame = Duration(microseconds: 16667);
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(frame);
+      }
+      final before = item.xPosition;
+      await tester.pump(frame);
+      final step = before - item.xPosition;
+      expect(step, greaterThan(0));
+      final position = item.xPosition;
+      await tester.pumpWidget(screen(option: const DanmakuOption(duration: 5)));
+      expect(item.xPosition, closeTo(position, .01));
+      await tester.pump(frame);
+      expect(position - item.xPosition, closeTo(2 * step, .05));
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
 
     testWidgets('scroll absorbs an isolated missed frame and catches up', (
       tester,

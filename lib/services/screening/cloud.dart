@@ -546,10 +546,11 @@ class Cloud {
       }
 
       try {
-        payload = _decodeObject(
-          utf8.decode(base64Decode(encoded.replaceAll(RegExp(r'\s+'), ''))),
-          'GitHub document',
-        );
+        final bytes = base64Decode(encoded.replaceAll(RegExp(r'\s+'), ''));
+        if (_gitBlobSha(bytes) != sha.toLowerCase()) {
+          throw const CloudException('GitHub document SHA mismatch');
+        }
+        payload = _decodeObject(utf8.decode(bytes), 'GitHub document');
       } on FormatException {
         throw const CloudException(
           'GitHub document is not valid base64 UTF-8 JSON',
@@ -576,9 +577,14 @@ class Cloud {
       data: jsonEncode(body),
     );
 
+    // A concurrent create can require a SHA where the last read found no file.
+    // Other validation failures cannot be fixed by retrying the same write.
+    final missingRevision = response.statusCode == 422 &&
+        !snapshot.exists &&
+        RegExp(r'\bsha\b', caseSensitive: false).hasMatch(response.data.toString());
     if (response.statusCode == 409 ||
         response.statusCode == 412 ||
-        response.statusCode == 422) {
+        missingRevision) {
       throw CloudConflictException(
         'GitHub document changed since the last read',
         statusCode: response.statusCode,

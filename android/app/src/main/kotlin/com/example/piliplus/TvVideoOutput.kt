@@ -391,9 +391,14 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
                     TvDashDataSource.Factory(
                         upstream, primaryUrl, backups,
                         parallel = parallelCdn && primaryUrl == primary,
-                        bandwidth = videoBandwidth,
+                        bandwidth = if (primaryUrl == primary) videoBandwidth else 0L,
                         bufferedMs = { bufferedMs },
-                        onStats = { if (primaryUrl == primary) cdnStats = it },
+                        onStats = {
+                            if (primaryUrl == primary) {
+                                cdnStats = it
+                                if (it.contains("低速切换")) Log.i("TvMedia3", it)
+                            }
+                        },
                     )
                 )
             }

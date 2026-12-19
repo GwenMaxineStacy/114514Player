@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:PiliPlus/services/screening/cloud.dart';
 import 'package:PiliPlus/services/screening/preferences.dart';
+import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/storage.dart';
 
 /// Synchronises general preferences, per-account screening settings and local
@@ -29,10 +32,20 @@ abstract final class ScreenSync {
 
   static int _snapshotSequence = 0;
 
+  // Ratings are scoped by account, but general settings are shared. Recheck
+  // the session after cloud I/O before reading or applying those settings.
+  static void Function() _guardSession() {
+    final owner = Accounts.main.mid;
+    return () {
+      if (owner != Accounts.main.mid) throw StateError('账号已切换，请重新同步');
+    };
+  }
+
   /// Runs one screening synchronisation operation.
   ///
   /// [mode] must be `sync`, `backup` or `restore`. [snapshotId] is only valid
-  /// for `restore`; when omitted, restore uses the latest remote state.
+  /// for `restore`. Without an ID, use the latest snapshot, falling back to
+  /// the top-level state for legacy documents without snapshots.
   static Future<void> run(
     Map<String, dynamic> config,
     String accountId,
@@ -73,9 +86,11 @@ abstract final class ScreenSync {
     Map<String, dynamic> config,
     String accountId,
   ) async {
+    final check = _guardSession();
     final cloud = _createCloud(config);
     final deviceId = _deviceId(config);
     final raw = await _readRaw(cloud);
+    check();
     if (raw == null) return const [];
     final remote = _RemoteData.fromMap(
       raw,
@@ -85,27 +100,21 @@ abstract final class ScreenSync {
     if (remote.account != null && remote.account != accountId) {
       return const [];
     }
-    final all = <_Snapshot>[];
-    for (final snapshots in remote.devices.values) {
-      all.addAll(snapshots);
-    }
-    all.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    final seen = <String>{};
-    return [
-      for (final snapshot in all)
-        if (seen.add(snapshot.id)) snapshot.id,
-    ];
+    return remote.orderedSnapshots.keys.toList();
   }
 
   static Future<void> _backup(
     Map<String, dynamic> config,
     String accountId,
   ) async {
+    final check = _guardSession();
     final cloud = _createCloud(config);
     final deviceId = _deviceId(config);
 
     for (var attempt = 0; attempt < 3; attempt++) {
+      check();
       final remote = await _readRemote(cloud, accountId, deviceId);
+      check();
       final localPreferences = _sanitizePreferences(
         Preferences.exportSettings(),
       );
@@ -140,6 +149,7 @@ abstract final class ScreenSync {
       }
 
       // Commit local normalisation only after the remote write succeeded.
+      check();
       await _writeLocalRatings(accountId, localRatings);
       await _saveBaseState(
         accountId,
@@ -160,12 +170,15 @@ abstract final class ScreenSync {
     Map<String, dynamic> config,
     String accountId,
   ) async {
+    final check = _guardSession();
     final cloud = _createCloud(config);
     final deviceId = _deviceId(config);
     final base = _readBaseState(accountId, deviceId);
 
     for (var attempt = 0; attempt < 3; attempt++) {
+      check();
       final remote = await _readRemote(cloud, accountId, deviceId);
+      check();
       final localPreferences = _sanitizePreferences(
         Preferences.exportSettings(),
       );
@@ -225,7 +238,8 @@ abstract final class ScreenSync {
 
       // The remote write succeeded (or needed no change). Only now commit the
       // merged local state, keeping concurrent local changes intact.
-      await _commitSyncLocalPreferences(plan, localPreferences);
+      check();
+      await _commitSyncLocalPreferences(plan, localPreferences, check);
       await _commitSyncLocalConfig(accountId, configPlan, localConfig);
       await _writeLocalRatings(accountId, mergedRatings);
       await _saveBaseState(
@@ -248,9 +262,11 @@ abstract final class ScreenSync {
     String accountId,
     String? snapshotId,
   ) async {
+    final check = _guardSession();
     final cloud = _createCloud(config);
     final deviceId = _deviceId(config);
     final raw = await _readRaw(cloud);
+    check();
     if (raw == null) {
       if (snapshotId != null) {
         throw StateError('Snapshot not found: $snapshotId');
@@ -268,20 +284,12 @@ abstract final class ScreenSync {
       );
     }
 
-    _Snapshot? snapshot;
-    if (snapshotId != null) {
-      for (final snapshots in remote.devices.values) {
-        for (final candidate in snapshots) {
-          if (candidate.id == snapshotId) {
-            snapshot = candidate;
-            break;
-          }
-        }
-        if (snapshot != null) break;
-      }
-      if (snapshot == null) {
-        throw StateError('Snapshot not found: $snapshotId');
-      }
+    final available = remote.orderedSnapshots;
+    final snapshot = snapshotId == null
+        ? available.values.firstOrNull
+        : available[snapshotId];
+    if (snapshotId != null && snapshot == null) {
+      throw StateError('Snapshot not found: $snapshotId');
     }
 
     final preferences = _sanitizePreferences(
@@ -304,24 +312,30 @@ abstract final class ScreenSync {
     try {
       // Restore uses replacement semantics: whitelisted settings and ratings
       // that are absent from the snapshot are removed locally as well.
-      await Preferences.importSettings(preferences);
+      await Preferences.importSettings(preferences, checkSession: check);
       for (final key in Preferences.whitelist) {
+        check();
         if (!preferences.containsKey(key) &&
             GStorage.setting.containsKey(key)) {
           await GStorage.setting.delete(key);
         }
       }
+      check();
       await box.put(ratingsKey, _sanitizeRatings(ratings));
-      if (restoredConfig.isNotEmpty) {
-        // Only prompt and threshold are restored. Other local screening
-        // settings (credentials, endpoints and the AI/auto-sync switches)
-        // are kept untouched unless the restored snapshot provides them.
+      check();
+      if (snapshot?.hasConfig == true || restoredConfig.isNotEmpty) {
         final currentConfig = _readRawLocalConfig(accountId);
+        if (snapshot?.hasConfig == true) {
+          currentConfig
+            ..remove('prompt')
+            ..remove('threshold');
+        }
         await box.put(configKey, <String, dynamic>{
           ...currentConfig,
           for (final entry in restoredConfig.entries)
             entry.key: _copyValue(entry.value),
         });
+        check();
       }
     } catch (error, stackTrace) {
       try {
@@ -387,6 +401,7 @@ abstract final class ScreenSync {
   static Future<void> _commitSyncLocalPreferences(
     _PreferencePlan plan,
     Map<String, dynamic> expectedLocal,
+    void Function() check,
   ) async {
     final current = _sanitizePreferences(Preferences.exportSettings());
     final apply = <String, dynamic>{};
@@ -402,12 +417,14 @@ abstract final class ScreenSync {
     if (apply.isEmpty && delete.isEmpty) return;
 
     try {
-      await Preferences.importSettings(apply);
+      await Preferences.importSettings(apply, checkSession: check);
       for (final key in delete) {
+        check();
         if (GStorage.setting.containsKey(key)) {
           await GStorage.setting.delete(key);
         }
       }
+      check();
     } catch (error, stackTrace) {
       try {
         await _restoreWhitelistedSettings(current);
@@ -622,7 +639,11 @@ abstract final class ScreenSync {
       }
       final firstUpdated = firstRating['updated']! as int;
       final secondUpdated = secondRating['updated']! as int;
-      if (firstUpdated >= secondUpdated) {
+      // Sanitization fixes field order. Equal timestamps must converge even
+      // when the devices take turns writing the same BV.
+      if (firstUpdated > secondUpdated ||
+          (firstUpdated == secondUpdated &&
+              jsonEncode(firstRating).compareTo(jsonEncode(secondRating)) <= 0)) {
         result[key] = _copyRating(firstRating);
       } else {
         result[key] = _copyRating(secondRating);
@@ -1171,9 +1192,10 @@ class _RemoteData {
     }
 
     final accountValue = raw['account'] ?? raw['accountId'];
-    final account = accountValue is String && accountValue.trim().isNotEmpty
-        ? accountValue.trim()
-        : null;
+    if (accountValue is! String || accountValue.trim().isEmpty) {
+      throw const FormatException('Cloud document has no account identifier.');
+    }
+    final account = accountValue.trim();
     final updatedValue = raw['updatedAt'];
     final updatedAt = updatedValue is int && updatedValue >= 0
         ? updatedValue
@@ -1211,17 +1233,10 @@ class _RemoteData {
   }
 
   void addSnapshot(String deviceId, _Snapshot snapshot) {
-    final list = <_Snapshot>[
+    devices[deviceId] = _newestById([
       snapshot,
       ...?devices[deviceId],
-    ];
-    final seen = <String>{};
-    final unique = <_Snapshot>[];
-    for (final item in list) {
-      if (seen.add(item.id)) unique.add(item);
-    }
-    unique.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    devices[deviceId] = unique
+    ]).values
         .take(ScreenSync.maxSnapshotsPerDevice)
         .toList(growable: false);
   }
@@ -1250,18 +1265,31 @@ class _RemoteData {
     };
   }
 
+  Map<String, _Snapshot> get orderedSnapshots =>
+      _newestById(devices.values.expand((entries) => entries));
+
+  static Map<String, _Snapshot> _newestById(Iterable<_Snapshot> entries) {
+    final sorted = entries.toList()
+      ..sort((a, b) {
+        final time = b.createdAt.compareTo(a.createdAt);
+        if (time != 0) return time;
+        final id = a.id.compareTo(b.id);
+        if (id != 0) return id;
+        return jsonEncode(a.toMap()).compareTo(jsonEncode(b.toMap()));
+      });
+    final unique = <String, _Snapshot>{};
+    for (final entry in sorted) {
+      unique.putIfAbsent(entry.id, () => entry);
+    }
+    return unique;
+  }
+
   static List<_Snapshot> _readSnapshots(Object? raw) {
     Object? list = raw;
     if (raw is Map) list = raw['snapshots'];
     if (list is! List) return const [];
-    final result = <_Snapshot>[];
-    final seen = <String>{};
-    for (final item in list) {
-      final snapshot = _Snapshot.fromJson(item);
-      if (snapshot != null && seen.add(snapshot.id)) result.add(snapshot);
-    }
-    result.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    return result
+    final entries = list.map(_Snapshot.fromJson).whereType<_Snapshot>();
+    return _newestById(entries).values
         .take(ScreenSync.maxSnapshotsPerDevice)
         .toList(growable: false);
   }
@@ -1269,6 +1297,7 @@ class _RemoteData {
 
 class _Snapshot {
   _Snapshot({
+    this.hasConfig = true,
     required this.id,
     required this.createdAt,
     required this.preferences,
@@ -1282,6 +1311,10 @@ class _Snapshot {
     final id = map['id'];
     final createdAt = map['createdAt'];
     if (id is! String || id.isEmpty) return null;
+    if ((map['preferences'] ?? map['settings']) is! Map ||
+        map['ratings'] is! Map) {
+      return null;
+    }
     if (createdAt != null && (createdAt is! int || createdAt < 0)) {
       return null;
     }
@@ -1294,11 +1327,13 @@ class _Snapshot {
       preferences: ScreenSync._sanitizePreferences(preferencesRaw),
       ratings: ScreenSync._sanitizeRatings(map['ratings']),
       config: ScreenSync._sanitizeConfig(map['config']),
+      hasConfig: map['config'] is Map,
     );
   }
 
   final String id;
   final int createdAt;
+  final bool hasConfig;
   final Map<String, dynamic> preferences;
   final Map<String, Map<String, dynamic>> ratings;
   final Map<String, dynamic> config;
@@ -1309,7 +1344,7 @@ class _Snapshot {
       'createdAt': createdAt,
       'preferences': ScreenSync._sanitizePreferences(preferences),
       'ratings': ScreenSync._sanitizeRatings(ratings),
-      'config': ScreenSync._sanitizeConfig(config),
+      if (hasConfig) 'config': ScreenSync._sanitizeConfig(config),
     };
   }
 }

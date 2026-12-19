@@ -126,18 +126,42 @@ void main() {
       );
       navigator.currentState!.push(
         MaterialPageRoute<void>(
-          builder: (_) => TvVideoBackScope(
+          builder: (_) => TvVideoBackScope.layers(
             controller: controller,
             ended: true,
             undoSkip: () => fail('stale skip must not consume Back'),
-            child: TvEndScreen(rows: const {}, replay: () {}),
+            layers: [
+              const Positioned.fill(child: ColoredBox(color: Colors.black)),
+              Positioned.fill(
+                right: fullScreen ? 0 : 300,
+                child: TvEndScreen(rows: const {}, replay: () {}),
+              ),
+              if (!fullScreen) const SizedBox(width: 300, child: Text('panel')),
+            ],
           ),
         ),
       );
       await tester.pumpAndSettle();
+      final focus = FocusManager.instance.primaryFocus;
       await tester.binding.handlePopRoute();
       await tester.pump();
       expect(find.textContaining('再按一次'), findsOneWidget);
+      expect(FocusManager.instance.primaryFocus, same(focus));
+      final notice = find.textContaining('再按一次');
+      final top = tester.widget<Stack>(
+        find.ancestor(of: notice, matching: find.byType(Stack)).first,
+      );
+      expect(
+        find.descendant(
+          of: find.byWidget(top.children.first),
+          matching: find.byType(TvEndScreen),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: find.byWidget(top.children.last), matching: notice),
+        findsOneWidget,
+      );
       expect(controller.isFullScreen.value, fullScreen);
       await tester.pump(const Duration(seconds: 2));
       expect(find.textContaining('再按一次'), findsNothing);

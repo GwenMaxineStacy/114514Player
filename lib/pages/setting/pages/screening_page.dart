@@ -3,6 +3,7 @@ import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/pages/setting/pages/tv_setting_editor.dart';
 import 'package:PiliPlus/services/screening/community.dart';
 import 'package:PiliPlus/services/screening/screening.dart';
+import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/app_language.dart';
 import 'package:material_ui/material_ui.dart' hide ListTile;
 
@@ -40,14 +41,39 @@ class _ScreeningPageState extends State<ScreeningPage> {
   String? _lastError;
 
   Community get _community => Screening.community;
+  late (int, int) _displayedContext;
+  (int, int) get _editContext => (Accounts.main.mid, Screening.revision);
+
+  bool _stillCurrent((int, int) original) {
+    if (!mounted) return false;
+    if (original == _editContext) return true;
+    _reload();
+    _setStatus(
+      trUi('账号或设置已变更，请重新选择', 'Account or settings changed. Select again.'),
+      error: true,
+    );
+    return false;
+  }
 
   @override
   void initState() {
     super.initState();
     _reload();
+    Screening.changes.addListener(_onScreeningChanged);
+  }
+
+  void _onScreeningChanged() {
+    setState(_reload);
+  }
+
+  @override
+  void dispose() {
+    Screening.changes.removeListener(_onScreeningChanged);
+    super.dispose();
   }
 
   void _reload() {
+    _displayedContext = _editContext;
     _config = _readStringKeyedMap(Screening.config);
     _history = _readHistory();
     _lastError = Screening.lastError;
@@ -149,7 +175,7 @@ class _ScreeningPageState extends State<ScreeningPage> {
     Future<void> Function() action, {
     required String success,
   }) async {
-    if (_busy) return;
+    if (_busy || !_stillCurrent(_displayedContext)) return;
     setState(() {
       _busy = true;
       _status = null;
@@ -217,14 +243,15 @@ class _ScreeningPageState extends State<ScreeningPage> {
   }
 
   Future<void> _editConfigString(String key, String title) async {
-    if (_busy) return;
+    if (_busy || !_stillCurrent(_displayedContext)) return;
+    final original = _editContext;
     final value = await _editText(
       title: title,
       initialValue: _stringConfig(key, key == 'path' ? _defaultPath : ''),
       sensitive: _sensitiveKeys.contains(key),
       maxLines: key == 'prompt' ? 3 : 1,
     );
-    if (!mounted || value == null) return;
+    if (!_stillCurrent(original) || value == null) return;
     await _saveConfig(
       {key: value.trim()},
       trUi('已保存', 'Saved'),
@@ -232,7 +259,8 @@ class _ScreeningPageState extends State<ScreeningPage> {
   }
 
   Future<void> _editThreshold() async {
-    if (_busy) return;
+    if (_busy || !_stillCurrent(_displayedContext)) return;
+    final original = _editContext;
     final value = await TvSettingPage.number<int>(
       context,
       title: trUi('筛查阈值', 'Screening threshold'),
@@ -244,7 +272,7 @@ class _ScreeningPageState extends State<ScreeningPage> {
         return parsed;
       },
     );
-    if (!mounted || value == null) return;
+    if (!_stillCurrent(original) || value == null) return;
     await _saveConfig(
       {'threshold': value},
       trUi('已保存', 'Saved'),
@@ -252,14 +280,15 @@ class _ScreeningPageState extends State<ScreeningPage> {
   }
 
   Future<void> _chooseProvider() async {
-    if (_busy) return;
+    if (_busy || !_stillCurrent(_displayedContext)) return;
+    final original = _editContext;
     final value = await TvSettingPage.choose<String>(
       context,
       title: trUi('同步服务', 'Sync provider'),
       current: _provider,
       options: [for (final provider in _providerOptions) (provider, provider)],
     );
-    if (!mounted || value == null || value == _provider) return;
+    if (!_stillCurrent(original) || value == null || value == _provider) return;
     await _saveConfig(
       {'provider': value},
       trUi('已保存', 'Saved'),
@@ -301,12 +330,13 @@ class _ScreeningPageState extends State<ScreeningPage> {
 
   Future<void> _addSubscription() async {
     if (_busy) return;
+    final original = _displayedContext;
     final url = await _editText(
       title: trUi('订阅地址', 'Subscription URL'),
       initialValue: '',
       requiredValue: true,
     );
-    if (!mounted || url == null) return;
+    if (!_stillCurrent(original) || url == null) return;
     final trimmed = url.trim();
     final uri = Uri.tryParse(trimmed);
     if (uri == null ||
@@ -356,8 +386,9 @@ class _ScreeningPageState extends State<ScreeningPage> {
 
   Future<void> _addBlacklist() async {
     if (_busy) return;
+    final original = _displayedContext;
     final uid = await _editUid(trUi('添加到黑名单', 'Add to blocklist'));
-    if (!mounted || uid == null) return;
+    if (!_stillCurrent(original) || uid == null) return;
     await _run(
       () => _community.addBlacklist(uid),
       success: trUi('已添加到黑名单', 'Added to blocklist'),
@@ -366,8 +397,9 @@ class _ScreeningPageState extends State<ScreeningPage> {
 
   Future<void> _addWhitelist() async {
     if (_busy) return;
+    final original = _displayedContext;
     final uid = await _editUid(trUi('添加到白名单', 'Add to allowlist'));
-    if (!mounted || uid == null) return;
+    if (!_stillCurrent(original) || uid == null) return;
     await _run(
       () => _community.addWhitelist(uid),
       success: trUi('已添加到白名单', 'Added to allowlist'),
@@ -417,7 +449,8 @@ class _ScreeningPageState extends State<ScreeningPage> {
   }
 
   Future<void> _restoreSnapshot() async {
-    if (_busy) return;
+    if (_busy || !_stillCurrent(_displayedContext)) return;
+    final original = _editContext;
     setState(() {
       _busy = true;
       _status = null;
@@ -438,6 +471,7 @@ class _ScreeningPageState extends State<ScreeningPage> {
     }
     if (!mounted) return;
     setState(() => _busy = false);
+    if (!_stillCurrent(original)) return;
     if (snapshots.isEmpty) {
       _setStatus(trUi('暂无可用快照', 'No snapshots available'));
       return;
@@ -448,7 +482,7 @@ class _ScreeningPageState extends State<ScreeningPage> {
       current: snapshots.first,
       options: [for (final snapshot in snapshots) (snapshot, snapshot)],
     );
-    if (!mounted || selected == null) return;
+    if (!_stillCurrent(original) || selected == null) return;
     await _run(
       () => Screening.restore(selected),
       success: trUi('已恢复所选快照', 'Selected snapshot restored'),

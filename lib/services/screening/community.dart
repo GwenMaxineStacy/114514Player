@@ -180,6 +180,7 @@ class CommunityMatch {
 
 class Community {
   Community({
+    this.onSettingsChanged,
     Dio? dio,
     Box? cache,
     String baseUrl = kCommunityDefaultBaseUrl,
@@ -199,6 +200,7 @@ class Community {
   static const String _customKeyPrefix = 'communityScreening.custom.v1.';
 
   final Dio _dio;
+  final void Function()? onSettingsChanged;
   final Box? _storageBox;
   final String _baseUrl;
   final bool Function(int uid)? _followedCheck;
@@ -726,6 +728,7 @@ class Community {
           .map((subscription) => subscription.toJson())
           .toList(),
     });
+    onSettingsChanged?.call();
   }
 
   Future<void> _writeMeta() async {

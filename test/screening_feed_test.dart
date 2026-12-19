@@ -1,12 +1,28 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:PiliPlus/models/model_rec_video_item.dart';
+import 'package:PiliPlus/services/screening/evidence.dart';
 import 'package:PiliPlus/services/screening/screening.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:crypto/crypto.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
+
+class _Offline implements HttpClientAdapter {
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async => throw const SocketException('offline');
+
+  @override
+  void close({bool force = false}) {}
+}
 
 void main() {
   late Directory directory;
@@ -72,5 +88,66 @@ void main() {
     expect(Screening.config['key'], isEmpty);
     expect(Screening.config['token'], isEmpty);
     expect(Screening.config['autoSync'], isFalse);
+  });
+
+  test('failed reviews keep cards and retry only uncached videos', () async {
+    Evidence.debugProfileLoaders = const EvidenceProfileLoaders();
+    Evidence.httpClientAdapter = _Offline();
+    addTearDown(Evidence.resetForTesting);
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    var calls = 0;
+    server.listen((request) async {
+      await request.drain<void>();
+      if (++calls == 1) {
+        request.response.statusCode = 503;
+      } else {
+        request.response.write(jsonEncode({
+          'choices': [
+            {
+              'message': {'content': '{"quality":5,"interest":5,"reason":"test"}'},
+            },
+          ],
+        }));
+      }
+      await request.response.close();
+    });
+    await Screening.save({
+      'base': 'http://127.0.0.1:${server.port}',
+      'ai': true,
+      'autoSync': false,
+      'model': 'test',
+    });
+    final feed = [item(7)];
+    Future<void> evaluate() async {
+      final changed = Completer<void>();
+      void listen() {
+        if (!changed.isCompleted) changed.complete();
+      }
+      Screening.changes.addListener(listen);
+      try {
+        Screening.apply(feed);
+        await changed.future.timeout(const Duration(seconds: 5));
+      } finally {
+        Screening.changes.removeListener(listen);
+      }
+    }
+
+    await evaluate();
+    expect(Screening.lastError, contains('503'));
+    Screening.apply(feed, enqueue: false);
+    expect(feed, hasLength(1));
+    await evaluate();
+    expect(Screening.lastError, isNull);
+    Screening.apply(feed);
+    expect(feed, isEmpty);
+    expect(calls, 2);
+
+    await server.close(force: true);
+    feed.addAll([item(8), item(9), item(6)]);
+    await evaluate();
+    expect(Screening.lastError, contains('连接失败'));
+    Screening.apply(feed, enqueue: false);
+    expect(feed, hasLength(3));
   });
 }

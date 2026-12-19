@@ -5,6 +5,7 @@ import 'package:PiliPlus/http/fav.dart';
 import 'package:PiliPlus/http/follow.dart';
 import 'package:PiliPlus/http/member.dart';
 import 'package:PiliPlus/http/user.dart';
+import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
@@ -479,6 +480,7 @@ abstract final class Evidence {
       'updatedAt': now,
     };
 
+    if (uid != _currentUid()) return const {};
     await _writeProfileCache(cacheKey, <String, dynamic>{
       'history': historyAgg,
       'favorites': favoritesAgg,
@@ -971,7 +973,10 @@ abstract final class Evidence {
         'localHistoryCount': _localWatchCount(),
       };
     }
-    final result = await UserHttp.historyList(type: 'all', ps: 50);
+    final result = await UserHttp.historyList(
+      type: 'all',
+      account: Accounts.main,
+    );
     final data = result.dataOrNull;
     if (data == null) {
       throw Exception(result.toString());
@@ -1119,28 +1124,8 @@ abstract final class Evidence {
     if (debugCurrentUid != null) {
       return debugCurrentUid! > 0 ? debugCurrentUid : null;
     }
-    try {
-      final dynamic raw = GStorage.userInfo.get('userInfoCache');
-      if (raw == null) return null;
-      final dynamic isLogin;
-      final dynamic mid;
-      if (raw is Map) {
-        isLogin = raw['isLogin'];
-        mid = raw['mid'];
-      } else {
-        isLogin = raw.isLogin;
-        mid = raw.mid;
-      }
-      if (isLogin == false) return null;
-      if (mid is int && mid > 0) return mid;
-      if (mid is String) {
-        final parsed = int.tryParse(mid);
-        if (parsed != null && parsed > 0) return parsed;
-      }
-    } catch (_) {
-      return null;
-    }
-    return null;
+    final mid = Accounts.main.mid;
+    return mid > 0 ? mid : null;
   }
 
   static int _localWatchCount() {

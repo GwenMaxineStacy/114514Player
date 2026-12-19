@@ -45,7 +45,7 @@ private class FakeCdn(private val failPrimary: Boolean = false) : DataSource {
     override fun addTransferListener(transferListener: TransferListener) = Unit
 }
 
-private class RangeCdn(private val wrongStart: Boolean) : DataSource {
+private class RangeCdn(private val wrongStart: Boolean, private val complete: Boolean = false) : DataSource {
     val requests = mutableListOf<DataSpec>()
     private var start = 0L
     private var body = byteArrayOf()
@@ -56,7 +56,7 @@ private class RangeCdn(private val wrongStart: Boolean) : DataSource {
         start = dataSpec.position
         cursor = 0
         body = when (uri.toString().last()) {
-            'a' -> "ab"
+            'a' -> if (complete) "abcde".drop((start - 100).toInt()) else "ab"
             'b' -> if (wrongStart) {
                 start = 100
                 "abc"
@@ -103,6 +103,132 @@ private fun checkRange(spec: DataSpec, urls: List<String>, wrongStart: Boolean) 
     check(size == 5L && text == "abcde")
     check(positions == if (wrongStart) listOf(100L, 102L, 102L) else listOf(100L, 102L))
     check(cdn.requests.drop(1).all { it.length == 3L && it.uriPositionOffset == spec.uriPositionOffset })
+}
+
+private fun checkSlowReads(spec: DataSpec, urls: List<String>) {
+    for (scenario in listOf("slow", "draining", "refilled", "mismatch", "buffered", "recovered", "fast", "unknown")) {
+        val draining = scenario == "draining" || scenario == "refilled"
+        var buffered = when {
+            draining -> 15_000L
+            scenario == "buffered" -> 8000L
+            else -> 0L
+        }
+        val cdn = RangeCdn(false, complete = true)
+        val server = object : DataSource by cdn {
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                if (draining) buffered = 12_000L
+                return cdn.read(buffer, offset, length)
+            }
+            override fun getResponseHeaders(): Map<String, List<String>> {
+                val tag = if (scenario == "mismatch" && cdn.uri.toString() == urls[1]) "other" else "original"
+                return cdn.responseHeaders + ("ETag" to listOf("\"$tag\""))
+            }
+        }
+        var clock = 0L
+        val factory = TvDashDataSource.Factory(
+            { server }, urls.first(), listOf(urls[1]),
+            bandwidth = if (scenario == "unknown") 0L else 2_000_000L,
+            bufferedMs = { buffered },
+            nanoTime = { clock += if (scenario == "fast") 1000L else 4_000_000_000L; clock },
+        )
+        val source = factory.createDataSource()
+        val bytes = ByteArray(5)
+        check(source.open(spec) == 5L)
+        check(source.read(bytes, 0, 2) == 2)
+        if (scenario == "recovered") buffered = 8000
+        if (scenario == "refilled") buffered = 16_000
+        clock += 60_000_000_000L
+        check(source.read(bytes, 2, 1) == 1)
+        val expected = when (scenario) {
+            "slow", "draining" -> listOf(0, 1)
+            "mismatch" -> listOf(0, 1, 0)
+            else -> listOf(0)
+        }
+        check(cdn.requests.map { urls.indexOf(it.uri.toString()) } == expected)
+        check(cdn.requests.drop(1).all { it.position == 102L && it.length == 3L })
+        check(factory.current == 0)
+        check(source.read(bytes, 3, 2) == 2)
+        check(bytes.decodeToString() == "abcde")
+        check(source.read(bytes, 0, 1) == C.RESULT_END_OF_INPUT)
+        source.close()
+    }
+}
+
+private fun checkSlowCycle(spec: DataSpec, urls: List<String>, moderate: Boolean = false) {
+    val requests = mutableListOf<Long>()
+    val body = "abcdefgh".toByteArray()
+    var cursor = 0
+    val server = object : DataSource by FakeCdn() {
+        override fun open(dataSpec: DataSpec): Long {
+            requests.add(dataSpec.position)
+            cursor = dataSpec.position.toInt()
+            return body.size - dataSpec.position
+        }
+        override fun getResponseHeaders() = mapOf(
+            "Content-Range" to listOf("bytes $cursor-7/8")
+        )
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+            buffer[offset] = body[cursor++]
+            return 1
+        }
+    }
+    var clock = 0L
+    val source = TvDashDataSource.Factory(
+        { server }, urls.first(), listOf(urls[1]), bandwidth = if (moderate) 3L else 2_000_000L,
+        nanoTime = { clock += 4_000_000_000L; clock },
+    ).createDataSource()
+    source.open(spec.buildUpon().setPosition(0).build())
+    val result = ByteArray(body.size)
+    for (i in result.indices) check(source.read(result, i, 1) == 1)
+    check(result.contentEquals(body))
+    val expected = if (moderate) listOf(0L, 2L, 4L, 7L) else listOf(0L, 1L, 2L, 5L, 6L)
+    check(requests == expected) { requests }
+    source.close()
+}
+
+private fun checkSlowFullResponse(spec: DataSpec, urls: List<String>, fullOnly: Boolean = false) {
+    val requests = mutableListOf<DataSpec>()
+    val server = object : DataSource by FakeCdn() {
+        private val body = "abcde".toByteArray()
+        private var cursor = 0
+        override fun open(dataSpec: DataSpec): Long {
+            requests.add(dataSpec)
+            cursor = dataSpec.position.toInt()
+            return body.size - dataSpec.position
+        }
+
+        override fun getResponseHeaders(): Map<String, List<String>> {
+            val start = requests.last().position
+            return if (start == 0L || fullOnly) mapOf("Content-Length" to listOf("5"))
+            else mapOf("Content-Range" to listOf("bytes $start-4/5"))
+        }
+
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+            body.copyInto(buffer, offset, cursor, cursor + length)
+            cursor += length
+            return length
+        }
+    }
+    var clock = 0L
+    val source = TvDashDataSource.Factory(
+        { server }, urls.first(), urls.drop(1),
+        bandwidth = 2_000_000L,
+        nanoTime = { clock += 4_000_000_000L; clock },
+    ).createDataSource()
+    val bytes = ByteArray(5)
+    check(source.open(spec.buildUpon().setPosition(0).build()) == 5L)
+    check(source.read(bytes, 0, 2) == 2)
+    check(source.read(bytes, 2, 1) == 1)
+    check(source.read(bytes, 3, 2) == 2)
+    check(bytes.decodeToString() == "abcde")
+    if (fullOnly) {
+        check(requests.map { it.position } == listOf(0L, 2L, 2L))
+        check(requests.map { it.uri.toString() } == urls + urls.first())
+    } else {
+        check(requests.map { it.position } == listOf(0L, 2L, 3L))
+        check(requests.map { it.uri.toString() } == urls.take(3))
+    }
+    source.close()
 }
 
 private fun checkIndependentTracks(spec: DataSpec) {
@@ -182,5 +308,11 @@ fun main() {
         checkRange(request, urls, wrongStart = false)
         checkRange(request, urls, wrongStart = true)
     }
+    checkSlowReads(shifted, urls)
+    checkSlowReads(openEnded, urls)
+    checkSlowFullResponse(openEnded, urls)
+    checkSlowCycle(openEnded, urls)
+    checkSlowCycle(openEnded, urls, moderate = true)
+    checkSlowFullResponse(openEnded, urls.take(2), fullOnly = true)
     checkParallelDash()
 }

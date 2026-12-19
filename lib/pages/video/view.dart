@@ -135,6 +135,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       videoDetailController.plPlayerController.pipNoDanmaku;
 
   bool isShowing = true;
+  int _playbackGeneration = 0;
 
   bool get isFullScreen =>
       videoDetailController.plPlayerController.isFullScreen.value;
@@ -263,6 +264,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
   // 播放器状态监听
   Future<void> playerListener(PlayerStatus status) async {
+    if (status.isPlaying || status.isCompleted) _playbackGeneration++;
     // A restored end screen owns the selection until the viewer picks a card.
     if (_coveredEndFullScreen != null &&
         _tvEnd.value?.cid == videoDetailController.cid.value &&
@@ -345,6 +347,30 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
           case PlayRepeat.listCycle:
           case PlayRepeat.autoPlayRelated:
             exitFlag = !introController.nextPlay();
+            final intro = introController;
+            if (isTelevision && exitFlag && intro is UgcIntroController) {
+              final request = intro.pendingTvRelated;
+              if (request != null) {
+                final generation = _playbackGeneration;
+                final media = player.nativeVideo.value;
+                final cid = videoDetailController.cid.value;
+                await request.timeout(
+                  const Duration(seconds: 5),
+                  onTimeout: () {},
+                );
+                if (!isShowing ||
+                    generation != _playbackGeneration ||
+                    intro.isClosed ||
+                    cid != videoDetailController.cid.value ||
+                    media == null ||
+                    media != player.nativeVideo.value ||
+                    !media.state.completed ||
+                    media.state.playing) {
+                  return;
+                }
+                exitFlag = !intro.nextPlay();
+              }
+            }
           case PlayRepeat.pause:
         }
       }
@@ -416,6 +442,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
   @override
   void dispose() {
+    _playbackGeneration++;
     _completion?.cancel();
     _tvEnd.close();
     videoDetailController.stopTvPlaybackLayout();
@@ -469,6 +496,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   @override
   // 离开当前页面时
   void didPushNext() {
+    _playbackGeneration++;
     super.didPushNext();
     videoDetailController.tvCovered = true;
     if (isTelevision) {
@@ -1559,9 +1587,11 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       ),
       child: Material(
         type: MaterialType.transparency,
-        child: Stack(
-          alignment: Alignment.centerRight,
-          children: [
+        child: TvVideoBackScope.layers(
+          controller: player,
+          ended: ended,
+          undoSkip: () => detail.toggleTvSkip(undo: true),
+          layers: [
             Positioned.fill(
               child: ExcludeFocus(
                 excluding: !fullScreen || ended,
@@ -1949,38 +1979,33 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     );
     if (!isTelevision) return child;
     return Obx(
-      () => TvVideoBackScope(
-        ended: _visibleTvEnd != null,
+      () => TvPlayerFocus(
         controller: videoDetailController.plPlayerController,
-        undoSkip: () => videoDetailController.toggleTvSkip(undo: true),
-        child: TvPlayerFocus(
-          controller: videoDetailController.plPlayerController,
-          externalBack: true,
-          openSegments: isFullScreen ? _openTvSegments : null,
-          startPlayback: videoDetailController.autoPlay ? null : handlePlay,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              child,
-              Positioned(
-                bottom: 24,
-                left: 24,
-                child: ValueListenableBuilder(
-                  valueListenable: videoDetailController.tvSkipNotice,
-                  builder: (_, notice, _) => notice == null
-                      ? const SizedBox.shrink()
-                      : TvSkipHint(
-                          title: playerLabel(
-                            notice.item.segmentType.shortTitle,
-                          ),
-                          state: notice.state,
-                          redo: () =>
-                              videoDetailController.toggleTvSkip(undo: false),
+        externalBack: true,
+        openSegments: isFullScreen ? _openTvSegments : null,
+        startPlayback: videoDetailController.autoPlay ? null : handlePlay,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            child,
+            Positioned(
+              bottom: 24,
+              left: 24,
+              child: ValueListenableBuilder(
+                valueListenable: videoDetailController.tvSkipNotice,
+                builder: (_, notice, _) => notice == null
+                    ? const SizedBox.shrink()
+                    : TvSkipHint(
+                        title: playerLabel(
+                          notice.item.segmentType.shortTitle,
                         ),
-                ),
+                        state: notice.state,
+                        redo: () =>
+                            videoDetailController.toggleTvSkip(undo: false),
+                      ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

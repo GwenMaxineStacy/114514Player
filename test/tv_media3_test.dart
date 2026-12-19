@@ -16,6 +16,32 @@ void main() {
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
+  testWidgets('transparent video reports centered physical bounds without a picture', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 2;
+    tester.view.physicalSize = const Size(1600, 1200);
+    addTearDown(tester.view.reset);
+    final bounds = <List>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'underlay' && call.arguments['bounds'] != null) {
+        bounds.add(call.arguments['bounds'] as List);
+      }
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final player = TvMedia3();
+    addTearDown(player.dispose);
+    await player.start({'video': 'https://cdn.test/v'});
+    await tester.pumpWidget(
+      TvMediaSurface(player, initialRatio: 16 / 9, transparentBackground: true),
+    );
+    expect(bounds.single, [0, 150, 1600, 1050, 0, 150, 1600, 1050]);
+    tester.view.physicalSize = const Size(1920, 1080);
+    await tester.pump();
+    expect(bounds.last, [0, 0, 1920, 1080, 0, 0, 1920, 1080]);
+  });
+
   testWidgets('TV DASH sends bitrate and refreshes CDN stats on state', (
     tester,
   ) async {

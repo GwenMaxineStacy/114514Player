@@ -15,6 +15,15 @@ class TvVideoBackScope extends StatefulWidget {
     this.ended = false,
   });
 
+  // Keep notices above every video layer, including opaque end cards.
+  TvVideoBackScope.layers({
+    super.key,
+    required this.controller,
+    required this.ended,
+    this.undoSkip,
+    required List<Widget> layers,
+  }) : child = Stack(alignment: Alignment.centerRight, children: layers);
+
   final PlPlayerController controller;
   final Widget child;
   final bool ended;

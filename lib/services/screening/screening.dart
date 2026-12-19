@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:PiliPlus/models/model_rec_video_item.dart';
 import 'package:PiliPlus/services/screening/community.dart';
@@ -16,7 +17,15 @@ import 'package:uuid/uuid.dart';
 typedef _Data = Map<String, dynamic>;
 
 abstract final class Screening {
-  static final community = Community();
+  static final community = Community(onSettingsChanged: _rulesChanged);
+  static void _rulesChanged() {
+    _revision++;
+    _pending.clear();
+    _blocked.clear();
+    changes.value++;
+  }
+
+  static int get revision => _revision;
   static final changes = ValueNotifier<int>(0);
   static String get _scope => Accounts.main.mid.toString();
   static String get _settings => 'screening.config.$_scope';
@@ -70,10 +79,9 @@ abstract final class Screening {
           !patch.containsKey('autoSync'))
         'autoSync': false,
     });
-    _revision++;
-    _pending.clear();
     _lastSync = null;
     lastError = null;
+    _rulesChanged();
   }
 
   static List<Map<String, dynamic>> get history {
@@ -105,7 +113,9 @@ abstract final class Screening {
 
   static Future<List<String>> snapshots() async {
     final account = _scope;
-    return ScreenSync.snapshots(await _cloudConfig(), account);
+    final cloud = await _cloudConfig();
+    if (account != _scope) throw StateError('账号已切换，请重新选择快照');
+    return ScreenSync.snapshots(cloud, account);
   }
 
   static Future<void> _transfer(String mode, [String? id]) async {
@@ -114,27 +124,41 @@ abstract final class Screening {
     try {
       final account = _scope;
       final cloud = await _cloudConfig();
-      await _writes.synchronized(
-        () => ScreenSync.run(cloud, account, mode, id),
-      );
+      await _writes.synchronized(() {
+        if (account != _scope) throw StateError('账号已切换，请重新同步');
+        return ScreenSync.run(cloud, account, mode, id);
+      });
       if (_scope != account) return;
       _lastSync = DateTime.now();
+      if (mode == 'restore') {
+        _revision++;
+        _pending.clear();
+        _blocked.clear();
+      }
+      if (lastError == _syncFailure) lastError = null;
       changes.value++;
     } finally {
       _syncing = false;
     }
   }
 
-  static Future<void> _automaticSync() async {
+  static const _syncFailure = '自动同步失败，请检查云端设置';
+
+  static Future<void> _automaticSync({bool upload = false}) async {
     if (_syncing || config['autoSync'] != true) return;
-    if (_lastSync != null &&
+    if (!upload && _lastSync != null &&
         DateTime.now().difference(_lastSync!) < const Duration(minutes: 10)) {
       return;
     }
+    final account = _scope;
+    final revision = _revision;
     try {
       await sync();
     } catch (_) {
-      lastError = '自动同步失败，请检查云端设置';
+      if (account == _scope && revision == _revision) {
+        lastError = _syncFailure;
+        changes.value++;
+      }
     }
   }
 
@@ -175,13 +199,17 @@ abstract final class Screening {
       _blocked.clear();
       _pending.clear();
       _lastSync = null;
+      lastError = null;
     }
     final options = config;
     if (enqueue &&
         community.enabled &&
         (community.lastRefreshAt == null ||
             DateTime.now().difference(community.lastRefreshAt!) >
-                const Duration(days: 1))) {
+                (community.lastRefreshErrors.isEmpty
+                    ? const Duration(days: 1)
+                    : const Duration(minutes: 10)))) {
+      final revision = _revision;
       unawaited(
         community
             .refresh()
@@ -189,7 +217,9 @@ abstract final class Screening {
               changes.value++;
             })
             .catchError((Object _) {
+              if (revision != _revision || _account != _scope) return;
               lastError = '社区规则更新失败';
+              changes.value++;
             }),
       );
     }
@@ -284,6 +314,7 @@ abstract final class Screening {
       });
       final profile = await Evidence.profile();
       var consecutiveFailures = 0;
+      var rated = false;
       while (active() && _pending.isNotEmpty) {
         final bv = _pending.keys.first;
         final video = _pending.remove(bv)!;
@@ -311,20 +342,36 @@ abstract final class Screening {
               'profileHash': hash,
             };
             await GStorage.localCache.put(_ratings, records);
+            rated = true;
           });
-          if (active()) changes.value++;
-        } catch (_) {
-          lastError = '视频评价失败，保留原推荐';
-          if (++consecutiveFailures >= 3 && active()) {
+          if (!active()) return;
+          if (lastError != _syncFailure) lastError = null;
+          changes.value++;
+        } catch (error) {
+          if (!active()) return;
+          lastError = switch (error) {
+            SocketException() => 'AI 服务连接失败，保留原推荐',
+            TimeoutException() => 'AI 评分超时，保留原推荐',
+            FormatException() => 'AI 评分格式错误，保留原推荐',
+            RaterException(:final statusCode?) =>
+              'AI 服务返回 HTTP $statusCode，保留原推荐',
+            _ => '视频评价失败，保留原推荐',
+          };
+          changes.value++;
+          if (error is SocketException ||
+              error is TimeoutException ||
+              ++consecutiveFailures >= 3) {
             _pending.clear();
             break;
           }
         }
       }
-      if (active() && options['autoSync'] == true && !_syncing) await sync();
+      if (active() && rated) await _automaticSync(upload: true);
     } catch (_) {
+      if (!active()) return;
       lastError = '请检查 AI 或云同步设置';
-      if (active()) _pending.clear();
+      _pending.clear();
+      changes.value++;
     } finally {
       _processing = false;
       if (_pending.isNotEmpty && _account == _scope) unawaited(_drain());

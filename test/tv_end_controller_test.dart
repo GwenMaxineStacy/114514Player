@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/model_hot_video_item.dart';
@@ -23,6 +25,19 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:hive_ce/hive.dart' show Hive;
+
+class _Related extends RelatedController {
+  _Related() : super(autoQuery: false);
+
+  final started = Completer<void>();
+  final result = Completer<LoadingState<List<HotVideoItemModel>?>>();
+
+  @override
+  Future<LoadingState<List<HotVideoItemModel>?>> customGetData() {
+    started.complete();
+    return result.future;
+  }
+}
 
 class _Detail extends VideoDetailController {
   @override
@@ -65,7 +80,7 @@ void main() {
   late PlPlayerController player;
   late _Intro intro;
   late TvMedia3 native;
-  late RelatedController related;
+  late _Related related;
   const tag = 'local-end';
   const end = Duration(seconds: 90);
   const channel = MethodChannel('piliplus/media3');
@@ -112,7 +127,8 @@ void main() {
     detail.isPlayAll = false;
     detail.mediaList.clear();
     intro = _Intro(detail)..heroTag = tag;
-    related = Get.put(RelatedController(autoQuery: false), tag: tag);
+    related = _Related();
+    Get.put<RelatedController>(related, tag: tag);
     related.loadingState.value = const Success<List<HotVideoItemModel>>([]);
     native = TvMedia3();
     await native.start({'video': 'local-fixture'});
@@ -250,6 +266,21 @@ void main() {
     expect(player.isFullScreen.value, isFalse);
   });
 
+  test('TV episode changes recheck each loaded size on the same route', () async {
+    addTearDown(() => detail.isVertical.value = false);
+    detail.startTvPlaybackLayout();
+    await sendNativeState(width: 720, height: 1280);
+    expect(player.isFullScreen.value, isFalse);
+    for (final portrait in [false, true]) {
+      detail.onReset();
+      expect(player.isFullScreen.value, isTrue);
+      await native.start({'video': 'episode-$portrait'});
+      expect(player.isFullScreen.value, isTrue);
+      await sendNativeState(width: 720, height: portrait ? 1280 : 405);
+      expect(player.isFullScreen.value, !portrait);
+    }
+  });
+
   test('TV manual sidebar during loading is not overridden by load', () async {
     player.isFullScreen.value = true;
     detail.isVertical.value = false;
@@ -358,6 +389,31 @@ void main() {
     await complete(.loop);
     expect(intro.changes.single.cid, 1);
   });
+  for (final replay in [false, true]) {
+    test('pending recommendations respect replay=$replay', () async {
+      final loading = related.queryData();
+      expect(related.queryData(), same(loading));
+      final ended = complete(TvEndAction.recommend);
+      await related.started.future;
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(intro.pendingTvRelated, same(loading));
+      if (replay) native.state.completed = false;
+      related.result.complete(Success([
+        HotVideoItemModel.fromJson({
+          'aid': 3,
+          'cid': 3,
+          'bvid': 'related3',
+          'title': 'next',
+          'duration': 90,
+          'owner': <String, dynamic>{},
+          'stat': <String, dynamic>{},
+        }),
+      ]));
+      await ended;
+      expect(intro.changes.length, replay ? 0 : 1);
+    });
+  }
+
   for (final action in [TvEndAction.recommend, TvEndAction.continueRelated]) {
     test(
       '299 ${action.name} selects the first cached recommendation',
