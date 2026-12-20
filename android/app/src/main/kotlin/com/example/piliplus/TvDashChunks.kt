@@ -68,7 +68,12 @@ internal class TvDashChunks(
         val data: ByteArray, val size: Int, val total: Long, val uri: Uri,
         val headers: Map<String, List<String>>,
     )
-    private data class Pending(val node: Uri, val result: Future<Block>)
+    private data class Pending(
+        val node: Uri,
+        val position: Long,
+        val size: Long,
+        val result: Future<Block>,
+    )
 
     // About half a second at the representation bitrate. One reusable array per node.
     private val blockSize = when {
@@ -83,6 +88,7 @@ internal class TvDashChunks(
     private var sampleStart = System.nanoTime()
     private var sampleBytes = 0L
     private var reported = false
+    private var headRetries = 0
     @Volatile private var cancelled = false
     var stalled: Uri? = null
         private set
@@ -95,6 +101,7 @@ internal class TvDashChunks(
     val tag get() = headers.header("ETag")
 
     fun open(): Long {
+        headRetries = 0
         for (node in nodes) schedule(node, null)
         val first = awaitHead()
         if (request.length > first.total - request.position) throw EOFException("DASH range exceeds file")
@@ -123,7 +130,14 @@ internal class TvDashChunks(
         val size = minOf(blockSize.toLong(), limit - next)
         val spec = request.subrange(next, size).withUri(node)
         try {
-            pending.addLast(Pending(node, workers.submit<Block> { fetch(spec, reuse) }))
+            pending.addLast(
+                Pending(
+                    node = node,
+                    position = next,
+                    size = size,
+                    result = workers.submit<Block> { fetch(spec, reuse) },
+                ),
+            )
         } catch (e: RejectedExecutionException) {
             throw IOException(e)
         }
@@ -169,6 +183,7 @@ internal class TvDashChunks(
         val ready = try {
             head.result.get(timeout, TimeUnit.MILLISECONDS)
         } catch (e: TimeoutException) {
+            if (retryHead(head)) return awaitHead()
             stalled = head.node
             throw IOException(e)
         } catch (e: ExecutionException) {
@@ -181,7 +196,36 @@ internal class TvDashChunks(
         }
         checkActive()
         ready.headers.validateDashIdentity(ready.total, total, tag)
+        headRetries = 0
         return ready
+    }
+
+    /** Retry a stuck first range on another direct node while preserving order. */
+    private fun retryHead(head: Pending): Boolean {
+        if (headRetries >= 1) return false
+        val alternate = synchronized(this) {
+            pending.asSequence()
+                .drop(1)
+                .map { it.node }
+                .firstOrNull { it != head.node }
+                ?: nodes.firstOrNull { it != head.node }
+        } ?: return false
+        synchronized(this) {
+            if (pending.firstOrNull() !== head) return false
+            pending.removeFirst()
+            head.result.cancel(true)
+            val spec = request.subrange(head.position, head.size).withUri(alternate)
+            val replacement = try {
+                workers.submit<Block> { fetch(spec, null) }
+            } catch (_: RejectedExecutionException) {
+                pending.addFirst(head)
+                return false
+            }
+            pending.addFirst(Pending(alternate, head.position, head.size, replacement))
+            headRetries++
+            factory.onStats("DASH 并行 · 队首重试 ${head.node} → ${alternate}")
+            return true
+        }
     }
 
     @Synchronized

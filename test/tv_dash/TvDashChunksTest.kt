@@ -212,7 +212,10 @@ internal fun checkParallelDash() {
     check(blocked.stopped.await(1, TimeUnit.SECONDS) && blocked.calls.size == 2)
     val slow = Server("slow")
     consume(slow.source(), -1)
-    check(slow.calls.last().uri.toString() == B && slow.calls.last().length == -1L)
+    check(slow.calls.any {
+        it.uri.toString() == B && it.position == START && it.length == BLOCK
+    })
+    check(slow.stats.any { it.contains("队首重试") })
     check(slow.stopped.await(1, TimeUnit.SECONDS))
     println("parallel DASH ordering, validation, resume, peer priority, cancellation and slow node passed")
 }
