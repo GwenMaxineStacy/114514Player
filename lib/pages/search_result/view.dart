@@ -151,7 +151,7 @@ class _SearchResultPageState extends State<SearchResultPage>
         ),
         title: _queryTitle(theme),
       ),
-      body: ViewSafeArea(
+      body: ViewSafeArea.horizontal(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

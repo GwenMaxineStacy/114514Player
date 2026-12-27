@@ -5,6 +5,7 @@ import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/sliver/sliver_floating_header.dart';
+import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
     show ReplyInfo, MainListReply;
 import 'package:PiliPlus/http/loading_state.dart';
@@ -183,14 +184,20 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
               ? null
               : SlideTransition(
                   position: fabAnimation,
-                  child: Padding(
-                    padding: .only(
-                      right: kFloatingActionButtonMargin,
-                      bottom: kFloatingActionButtonMargin + padding.bottom,
-                    ),
+                  child: ViewSafeArea.bottom(
+                    minRight: kFloatingActionButtonMargin,
+                    minBottom: kFloatingActionButtonMargin,
                     child: FloatingActionButton(
                       heroTag: null,
-                      onPressed: () => VideoReplyPanel._post(controller),
+                      onPressed: () {
+                        feedBack();
+                        controller.onReply(
+                          null,
+                          oid: controller.videoCtr.aid,
+                          replyType: controller.replyType,
+                          mentionItem: controller.mentionItem,
+                        );
+                      },
                       tooltip: trUi('发表评论', 'Post comment'),
                       child: const Icon(Icons.reply),
                     ),

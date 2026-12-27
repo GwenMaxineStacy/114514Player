@@ -1,3 +1,5 @@
+import 'package:PiliPlus/utils/app_language.dart';
+
 import 'dart:async';
 import 'dart:io' show File;
 
@@ -5,6 +7,7 @@ import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
+import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/http/loading_state.dart';
@@ -14,7 +17,6 @@ import 'package:PiliPlus/models_new/account_myinfo/data.dart';
 import 'package:PiliPlus/pages/mine/controller.dart';
 import 'package:PiliPlus/services/account_service.dart';
 import 'package:PiliPlus/utils/accounts.dart';
-import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/app_sign.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/extension/file_ext.dart';
@@ -133,105 +135,109 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
     return switch (_loadingState) {
       Loading() => m3eLoading,
-      Success(:final response) => ListView(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewPaddingOf(context).bottom + 25,
-        ),
-        children: [
-          divider1,
-          _item(
-            title: '头像',
-            widget: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 5),
-              child: NetworkImgLayer(
-                width: 55,
-                height: 55,
-                type: .avatar,
-                src: response.face,
-              ),
-            ),
-            onTap: () => EasyThrottle.throttle(
-              'imagePicker',
-              const Duration(milliseconds: 500),
-              _pickImg,
-            ),
-          ),
-          divider,
-          _item(
-            title: trUi('昵称', 'Display name'),
-            text: response.name,
-            onTap: () {
-              if (response.coins! < 6) {
-                SmartDialog.showToast(trUi('硬币不足', 'Not enough coins'));
-              } else {
-                _editDialog(
-                  type: ProfileType.uname,
+      Success(:final response) => CustomScrollView(
+        slivers: [
+          ViewSliverSafeArea.bottom(
+            minBottom: 25,
+            sliver: SliverList.list(
+              children: [
+                divider1,
+                _item(
+                  title: trUi('头像', 'Avatar'),
+                  widget: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 5),
+                    child: NetworkImgLayer(
+                      width: 55,
+                      height: 55,
+                      type: .avatar,
+                      src: response.face,
+                    ),
+                  ),
+                  onTap: () => EasyThrottle.throttle(
+                    'imagePicker',
+                    const Duration(milliseconds: 500),
+                    _pickImg,
+                  ),
+                ),
+                divider,
+                _item(
                   title: trUi('昵称', 'Display name'),
-                  text: response.name!,
-                );
-              }
-            },
-          ),
-          divider,
-          _item(
-            title: trUi('性别', 'Gender'),
-            text: _sex(response.sex!),
-            onTap: () => showDialog(
-              context: context,
-              builder: (context_) => _sexDialog(response.sex!),
+                  text: response.name,
+                  onTap: () {
+                    if (response.coins! < 6) {
+                      SmartDialog.showToast(trUi('硬币不足', 'Not enough coins'));
+                    } else {
+                      _editDialog(
+                        type: ProfileType.uname,
+                        title: trUi('昵称', 'Display name'),
+                        text: response.name!,
+                      );
+                    }
+                  },
+                ),
+                divider,
+                _item(
+                  title: trUi('性别', 'Gender'),
+                  text: _sex(response.sex!),
+                  onTap: () => showDialog(
+                    context: context,
+                    builder: (context_) => _sexDialog(response.sex!),
+                  ),
+                ),
+                divider,
+                _item(
+                  title: trUi('出生年月', 'Date of birth'),
+                  text: response.birthday,
+                  onTap: () =>
+                      showDatePicker(
+                        context: context,
+                        initialDate: DateTime.parse(response.birthday!),
+                        firstDate: DateTime(0001, 1, 1),
+                        lastDate: DateTime.now(),
+                      ).then((res) {
+                        if (res != null) {
+                          _update(
+                            type: ProfileType.birthday,
+                            datum: DateFormatUtils.longFormat.format(res),
+                          );
+                        }
+                      }),
+                ),
+                divider,
+                _item(
+                  title: trUi('个性签名', 'Bio'),
+                  text: response.sign,
+                  onTap: () => _editDialog(
+                    type: ProfileType.sign,
+                    title: trUi('个性签名', 'Bio'),
+                    text: response.sign ?? '',
+                  ),
+                ),
+                divider1,
+                _item(
+                  title: trUi('头像挂件', 'Avatar frame'),
+                  onTap: () => PageUtils.inAppWebview(
+                    'https://www.bilibili.com/h5/mall/pendant/home',
+                  ),
+                ),
+                divider1,
+                _item(
+                  title: 'UID',
+                  needIcon: false,
+                  text: response.mid.toString(),
+                  onTap: () => Utils.copyText(response.mid.toString()),
+                ),
+                divider1,
+                _item(
+                  title: trUi('哔哩哔哩认证', 'Bilibili verification'),
+                  onTap: () => PageUtils.inAppWebview(
+                    'https://account.bilibili.com/official/mobile/home',
+                  ),
+                ),
+                divider1,
+              ],
             ),
           ),
-          divider,
-          _item(
-            title: trUi('出生年月', 'Date of birth'),
-            text: response.birthday,
-            onTap: () =>
-                showDatePicker(
-                  context: context,
-                  initialDate: DateTime.parse(response.birthday!),
-                  firstDate: DateTime(0001, 1, 1),
-                  lastDate: DateTime.now(),
-                ).then((res) {
-                  if (res != null) {
-                    _update(
-                      type: ProfileType.birthday,
-                      datum: DateFormatUtils.longFormat.format(res),
-                    );
-                  }
-                }),
-          ),
-          divider,
-          _item(
-            title: trUi('个性签名', 'Bio'),
-            text: response.sign,
-            onTap: () => _editDialog(
-              type: ProfileType.sign,
-              title: trUi('个性签名', 'Bio'),
-              text: response.sign ?? '',
-            ),
-          ),
-          divider1,
-          _item(
-            title: trUi('头像挂件', 'Avatar frame'),
-            onTap: () => PageUtils.inAppWebview(
-              'https://www.bilibili.com/h5/mall/pendant/home',
-            ),
-          ),
-          divider1,
-          _item(
-            title: 'UID',
-            needIcon: false,
-            text: response.mid.toString(),
-            onTap: () => Utils.copyText(response.mid.toString()),
-          ),
-          divider1,
-          _item(
-            title: trUi('哔哩哔哩认证', 'Bilibili verification'),
-            onTap: () => PageUtils.inAppWebview(
-              'https://account.bilibili.com/official/mobile/home',
-            ),
-          ),
-          divider1,
         ],
       ),
       Error(:final errMsg) => scrollErrorWidget(
@@ -428,9 +434,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
   }) {
     return ListTile(
       onTap: onTap,
-      dense: title != '头像',
+      dense: title != trUi('头像', 'Avatar'),
       leading: Text(
-        title == '头像' ? trUi('头像', 'Avatar') : title,
+        title,
         style: const TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.normal,

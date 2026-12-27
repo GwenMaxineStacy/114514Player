@@ -1,19 +1,21 @@
+import 'package:PiliPlus/pages/tv_page_controls.dart';
+import 'package:PiliPlus/utils/app_language.dart';
+
 import 'dart:async';
 
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
     show platformClampingPhysics;
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
+import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/http/danmaku.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/publish_panel_type.dart';
 import 'package:PiliPlus/pages/common/publish/common_text_pub_page.dart';
 import 'package:PiliPlus/pages/danmaku/danmaku_model.dart';
 import 'package:PiliPlus/pages/setting/slide_color_picker.dart';
-import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/utils/accounts.dart';
-import 'package:PiliPlus/utils/app_language.dart';
 import 'package:canvas_danmaku/models/danmaku_content_item.dart';
 import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -139,7 +141,7 @@ class _SendDanmakuPanelState extends CommonTextPubPageState<SendDanmakuPanel> {
 
   @override
   Widget build(BuildContext context) {
-    return ViewSafeArea(
+    return ViewSafeArea.horizontal(
       child: Align(
         alignment: Alignment.bottomCenter,
         child: ConstrainedBox(
@@ -170,60 +172,64 @@ class _SendDanmakuPanelState extends CommonTextPubPageState<SendDanmakuPanel> {
         ),
       ),
     ),
-    child: ListView(
+    child: CustomScrollView(
       physics: platformClampingPhysics,
-      padding: .only(
-        top: 12,
-        bottom: 12 + MediaQuery.viewPaddingOf(context).bottom,
-      ),
-      children: [
-        Row(
-          children: [
-            Text(
-              trUi('弹幕字号', 'Danmaku size'),
-              style: TextStyle(
-                fontSize: 15,
-                color: theme.colorScheme.onSurface,
+      slivers: [
+        ViewSliverSafeArea.bottom(
+          minTop: 12,
+          minBottom: 12,
+          sliver: SliverList.list(
+            children: [
+              Row(
+                children: [
+                  Text(
+                    trUi('弹幕字号', 'Danmaku size'),
+                    style: TextStyle(
+                      fontSize: 15,
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  _buildFontSizeItem(18, trUi('小', 'Small')),
+                  const SizedBox(width: 5),
+                  _buildFontSizeItem(25, trUi('标准', 'Normal')),
+                ],
               ),
-            ),
-            const SizedBox(width: 16),
-            _buildFontSizeItem(18, trUi('小', 'Small')),
-            const SizedBox(width: 5),
-            _buildFontSizeItem(25, trUi('标准', 'Normal')),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Text(
-              trUi('弹幕样式', 'Danmaku style'),
-              style: TextStyle(
-                fontSize: 15,
-                color: theme.colorScheme.onSurface,
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Text(
+                    trUi('弹幕样式', 'Danmaku style'),
+                    style: TextStyle(
+                      fontSize: 15,
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  _buildPositionItem(1, trUi('滚动', 'Scrolling')),
+                  const SizedBox(width: 5),
+                  _buildPositionItem(5, trUi('顶部', 'Top')),
+                  const SizedBox(width: 5),
+                  _buildPositionItem(4, trUi('底部', 'Bottom')),
+                ],
               ),
-            ),
-            const SizedBox(width: 16),
-            _buildPositionItem(1, trUi('滚动', 'Scrolling')),
-            const SizedBox(width: 5),
-            _buildPositionItem(5, trUi('顶部', 'Top')),
-            const SizedBox(width: 5),
-            _buildPositionItem(4, trUi('底部', 'Bottom')),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              trUi('弹幕颜色', 'Danmaku color'),
-              style: TextStyle(
-                fontSize: 15,
-                color: theme.colorScheme.onSurface,
+              const SizedBox(height: 12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    trUi('弹幕颜色', 'Danmaku color'),
+                    style: TextStyle(
+                      fontSize: 15,
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  _buildColorPanel,
+                ],
               ),
-            ),
-            const SizedBox(width: 16),
-            _buildColorPanel,
-          ],
+            ],
+          ),
         ),
       ],
     ),

@@ -61,6 +61,7 @@ void main() {
     Hive.init(directory.path);
     GStorage.setting = await Hive.openBox('setting');
     GStorage.video = await Hive.openBox('video');
+    GStorage.localCache = await Hive.openBox('localCache');
     await Accounts.init();
   });
 
@@ -68,6 +69,7 @@ void main() {
     isTelevision = true;
     await GStorage.setting.clear();
     await GStorage.video.clear();
+    await GStorage.localCache.clear();
     await GStorage.setting.put(SettingBoxKey.horizontalScreen, true);
   });
 

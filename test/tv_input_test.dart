@@ -167,6 +167,19 @@ class _Replies extends VideoReplyController {
 }
 
 class _Detail extends Fake implements VideoDetailController {
+  _Detail(TickerProvider vsync) {
+    toolbarAnimCtr = AnimationController(
+      vsync: vsync,
+      duration: const Duration(milliseconds: 100),
+    );
+    addTearDown(toolbarAnimCtr.dispose);
+  }
+
+  @override
+  late final AnimationController toolbarAnimCtr;
+
+  @override
+  VoidCallback? onShowSettingSheet;
   @override
   int? epId;
   @override
@@ -1005,7 +1018,7 @@ void main() {
         codecs: quality == VideoQuality.dolbyVision ? 'dvh1' : 'hev1',
         baseUrl: 'https://example.org/video',
       );
-      final detail = _Detail()
+      final detail = _Detail(tester)
         ..firstVideo = track
         ..currentVideoQa.value = quality;
       detail.data.dash!.video!.add(track);
@@ -1015,7 +1028,6 @@ void main() {
           home: HeaderControl(
             key: header,
             controller: _Controller(),
-            isPortrait: false,
             heroTag: tag,
             videoDetailCtr: detail,
           ),
@@ -1088,7 +1100,7 @@ void main() {
         ..owner = Owner(mid: 1, name: '视频作者')
         ..pages = [Part(cid: 1), Part(cid: 2), Part(cid: 3)];
       final header = GlobalKey<HeaderControlState>();
-      final detail = _Detail();
+      final detail = _Detail(tester);
       VideoUtils.prepareTvDash(detail.data, [.AVC, .HEVC]);
       detail.subtitles.addAll([
         Subtitle(id: 1, lan: 'en'),
@@ -1139,7 +1151,6 @@ void main() {
                       HeaderControl(
                         key: header,
                         controller: player,
-                        isPortrait: false,
                         heroTag: tag,
                         videoDetailCtr: detail,
                       ),

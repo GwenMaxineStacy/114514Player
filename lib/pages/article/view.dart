@@ -1,3 +1,9 @@
+import 'package:PiliPlus/common/widgets/image_viewer/hero.dart';
+import 'package:PiliPlus/common/assets.dart';
+import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
+import 'package:PiliPlus/pages/common/dyn/dyn_layout.dart';
+import 'package:PiliPlus/common/widgets/image/opus_gallery_layout.dart';
+
 import 'dart:math';
 
 import 'package:PiliPlus/utils/app_language.dart';
@@ -30,9 +36,7 @@ import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
-import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
-import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
@@ -135,9 +139,7 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
             }),
             _buildBottom(),
           ],
-          body: LayoutBuilder(
-            builder: (context, constraints) => _buildPage(constraints.maxWidth),
-          ),
+          body: _buildPage(),
         ),
       );
     }
@@ -146,7 +148,7 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
         appBar: _buildAppBar(),
         body: Padding(
           padding: .only(left: padding.left, right: padding.right),
-          child: _buildPage(maxWidth - padding.horizontal),
+          child: _buildPage(),
         ),
         fab: SlideTransition(
           position: fabAnimation,
@@ -207,13 +209,10 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
     );
   }
 
-  Widget _buildPage(double availableWidth) {
-    final width = isTelevision ? availableWidth : maxWidth;
-    double padding = max(width / 2 - Grid.smallCardWidth, 0);
+  Widget _buildPage() {
     if (isPortrait) {
-      return _readingPane(
-        child: Padding(
-          padding: .symmetric(horizontal: padding),
+      return DynLayout(
+        left: _readingPane(
           child: SelectionArea(
             child: CustomScrollView(
               primary: true,
@@ -221,14 +220,12 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
               center: _centerKey,
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
-                _buildContent(
-                  availableWidth - 2 * padding - 24,
-                ),
+                _buildContent(),
                 SelectionContainer.disabled(
                   child: SliverToBoxAdapter(
                     child: Divider(
                       thickness: 8,
-                      color: theme.dividerColor.withValues(alpha: 0.05),
+                      color: colorScheme.outline.withValues(alpha: 0.05),
                     ),
                   ),
                 ),
@@ -249,67 +246,41 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
     }
 
     _centerKey = null;
-    padding = isTelevision ? 0 : padding / 4;
-    final flex = controller.ratio[0].toInt();
-    final flex1 = controller.ratio[1].toInt();
-    return Row(
-      crossAxisAlignment: .start,
-      children: [
-        Expanded(
-          flex: flex,
-          child: _readingPane(
-            child: SelectionArea(
-              child: CustomScrollView(
-                primary: true,
-                physics: const AlwaysScrollableScrollPhysics(),
-                slivers: [
-                  SliverPadding(
-                    padding: .only(
-                      left: padding,
-                      bottom: isTelevision ? 0 : this.padding.bottom + 100,
-                    ),
-                    sliver: _buildContent(
-                      availableWidth * flex / (flex + flex1) - padding - 32,
-                    ),
-                  ),
-                ],
+    return DynLayout(
+      left: _readingPane(
+        child: SelectionArea(
+          child: CustomScrollView(
+            primary: true,
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              ViewSliverSafeArea.bottom(
+                sliver: _buildContent(),
               ),
+            ],
+          ),
+        ),
+      ),
+      right: _readingPane(
+        replies: true,
+        child: MiniScaffold(
+          body: refreshIndicator(
+            onRefresh: controller.onRefresh,
+            child: CustomScrollView(
+              controller: isTelevision ? controller.scrollController : null,
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                if (!isTelevision) buildReplyHeader(),
+                Obx(() => replyList(controller.loadingState.value)),
+              ],
             ),
           ),
         ),
-        VerticalDivider(
-          thickness: 8,
-          color: theme.dividerColor.withValues(alpha: 0.05),
-        ),
-        Expanded(
-          flex: flex1,
-          child: Padding(
-            padding: .only(right: padding),
-            child: _readingPane(
-              replies: true,
-              child: MiniScaffold(
-                body: refreshIndicator(
-                  onRefresh: controller.onRefresh,
-                  child: CustomScrollView(
-                    controller: isTelevision
-                        ? controller.scrollController
-                        : null,
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    slivers: [
-                      if (!isTelevision) buildReplyHeader(),
-                      Obx(() => replyList(controller.loadingState.value)),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
+      ),
+      ratio: controller.ratio,
     );
   }
 
-  Widget _buildContent(double maxWidth) => SliverPadding(
+  Widget _buildContent() => SliverPadding(
     padding: const .symmetric(horizontal: 12, vertical: 8),
     sliver: Obx(
       () {
@@ -321,18 +292,13 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
             content = OpusContent(
               opus: controller.opus!,
               images: controller.images,
-              maxWidth: maxWidth,
               opusId: controller.id,
               reverse: reverse,
             );
           } else if (modules?.moduleBlocked case final moduleBlocked?) {
             // if (kDebugMode) debugPrint('moduleBlocked');
             content = SliverToBoxAdapter(
-              child: moduleBlockedItem(
-                context,
-                theme.colorScheme,
-                moduleBlocked,
-              ),
+              child: moduleBlockedItem(context, colorScheme, moduleBlocked),
             );
           } else if (controller.articleData?.content != null) {
             if (controller.articleData?.type == 3) {
@@ -340,7 +306,6 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
               return ArticleOpus(
                 reverse: reverse,
                 ops: controller.articleData?.ops,
-                maxWidth: maxWidth,
               );
             }
             // if (kDebugMode) debugPrint('html page');
@@ -350,7 +315,6 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
                 child: htmlRender(
                   context: context,
                   html: controller.articleData!.content!,
-                  maxWidth: maxWidth,
                 ),
               );
             } else {
@@ -361,7 +325,6 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
                   return htmlRender(
                     context: context,
                     element: res.body!.children[index],
-                    maxWidth: maxWidth,
                   );
                 },
                 separatorBuilder: (_, _) => const SizedBox(height: 10),
@@ -393,7 +356,7 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
                 SliverToBoxAdapter(
                   child: SelectionContainer.disabled(
                     child: opusCollection(
-                      theme.colorScheme,
+                      colorScheme,
                       modules!.moduleCollection!,
                     ),
                   ),
@@ -468,7 +431,7 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
     }),
     actions: [
       const SizedBox(width: 4),
-      if (!isPortrait) ratioWidget(maxWidth),
+      if (!isPortrait) ratioWidget(),
       IconButton(
         autofocus: isTelevision,
         tooltip: trUi('浏览器打开', 'Open in browser'),
@@ -728,93 +691,89 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
     );
   }
 
-  Widget? _buildImageGallery(List<Pic> pics) {
+  Widget _buildImageGallery(List<Pic> pics) {
     final length = pics.length;
-    final first = pics.first;
-    double height;
-    if (first.height != null && first.width != null) {
-      final ratio = first.height! / first.width!;
-      height = min(maxWidth * ratio, maxHeight * 0.55);
-    } else {
-      height = maxHeight * 0.55;
-    }
-    return Stack(
+    Widget child = Stack(
       clipBehavior: .none,
       children: [
-        Container(
-          height: height,
-          width: maxWidth,
-          margin: const .only(bottom: 10),
-          child: PageView.builder(
-            physics: tabBarScrollPhysics,
-            horizontalDragGestureRecognizer:
-                CustomHorizontalDragGestureRecognizer.new,
-            onPageChanged: controller.topIndex.call,
-            itemCount: length,
-            itemBuilder: (context, index) {
-              final pic = pics[index];
-              int? memCacheWidth, memCacheHeight;
-              if (pic.isLongPic ?? false) {
-                memCacheWidth = maxWidth.cacheSize(context);
-              } else if (pic.width != null && pic.height != null) {
-                if (pic.width! > pic.height!) {
-                  memCacheWidth = maxWidth.cacheSize(
-                    context,
-                  );
-                } else {
-                  memCacheHeight = height.cacheSize(
-                    context,
-                  );
-                }
-              }
-              return GestureDetector(
-                behavior: .opaque,
-                onTap: () => PageUtils.imageView(
-                  quality: 60,
-                  imgList: pics.map((e) => SourceModel(url: e.url!)).toList(),
-                  initialPage: index,
-                ),
-                child: Hero(
-                  tag: pic.url!,
-                  child: Stack(
-                    clipBehavior: .none,
-                    alignment: Alignment.center,
-                    children: [
-                      CachedNetworkImage(
-                        height: height,
-                        width: maxWidth,
-                        gaplessPlayback: true,
-                        memCacheWidth: memCacheWidth,
-                        memCacheHeight: memCacheHeight,
-                        fit: pic.isLongPic == true ? BoxFit.cover : null,
-                        imageUrl: ImageUtils.thumbnailUrl(pic.url, 60),
-                        fadeInDuration: const Duration(milliseconds: 120),
-                        fadeOutDuration: const Duration(milliseconds: 120),
-                        placeholder: (_, _) => const SizedBox.shrink(),
+        PageView.builder(
+          physics: tabBarScrollPhysics,
+          horizontalDragGestureRecognizer:
+              CustomHorizontalDragGestureRecognizer.new,
+          onPageChanged: controller.topIndex.call,
+          itemCount: length,
+          itemBuilder: (context, index) {
+            final pic = pics[index];
+            Widget child = CachedNetworkImage(
+              width: .infinity,
+              gaplessPlayback: true,
+              fit: pic.isLongPic == true ? .cover : null,
+              imageUrl: ImageUtils.thumbnailUrl(pic.url, quality: 60),
+              fadeInDuration: const Duration(milliseconds: 120),
+              fadeOutDuration: const Duration(milliseconds: 120),
+              placeholder: (_, _) => Image.asset(Assets.loading),
+            );
+            if (!(pic.isLongPic ?? false) &&
+                pic.width != null &&
+                pic.height != null) {
+              child = AspectRatio(
+                aspectRatio: pic.width! / pic.height!,
+                child: child,
+              );
+            }
+            return GestureDetector(
+              behavior: .opaque,
+              onTap: () => PageUtils.imageView(
+                quality: 60,
+                imgList: pics.map((e) => SourceModel(url: e.url!)).toList(),
+                initialPage: index,
+              ),
+              child: fromHero(
+                tag: pic.url!,
+                child: Stack(
+                  clipBehavior: .none,
+                  alignment: .center,
+                  children: [
+                    child,
+                    if (pic.isLongPic == true)
+                      PBadge(
+                        right: 12,
+                        bottom: 12,
+                        text: trUi('长图', 'Long image'),
+                        type: .primary,
                       ),
-                      if (pic.isLongPic == true)
-                        PBadge(
-                          right: 12,
-                          bottom: 12,
-                          text: trUi('长图', 'Long image'),
-                          type: .primary,
-                        ),
-                    ],
-                  ),
+                  ],
                 ),
-              ).withRemoteFocus();
-            },
-          ),
+              ),
+            ).withRemoteFocus();
+          },
         ),
         Obx(
           () => PBadge(
-            top: 12,
-            right: 12,
+            top: 6,
+            right: 6,
             type: .gray,
             text: '${controller.topIndex.value + 1}/$length',
           ),
         ),
       ],
+    );
+    late final pic = pics.first;
+    if (pics.length == 1 && pic.width != null && pic.height != null) {
+      child = OpusGalleryLayout(
+        width: pic.width!,
+        height: pic.height!,
+        child: child,
+      );
+    } else {
+      child = AspectRatio(
+        aspectRatio: Style.aspectRatio16x9,
+        child: child,
+      );
+    }
+    return Padding(
+      padding: const .only(bottom: 10),
+      child: child,
     );
   }
 

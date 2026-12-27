@@ -24,6 +24,9 @@ import 'package:hive_ce/hive.dart';
 
 class _QualityPlayer extends Fake implements PlPlayerController {
   @override
+  final showControls = RxBool(false);
+
+  @override
   bool get darkVideoPage => false;
 }
 
@@ -35,6 +38,9 @@ class _QualityIntro extends Fake implements UgcIntroController {
 }
 
 class _QualityDetail extends Fake implements VideoDetailController {
+  @override
+  VoidCallback? onShowSettingSheet;
+
   @override
   bool get isFileSource => false;
   @override
@@ -236,7 +242,6 @@ void main() {
       GetMaterialApp(
         home: HeaderControl(
           key: header,
-          isPortrait: false,
           controller: _QualityPlayer(),
           videoDetailCtr: _QualityDetail(),
           heroTag: tag,

@@ -1,13 +1,14 @@
+import 'package:PiliPlus/common/widgets/emote_tooltip_builder.dart';
+
 import 'dart:math';
 
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
-import 'package:PiliPlus/common/widgets/custom_icon.dart';
+import 'package:PiliPlus/common/widgets/icon/custom_icons.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/dialog/report.dart';
-import 'package:PiliPlus/common/widgets/emote_tooltip.dart';
 import 'package:PiliPlus/common/widgets/gesture/tap_gesture_recognizer.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/image_grid/image_grid_view.dart';
@@ -39,7 +40,6 @@ import 'package:PiliPlus/utils/danmaku_utils.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
-import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/extension/selectable_region_ext.dart';
 import 'package:PiliPlus/utils/extension/string_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
@@ -218,7 +218,7 @@ Widget _replyHeaderLayout({
         height: cardHeight,
         child: CachedNetworkImage(
           height: cardHeight,
-          memCacheHeight: cardHeight.cacheSize(context),
+          isCacheWidth: false,
           imageUrl: ImageUtils.safeThumbnailUrl(cardImage),
           placeholder: (_, _) => const SizedBox.shrink(),
         ),
@@ -1248,7 +1248,7 @@ class ReplyItemGrpc extends StatelessWidget {
           WidgetSpan(
             child: CachedNetworkImage(
               height: 19,
-              memCacheHeight: 19.cacheSize(context),
+              isCacheWidth: false,
               color: colorScheme.primary,
               imageUrl: ImageUtils.thumbnailUrl(url.prefixIcon),
               placeholder: (_, _) => const SizedBox.shrink(),

@@ -5,7 +5,7 @@ import 'package:PiliPlus/pages/setting/models/setting_labels.dart';
 import 'package:PiliPlus/common/widgets/color_palette.dart';
 import 'package:PiliPlus/common/widgets/custom_toast.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
-import 'package:PiliPlus/common/widgets/emote_tooltip.dart'
+import 'package:PiliPlus/common/widgets/emote_tooltip_builder.dart'
     show enableEmoteTooltip;
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/pendant_avatar.dart';
@@ -229,7 +229,7 @@ List<SettingsModel> get styleSettings => [
       subtitle: trUi('关闭会显示为单列', 'Turn off to show one column'),
       leading: const Icon(Icons.view_array_outlined),
       setKey: SettingBoxKey.dynamicsWaterfallFlow,
-      defaultVal: Pref.horizontalScreen,
+      defaultVal: GlobalData().horizontalScreen,
       needReboot: true,
     ),
     PopupModel(
@@ -247,7 +247,7 @@ List<SettingsModel> get styleSettings => [
   ],
   SwitchModel(
     title: trUi('动态页显示所有已关注UP主', 'Show all followed creators in the feed'),
-    leading: const Icon(Icons.people_alt_outlined),
+    leading: Icon(Icons.people_alt_outlined),
     setKey: SettingBoxKey.dynamicsShowAllFollowedUp,
     defaultVal: false,
     needReboot: true,
@@ -1007,6 +1007,7 @@ Widget _themeTrailing(ThemeData theme) {
 }
 
 void _onHorizontalScreenChanged(bool value) {
+  GlobalData().horizontalScreen = value;
   if (value) {
     fullMode();
   } else {

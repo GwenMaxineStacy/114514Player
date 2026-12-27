@@ -92,7 +92,9 @@ class _HotPageState extends State<HotPage>
                                 appBar: AppBar(
                                   title: Text(trUi('排行榜', 'Rankings')),
                                 ),
-                                body: const ViewSafeArea(child: RankPage()),
+                                body: const ViewSafeArea.horizontal(
+                                  child: RankPage(),
+                                ),
                               ),
                             );
                           }

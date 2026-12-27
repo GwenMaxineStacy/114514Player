@@ -146,7 +146,6 @@ class DetailItem extends StatelessWidget {
               cid: cid!,
               cover: entry.cover,
               title: entry.showTitle,
-              isVertical: entry.pageData?.isVertical ?? false,
               extraArguments: {
                 'sourceType': SourceType.file,
                 'entry': entry,
@@ -196,7 +195,7 @@ class DetailItem extends StatelessWidget {
                         final maxWidth = constraints.maxWidth;
                         final maxHeight = constraints.maxHeight;
                         int? cacheWidth, cacheHeight;
-                        if (entry.pageData?.cacheWidth ?? false) {
+                        if (entry.pageData?.isCacheWidth ?? false) {
                           cacheWidth = maxWidth.cacheSize(context);
                         } else {
                           cacheHeight = maxHeight.cacheSize(context);
@@ -223,7 +222,8 @@ class DetailItem extends StatelessWidget {
                                 src: entry.cover,
                                 width: maxWidth,
                                 height: maxHeight,
-                                cacheWidth: entry.pageData?.cacheWidth,
+                                isCacheWidth:
+                                    entry.pageData?.isCacheWidth ?? true,
                               );
                       },
                     ),

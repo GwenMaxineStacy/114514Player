@@ -157,15 +157,10 @@ abstract final class SponsorBlock {
         decode: (_) {},
       );
 
-  static Future<LoadingState<void>> uptimeStatus() => _request<void>(
-    SponsorBlockApi.uptimeStatus,
+  static Future<LoadingState<void>> ready() => _request<void>(
+    SponsorBlockApi.ready,
     publicRead: true,
-    decode: (data) {
-      final seconds = num.tryParse(data.toString());
-      if (seconds == null || !seconds.isFinite || seconds < 0) {
-        throw const FormatException();
-      }
-    },
+    decode: (_) {},
   );
 
   static Future<LoadingState<UserInfo>> userInfo(

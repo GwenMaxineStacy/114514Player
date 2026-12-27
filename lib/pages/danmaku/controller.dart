@@ -19,22 +19,25 @@ class PlDanmakuController {
     this._isFileSource,
   ) : _mergeDanmaku = _plPlayerController.mergeDanmaku;
 
-  final int _cid;
-  final PlPlayerController _plPlayerController;
   final bool _mergeDanmaku;
   final bool _isFileSource;
-
   late final _isLogin = Accounts.main.isLogin;
+  final PlPlayerController _plPlayerController;
 
-  final Map<int, List<DanmakuElem>> _dmSegMap = HashMap();
-  // 已请求的段落标记
+  late int _cid;
   late final Set<int> _requestedSeg = HashSet();
   final Set<int> _loadedSeg = {};
+  late final Map<int, List<DanmakuElem>> _dmSegMap = HashMap();
 
   void dispose() {
     _dmSegMap.clear();
     _requestedSeg.clear();
     _loadedSeg.clear();
+  }
+
+  void reset(int cid) {
+    dispose();
+    _cid = cid;
   }
 
   Future<void> queryDanmaku(int segmentIndex) async {
@@ -45,11 +48,13 @@ class PlDanmakuController {
       return;
     }
     _requestedSeg.add(segmentIndex);
+    final cid = _cid;
     final res = await DmGrpc.dmSegMobile(
       cid: _cid,
       segmentIndex: segmentIndex + 1,
     );
 
+    if (_cid != cid) return;
     if (res case Success(:final response)) {
       if (response.state == 1) {
         _plPlayerController.dmState.add(_cid);

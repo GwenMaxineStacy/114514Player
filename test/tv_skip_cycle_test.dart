@@ -37,7 +37,7 @@ class _Blocks extends GetxController with BlockMixin {
 
   final seeks = <int>[];
   @override
-  Future<void> seekTo(Duration duration) async {
+  Future<void> onSeek(Duration duration) async {
     seeks.add(duration.inMilliseconds);
     player.emit(duration.inMilliseconds);
   }

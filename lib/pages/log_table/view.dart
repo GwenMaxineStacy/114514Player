@@ -22,11 +22,11 @@ class _LogPageState<T> extends State<LogPage<T>> {
 
   @override
   Widget build(BuildContext context) {
-    final padding = MediaQuery.viewPaddingOf(context);
     return SimpleScaffold(
       appBar: AppBar(title: Text(_controller.title)),
       body: Obx(() {
         final state = _controller.loadingState.value;
+        final padding = MediaQuery.viewPaddingOf(context);
         final list = CustomScrollView(
           controller: isTelevision ? _controller.scrollController : null,
           slivers: [

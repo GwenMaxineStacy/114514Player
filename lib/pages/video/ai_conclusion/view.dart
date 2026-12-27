@@ -1,6 +1,7 @@
 import 'package:PiliPlus/common/widgets/gesture/tap_gesture_recognizer.dart';
 import 'package:PiliPlus/common/widgets/scaffold/bottom_sheet.dart';
 import 'package:PiliPlus/common/widgets/tv_focus.dart';
+import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/models_new/video/video_ai_conclusion/model_result.dart';
 import 'package:PiliPlus/models_new/video/video_ai_conclusion/part_outline.dart';
 import 'package:PiliPlus/pages/common/slide/common_slide_page.dart';
@@ -65,14 +66,11 @@ class AiConclusionPanel extends CommonSlidePage {
               ),
           ],
           if (hasOutline)
-            SliverPadding(
-              padding: EdgeInsets.only(
-                left: 14,
-                right: 14,
-                bottom: !tap
-                    ? 0
-                    : MediaQuery.viewPaddingOf(context).bottom + 100,
-              ),
+            ViewSliverSafeArea.only(
+              minLeft: 14,
+              minRight: 14,
+              bottom: tap,
+              minBottom: tap ? 100 : 0,
               sliver: SliverList.builder(
                 itemCount: outline.length,
                 itemBuilder: (context, index) {

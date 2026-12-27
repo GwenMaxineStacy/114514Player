@@ -331,7 +331,7 @@ class VideoReplyReplyController extends ReplyController
 
   @override
   void queryBySort() {
-    if (replyTree.rawValue != null) return;
+    if (showReplyTree) return;
     super.queryBySort();
   }
 

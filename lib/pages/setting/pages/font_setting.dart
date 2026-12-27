@@ -1,10 +1,12 @@
+import 'package:PiliPlus/pages/tv_page_controls.dart';
+import 'package:PiliPlus/utils/app_language.dart';
+
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
-import 'package:PiliPlus/pages/tv_page_controls.dart';
-import 'package:PiliPlus/utils/app_language.dart';
+import 'package:PiliPlus/pages/setting/pages/font_layout.dart';
 import 'package:PiliPlus/utils/extension/box_ext.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
@@ -170,232 +172,214 @@ class _FontSettingPageState extends State<FontSettingPage> {
       ),
       body: SafeArea(
         top: false,
-        child: Flex(
-          direction: isPortrait ? .vertical : .horizontal,
-          children: [
-            Expanded(
-              flex: isPortrait ? 1 : 2,
-              child: Center(
-                child: Text(
-                  'abcdefghijklmnopqrstuvwxyz\n'
-                  'ABCDEFGHIJKLMNOPQRSTUVWXYZ\n'
-                  '1234567890.:,;\'"(!?)+-*/=\n'
-                  '${Platform.isWindows
-                      ? trUi("中国智造，惠及全球", 'The quick brown fox jumps over the lazy dog')
-                      : Platform.isMacOS || Platform.isIOS
-                      ? trUi("汉体书写信息技术标准相容", 'Pack my box with five dozen liquor jugs')
-                      : trUi("我能吞下玻璃而不伤身体", 'I can eat glass and it does not hurt me')}\n\n'
-                  '${trUi('注：部分字体可能无法应用', 'Some fonts may be unavailable')}',
-                  style: TextStyle(
-                    fontFamily: _selectedFont ?? '',
-                    fontWeight: .values[_selectedWeight],
-                    fontSize: 14 * _selectedScale,
+        child: FontLayout(
+          dividerColor: colorScheme.primary.withValues(alpha: 0.3),
+          left: Center(
+            child: Text(
+              'abcdefghijklmnopqrstuvwxyz\n'
+              'ABCDEFGHIJKLMNOPQRSTUVWXYZ\n'
+              '1234567890.:,;\'"(!?)+-*/=\n'
+              '${Platform.isWindows
+                  ? trUi("中国智造，惠及全球", 'The quick brown fox jumps over the lazy dog')
+                  : Platform.isMacOS || Platform.isIOS
+                  ? trUi("汉体书写信息技术标准相容", 'Pack my box with five dozen liquor jugs')
+                  : trUi("我能吞下玻璃而不伤身体", 'I can eat glass and it does not hurt me')}\n\n'
+              "${trUi('注：部分字体可能无法应用', 'Some fonts may be unavailable')}",
+              style: TextStyle(
+                fontFamily: _selectedFont ?? '',
+                fontWeight: .values[_selectedWeight],
+                fontSize: 14 * _selectedScale,
+              ),
+            ),
+          ),
+          right: Column(
+            crossAxisAlignment: .start,
+            children: [
+              Padding(
+                padding: const .symmetric(horizontal: 16, vertical: 5),
+                child: GestureDetector(
+                  behavior: .translucent,
+                  onTap: scrollController.jumpToTop,
+                  child: Row(
+                    children: [
+                      Text(
+                        trUi('字体：', 'Font: '),
+                        style: TextStyle(fontWeight: .bold, fontSize: 15),
+                      ),
+                      Expanded(
+                        child: Text(
+                          _appFont.isCustom
+                              ? _selectedFont!.split('/').last
+                              : _selectedFont ?? trUi('默认', 'Default'),
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontFamily: _selectedFont ?? '',
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: const .only(left: 8),
+                        child: iconButton(
+                          size: 32,
+                          iconSize: 20,
+                          tooltip: trUi('导入', 'Import'),
+                          context: context,
+                          onPressed: () async {
+                            SmartDialog.showLoading();
+                            final font = await FontUtils.pickFonts();
+                            SmartDialog.dismiss();
+                            if (!mounted) return;
+                            if (font != null) {
+                              _customFonts.addAll(font);
+                              _appFont = (
+                                fontFamily: font.keys.first,
+                                isCustom: true,
+                              );
+                              setState(() {});
+                            }
+                          },
+                          icon: const Icon(Icons.add),
+                        ),
+                      ),
+                    ],
+                  ),
+                ).withRemoteFocus(),
+              ),
+              Expanded(
+                child: Material(
+                  type: .transparency,
+                  child: CustomScrollView(
+                    controller: scrollController,
+                    slivers: [
+                      SliverToBoxAdapter(
+                        child: ListTile(
+                          minTileHeight: _tileHeight,
+                          tileColor: _tileColor(null),
+                          onTap: () => _onFontChanged(null),
+                          title: Text(trUi('默认', 'Default')),
+                        ),
+                      ),
+                      if (FontUtils.isCustom)
+                        SliverToBoxAdapter(
+                          child: ListTile(
+                            minTileHeight: _tileHeight,
+                            tileColor: _tileColor(FontUtils.fontFamily),
+                            onTap: () => _onFontChanged(
+                              FontUtils.fontFamily,
+                              isCustom: true,
+                            ),
+                            title: Text(
+                              FontUtils.fontFamily!.split('/').last,
+                            ),
+                          ),
+                        ),
+                      ?customFonts,
+                      if (_fonts.isNotEmpty)
+                        SliverList.builder(
+                          itemCount: _fonts.length,
+                          itemBuilder: (context, index) {
+                            final font = _fonts[index];
+                            return ListTile(
+                              minTileHeight: _tileHeight,
+                              tileColor: _tileColor(font),
+                              onTap: () => _onFontChanged(font),
+                              title: Text(
+                                font,
+                                style: TextStyle(fontFamily: font),
+                              ),
+                            );
+                          },
+                        ),
+                    ],
                   ),
                 ),
               ),
-            ),
-            isPortrait
-                ? Divider(
-                    height: 1,
-                    color: colorScheme.primary.withValues(alpha: 0.3),
-                  )
-                : VerticalDivider(
-                    width: 1,
-                    color: colorScheme.primary.withValues(alpha: 0.3),
-                  ),
-            Expanded(
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const .symmetric(horizontal: 16, vertical: 5),
-                    child: GestureDetector(
-                      behavior: .translucent,
-                      onTap: scrollController.jumpToTop,
-                      child: Row(
-                        children: [
-                          Text(
-                            trUi('字体：', 'Font: '),
-                            style: const TextStyle(
-                              fontWeight: .bold,
-                              fontSize: 15,
-                            ),
-                          ),
-                          Expanded(
-                            child: Text(
-                              _appFont.isCustom
-                                  ? _selectedFont!.split('/').last
-                                  : _selectedFont ?? trUi('默认', 'Default'),
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontFamily: _selectedFont ?? '',
-                              ),
-                            ),
-                          ),
-                          Padding(
-                            padding: const .only(left: 8),
-                            child: iconButton(
-                              size: 32,
-                              iconSize: 20,
-                              tooltip: trUi('导入', 'Import'),
-                              context: context,
-                              onPressed: () async {
-                                SmartDialog.showLoading();
-                                final font = await FontUtils.pickFonts();
-                                SmartDialog.dismiss();
-                                if (!mounted) return;
-                                if (font != null) {
-                                  _customFonts.addAll(font);
-                                  _appFont = (
-                                    fontFamily: font.keys.first,
-                                    isCustom: true,
-                                  );
-                                  setState(() {});
-                                }
-                              },
-                              icon: const Icon(Icons.add),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ).withRemoteFocus(),
-                  ),
-                  Expanded(
-                    child: Material(
-                      type: .transparency,
-                      child: CustomScrollView(
-                        controller: scrollController,
-                        slivers: [
-                          SliverToBoxAdapter(
-                            child: ListTile(
-                              minTileHeight: _tileHeight,
-                              tileColor: _tileColor(null),
-                              onTap: () => _onFontChanged(null),
-                              title: Text(trUi('默认', 'Default')),
-                            ),
-                          ),
-                          if (FontUtils.isCustom)
-                            SliverToBoxAdapter(
-                              child: ListTile(
-                                minTileHeight: _tileHeight,
-                                tileColor: _tileColor(FontUtils.fontFamily),
-                                onTap: () => _onFontChanged(
-                                  FontUtils.fontFamily,
-                                  isCustom: true,
-                                ),
-                                title: Text(
-                                  FontUtils.fontFamily!.split('/').last,
-                                ),
-                              ),
-                            ),
-                          ?customFonts,
-                          if (_fonts.isNotEmpty)
-                            SliverList.builder(
-                              itemCount: _fonts.length,
-                              itemBuilder: (context, index) {
-                                final font = _fonts[index];
-                                return ListTile(
-                                  minTileHeight: _tileHeight,
-                                  tileColor: _tileColor(font),
-                                  onTap: () => _onFontChanged(font),
-                                  title: Text(
-                                    font,
-                                    style: TextStyle(fontFamily: font),
-                                  ),
-                                );
-                              },
-                            ),
-                        ],
+              _buildItem(
+                Row(
+                  children: [
+                    Text(
+                      trUi('字重：', 'Weight: '),
+                      style: TextStyle(fontWeight: .bold),
+                    ),
+                    const SizedBox(
+                      width: 40,
+                      child: Text(
+                        'w100',
+                        style: TextStyle(fontWeight: .w100),
                       ),
                     ),
-                  ),
-                  _buildItem(
-                    Row(
-                      children: [
-                        Text(
-                          trUi('字重：', 'Weight: '),
-                          style: const TextStyle(fontWeight: .bold),
-                        ),
-                        const SizedBox(
-                          width: 40,
-                          child: Text(
-                            'w100',
-                            style: TextStyle(fontWeight: .w100),
-                          ),
-                        ),
-                        Expanded(
-                          child: Slider(
-                            padding: .zero,
-                            value: _selectedWeight.toDouble(),
-                            min: 0,
-                            max: 8,
-                            divisions: 8,
-                            secondaryTrackValue: _normalFontWeight.toDouble(),
-                            label: 'w${(_selectedWeight + 1) * 100}',
-                            onChanged: (value) {
-                              setState(() => _selectedWeight = value.toInt());
-                            },
-                          ),
-                        ),
-                        const SizedBox(
-                          width: 50,
-                          child: Align(
-                            alignment: .centerRight,
-                            child: Text(
-                              'w900',
-                              style: TextStyle(fontWeight: .w900),
-                            ),
-                          ),
-                        ),
-                      ],
+                    Expanded(
+                      child: Slider(
+                        padding: .zero,
+                        value: _selectedWeight.toDouble(),
+                        min: 0,
+                        max: 8,
+                        divisions: 8,
+                        secondaryTrackValue: _normalFontWeight.toDouble(),
+                        label: 'w${(_selectedWeight + 1) * 100}',
+                        onChanged: (value) {
+                          setState(() => _selectedWeight = value.toInt());
+                        },
+                      ),
                     ),
-                  ),
-                  _buildItem(
-                    Row(
-                      children: [
-                        Text(
-                          trUi('字号：', 'Size: '),
-                          style: const TextStyle(fontWeight: .bold),
+                    const SizedBox(
+                      width: 50,
+                      child: Align(
+                        alignment: .centerRight,
+                        child: Text(
+                          'w900',
+                          style: TextStyle(fontWeight: .w900),
                         ),
-                        SizedBox(
-                          width: 40,
-                          child: Text(
-                            trUi('小', 'Small'),
-                            style: const TextStyle(fontSize: 11.9),
-                          ),
-                        ),
-                        Expanded(
-                          child: Slider(
-                            padding: .zero,
-                            value: _selectedScale,
-                            min: 0.85,
-                            max: 1.6,
-                            divisions: 15,
-                            secondaryTrackValue: 1,
-                            label: _selectedScale == 1.0
-                                ? trUi('默认', 'Default')
-                                : _selectedScale.toStringAsFixed(2),
-                            onChanged: (value) => setState(
-                              () => _selectedScale = value.toPrecision(2),
-                            ),
-                          ),
-                        ),
-                        SizedBox(
-                          width: 50,
-                          child: Align(
-                            alignment: .centerRight,
-                            child: Text(
-                              trUi('大', 'Large'),
-                              style: const TextStyle(fontSize: 22.4),
-                            ),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+              _buildItem(
+                Row(
+                  children: [
+                    Text(
+                      trUi('字号：', 'Size: '),
+                      style: TextStyle(fontWeight: .bold),
+                    ),
+                    SizedBox(
+                      width: 40,
+                      child: Text(
+                        trUi('小', 'Small'),
+                        style: TextStyle(fontSize: 11.9),
+                      ),
+                    ),
+                    Expanded(
+                      child: Slider(
+                        padding: .zero,
+                        value: _selectedScale,
+                        min: 0.85,
+                        max: 1.6,
+                        divisions: 15,
+                        secondaryTrackValue: 1,
+                        label: _selectedScale == 1.0
+                            ? trUi('默认', 'Default')
+                            : _selectedScale.toStringAsFixed(2),
+                        onChanged: (value) => setState(
+                          () => _selectedScale = value.toPrecision(2),
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      width: 50,
+                      child: Align(
+                        alignment: .centerRight,
+                        child: Text(
+                          trUi('大', 'Large'),
+                          style: TextStyle(fontSize: 22.4),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

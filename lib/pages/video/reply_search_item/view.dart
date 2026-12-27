@@ -78,7 +78,7 @@ class _ReplySearchPageState extends State<ReplySearchPage> {
               )
             : field,
       ),
-      body: ViewSafeArea(
+      body: ViewSafeArea.horizontal(
         child: Column(
           children: [
             TabBar(

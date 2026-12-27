@@ -117,7 +117,7 @@ abstract final class Preferences {
     SettingBoxKey.pageTransition,
     SettingBoxKey.banWordForDyn,
     SettingBoxKey.memberTab,
-    SettingBoxKey.dynamicDetailRatio,
+    SettingBoxKey.dynamicDetailRatioV2,
     SettingBoxKey.directExitOnBack,
     SettingBoxKey.showFsScreenshotBtn,
     SettingBoxKey.showFsLockBtn,

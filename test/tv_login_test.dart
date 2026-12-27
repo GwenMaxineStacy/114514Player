@@ -18,6 +18,8 @@ import 'package:pretty_qr_code/pretty_qr_code.dart';
 class LocalAccount extends Fake implements LoginAccount {
   @override
   int get mid => 1234;
+  @override
+  int? get expiresIn => null;
 }
 
 class LocalAccounts extends Fake implements Box<LoginAccount> {

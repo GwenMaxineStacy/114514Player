@@ -77,7 +77,7 @@ mixin BlockMixin on GetxController {
       return true;
     }
     _notice(item, undo ? .undone : .skipped);
-    seekTo(Duration(milliseconds: undo ? item.segment.$1 : item.segment.$2));
+    onSeek(Duration(milliseconds: undo ? item.segment.$1 : item.segment.$2));
     return true;
   }
 
@@ -302,7 +302,7 @@ mixin BlockMixin on GetxController {
     }
   }
 
-  Future<void>? seekTo(Duration duration);
+  Future<void>? onSeek(Duration duration);
 
   void _skipToast(SegmentModel item) {
     if (isTelevision &&
@@ -325,7 +325,7 @@ mixin BlockMixin on GetxController {
   Future<void> onSkip(SegmentModel item, {bool isSkip = true}) async {
     final generation = _queryGeneration;
     try {
-      await seekTo(Duration(milliseconds: item.segment.$2));
+      await onSeek(Duration(milliseconds: item.segment.$2));
       if (isClosed || generation != _queryGeneration) return;
       if (isSkip) {
         _skipToast(item);

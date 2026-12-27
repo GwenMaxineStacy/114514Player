@@ -353,7 +353,7 @@ class _TvEndScreenState extends State<TvEndScreen> {
                 src: item.cover,
                 width: box.maxWidth,
                 height: box.maxHeight,
-                cacheWidth: true,
+                isCacheWidth: true,
               )
             else
               const ColoredBox(

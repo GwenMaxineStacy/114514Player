@@ -1,3 +1,5 @@
+// dart format width=200
+
 // ignore_for_file: constant_identifier_names
 
 import 'package:flutter/material.dart' show IconData, Icons;

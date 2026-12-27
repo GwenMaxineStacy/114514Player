@@ -15,9 +15,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as path;
 
 class LocalIntroPanel extends StatefulWidget {
-  const LocalIntroPanel({super.key, required this.heroTag});
+  const LocalIntroPanel({
+    super.key,
+    required this.heroTag,
+    this.dismissOnChanged = false,
+  });
 
   final String heroTag;
+  final bool dismissOnChanged;
 
   @override
   State<LocalIntroPanel> createState() => _LocalIntroPanelState();
@@ -55,10 +60,11 @@ class _LocalIntroPanelState extends State<LocalIntroPanel>
   ) {
     final outline = theme.colorScheme.outline;
     final cover = File(path.join(entry.entryDirPath, PathUtils.coverName));
-    final cacheWidth = entry.pageData?.cacheWidth ?? false;
+    final cacheWidth = entry.pageData?.isCacheWidth ?? false;
 
     void play() {
       if (!isCurr) _controller.playIndex(index, entry: entry);
+      if (widget.dismissOnChanged) Get.back();
     }
 
     Widget tappableRow({required Widget child}) {

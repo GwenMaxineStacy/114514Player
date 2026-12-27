@@ -204,7 +204,7 @@ utils/extension/three_dot_ext.dart WhisperSettingsPage
 utils/extension/three_dot_ext.dart ContactPage
 utils/page_utils.dart RawDialogRoute HeroDialogRoute viewer
 utils/page_utils.dart ContactPage
-utils/page_utils.dart CustomFractionallySizedBox
+utils/page_utils.dart PublishRoute VideoSheetLayout
 common/widgets/image/image_save.dart NetworkImgLayer
 pages/about/view.dart OpenSourceLicensesPage
 pages/about/view.dart _LicenseReader
@@ -288,7 +288,6 @@ pages/dynamics/widgets/action_panel.dart ActionPanel
 pages/dynamics/widgets/author_panel.dart AuthorPanel
 pages/dynamics/widgets/dynamic_panel.dart DynamicPanel
 pages/dynamics/widgets/up_panel.dart UpPanel
-pages/dynamics/widgets/vote.dart VotePanel
 pages/dynamics_create/view.dart CreateDynPanel
 pages/dynamics_mention/view.dart DynMentionPanel
 pages/dynamics_repost/view.dart RepostPanel
@@ -386,6 +385,7 @@ models/common/home_tab_type.dart RcmdPage LivePage RankPage PgcPage PgcPage
 pages/dynamics/view.dart onCreateDyn DynamicsTabPage UpPanel
 pages/dynamics_create/view.dart onSelectTopic CreateVotePage CreateReservePage EmotePanel
 pages/common/publish/common_rich_text_pub_page.dart onDynMention
+pages/dynamics/widgets/vote.dart _VotePanel
 pages/login/controller.dart geetest
 pages/search_result/view.dart SearchAllPanel SearchVideoPanel SearchPgcPanel SearchLivePanel SearchUserPanel SearchArticlePanel
 pages/setting/models/play_settings.dart TvVolumeDialog TvNormalizationDialog TvCodecDialog FullScreenSc
@@ -431,7 +431,7 @@ pages/live_room/send_danmaku/view.dart input
 pages/live_room/view.dart menu sheet scroll
 pages/live_search/view.dart input
 pages/log_table/view.dart scroll
-pages/login/controller.dart input dialog scroll
+pages/login/controller.dart input input dialog scroll
 pages/login/view.dart input input input input input dialog menu scroll
 pages/member_profile/view.dart input dialog picker scroll
 pages/member_search/view.dart input

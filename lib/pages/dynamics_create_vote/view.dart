@@ -1,18 +1,20 @@
+import 'package:PiliPlus/pages/dynamics_create/tv_form_focus.dart';
+import 'package:PiliPlus/pages/tv_page_controls.dart';
+import 'package:PiliPlus/utils/tv.dart';
+import 'package:PiliPlus/utils/app_language.dart';
+
 import 'dart:io' show File;
 
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/time_picker.dart';
+import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/models/dynamics/vote_model.dart';
-import 'package:PiliPlus/pages/dynamics_create/tv_form_focus.dart';
 import 'package:PiliPlus/pages/dynamics_create_vote/controller.dart';
-import 'package:PiliPlus/pages/tv_page_controls.dart';
-import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/extension/file_ext.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
-import 'package:PiliPlus/utils/tv.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:easy_debounce/easy_throttle.dart';
 import 'package:flutter/services.dart';
@@ -52,7 +54,6 @@ class _CreateVotePageState extends State<CreateVotePage> {
       fontSize: 15,
       color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.9),
     );
-    final padding = MediaQuery.viewPaddingOf(context);
     final divider = Divider(
       height: 20,
       thickness: 1,
@@ -60,200 +61,206 @@ class _CreateVotePageState extends State<CreateVotePage> {
     );
     return SimpleScaffold(
       appBar: AppBar(
-        title: Text(
-          _controller.voteId != null
-              ? trUi('投票', 'Poll')
-              : trUi('发起投票', 'Create poll'),
-        ),
+        title: Text('${_controller.voteId != null ? '' : '发起'}投票'),
       ),
-      body: ListView(
-        padding: EdgeInsets.only(
-          left: padding.left + 16,
-          right: padding.right + 16,
-          bottom: padding.bottom + 100,
-        ),
-        children: [
-          Text(
-            trUi('投票类型', 'Poll type'),
-            style: const TextStyle(fontSize: 14),
-          ),
-          const SizedBox(height: 12),
-          _buildType(theme),
-          const SizedBox(height: 40),
-          Obx(
-            () => _buildInput(
-              theme,
-              key: ValueKey('${_controller.key}title'),
-              initialValue: _controller.title.value,
-              onChanged: (value) => _controller
-                ..title.value = value
-                ..updateCanCreate(),
-              desc: trUi('投票标题', 'Poll title'),
-              hintText: trUi('请填写标题', 'Enter a title'),
-              inputFormatters: [LengthLimitingTextInputFormatter(32)],
-            ),
-          ),
-          divider,
-          Obx(
-            () => _buildInput(
-              theme,
-              key: ValueKey('${_controller.key}desc'),
-              initialValue: _controller.desc.value,
-              onChanged: _controller.desc.call,
-              desc: trUi('投票说明', 'Description'),
-              inputFormatters: [LengthLimitingTextInputFormatter(100)],
-            ),
-          ),
-          divider,
-          const SizedBox(height: 40),
-          Obx(
-            () {
-              final showImg = _controller.type.value == 1;
-              final showDel = _controller.options.length > 2;
-              List<Widget> children = [];
-              for (int i = 0; i < _controller.options.length; i++) {
-                final e = _controller.options[i];
-                children
-                  ..add(
-                    _buildInput(
-                      theme,
-                      key: ObjectKey(e),
-                      showDel: showDel,
-                      onDel: () {
-                        FocusManager.instance.primaryFocus?.unfocus();
-                        _controller.onDel(i);
-                      },
-                      showImg: showImg,
-                      imgUrl: e.imgUrl,
-                      onPickImg: () => EasyThrottle.throttle(
-                        'picImg',
-                        const Duration(milliseconds: 500),
-                        () => _onPickImg(i),
-                      ),
-                      initialValue: e.optDesc,
-                      onChanged: (value) => _controller
-                        ..options[i].optDesc = value
-                        ..updateCanCreate(),
-                      desc: trUi('选项${i + 1}', 'Option ${i + 1}'),
-                      hintText: trUi(
-                        '选项内容，最多20字',
-                        'Option (up to 20 characters)',
-                      ),
-                      inputFormatters: [LengthLimitingTextInputFormatter(20)],
-                    ),
-                  )
-                  ..add(divider);
-              }
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ...children,
-                  if (_controller.options.length < 20)
-                    FilledButton(
-                      onPressed: () => _controller
-                        ..options.add(Option(optDesc: '', imgUrl: ''))
-                        ..updateCanCreate(),
-                      style: FilledButton.styleFrom(
-                        minimumSize: Size.zero,
-                        padding: const EdgeInsets.only(
-                          left: 10,
-                          right: 14,
-                          top: 4,
-                          bottom: 4,
-                        ),
-                        visualDensity: .standard,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        foregroundColor: theme.colorScheme.onSurfaceVariant,
-                        backgroundColor: theme.colorScheme.onInverseSurface,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.add, size: 16),
-                          Text(
-                            trUi(' 添加选项', ' Add option'),
-                            style: const TextStyle(fontSize: 13),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              );
-            },
-          ),
-          const SizedBox(height: 40),
-          Obx(_buildChoiceMenu),
-          const SizedBox(height: 4),
-          divider,
-          Row(
-            spacing: 12,
-            children: [
-              SizedBox(
-                width: 100,
-                child: Text(trUi('投票截止时间', 'Poll ends'), style: _leadingStyle),
-              ),
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () async {
-                  FocusManager.instance.primaryFocus?.unfocus();
-                  DateTime? newDate = await showDatePicker(
-                    context: context,
-                    initialDate: _controller.endtime.value,
-                    firstDate: _controller.now,
-                    lastDate: _controller.end,
-                  );
-                  if (newDate != null && context.mounted) {
-                    TimeOfDay? newTime = await showTimePicker(
-                      context: context,
-                      initialTime: TimeOfDay.fromDateTime(
-                        _controller.endtime.value,
-                      ),
-                    );
-                    if (newTime != null) {
-                      final newEndtime = DateTime(
-                        newDate.year,
-                        newDate.month,
-                        newDate.day,
-                        newTime.hour,
-                        newTime.minute,
-                      );
-                      if (newEndtime.difference(DateTime.now()) >=
-                          const Duration(minutes: 5)) {
-                        _controller.endtime.value = newEndtime;
-                      } else {
-                        SmartDialog.showToast(
-                          trUi(
-                            '至少选择5分钟之后',
-                            'Choose a time at least 5 minutes from now',
-                          ),
-                        );
-                      }
-                    }
-                  }
-                },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Obx(
-                    () => Text(
-                      DateFormatUtils.longFormatD.format(
-                        _controller.endtime.value,
-                      ),
-                    ),
+      body: CustomScrollView(
+        slivers: [
+          ViewSliverSafeArea.all(
+            minLeft: 16,
+            minRight: 16,
+            sliver: SliverList.list(
+              children: [
+                Text(
+                  trUi('投票类型', 'Poll type'),
+                  style: TextStyle(fontSize: 14),
+                ),
+                const SizedBox(height: 12),
+                _buildType(theme),
+                const SizedBox(height: 40),
+                Obx(
+                  () => _buildInput(
+                    theme,
+                    key: ValueKey('${_controller.key}title'),
+                    initialValue: _controller.title.value,
+                    onChanged: (value) => _controller
+                      ..title.value = value
+                      ..updateCanCreate(),
+                    desc: trUi('投票标题', 'Poll title'),
+                    hintText: trUi('请填写标题', 'Enter a title'),
+                    inputFormatters: [LengthLimitingTextInputFormatter(32)],
                   ),
                 ),
-              ).withRemoteFocus(),
-            ],
+                divider,
+                Obx(
+                  () => _buildInput(
+                    theme,
+                    key: ValueKey('${_controller.key}desc'),
+                    initialValue: _controller.desc.value,
+                    onChanged: _controller.desc.call,
+                    desc: trUi('投票说明', 'Description'),
+                    inputFormatters: [LengthLimitingTextInputFormatter(100)],
+                  ),
+                ),
+                divider,
+                const SizedBox(height: 40),
+                Obx(
+                  () {
+                    final showImg = _controller.type.value == 1;
+                    final showDel = _controller.options.length > 2;
+                    List<Widget> children = [];
+                    for (int i = 0; i < _controller.options.length; i++) {
+                      final e = _controller.options[i];
+                      children
+                        ..add(
+                          _buildInput(
+                            theme,
+                            key: ObjectKey(e),
+                            showDel: showDel,
+                            onDel: () {
+                              FocusManager.instance.primaryFocus?.unfocus();
+                              _controller.onDel(i);
+                            },
+                            showImg: showImg,
+                            imgUrl: e.imgUrl,
+                            onPickImg: () => EasyThrottle.throttle(
+                              'picImg',
+                              const Duration(milliseconds: 500),
+                              () => _onPickImg(i),
+                            ),
+                            initialValue: e.optDesc,
+                            onChanged: (value) => _controller
+                              ..options[i].optDesc = value
+                              ..updateCanCreate(),
+                            desc: trUi('选项${i + 1}', 'Option ${i + 1}'),
+                            hintText: trUi(
+                              '选项内容，最多20字',
+                              'Option (up to 20 characters)',
+                            ),
+                            inputFormatters: [
+                              LengthLimitingTextInputFormatter(20),
+                            ],
+                          ),
+                        )
+                        ..add(divider);
+                    }
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ...children,
+                        if (_controller.options.length < 20)
+                          FilledButton(
+                            onPressed: () => _controller
+                              ..options.add(Option(optDesc: '', imgUrl: ''))
+                              ..updateCanCreate(),
+                            style: FilledButton.styleFrom(
+                              minimumSize: Size.zero,
+                              padding: const EdgeInsets.only(
+                                left: 10,
+                                right: 14,
+                                top: 4,
+                                bottom: 4,
+                              ),
+                              visualDensity: .standard,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              foregroundColor:
+                                  theme.colorScheme.onSurfaceVariant,
+                              backgroundColor:
+                                  theme.colorScheme.onInverseSurface,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.add, size: 16),
+                                Text(
+                                  trUi(' 添加选项', ' Add option'),
+                                  style: TextStyle(fontSize: 13),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+                const SizedBox(height: 40),
+                Obx(_buildChoiceMenu),
+                const SizedBox(height: 4),
+                divider,
+                Row(
+                  spacing: 12,
+                  children: [
+                    SizedBox(
+                      width: 100,
+                      child: Text(
+                        trUi('投票截止时间', 'Poll ends'),
+                        style: _leadingStyle,
+                      ),
+                    ),
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () async {
+                        FocusManager.instance.primaryFocus?.unfocus();
+                        DateTime? newDate = await showDatePicker(
+                          context: context,
+                          initialDate: _controller.endtime.value,
+                          firstDate: _controller.now,
+                          lastDate: _controller.end,
+                        );
+                        if (newDate != null && context.mounted) {
+                          TimeOfDay? newTime = await showTimePicker(
+                            context: context,
+                            initialTime: TimeOfDay.fromDateTime(
+                              _controller.endtime.value,
+                            ),
+                          );
+                          if (newTime != null) {
+                            final newEndtime = DateTime(
+                              newDate.year,
+                              newDate.month,
+                              newDate.day,
+                              newTime.hour,
+                              newTime.minute,
+                            );
+                            if (newEndtime.difference(DateTime.now()) >=
+                                const Duration(minutes: 5)) {
+                              _controller.endtime.value = newEndtime;
+                            } else {
+                              SmartDialog.showToast(
+                                trUi(
+                                  '至少选择5分钟之后',
+                                  'Choose a time at least 5 minutes from now',
+                                ),
+                              );
+                            }
+                          }
+                        }
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Obx(
+                          () => Text(
+                            DateFormatUtils.longFormatD.format(
+                              _controller.endtime.value,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ).withRemoteFocus(),
+                  ],
+                ),
+                divider,
+                const SizedBox(height: 40),
+                Obx(() {
+                  final canCreate = _controller.canCreate.value;
+                  return FilledButton.tonal(
+                    onPressed: canCreate ? _controller.onCreate : null,
+                    child: Text(trUi('发起投票', 'Create poll')),
+                  );
+                }),
+              ],
+            ),
           ),
-          divider,
-          const SizedBox(height: 40),
-          Obx(() {
-            final canCreate = _controller.canCreate.value;
-            return FilledButton.tonal(
-              onPressed: canCreate ? _controller.onCreate : null,
-              child: Text(trUi('发起投票', 'Create poll')),
-            );
-          }),
         ],
       ),
     );
@@ -408,9 +415,7 @@ class _CreateVotePageState extends State<CreateVotePage> {
                 ..type.value = index
                 ..updateCanCreate(),
               child: Text(
-                index == 0
-                    ? trUi('文字投票', 'Text poll')
-                    : trUi('图片投票', 'Image poll'),
+                '${const ['文字', '图片'][index]}投票',
                 style: const TextStyle(fontSize: 14, height: 1),
                 strutStyle: const StrutStyle(
                   height: 1,

@@ -40,7 +40,8 @@ class MainController extends GetxController
   RxBool? showBottomBar;
   late final bool hideBottomBar;
   late final barHideType = Pref.barHideType;
-  bool useBottomNav = !isTelevision;
+  bool isPortrait = true;
+  bool get useBottomNav => !isTelevision && !useSideBar && isPortrait;
   TabController? tabController;
   PageController? pageController;
   final RxInt selectedIndex = 0.obs;
@@ -288,7 +289,7 @@ class MainController extends GetxController
     } else {
       Get.to(
         Material(
-          child: ViewSafeArea(
+          child: ViewSafeArea.horizontal(
             top: true,
             child: const MinePage(showBackBtn: true).withBrowseFocus(
               priority: minePriority,
@@ -301,7 +302,8 @@ class MainController extends GetxController
 
   void refreshVisibleMine() {
     if (isTelevision &&
-        navigationBars.elementAtOrNull(selectedIndex.value) == NavigationBarType.mine &&
+        navigationBars.elementAtOrNull(selectedIndex.value) ==
+            NavigationBarType.mine &&
         Get.isRegistered<MineController>()) {
       Get.find<MineController>().scheduleRefresh();
     }

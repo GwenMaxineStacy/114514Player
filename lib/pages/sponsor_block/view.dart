@@ -8,7 +8,6 @@ import 'package:PiliPlus/models/common/sponsor_block/skip_type.dart';
 import 'package:PiliPlus/models_new/sponsor_block/user_info.dart';
 import 'package:PiliPlus/pages/setting/slide_color_picker.dart';
 import 'package:PiliPlus/plugin/pl_player/player_label.dart';
-import 'package:PiliPlus/utils/accounts/account_manager/account_mgr.dart';
 import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/filtering_text.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
@@ -61,7 +60,7 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
 
   Future<void> _checkServerStatus() async {
     final server = _blockServer;
-    final status = await SponsorBlock.uptimeStatus();
+    final status = await SponsorBlock.ready();
     if (mounted && server == _blockServer) {
       _serverStatus.value = status.isSuccess;
     }
@@ -86,7 +85,6 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
     } else {
       await setting.put(SettingBoxKey.blockServer, address);
     }
-    AccountManager.blockServer = Pref.blockServer;
     if (!mounted) return;
     setState(() => _blockServer = Pref.blockServer);
     _serverStatus.value = null;

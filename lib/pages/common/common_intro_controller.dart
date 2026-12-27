@@ -63,6 +63,8 @@ abstract class CommonIntroController extends GetxController
 
   void queryVideoIntro();
 
+  bool get hasEpisodes;
+
   bool prevPlay();
   bool nextPlay();
 

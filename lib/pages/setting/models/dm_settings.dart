@@ -1,6 +1,6 @@
 import 'dart:math' show max;
 
-import 'package:PiliPlus/common/widgets/custom_icon.dart';
+import 'package:PiliPlus/common/widgets/icon/custom_icons.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
 import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
@@ -23,17 +23,25 @@ List<SettingsModel> get dmSettings => [
     setKey: SettingBoxKey.enableShowDanmaku,
     defaultVal: true,
   ),
-  if (Pref.showMobileFeatures && PlatformUtils.isMobile)
+  if (Pref.showMobileFeatures && PlatformUtils.isMobile) ...[
     SwitchModel(
       title: trUi('启用点击弹幕', 'Interactive danmaku'),
       subtitle: trUi(
         '点击弹幕悬停，支持点赞、复制、举报操作',
         'Tap a comment to pause it and like, copy or report it',
       ),
-      leading: const Icon(Icons.touch_app_outlined),
+      leading: Icon(Icons.touch_app_outlined),
       setKey: SettingBoxKey.enableTapDm,
       defaultVal: true,
     ),
+    const SwitchModel(
+      title: '双指双击开关弹幕',
+      subtitle: '播放页双指双击屏幕快捷开启或关闭弹幕',
+      leading: Icon(CustomIcons.dm_settings),
+      setKey: SettingBoxKey.enableTwoFingerDoubleTapDm,
+      defaultVal: true,
+    ),
+  ],
   NormalModel(
     title: trUi('弹幕行高', 'Danmaku line height'),
     subtitle: trUi('默认1.6', 'Default is 1.6'),

@@ -7,6 +7,7 @@ import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
 import 'package:PiliPlus/common/widgets/tv_focus.dart';
 import 'package:PiliPlus/common/widgets/tv_tab_rail.dart';
 import 'package:PiliPlus/common/widgets/view_insets_safe_area.dart';
+import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/pages/login/controller.dart';
 import 'package:PiliPlus/utils/app_language.dart';
@@ -56,7 +57,6 @@ class _LoginPageState extends State<LoginPage> {
   GlobalKey globalKey = GlobalKey();
   late bool isPortrait;
   late ThemeData theme;
-  late EdgeInsets padding;
 
   @override
   void didChangeDependencies() {
@@ -65,9 +65,6 @@ class _LoginPageState extends State<LoginPage> {
     if (isTelevision) _loginPageCtr.loginRoute = ModalRoute.of(context);
     theme = Theme.of(context);
     isPortrait = MediaQuery.isPortraitOf(context);
-    padding =
-        MediaQuery.viewPaddingOf(context).copyWith(top: 0) +
-        const EdgeInsets.only(bottom: 25);
   }
 
   Future<void> _saveQRCode(String authCode) async {
@@ -714,8 +711,11 @@ class _LoginPageState extends State<LoginPage> {
 
   Widget tabViewOuter(Widget child) {
     return SingleChildScrollView(
-      padding: padding,
-      child: child.constraintWidth(),
+      child: ViewSafeArea.horizontal(
+        bottom: true,
+        minBottom: 25,
+        child: child.constraintWidth(),
+      ),
     );
   }
 }

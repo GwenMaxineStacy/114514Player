@@ -105,9 +105,10 @@ class _MemberPageState extends State<MemberPage> {
           ),
           Success(:final response) => ExtendedNestedScrollView(
             onlyOneScrollInBody: true,
-            key: _userController.scrollKey,
+            key: _userController.nestedKey,
+            controller: _userController.scrollController,
             scrollBehavior: const NoOverscrollIndicator(),
-            pinnedHeaderSliverHeightBuilder: () =>
+            pinnedHeaderSliverHeightBuilder: (_) =>
                 kToolbarHeight + MediaQuery.viewPaddingOf(context).top,
             headerSliverBuilder: (context, innerBoxIsScrolled) {
               if (response != null) {
@@ -228,7 +229,8 @@ class _MemberPageState extends State<MemberPage> {
       ],
       body: ExtendedNestedScrollView(
         onlyOneScrollInBody: true,
-        key: _userController.scrollKey,
+        key: _userController.nestedKey,
+        controller: _userController.scrollController,
         scrollBehavior: const NoOverscrollIndicator(),
         headerSliverBuilder: (_, _) => const [],
         body: tabs?.isNotEmpty == true ? _buildBody : scrollableError,

@@ -1,9 +1,12 @@
+import 'package:PiliPlus/pages/tv_page_controls.dart';
+import 'package:PiliPlus/utils/app_language.dart';
+
 import 'dart:io';
 import 'dart:math';
 
 import 'package:PiliPlus/common/widgets/badge.dart';
-import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
+import 'package:PiliPlus/common/widgets/icon/custom_icons.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/image_viewer/hero.dart';
 import 'package:PiliPlus/common/widgets/marquee.dart';
@@ -11,24 +14,24 @@ import 'package:PiliPlus/common/widgets/scaffold/mini_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/selection_text.dart';
 import 'package:PiliPlus/common/widgets/sliver/sliver_to_box_adapter.dart';
+import 'package:PiliPlus/common/widgets/view_safe_area.dart';
+import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/music.dart';
 import 'package:PiliPlus/models/common/image_preview_type.dart';
 import 'package:PiliPlus/models/common/image_type.dart';
 import 'package:PiliPlus/models_new/music/bgm_detail.dart';
 import 'package:PiliPlus/pages/common/dyn/common_dyn_page.dart';
+import 'package:PiliPlus/pages/common/dyn/dyn_layout.dart';
 import 'package:PiliPlus/pages/music/controller.dart';
 import 'package:PiliPlus/pages/music/video/view.dart';
-import 'package:PiliPlus/pages/tv_page_controls.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/android/android_helper.dart';
-import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/extension/string_ext.dart';
-import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/share_utils.dart';
@@ -61,15 +64,7 @@ class _MusicDetailPageState extends CommonDynPageState<MusicDetailPage> {
     return fabAnimWrapper(
       child: SimpleScaffold(
         appBar: _buildAppBar(),
-        body: Padding(
-          padding: EdgeInsets.only(left: padding.left, right: padding.right),
-          child: isPortrait
-              ? refreshIndicator(
-                  onRefresh: controller.onRefresh,
-                  child: _buildBody(),
-                )
-              : _buildBody(),
-        ),
+        body: ViewSafeArea.horizontal(child: _buildBody()),
       ),
     );
   }
@@ -105,93 +100,57 @@ class _MusicDetailPageState extends CommonDynPageState<MusicDetailPage> {
         },
       ),
     ),
-    actions: isPortrait
-        ? null
-        : [
-            ratioWidget(maxWidth),
-            const SizedBox(width: 16),
-          ],
+    actions: isPortrait ? null : [ratioWidget(), const SizedBox(width: 16)],
   );
 
   Widget _buildBody() => Obx(() {
     switch (controller.infoState.value) {
       case Success(:final response):
-        double padding = max(maxWidth / 2 - Grid.smallCardWidth, 0);
         final Widget child;
         if (isPortrait) {
-          child = Padding(
-            padding: EdgeInsets.symmetric(horizontal: padding),
-            child: CustomScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              slivers: [
-                SliverToBoxWithOffsetAdapter(
-                  offset: 45,
-                  onVisibilityChanged: controller.showTitle.call,
-                  child: _buildCard(response, maxWidth),
-                ),
-                SliverToBoxAdapter(
-                  child: _buildChart(response, maxWidth),
-                ),
-                buildReplyHeader(),
-                Obx(() => replyList(controller.loadingState.value)),
-              ],
+          child = refreshIndicator(
+            onRefresh: controller.onRefresh,
+            child: DynLayout(
+              left: CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  SliverToBoxWithOffsetAdapter(
+                    offset: 45,
+                    onVisibilityChanged: controller.showTitle.call,
+                    child: _buildCard(response),
+                  ),
+                  SliverToBoxAdapter(child: _buildChart(response)),
+                  buildReplyHeader(),
+                  Obx(() => replyList(controller.loadingState.value)),
+                ],
+              ),
             ),
           );
         } else {
-          padding = padding / 4;
-          final flex = controller.ratio[0].toInt();
-          final flex1 = controller.ratio[1].toInt();
-          final leftWidth =
-              (maxWidth - this.padding.horizontal) * (flex / (flex + flex1)) -
-              padding;
-          child = Row(
-            children: [
-              Expanded(
-                flex: flex,
+          child = DynLayout(
+            left: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverToBoxAdapter(child: _buildCard(response)),
+                SliverToBoxAdapter(child: _buildChart(response)),
+                const ViewSliverSafeArea.bottom(),
+              ],
+            ),
+            right: MiniScaffold(
+              body: refreshIndicator(
+                onRefresh: controller.onRefresh,
                 child: CustomScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   slivers: [
-                    SliverPadding(
-                      padding: EdgeInsets.only(
-                        left: padding,
-                      ),
-                      sliver: SliverToBoxAdapter(
-                        child: _buildCard(response, leftWidth),
-                      ),
-                    ),
-                    SliverPadding(
-                      padding: EdgeInsets.only(
-                        left: padding,
-                        bottom: this.padding.bottom + 100,
-                      ),
-                      sliver: SliverToBoxAdapter(
-                        child: _buildChart(response, leftWidth),
-                      ),
+                    buildReplyHeader(),
+                    Obx(
+                      () => replyList(controller.loadingState.value),
                     ),
                   ],
                 ),
               ),
-              Expanded(
-                flex: flex1,
-                child: Padding(
-                  padding: EdgeInsets.only(right: padding),
-                  child: MiniScaffold(
-                    body: refreshIndicator(
-                      onRefresh: controller.onRefresh,
-                      child: CustomScrollView(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        slivers: [
-                          buildReplyHeader(),
-                          Obx(
-                            () => replyList(controller.loadingState.value),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
+            ),
+            ratio: controller.ratio,
           );
         }
         return ScaffoldLayout(
@@ -259,7 +218,7 @@ class _MusicDetailPageState extends CommonDynPageState<MusicDetailPage> {
             ),
             child: replyButton,
           ),
-          Container(
+          DecoratedBox(
             decoration: BoxDecoration(
               color: theme.colorScheme.surface,
               border: Border(
@@ -270,77 +229,81 @@ class _MusicDetailPageState extends CommonDynPageState<MusicDetailPage> {
                 ),
               ),
             ),
-            padding: EdgeInsets.only(bottom: padding.bottom),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                // TODO
-                // Expanded(
-                //   child: textIconButton(
-                //     icon: FontAwesomeIcons.shareFromSquare,
-                //     text: '转发',
-                //     count: item.musicShares,
-                //     onPressed: () {
-                //       final data = controller.infoState.value.dataOrNull;
-                //       if (data != null) {
-                //         showModalBottomSheet(
-                //           context: context,
-                //           isScrollControlled: true,
-                //           useSafeArea: true,
-                //           builder: (context) => RepostPanel(
-                //             rid: controller.oid,
-                //             dynType: null,
-                //             pic: data.mvCover,
-                //             title: data.musicTitle,
-                //           ),
-                //         );
-                //       }
-                //     },
-                //   ),
-                // ),
-                Expanded(
-                  child: textIconButton(
-                    icon: CustomIcons.share_node,
-                    text: trUi('分享', 'Share'),
-                    onPressed: () => ShareUtils.shareText(controller.shareUrl),
-                  ),
-                ),
-                Expanded(
-                  child: Builder(
-                    builder: (context) => textIconButton(
-                      icon: FontAwesomeIcons.thumbsUp,
-                      activatedIcon: FontAwesomeIcons.solidThumbsUp,
-                      text: trUi('点赞', 'Like'),
-                      count: item.wishCount,
-                      status: item.wishListen ?? false,
-                      onPressed: () async {
-                        if (!Accounts.main.isLogin) {
-                          SmartDialog.showToast(trUi('请先登录', 'Sign in first'));
-                          return;
-                        }
-                        final hasLike = item.wishListen ?? false;
-                        final res = await MusicHttp.wishUpdate(
-                          controller.musicId,
-                          hasLike,
-                        );
-                        if (res.isSuccess) {
-                          if (hasLike) {
-                            item.wishCount--;
-                          } else {
-                            item.wishCount++;
-                          }
-                          item.wishListen = !hasLike;
-                          if (context.mounted) {
-                            (context as Element).markNeedsBuild();
-                          }
-                        } else {
-                          res.toast();
-                        }
-                      },
+            child: ViewSafeArea.bottom(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  // TODO
+                  // Expanded(
+                  //   child: textIconButton(
+                  //     icon: FontAwesomeIcons.shareFromSquare,
+                  //     text: '转发',
+                  //     count: item.musicShares,
+                  //     onPressed: () {
+                  //       final data = controller.infoState.value.dataOrNull;
+                  //       if (data != null) {
+                  //         showModalBottomSheet(
+                  //           context: context,
+                  //           isScrollControlled: true,
+                  //           useSafeArea: true,
+                  //           builder: (context) => RepostPanel(
+                  //             rid: controller.oid,
+                  //             dynType: null,
+                  //             pic: data.mvCover,
+                  //             title: data.musicTitle,
+                  //           ),
+                  //         );
+                  //       }
+                  //     },
+                  //   ),
+                  // ),
+                  Expanded(
+                    child: textIconButton(
+                      icon: CustomIcons.share_node,
+                      text: trUi('分享', 'Share'),
+                      onPressed: () =>
+                          ShareUtils.shareText(controller.shareUrl),
                     ),
                   ),
-                ),
-              ],
+                  Expanded(
+                    child: Builder(
+                      builder: (context) => textIconButton(
+                        icon: FontAwesomeIcons.thumbsUp,
+                        activatedIcon: FontAwesomeIcons.solidThumbsUp,
+                        text: trUi('点赞', 'Like'),
+                        count: item.wishCount,
+                        status: item.wishListen ?? false,
+                        onPressed: () async {
+                          if (!Accounts.main.isLogin) {
+                            SmartDialog.showToast(
+                              trUi('请先登录', 'Sign in first'),
+                            );
+                            return;
+                          }
+                          final hasLike = item.wishListen ?? false;
+                          final res = await MusicHttp.wishUpdate(
+                            controller.musicId,
+                            hasLike,
+                          );
+                          if (res.isSuccess) {
+                            if (hasLike) {
+                              item.wishCount--;
+                            } else {
+                              item.wishCount++;
+                            }
+                            item.wishListen = !hasLike;
+                            if (context.mounted) {
+                              (context as Element).markNeedsBuild();
+                            }
+                          } else {
+                            res.toast();
+                          }
+                        },
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -415,185 +378,178 @@ class _MusicDetailPageState extends CommonDynPageState<MusicDetailPage> {
           );
   }
 
-  Widget _buildCard(MusicDetail item, double maxWidth) {
+  Widget _buildCard(MusicDetail item) {
     final textTheme = theme.textTheme;
-    return SizedBox(
-      width: maxWidth,
-      child: Card(
-        margin: const EdgeInsets.all(8),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                spacing: 10,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  GestureDetector(
-                    onTap: () => PageUtils.imageView(
-                      imgList: [SourceModel(url: item.mvCover!)],
+    return Card(
+      margin: const EdgeInsets.all(8),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              spacing: 10,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                GestureDetector(
+                  onTap: () => PageUtils.imageView(
+                    imgList: [SourceModel(url: item.mvCover!)],
+                  ),
+                  child: fromHero(
+                    tag: item.mvCover!,
+                    child: NetworkImgLayer(
+                      src: item.mvCover,
+                      width: 80,
+                      height: 80,
                     ),
-                    child: fromHero(
-                      tag: item.mvCover!,
-                      child: NetworkImgLayer(
-                        src: item.mvCover,
-                        width: 80,
-                        height: 80,
-                      ),
-                    ),
-                  ).withRemoteFocus(),
-                  Expanded(
-                    child: Column(
-                      spacing: 2,
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        GestureDetector(
-                          onTap: () => _searchMusic(item),
-                          onLongPress: () => Utils.copyText(item.musicTitle!),
-                          behavior: HitTestBehavior.opaque,
-                          child: MarqueeText(
-                            item.musicTitle!,
-                            spacing: 30,
-                            style: textTheme.titleMedium,
-                          ),
-                        ).withRemoteFocus(),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 2,
-                          children: [
-                            if (!item.artistsList.isNullOrEmpty)
-                              for (final artist in item.artistsList!)
-                                _buildArtist(artist, textTheme.bodySmall),
-                            if (!item.musicPublish.isNullOrEmpty)
-                              Text(
-                                trUi(
-                                  '发行日期：${item.musicPublish}',
-                                  'Released: ${item.musicPublish}',
-                                ),
-                                style: textTheme.bodySmall!.copyWith(
-                                  color: theme.colorScheme.outline,
-                                ),
-                              ),
-                          ],
+                  ),
+                ).withRemoteFocus(),
+                Expanded(
+                  child: Column(
+                    spacing: 2,
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      GestureDetector(
+                        onTap: () => _searchMusic(item),
+                        onLongPress: () => Utils.copyText(item.musicTitle!),
+                        behavior: HitTestBehavior.opaque,
+                        child: MarqueeText(
+                          item.musicTitle!,
+                          spacing: 30,
+                          style: textTheme.titleMedium,
                         ),
-                        const SizedBox(height: 3),
-                        Wrap(
-                          spacing: 16,
-                          children: [
-                            if (item.achievement.isNotEmpty)
-                              for (var i in item.achievement)
-                                if (i.isNotEmpty)
-                                  PBadge(
-                                    text: i,
-                                    type: .secondary,
-                                    isStack: false,
-                                    fontSize: 11,
-                                  ),
-                            if (item.mvCid != 0)
-                              GestureDetector(
-                                onTap: () => PageUtils.toVideoPage(
-                                  bvid: item.mvBvid,
-                                  cid: item.mvCid,
-                                  aid: item.mvAid,
+                      ).withRemoteFocus(),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 2,
+                        children: [
+                          if (!item.artistsList.isNullOrEmpty)
+                            for (final artist in item.artistsList!)
+                              _buildArtist(artist, textTheme.bodySmall),
+                          if (!item.musicPublish.isNullOrEmpty)
+                            Text(
+                              trUi(
+                                '发行日期：${item.musicPublish}',
+                                'Released: ${item.musicPublish}',
+                              ),
+                              style: textTheme.bodySmall!.copyWith(
+                                color: theme.colorScheme.outline,
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Wrap(
+                        spacing: 16,
+                        children: [
+                          if (item.achievement.isNotEmpty)
+                            for (var i in item.achievement)
+                              if (i.isNotEmpty)
+                                PBadge(
+                                  text: i,
+                                  type: .secondary,
+                                  isStack: false,
+                                  fontSize: 11,
                                 ),
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    borderRadius: const .all(.circular(4)),
-                                    color: theme.colorScheme.secondaryContainer
-                                        .withValues(alpha: 0.5),
+                          if (item.mvCid != 0)
+                            GestureDetector(
+                              onTap: () => PageUtils.toVideoPage(
+                                bvid: item.mvBvid,
+                                cid: item.mvCid,
+                                aid: item.mvAid,
+                              ),
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  borderRadius: const .all(.circular(4)),
+                                  color: theme.colorScheme.secondaryContainer
+                                      .withValues(alpha: 0.5),
+                                ),
+                                child: Padding(
+                                  padding: const .symmetric(
+                                    vertical: 3,
+                                    horizontal: 4,
                                   ),
-                                  child: Padding(
-                                    padding: const .symmetric(
-                                      vertical: 3,
-                                      horizontal: 4,
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: .min,
-                                      children: [
-                                        Icon(
-                                          Icons.play_circle_outline,
-                                          size: 11,
+                                  child: Row(
+                                    mainAxisSize: .min,
+                                    children: [
+                                      Icon(
+                                        Icons.play_circle_outline,
+                                        size: 11,
+                                        color: theme
+                                            .colorScheme
+                                            .onSecondaryContainer,
+                                      ),
+                                      Text(
+                                        trUi('看MV', 'Watch MV'),
+                                        style: TextStyle(
                                           color: theme
                                               .colorScheme
                                               .onSecondaryContainer,
+                                          height: 1,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.bold,
                                         ),
-                                        Text(
-                                          trUi('看MV', 'Watch MV'),
-                                          style: TextStyle(
-                                            color: theme
-                                                .colorScheme
-                                                .onSecondaryContainer,
-                                            height: 1,
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                          strutStyle: const StrutStyle(
-                                            leading: 0,
-                                            height: 1,
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.bold,
-                                          ),
+                                        strutStyle: const StrutStyle(
+                                          leading: 0,
+                                          height: 1,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.bold,
                                         ),
-                                      ],
-                                    ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                              ).withRemoteFocus(),
-                          ],
-                        ),
-                      ],
-                    ),
+                              ),
+                            ).withRemoteFocus(),
+                        ],
+                      ),
+                    ],
                   ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              SelectionText(
-                [
-                  if (!(item.originArtist ?? item.originArtistList)
-                      .isNullOrEmpty)
-                    trUi(
-                      '原唱：${item.originArtist ?? item.originArtistList}',
-                      'Original artist: ${item.originArtist ?? item.originArtistList}',
-                    ),
-                  if (!item.album.isNullOrEmpty)
-                    trUi('专辑：${item.album}', 'Album: ${item.album}'),
-                  if (!item.musicSource.isNullOrEmpty)
-                    trUi(
-                      '出处：${item.musicSource}',
-                      'Source: ${item.musicSource}',
-                    ),
-                ].join('\n'),
-              ),
-              const Divider(),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(trUi('热歌榜排名', 'Trending songs ranking')),
-                  _buildRank(
-                    item.hotSongHeat?.lastHeat,
-                    trUi('热度', 'Popularity'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            SelectionText(
+              [
+                if (!(item.originArtist ?? item.originArtistList).isNullOrEmpty)
+                  trUi(
+                    '原唱：${item.originArtist ?? item.originArtistList}',
+                    'Original artist: ${item.originArtist ?? item.originArtistList}',
                   ),
-                  _buildRank(item.listenPv, trUi('总播放量', 'Total plays')),
-                  _buildRank(
-                    item.musicRelation,
-                    trUi('使用稿件量', 'Videos using this song'),
-                    () => Get.to(
-                      const MusicRecommendPage(),
-                      arguments: (id: controller.musicId, item: item),
-                    ),
+                if (!item.album.isNullOrEmpty)
+                  trUi('专辑：${item.album}', 'Album: ${item.album}'),
+                if (!item.musicSource.isNullOrEmpty)
+                  trUi('出处：${item.musicSource}', 'Source: ${item.musicSource}'),
+              ].join('\n'),
+            ),
+            const Divider(),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(trUi('热歌榜排名', 'Trending songs ranking')),
+                _buildRank(
+                  item.hotSongHeat?.lastHeat,
+                  trUi('热度', 'Popularity'),
+                ),
+                _buildRank(item.listenPv, trUi('总播放量', 'Total plays')),
+                _buildRank(
+                  item.musicRelation,
+                  trUi('使用稿件量', 'Videos using this song'),
+                  () => Get.to(
+                    const MusicRecommendPage(),
+                    arguments: (id: controller.musicId, item: item),
                   ),
-                ],
-              ),
-            ],
-          ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget? _buildChart(MusicDetail item, double maxWidth) {
+  Widget? _buildChart(MusicDetail item) {
     final heat = item.hotSongHeat?.songHeat;
     if (heat == null || heat.isEmpty) return null;
     final colorScheme = theme.colorScheme;
@@ -616,11 +572,10 @@ class _MusicDetailPageState extends CommonDynPageState<MusicDetailPage> {
             ),
             style: theme.textTheme.titleMedium,
           ),
-          SizedBox(
-            width: maxWidth,
-            height: maxWidth * 0.5,
-            child: Padding(
-              padding: const EdgeInsetsGeometry.only(top: 4, right: 22),
+          Padding(
+            padding: const EdgeInsetsGeometry.only(top: 4, right: 22),
+            child: AspectRatio(
+              aspectRatio: 2.0,
               child: LineChart(
                 LineChartData(
                   lineTouchData: const LineTouchData(enabled: false),

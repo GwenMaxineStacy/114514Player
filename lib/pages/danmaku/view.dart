@@ -13,7 +13,7 @@ import 'package:PiliPlus/utils/danmaku_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/tv.dart';
 import 'package:canvas_danmaku/canvas_danmaku.dart';
-import 'package:get/get.dart';
+import 'package:get/get.dart' show Obx;
 import 'package:material_ui/material_ui.dart';
 
 /// 传入播放器控制器，监听播放进度，加载对应弹幕
@@ -23,7 +23,6 @@ class PlDanmaku extends StatefulWidget {
   final bool isPipMode;
   final bool isFullScreen;
   final bool isFileSource;
-  final Size size;
 
   const PlDanmaku({
     super.key,
@@ -32,7 +31,6 @@ class PlDanmaku extends StatefulWidget {
     this.isPipMode = false,
     required this.isFullScreen,
     required this.isFileSource,
-    required this.size,
   });
 
   @override
@@ -105,6 +103,9 @@ class _PlDanmakuState extends State<PlDanmaku> {
           speed: playerController.playbackSpeed,
         ),
       );
+    }
+    if (widget.cid != oldWidget.cid) {
+      _plDanmakuController.reset(widget.cid);
     }
   }
 
@@ -266,60 +267,53 @@ class _PlDanmakuState extends State<PlDanmaku> {
       notFullscreen: widget.notFullscreen,
       speed: playerController.playbackSpeed,
     );
+    if (_tvBudget == null) {
+      return DanmakuScreen<DanmakuExtra>(
+        createdController: _onCreated,
+        option: option,
+      );
+    }
     return Obx(() {
       final opacity = playerController.enableShowDanmaku.value
           ? playerController.danmakuOpacity.value
           : 0.0;
-      if (_tvBudget case final budget?) {
-        final blocked =
-            covered ||
-            playerController.isBuffering.value ||
-            playerController.isSeeking.value;
-        final screen = Opacity(
-          opacity: visible ? opacity : 0,
-          child: LayoutBuilder(
-            builder: (context, constraints) => TvDanmakuScreen(
-              createdController: _onCreated,
-              budget: budget,
-              manualWeight: () => DanmakuOptions.danmakuWeight,
-              onReport: playerController.logTvPlayback,
-              option: option,
-              size: constraints.biggest,
-              visible: visible && opacity > 0,
-              blocked: blocked,
-            ),
+      final budget = _tvBudget;
+      final blocked =
+          covered ||
+          playerController.isBuffering.value ||
+          playerController.isSeeking.value;
+      final screen = Opacity(
+        opacity: visible ? opacity : 0,
+        child: LayoutBuilder(
+          builder: (context, constraints) => TvDanmakuScreen(
+            createdController: _onCreated,
+            budget: budget,
+            manualWeight: () => DanmakuOptions.danmakuWeight,
+            onReport: playerController.logTvPlayback,
+            option: option,
+            size: constraints.biggest,
+            visible: visible && opacity > 0,
+            blocked: blocked,
           ),
-        );
-        final native = playerController.nativeVideo.value;
-        if (native == null || widget.isFileSource) return screen;
-        final mask = playerController.tvMask.value;
-        final url =
-            visible &&
-                opacity > 0 &&
-                Pref.tvSmartMask &&
-                mask?.cid == widget.cid
-            ? mask?.url
-            : null;
-        return ValueListenableBuilder(
-          valueListenable: native.output,
-          child: screen,
-          builder: (context, output, child) => TvSmartMask(
-            player: playerController,
-            url: url,
-            aspect:
-                output.$1 ??
-                (playerController.width ?? 16) / (playerController.height ?? 9),
-            child: child!,
-          ),
-        );
-      }
-      return AnimatedOpacity(
-        opacity: opacity,
-        duration: const Duration(milliseconds: 100),
-        child: DanmakuScreen<DanmakuExtra>(
-          createdController: _onCreated,
-          option: option,
-          size: widget.size,
+        ),
+      );
+      final native = playerController.nativeVideo.value;
+      if (native == null || widget.isFileSource) return screen;
+      final mask = playerController.tvMask.value;
+      final url =
+          visible && opacity > 0 && Pref.tvSmartMask && mask?.cid == widget.cid
+          ? mask?.url
+          : null;
+      return ValueListenableBuilder(
+        valueListenable: native.output,
+        child: screen,
+        builder: (context, output, child) => TvSmartMask(
+          player: playerController,
+          url: url,
+          aspect:
+              output.$1 ??
+              (playerController.width ?? 16) / (playerController.height ?? 9),
+          child: child!,
         ),
       );
     });

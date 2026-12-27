@@ -6,6 +6,8 @@ import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/pair.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_insets_safe_area.dart';
+import 'package:PiliPlus/common/widgets/view_safe_area.dart';
+import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/sponsor_block.dart';
 import 'package:PiliPlus/models/common/sponsor_block/action_type.dart';
@@ -263,8 +265,6 @@ class _PostPanelState extends State<PostPanel>
 
   double currentPos() => plPlayerController.positionInMilliseconds / 1000;
 
-  late double bottom;
-
   @override
   Widget buildPage() {
     return SimpleScaffold(
@@ -315,11 +315,9 @@ class _PostPanelState extends State<PostPanel>
       body: enableSlide ? slideList() : buildList(),
       fab: list.isEmpty
           ? null
-          : Padding(
-              padding: .only(
-                right: kFloatingActionButtonMargin,
-                bottom: kFloatingActionButtonMargin + bottom,
-              ),
+          : ViewSafeArea.bottom(
+              minRight: kFloatingActionButtonMargin,
+              minBottom: kFloatingActionButtonMargin,
               child: FloatingActionButton(
                 tooltip: trUi('提交', 'Submit'),
                 onPressed: () => showDialog(
@@ -356,7 +354,6 @@ class _PostPanelState extends State<PostPanel>
     super.didChangeDependencies();
     final controller = PrimaryScrollController.of(context);
     _key = ValueKey(controller.hashCode);
-    bottom = MediaQuery.viewPaddingOf(context).bottom;
   }
 
   @override
@@ -364,14 +361,20 @@ class _PostPanelState extends State<PostPanel>
     if (list.isEmpty) {
       return scrollableError;
     }
-    return ListView.builder(
+    return CustomScrollView(
       key: _key,
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.only(bottom: 88 + bottom),
-      itemCount: list.length,
-      itemBuilder: (context, index) {
-        return _buildItem(index, list[index]);
-      },
+      slivers: [
+        ViewSliverSafeArea.bottom(
+          minBottom: 88,
+          sliver: SliverList.builder(
+            itemCount: list.length,
+            itemBuilder: (context, index) {
+              return _buildItem(index, list[index]);
+            },
+          ),
+        ),
+      ],
     );
   }
 

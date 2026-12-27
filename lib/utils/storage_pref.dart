@@ -1,9 +1,10 @@
+import 'package:PiliPlus/http/constants.dart';
+
 import 'dart:io';
 
 import 'package:PiliPlus/common/widgets/gesture/horizontal_drag_gesture_recognizer.dart'
     show deviceTouchSlop;
 import 'package:PiliPlus/common/widgets/pair.dart';
-import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/models/common/bar_hide_type.dart';
 import 'package:PiliPlus/models/common/dynamic/dynamic_badge_mode.dart';
 import 'package:PiliPlus/models/common/dynamic/dynamics_type.dart';
@@ -59,12 +60,8 @@ abstract final class Pref {
   static UserInfoData? get userInfoCache =>
       GStorage.userInfo.get('userInfoCache');
 
-  static List<double> get dynamicDetailRatio => List<double>.from(
-    _setting.get(
-      SettingBoxKey.dynamicDetailRatio,
-      defaultValue: const [60.0, 40.0],
-    ),
-  );
+  static double get dynamicDetailRatioV2 =>
+      _setting.get(SettingBoxKey.dynamicDetailRatioV2, defaultValue: 0.6);
 
   static Set<int> get blackMids =>
       _localCache.get(LocalCacheKey.blackMids, defaultValue: <int>{});
@@ -573,8 +570,10 @@ abstract final class Pref {
   static bool get showDmChart =>
       _setting.get(SettingBoxKey.showDmChart, defaultValue: isTelevision);
 
-  static bool get enableCommAntifraud =>
-      _setting.get(SettingBoxKey.enableCommAntifraud, defaultValue: isTelevision);
+  static bool get enableCommAntifraud => _setting.get(
+    SettingBoxKey.enableCommAntifraud,
+    defaultValue: isTelevision,
+  );
 
   static bool get biliSendCommAntifraud =>
       Platform.isAndroid &&
@@ -600,7 +599,10 @@ abstract final class Pref {
 
   static bool get slideDismissReplyPage =>
       showMobileFeatures &&
-      _setting.get(SettingBoxKey.slideDismissReplyPage, defaultValue: Platform.isIOS);
+      _setting.get(
+        SettingBoxKey.slideDismissReplyPage,
+        defaultValue: Platform.isIOS,
+      );
 
   static bool get showFSActionItem =>
       _setting.get(SettingBoxKey.showFSActionItem, defaultValue: true);
@@ -617,7 +619,10 @@ abstract final class Pref {
 
   static bool get enableSlideVolumeBrightness =>
       showMobileFeatures &&
-      _setting.get(SettingBoxKey.enableSlideVolumeBrightness, defaultValue: true);
+      _setting.get(
+        SettingBoxKey.enableSlideVolumeBrightness,
+        defaultValue: true,
+      );
 
   static bool get enableScrollVolume =>
       showMobileFeatures &&
@@ -748,7 +753,8 @@ abstract final class Pref {
       isTelevision ||
       _setting.get(SettingBoxKey.enableBackgroundPlay, defaultValue: true);
 
-  static bool get showMobileFeatures => !isTelevision ||
+  static bool get showMobileFeatures =>
+      !isTelevision ||
       _setting.get(SettingBoxKey.showMobileFeatures, defaultValue: false);
 
   static bool get disableLikeMsg =>
@@ -784,11 +790,17 @@ abstract final class Pref {
 
   static bool get hideTopBar =>
       !isTelevision &&
-      _setting.get(SettingBoxKey.hideTopBar, defaultValue: PlatformUtils.isMobile);
+      _setting.get(
+        SettingBoxKey.hideTopBar,
+        defaultValue: PlatformUtils.isMobile,
+      );
 
   static bool get hideBottomBar =>
       !isTelevision &&
-      _setting.get(SettingBoxKey.hideBottomBar, defaultValue: PlatformUtils.isMobile);
+      _setting.get(
+        SettingBoxKey.hideBottomBar,
+        defaultValue: PlatformUtils.isMobile,
+      );
 
   static BarHideType get barHideType =>
       BarHideType.values[_setting.get(
@@ -873,10 +885,13 @@ abstract final class Pref {
       _setting.get(SettingBoxKey.fullScreenGestureReverse, defaultValue: false);
 
   static bool get autoPiP =>
-      showMobileFeatures && _setting.get(SettingBoxKey.autoPiP, defaultValue: false);
+      showMobileFeatures &&
+      _setting.get(SettingBoxKey.autoPiP, defaultValue: false);
 
-  static bool get enableSponsorBlock =>
-      _setting.get(SettingBoxKey.enableSponsorBlock, defaultValue: isTelevision);
+  static bool get enableSponsorBlock => _setting.get(
+    SettingBoxKey.enableSponsorBlock,
+    defaultValue: isTelevision,
+  );
 
   static bool get enableHA =>
       _setting.get(SettingBoxKey.enableHA, defaultValue: true);
@@ -1017,7 +1032,10 @@ abstract final class Pref {
       _savedRepeat(_video.get(VideoBoxKey.playRepeat), .pause);
 
   static int get cacheVideoFit => showMobileFeatures
-      ? _video.get(VideoBoxKey.cacheVideoFit, defaultValue: VideoFitType.contain.index)
+      ? _video.get(
+          VideoBoxKey.cacheVideoFit,
+          defaultValue: VideoFitType.contain.index,
+        )
       : VideoFitType.contain.index;
 
   static bool get continuePlayInBackground =>
@@ -1133,6 +1151,11 @@ abstract final class Pref {
       showMobileFeatures &&
       _setting.get(SettingBoxKey.enableTapDm, defaultValue: true);
 
+  static bool get enableTwoFingerDoubleTapDm => _setting.get(
+    SettingBoxKey.enableTwoFingerDoubleTapDm,
+    defaultValue: true,
+  );
+
   static bool get showTrayIcon =>
       _setting.get(SettingBoxKey.showTrayIcon, defaultValue: true);
 
@@ -1148,7 +1171,10 @@ abstract final class Pref {
 
   static bool get showBatteryLevel =>
       showMobileFeatures &&
-      _setting.get(SettingBoxKey.showBatteryLevel, defaultValue: PlatformUtils.isMobile);
+      _setting.get(
+        SettingBoxKey.showBatteryLevel,
+        defaultValue: PlatformUtils.isMobile,
+      );
 
   static FollowOrderType get followOrderType =>
       FollowOrderType.values[_setting.get(

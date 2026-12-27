@@ -43,7 +43,7 @@ class LoginDevicesPageState extends State<LoginDevicesPage> {
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-            ViewSliverSafeArea(
+            ViewSliverSafeArea.all(
               sliver: Obx(
                 () => _buildBody(colorScheme, _controller.loadingState.value),
               ),

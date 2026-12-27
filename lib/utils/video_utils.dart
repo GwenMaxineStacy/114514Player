@@ -1,3 +1,6 @@
+import 'package:PiliPlus/common/constants.dart';
+import 'package:PiliPlus/http/browser_ua.dart';
+import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/models/common/video/base_quality.dart';
 import 'package:PiliPlus/models/common/video/cdn_type.dart';
 import 'package:PiliPlus/models/common/video/tv_codec.dart';
@@ -13,7 +16,12 @@ import 'package:flutter/foundation.dart' show kDebugMode, debugPrint;
 
 typedef TvLiveSelection = ({int stream, int format, int codec, int url});
 
-typedef TvVideoQuality = ({int id, int width, int height, TvDynamicRange range});
+typedef TvVideoQuality = ({
+  int id,
+  int width,
+  int height,
+  TvDynamicRange range,
+});
 
 extension TvVideoTrack on VideoItem {
   TvVideoQuality get tvQuality => (
@@ -101,6 +109,11 @@ class TvQualitySession {
   }
 }
 
+(String userAgent, String? referer) playerHeaders(bool grpc) {
+  if (grpc) return const (Constants.userAgentApp, null);
+  return const (BrowserUa.pc, HttpString.baseUrl);
+}
+
 abstract final class VideoUtils {
   static CDNService cdnService = Pref.defaultCDNService;
   static String? liveCdnUrl = Pref.liveCdnUrl;
@@ -168,7 +181,8 @@ abstract final class VideoUtils {
       }
       final backups = [...preferred, ...sameHost, ...peers];
       // A direct video can serve separate ranges even without a backup URL.
-      if (backups.isNotEmpty || (primary == primaryVideo && !_isPeer(primary))) {
+      if (backups.isNotEmpty ||
+          (primary == primaryVideo && !_isPeer(primary))) {
         result[primary] = backups;
       }
     }
@@ -216,7 +230,9 @@ abstract final class VideoUtils {
               (isAudio && disableAudioCDN)) {
             return url;
           }
-          return uri.replace(host: defaultCDNService.host).toString();
+          return uri
+              .replace(host: defaultCDNService.host, port: 443)
+              .toString();
         }
       }
 
@@ -255,7 +271,10 @@ abstract final class VideoUtils {
                   queryParameters: {'url': mcdnTf},
                 ).toString()
         : Uri.parse(mcdnUpgcxcode)
-              .replace(host: defaultCDNService.host ?? CDNService.ali.host)
+              .replace(
+                host: defaultCDNService.host ?? CDNService.ali.host,
+                port: 443,
+              )
               .toString();
   }
 
@@ -666,9 +685,11 @@ abstract final class VideoUtils {
           .where(isDirectCdn)
           .map((url) => Uri.parse(url).path)
           .toSet();
-      if (video.playUrls.where(isDirectCdn).any(
-        (url) => paths.contains(Uri.parse(url).path),
-      )) {
+      if (video.playUrls
+          .where(isDirectCdn)
+          .any(
+            (url) => paths.contains(Uri.parse(url).path),
+          )) {
         track.backupUrl = {
           ...track.playUrls,
           ...video.playUrls,

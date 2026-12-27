@@ -50,7 +50,11 @@ class AppBarAni extends StatelessWidget {
       ),
       child: removeSafeArea
           ? child
-          : ViewSafeArea(left: isFullScreen, right: isFullScreen, child: child),
+          : ViewSafeArea.only(
+              left: isFullScreen,
+              right: isFullScreen,
+              child: child,
+            ),
     );
     final slide = controller.drive(isTop ? _topPos : _bottomPos);
     if (!isTelevision) return SlideTransition(position: slide, child: bar);

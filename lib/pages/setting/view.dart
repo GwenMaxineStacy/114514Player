@@ -1,7 +1,7 @@
 import 'dart:io' show Platform;
 
-import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
+import 'package:PiliPlus/common/widgets/icon/custom_icons.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/tv_tab_rail.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
@@ -151,7 +151,7 @@ class _SettingPageState extends State<SettingPage> {
   Widget build(BuildContext context) {
     if (isTelevision && !_isPortrait) {
       return SimpleScaffold(
-        body: ViewSafeArea(
+        body: ViewSafeArea.horizontal(
           child: Row(
             children: [
               SizedBox(
@@ -174,15 +174,15 @@ class _SettingPageState extends State<SettingPage> {
             ? Text(trUi('设置', 'Settings'))
             : Text(_type?.title ?? diagnosticsTitle),
       ),
-      body: ViewSafeArea(
+      body: ViewSafeArea.horizontal(
         child: _isPortrait
-            ? _buildList(theme)
+            ? _buildList()
             : Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
                     flex: 4,
-                    child: _buildList(theme),
+                    child: _buildList(),
                   ),
                   VerticalDivider(
                     width: 1,
@@ -360,7 +360,7 @@ class _SettingPageState extends State<SettingPage> {
     }
   }
 
-  Color? _getTileColor(ThemeData theme, SettingType type) {
+  Color? _getTileColor(SettingType type) {
     if (_isPortrait) {
       return null;
     } else {
@@ -368,14 +368,15 @@ class _SettingPageState extends State<SettingPage> {
     }
   }
 
-  Widget _buildList(ThemeData theme) {
-    final padding = MediaQuery.viewPaddingOf(context);
-    TextStyle titleStyle = theme.textTheme.titleMedium!;
-    TextStyle subTitleStyle = theme.textTheme.labelMedium!.copyWith(
+  Widget _buildList() {
+    final titleStyle = theme.textTheme.titleMedium!;
+    final subTitleStyle = theme.textTheme.labelMedium!.copyWith(
       color: theme.colorScheme.outline,
     );
     return ListView(
-      padding: EdgeInsets.only(bottom: padding.bottom + 100),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
+      ),
       children: [
         _buildSearchItem(theme),
         if (Platform.isAndroid && !isSystemTelevision)
@@ -390,7 +391,7 @@ class _SettingPageState extends State<SettingPage> {
             .take(_items.length - 1)
             .map(
               (item) => ListTile(
-                tileColor: _getTileColor(theme, item.type),
+                tileColor: _getTileColor(item.type),
                 onTap: () => _toPage(item.type),
                 leading: item.icon,
                 title: Text(item.type.title, style: titleStyle),
@@ -409,7 +410,7 @@ class _SettingPageState extends State<SettingPage> {
         ),
         _logoutTile(),
         ListTile(
-          tileColor: _getTileColor(theme, _items.last.type),
+          tileColor: _getTileColor(_items.last.type),
           onTap: () => _toPage(_items.last.type),
           leading: _items.last.icon,
           title: Text(_items.last.type.title, style: titleStyle),

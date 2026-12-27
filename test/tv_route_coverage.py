@@ -22,7 +22,7 @@ PAGE_CLASS = re.compile(
 )
 SITES = re.compile(
     r"\b(?:(?P<input>TextField|TextFormField|RichTextField|CupertinoTextField|EditableText|SearchBar)"
-    r"|(?P<sheet>showModalBottomSheet|showCupertinoModalPopup|showVideoBottomSheet|showBottomSheet)"
+    r"|(?P<sheet>showModalBottomSheet|showCupertinoModalPopup|showVideoBottomSheet|showBottomSheet_?)"
     r"|(?P<dialog>showDialog|showGeneralDialog|showCupertinoDialog|Get\.dialog|SmartDialog\.show)"
     r"|(?P<menu>PopupMenuButton|PlayerPopupMenuButton|showMenu|MenuAnchor)"
     r"|(?P<picker>showDatePicker|showTimePicker)"

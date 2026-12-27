@@ -3,7 +3,7 @@ import 'dart:io' show Platform;
 import 'package:PiliPlus/pages/setting/models/extra_settings.dart'
     show skipSettings;
 
-import 'package:PiliPlus/common/widgets/custom_icon.dart';
+import 'package:PiliPlus/common/widgets/icon/custom_icons.dart';
 import 'package:PiliPlus/common/widgets/image_grid/image_grid_view.dart';
 import 'package:PiliPlus/models/common/audio_normalization.dart';
 import 'package:PiliPlus/models/common/super_chat_type.dart';
@@ -24,6 +24,7 @@ import 'package:PiliPlus/utils/android/android_helper.dart';
 import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/desktop/window_controller.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
+import 'package:PiliPlus/utils/global_data.dart';
 import 'package:PiliPlus/utils/ios/pip_helper.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
@@ -375,8 +376,33 @@ List<SettingsModel> get playSettings => [
     ),
   ],
   SwitchModel(
+    title: trUi(
+      '横屏分P/合集列表显示在Tab栏',
+      'Show parts and collections as tabs in landscape',
+    ),
+    leading: const Icon(Icons.format_list_numbered_rtl_sharp),
+    setKey: SettingBoxKey.horizontalSeasonPanel,
+    defaultVal: GlobalData().horizontalScreen,
+  ),
+  SwitchModel(
+    title: trUi(
+      '横屏播放页在侧栏打开UP主页',
+      'Open creator profiles in the sidebar in landscape',
+    ),
+    leading: const Icon(Icons.account_circle_outlined),
+    setKey: SettingBoxKey.horizontalMemberPage,
+    defaultVal: GlobalData().horizontalScreen,
+  ),
+  SwitchModel(
+    title: trUi('横屏在侧栏打开图片预览', 'Preview images in the sidebar in landscape'),
+    leading: const Icon(Icons.photo_outlined),
+    setKey: SettingBoxKey.horizontalPreview,
+    defaultVal: false,
+    onChanged: (value) => ImageGridView.horizontalPreview = value,
+  ),
+  SwitchModel(
     title: trUi('显示视频警告/争议信息', 'Show video warnings and controversy notices'),
-    leading: const Icon(Icons.warning_amber_rounded),
+    leading: Icon(Icons.warning_amber_rounded),
     setKey: SettingBoxKey.showArgueMsg,
     defaultVal: true,
   ),

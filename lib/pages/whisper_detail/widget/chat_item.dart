@@ -1,10 +1,11 @@
+import 'package:PiliPlus/common/widgets/emote_tooltip_builder.dart';
+
 import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
-import 'package:PiliPlus/common/widgets/emote_tooltip.dart';
 import 'package:PiliPlus/common/widgets/gesture/tap_gesture_recognizer.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/image_viewer/hero.dart';
@@ -20,7 +21,6 @@ import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
-import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
@@ -839,7 +839,7 @@ class ChatItem extends StatelessWidget {
           child: CachedNetworkImage(
             width: maxWidth,
             gaplessPlayback: true,
-            memCacheWidth: maxWidth.cacheSize(context),
+            isCacheWidth: true,
             imageUrl: ImageUtils.thumbnailUrl(picture),
             placeholder: (_, _) => const SizedBox.shrink(),
           ),

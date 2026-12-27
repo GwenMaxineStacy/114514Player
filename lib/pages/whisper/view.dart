@@ -1,5 +1,7 @@
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/grpc/bilibili/app/im/v1.pb.dart' show ThreeDotItem;
+import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
+import 'package:PiliPlus/grpc/bilibili/app/im/v1.pb.dart';
 import 'package:PiliPlus/pages/whisper/controller.dart';
 import 'package:PiliPlus/pages/whisper/widgets/session_list.dart';
 import 'package:PiliPlus/pages/whisper_settings/labels.dart';
@@ -21,6 +23,13 @@ class WhisperPage extends StatefulWidget {
 
 class _WhisperPageState extends State<WhisperPage> {
   final _controller = Get.put(WhisperController());
+  late ThemeData theme;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    theme = Theme.of(context);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -141,7 +150,7 @@ class _WhisperPageState extends State<WhisperPage> {
         controller: _controller,
         menu: _controller.threeDotItems,
         title: trUi('消息', 'Messages'),
-        header: _buildTopItems(theme, MediaQuery.viewPaddingOf(context)),
+        header: _buildTopItems(),
       ),
     );
   }
@@ -156,9 +165,8 @@ class _WhisperPageState extends State<WhisperPage> {
     Get.toNamed(item.route);
   }
 
-  Widget _buildTopItems(ThemeData theme, EdgeInsets padding) {
-    return SliverPadding(
-      padding: EdgeInsets.only(left: padding.left, right: padding.right),
+  Widget _buildTopItems() {
+    return ViewSliverSafeArea.horizontal(
       sliver: SliverToBoxAdapter(
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,

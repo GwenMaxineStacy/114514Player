@@ -1,3 +1,4 @@
+import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/image/image_save.dart';
@@ -5,7 +6,6 @@ import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/models/common/badge_type.dart';
 import 'package:PiliPlus/models_new/pgc/pgc_timeline/episode.dart';
 import 'package:PiliPlus/pages/search_panel/tv_cover_menu.dart';
-import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:material_ui/material_ui.dart';
@@ -34,36 +34,29 @@ class PgcCardVTimeline extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            AspectRatio(
-              aspectRatio: Style.aspectRatio3x4,
-              child: LayoutBuilder(
-                builder: (context, boxConstraints) {
-                  final double maxWidth = boxConstraints.maxWidth;
-                  final double maxHeight = boxConstraints.maxHeight;
-                  return Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      NetworkImgLayer(
-                        src: item.cover,
-                        width: maxWidth,
-                        height: maxHeight,
-                      ),
-                      if (item.follow == 1)
-                        PBadge(
-                          text: trUi('已追番', 'Following'),
-                          right: 6,
-                          top: 6,
-                        ),
-                      PBadge(
-                        text: '${item.pubTime}',
-                        left: 6,
-                        bottom: 6,
-                        type: PBadgeType.gray,
-                      ),
-                    ],
-                  );
-                },
-              ),
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                AspectRatio(
+                  aspectRatio: Style.aspectRatio3x4,
+                  child: NetworkImgLayer.adaptive(
+                    src: item.cover,
+                    borderRadius: Style.mdRadius,
+                  ),
+                ),
+                if (item.follow == 1)
+                  PBadge(
+                    text: trUi('已追番', 'Following'),
+                    right: 6,
+                    top: 6,
+                  ),
+                PBadge(
+                  text: '${item.pubTime}',
+                  left: 6,
+                  bottom: 6,
+                  type: PBadgeType.gray,
+                ),
+              ],
             ),
             content(context),
           ],
