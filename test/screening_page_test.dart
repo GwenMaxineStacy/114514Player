@@ -27,6 +27,7 @@ Map<String, dynamic> _defaultConfig() => {
   'vision': false,
   'autoSync': false,
   'threshold': 40,
+  'interestThreshold': 20,
   'base': '',
   'model': '',
   'key': '',
@@ -419,6 +420,12 @@ void main() {
     await settle(tester);
     await tapVisible(tester, find.text('保存'));
     expect(Screening.config['threshold'], 62);
+    await tapKey(tester, 'screening.interestThreshold');
+    await tester.enterText(find.byType(TextFormField), '0');
+    await settle(tester);
+    await tapVisible(tester, find.text('保存'));
+    expect(Screening.config['interestThreshold'], 0);
+    expect(Screening.config['threshold'], 62);
 
     await editField(tester, 'screening.base', 'https://api.example.test/v1');
     await editField(tester, 'screening.model', 'test-model');
@@ -456,6 +463,7 @@ void main() {
       'ai': true,
       'autoSync': true,
       'threshold': 62,
+      'interestThreshold': 0,
       'base': 'https://api.example.test/v1',
       'model': 'test-model',
       'key': 'sk-secret-value',

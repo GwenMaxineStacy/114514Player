@@ -69,14 +69,16 @@ class RcmdController extends CommonListController with RefreshImplMixin {
 
   @override
   void handleListResponse(List dataList) {
-    Screening.apply(dataList);
+    final seen = <String>{};
+    Screening.apply(dataList, seen: seen);
     _screeningRevision = Screening.revision;
+    if (page == 0) lastRefreshAt = null;
     if (enableSaveLastData && page == 0) {
       if (loadingState.value case Success(:final response)) {
         if (response != null && response.isNotEmpty) {
           final previous = response.take(200).toList();
-          Screening.apply(previous, enqueue: false);
-          if (savedRcmdTip) {
+          Screening.apply(previous, enqueue: false, seen: seen);
+          if (savedRcmdTip && previous.isNotEmpty) {
             lastRefreshAt = dataList.length;
           }
           if (response.length > 200) {

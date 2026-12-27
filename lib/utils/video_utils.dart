@@ -145,8 +145,9 @@ abstract final class VideoUtils {
   }
 
   static Map<String, List<String>> tvDashBackups(
-    Map<String, List<String>> tracks,
-  ) {
+    Map<String, List<String>> tracks, {
+    String? primaryVideo,
+  }) {
     final result = <String, List<String>>{};
     for (final MapEntry(key: primary, value: urls) in tracks.entries) {
       if (!isStreamUrl(primary)) continue;
@@ -166,7 +167,8 @@ abstract final class VideoUtils {
         }
       }
       final backups = [...preferred, ...sameHost, ...peers];
-      if (backups.isNotEmpty) {
+      // A direct video can serve separate ranges even without a backup URL.
+      if (backups.isNotEmpty || (primary == primaryVideo && !_isPeer(primary))) {
         result[primary] = backups;
       }
     }

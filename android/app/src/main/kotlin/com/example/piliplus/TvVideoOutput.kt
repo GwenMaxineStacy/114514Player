@@ -396,8 +396,11 @@ class TvVideoOutput(engine: FlutterEngine, private val context: Context) {
                         onStats = {
                             if (primaryUrl == primary) {
                                 cdnStats = it
-                                if (it.contains("低速切换")) Log.i("TvMedia3", it)
+                                if (it.startsWith("DASH ")) Log.i("TvMedia3", it)
                             }
+                        },
+                        onDelivery = { bytes ->
+                            Log.i("TvMedia3", "DASH delivered bytes=$bytes")
                         },
                     )
                 )

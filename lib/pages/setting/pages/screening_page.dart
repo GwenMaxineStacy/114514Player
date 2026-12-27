@@ -104,11 +104,6 @@ class _ScreeningPageState extends State<ScreeningPage> {
     return value is bool ? value : fallback;
   }
 
-  int get _threshold {
-    final value = _config['threshold'];
-    return value is int ? value : 40;
-  }
-
   String _stringConfig(String key, String fallback) {
     final value = _config[key];
     return value is String ? value : fallback;
@@ -258,13 +253,13 @@ class _ScreeningPageState extends State<ScreeningPage> {
     );
   }
 
-  Future<void> _editThreshold() async {
+  Future<void> _editThreshold(String key, String title) async {
     if (_busy || !_stillCurrent(_displayedContext)) return;
     final original = _editContext;
     final value = await TvSettingPage.number<int>(
       context,
-      title: trUi('筛查阈值', 'Screening threshold'),
-      initialValue: '$_threshold',
+      title: title,
+      initialValue: '${_config[key]}',
       maxLength: 3,
       parse: (text) {
         final parsed = int.tryParse(text.trim());
@@ -274,7 +269,7 @@ class _ScreeningPageState extends State<ScreeningPage> {
     );
     if (!_stillCurrent(original) || value == null) return;
     await _saveConfig(
-      {'threshold': value},
+      {key: value},
       trUi('已保存', 'Saved'),
     );
   }
@@ -885,6 +880,8 @@ class _ScreeningPageState extends State<ScreeningPage> {
   Widget _buildAiSection(BuildContext context) {
     final aiEnabled = _boolConfig('ai');
     final prompt = _stringConfig('prompt', '');
+    final scoreTitle = trUi('筛查阈值', 'Screening threshold');
+    final interestTitle = trUi('最低兴趣分', 'Minimum interest score');
     return _section(
       context,
       trUi('AI 筛查', 'AI screening'),
@@ -911,13 +908,23 @@ class _ScreeningPageState extends State<ScreeningPage> {
         ),
         _valueTile(
           key: const ValueKey('screening.threshold'),
-          title: trUi('筛查阈值', 'Screening threshold'),
-          value: '$_threshold',
+          title: scoreTitle,
+          value: '${_config['threshold']}',
           subtitle: trUi(
-            '分数低于该阈值的视频会被拦截（0-100，默认 40）。',
-            'Videos scoring below this threshold are blocked (0-100, default 40).',
+            '综合分低于此值时隐藏。质量占 65%，兴趣占 35%（0–100，默认 40）。',
+            'Hide videos below this score. Quality counts for 65% and interest for 35% (0–100, default 40).',
           ),
-          onTap: _busy ? null : _editThreshold,
+          onTap: _busy ? null : () => _editThreshold('threshold', scoreTitle),
+        ),
+        _valueTile(
+          key: const ValueKey('screening.interestThreshold'),
+          title: interestTitle,
+          value: '${_config['interestThreshold']}',
+          subtitle: trUi(
+            '兴趣分低于此值时，即使综合分达标也会隐藏（0–100，默认 20，设为 0 关闭）。',
+            'Hide videos below this interest score even if the overall score passes (0–100, default 20). Set to 0 to disable.',
+          ),
+          onTap: _busy ? null : () => _editThreshold('interestThreshold', interestTitle),
         ),
         _valueTile(
           key: const ValueKey('screening.base'),

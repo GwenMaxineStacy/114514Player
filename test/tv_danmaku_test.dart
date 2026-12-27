@@ -354,6 +354,21 @@ void main() {
       expect(log, contains('slow=30/30 manual=4 weight=5 cap=${budget.cap}'));
     });
 
+    test('steady vsync tolerates mixed raster times within the mean budget', () {
+      for (var i = 0; i <= 1200; i++) {
+        frames(
+          1,
+          active: budget.cap.clamp(3, 20),
+          build: 440,
+          raster: i % 3 == 0 ? 17500 : 15300,
+        );
+      }
+      expect(budget.cap, 48);
+      expect(budget.weight(0), 0);
+      frames(60, active: 20, build: 440, raster: 19000);
+      expect(budget.cap, lessThan(20));
+    });
+
     test('either pipeline stage can exceed the 60 fps frame budget', () {
       frames(61, build: 18000);
       expect(budget.weight(0), 1);
@@ -509,6 +524,24 @@ void main() {
       expect(budget.select(items, manual: 0, active: budget.cap + 1), [
         items[2],
       ]);
+    });
+
+    test('a busy scrolling lane leaves a slot for a fixed message', () {
+      final calls = <int>[];
+      budget.dispatch(
+        [
+          for (var i = 0; i < 200; i++) DanmakuElem(weight: 10, mode: 1),
+          DanmakuElem(weight: 9, mode: 5),
+          DanmakuElem(weight: 8, mode: 7),
+        ],
+        manual: 0,
+        active: budget.cap - 1,
+        add: (item) {
+          calls.add(item.mode);
+          return item.mode == 5;
+        },
+      );
+      expect(calls, [1, 1, 5]);
     });
 
     test('one cap covers the entire batch across several media buckets', () {

@@ -1053,6 +1053,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
           if (!isLive && dataSource.dashBackupUrls.isNotEmpty)
             'dashBackupUrls': VideoUtils.tvDashBackups(
               dataSource.dashBackupUrls,
+              primaryVideo: dataSource.videoSource,
             ),
           'sourceFps': ?dataSource.frameRate,
           'sourceCodec': ?dataSource.videoCodec,

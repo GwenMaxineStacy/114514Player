@@ -150,7 +150,7 @@ class _PlDanmakuState extends State<PlDanmaku> {
     if (!playerController.playerStatus.isPlaying) return;
 
     final manual = DanmakuOptions.danmakuWeight;
-    final Iterable<DanmakuElem> items;
+    final blockColorful = DanmakuOptions.blockColorful;
     if (_tvBudget case final budget?) {
       if (playerController.isSeeking.value ||
           !controller.running ||
@@ -169,12 +169,13 @@ class _PlDanmakuState extends State<PlDanmaku> {
         (progress) =>
             _plDanmakuController.getCurrentDanmaku(progress) ?? const [],
       );
-      items = budget.select(
+      budget.dispatch(
         candidates.where(
           (item) => !controller.option.hideWhat(DmUtils.getPosition(item.mode)),
         ),
         manual: manual,
         active: active,
+        add: (item) => _addItem(controller, item, blockColorful),
       );
     } else {
       final currentPosition = position.inMilliseconds ~/ 100 * 100;
@@ -183,39 +184,24 @@ class _PlDanmakuState extends State<PlDanmaku> {
       if (!_plDanmakuController.isBucketReady(currentPosition)) return;
       final current = _plDanmakuController.getCurrentDanmaku(currentPosition);
       if (current == null) return;
-      items = current.where((item) => item.weight >= manual);
+      for (final item in current) {
+        if (item.weight >= manual) _addItem(controller, item, blockColorful);
+      }
     }
+  }
 
-    final blockColorful = DanmakuOptions.blockColorful;
-    for (final e in items) {
-      if (e.mode == 7) {
-        try {
-          controller.addDanmaku(
-            SpecialDanmakuContentItem.fromList(
-              DmUtils.decimalToColor(e.color),
-              e.fontsize.toDouble(),
-              jsonDecode(e.content.replaceAll('\n', '\\n')),
-              extra: VideoDanmaku(
-                id: e.id.toInt(),
-                mid: e.midHash,
-                like: e.likeCount.toInt(),
-              ),
-            ),
-          );
-        } catch (_) {}
-      } else {
-        controller.addDanmaku(
-          DanmakuContentItem(
-            e.content,
-            color: blockColorful
-                ? Colors.white
-                : DmUtils.decimalToColor(e.color),
-            type: DmUtils.getPosition(e.mode),
-            isColorful:
-                playerController.showVipDanmaku &&
-                e.colorful == DmColorfulType.VipGradualColor,
-            count: e.count > 1 ? e.count : null,
-            selfSend: e.isSelf,
+  bool _addItem(
+    DanmakuController<DanmakuExtra> controller,
+    DanmakuElem e,
+    bool blockColorful,
+  ) {
+    if (e.mode == 7) {
+      try {
+        return controller.addDanmaku(
+          SpecialDanmakuContentItem.fromList(
+            DmUtils.decimalToColor(e.color),
+            e.fontsize.toDouble(),
+            jsonDecode(e.content.replaceAll('\n', '\\n')),
             extra: VideoDanmaku(
               id: e.id.toInt(),
               mid: e.midHash,
@@ -223,8 +209,27 @@ class _PlDanmakuState extends State<PlDanmaku> {
             ),
           ),
         );
+      } catch (_) {
+        return false;
       }
     }
+    return controller.addDanmaku(
+      DanmakuContentItem(
+        e.content,
+        color: blockColorful ? Colors.white : DmUtils.decimalToColor(e.color),
+        type: DmUtils.getPosition(e.mode),
+        isColorful:
+            playerController.showVipDanmaku &&
+            e.colorful == DmColorfulType.VipGradualColor,
+        count: e.count > 1 ? e.count : null,
+        selfSend: e.isSelf,
+        extra: VideoDanmaku(
+          id: e.id.toInt(),
+          mid: e.midHash,
+          like: e.likeCount.toInt(),
+        ),
+      ),
+    );
   }
 
   @override

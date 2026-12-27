@@ -5,6 +5,20 @@ import 'package:PiliPlus/utils/video_utils.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('only the direct video retains an empty mirror list for ranges', () {
+    const video = 'https://cdn.test/video';
+    const peer = 'https://x.mcdn.bilivideo.cn/v1/resource/a';
+    final tracks = {
+      video: [video],
+      peer: [peer],
+      'https://cdn.test/audio': <String>[],
+    };
+    expect(VideoUtils.tvDashBackups(tracks, primaryVideo: video), {
+      video: <String>[],
+    });
+    expect(VideoUtils.tvDashBackups(tracks, primaryVideo: peer), isEmpty);
+  });
+
   test('DASH keeps distinct signed CDN hosts ahead of repeats and peers', () {
     const peer = 'https://a.mcdn.bilivideo.cn:1234/v1/resource/x';
     const ali = 'https://upos-sz-mirrorali.bilivideo.com/upgcxcode/x?a=%2b';

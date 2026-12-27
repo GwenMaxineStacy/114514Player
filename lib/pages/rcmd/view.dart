@@ -6,12 +6,15 @@ import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/video_card/video_card_v.dart';
 import 'package:PiliPlus/http/loading_state.dart';
+import 'package:PiliPlus/models/model_rec_video_item.dart';
 import 'package:PiliPlus/pages/rcmd/controller.dart';
 import 'package:PiliPlus/pages/tv_page_controls.dart';
+import 'package:PiliPlus/services/screening/screening.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/tv.dart' show isTelevision;
+import 'package:flutter/rendering.dart' show RenderSliverGrid;
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -25,6 +28,50 @@ class RcmdPage extends StatefulWidget {
 class _RcmdPageState extends State<RcmdPage>
     with AutomaticKeepAliveClientMixin {
   final controller = Get.put(RcmdController());
+  final _grid = GlobalKey();
+  bool _priorityScheduled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    controller.scrollController.addListener(_schedulePriority);
+  }
+
+  @override
+  void dispose() {
+    controller.scrollController.removeListener(_schedulePriority);
+    super.dispose();
+  }
+
+  void _schedulePriority() {
+    if (_priorityScheduled || !Screening.hasPendingReviews) return;
+    _priorityScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _priorityScheduled = false;
+      if (!mounted) return;
+      final grid = _grid.currentContext?.findRenderObject();
+      final items = controller.loadingState.value.dataOrNull;
+      if (grid is! RenderSliverGrid || !grid.attached || items == null) return;
+      final constraints = grid.constraints;
+      final layout = grid.gridDelegate.getLayout(constraints);
+      final offset = constraints.scrollOffset;
+      final first = layout.getMinChildIndexForScrollOffset(offset);
+      final last = layout.getMaxChildIndexForScrollOffset(
+        offset + constraints.remainingPaintExtent,
+      );
+      final divider = controller.lastRefreshAt;
+      // The refresh divider occupies a grid cell but has no feed item.
+      Screening.prioritize([
+        for (var cell = first; cell <= last; cell++)
+          if (cell != divider)
+            if (items.elementAtOrNull(
+                  divider != null && cell > divider ? cell - 1 : cell,
+                )
+                case BaseRcmdVideoItemModel(bvid: final bv?))
+              bv,
+      ]);
+    });
+  }
 
   @override
   bool get wantKeepAlive => true;
@@ -95,11 +142,13 @@ class _RcmdPageState extends State<RcmdPage>
     ColorScheme colorScheme,
     LoadingState<List<dynamic>?> loadingState,
   ) {
+    _schedulePriority();
     return switch (loadingState) {
       Loading() => _buildSkeleton,
       Success(:final response) =>
         response != null && response.isNotEmpty
             ? SliverGrid.builder(
+                key: _grid,
                 gridDelegate: gridDelegate,
                 itemBuilder: (context, index) {
                   if (index == response.length - 1) {

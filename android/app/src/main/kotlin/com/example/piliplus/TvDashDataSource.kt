@@ -49,6 +49,7 @@ internal class TvDashDataSource private constructor(
         val bufferedMs: () -> Long = { 0L },
         val nanoTime: () -> Long = System::nanoTime,
         val onStats: (String) -> Unit = {},
+        val onDelivery: (List<Long>) -> Unit = {},
     ) : DataSource.Factory {
         private val urls = if (parallel) (listOf(primary) + backups).distinct()
             else listOf(primary) + backups.take(3)
@@ -59,8 +60,7 @@ internal class TvDashDataSource private constructor(
 
         fun nodes(): List<Uri> {
             val start = current
-            if (directCount - start < 2) return emptyList()
-            return (start until directCount).distinctBy { hosts[ordered[it]] }.take(3).map { mirrors[it] }
+            return (start until directCount).distinctBy { hosts[ordered[it]] }.map { mirrors[it] }
         }
 
         fun resumeOrder(stalled: Uri): Iterator<Int> {
@@ -102,6 +102,8 @@ internal class TvDashDataSource private constructor(
     private var fallbackIndex: Int? = null
     private var retryWindowNanos = 12_000_000_000L
     private var fullResponseIndex: Int? = null
+    private var probeAt = Long.MAX_VALUE
+    private var probeDelaySeconds = 8L
 
     override fun addTransferListener(transferListener: TransferListener) {
         upstream.addTransferListener(transferListener)
@@ -123,8 +125,10 @@ internal class TvDashDataSource private constructor(
         fallbackIndex = null
         retryWindowNanos = 12_000_000_000L
         fullResponseIndex = null
+        probeAt = Long.MAX_VALUE
+        probeDelaySeconds = 8L
         val nodes = factory.nodes()
-        if (nodes.size >= 2 && TvDashChunks.supports(dataSpec)) {
+        if (nodes.isNotEmpty() && TvDashChunks.supports(dataSpec)) {
             val session = TvDashChunks(factory, nodes, dataSpec, listeners.toList())
             chunks = session
             try {
@@ -149,6 +153,55 @@ internal class TvDashDataSource private constructor(
         chunks = null
         checkActive()
         resume = session.stalled?.let(factory::resumeOrder)
+        if (session.stalled != null && factory.bandwidth > 0) scheduleProbe()
+    }
+
+    private fun scheduleProbe() {
+        // Require useful single-stream progress before spending bandwidth
+        // on another parallel window. Back off on repeated stalls.
+        probeAt = delivered + factory.bandwidth * probeDelaySeconds / 8
+        probeDelaySeconds = minOf(60L, probeDelaySeconds * 2)
+    }
+
+    private fun probeParallel() {
+        if (factory.bufferedMs() < 15_000L) return
+        probeAt = Long.MAX_VALUE
+        val expected = expectedTotal ?: return
+        val remaining = length - delivered
+        if (remaining <= 0) return
+        val spec = request.subrange(delivered, remaining)
+        if (!TvDashChunks.supports(spec)) return
+        val nodes = factory.nodes().sortedBy { it != mirrors[index] }
+        if (nodes.size < 2) return
+
+        // Keep the healthy socket at the current byte until a matching
+        // range arrives. Failed probes resume it without a new HTTP request.
+        val candidate = TvDashChunks(factory, nodes, spec, listeners.toList())
+        chunks = candidate
+        try {
+            checkActive()
+            candidate.open(probe = true)
+            checkActive()
+            if (candidate.total != expected || (expectedTag != null && candidate.tag != expectedTag)) {
+                throw IOException("DASH probe identity changed")
+            }
+        } catch (_: IOException) {
+            candidate.close()
+            chunks = null
+            checkActive()
+            if (candidate.stalled != null) scheduleProbe()
+            factory.onStats("DASH 单线 · ${index + 1}/${mirrors.size}")
+            return
+        }
+        try {
+            upstream.close()
+        } catch (_: IOException) {
+            // The verified parallel window owns subsequent reads.
+        }
+        expectedTag = candidate.tag
+        fallbackIndex = null
+        resume = null
+        factory.onStats("DASH 恢复并行 · ${nodes.size} 个候选节点")
     }
 
     private fun openRemaining(): Long {
@@ -266,10 +319,15 @@ internal class TvDashDataSource private constructor(
                     }
                     switchMirror(IOException("DASH throughput below playback rate"))
                     openRemaining()
-                    factory.onStats("DASH 单线 · 低速切换 ${slow + 1} → ${index + 1}")
+                    if (index == slow) {
+                        factory.onStats("DASH 单线 · 原线路重连 ${index + 1}/${mirrors.size}")
+                    } else {
+                        factory.onStats("DASH 单线 · 低速切换 ${slow + 1} → ${index + 1}")
+                    }
                 }
             }
         }
+        if (delivered >= probeAt) probeParallel()
         chunks?.let { session ->
             try {
                 val count = session.read(buffer, offset, length)

@@ -897,6 +897,7 @@ void main() {
     await GStorage.localCache.put(_screeningConfigKey('acc'), {
       'ai': false,
       'threshold': 60,
+      'interestThreshold': 25,
       'prompt': prompt,
       'key': 'sk-owner',
       'token': 'tok-owner',
@@ -929,6 +930,7 @@ void main() {
         GStorage.localCache.get(_screeningConfigKey('acc')) as Map;
     expect(localConfig['prompt'], prompt);
     expect(localConfig['threshold'], 60);
+    expect(localConfig['interestThreshold'], 25);
     expect(localConfig['ai'], isFalse);
     expect(localConfig['autoSync'], isFalse);
     expect(localConfig['key'], 'sk-new-device');
@@ -953,6 +955,7 @@ void main() {
         GStorage.localCache.get(_screeningConfigKey('acc')) as Map;
     expect(freshConfig['prompt'], prompt);
     expect(freshConfig['threshold'], 60);
+    expect(freshConfig['interestThreshold'], 25);
     expect(freshConfig.containsKey('ai'), isFalse);
     expect(freshConfig.containsKey('key'), isFalse);
     expect(freshConfig.containsKey('token'), isFalse);
@@ -965,6 +968,7 @@ void main() {
         'ai': false,
         'autoSync': false,
         'threshold': 70,
+        'interestThreshold': 0,
         'prompt': 'first prompt',
         'key': 'sk-local',
         'token': 'tok-local',
@@ -981,6 +985,7 @@ void main() {
       expect(cloud.data!['config'], {
         'prompt': 'first prompt',
         'threshold': 70,
+        'interestThreshold': 0,
       });
 
       cloud.data = {
@@ -991,6 +996,7 @@ void main() {
         'ai': true,
         'autoSync': true,
         'threshold': 20,
+        'interestThreshold': 45,
         'prompt': 'second prompt',
         'key': 'sk-other',
         'token': 'tok-other',
@@ -1002,6 +1008,7 @@ void main() {
           GStorage.localCache.get(_screeningConfigKey('acc')) as Map;
       expect(restored['prompt'], 'first prompt');
       expect(restored['threshold'], 70);
+      expect(restored['interestThreshold'], 0);
       expect(restored['key'], 'sk-other');
       expect(restored['token'], 'tok-other');
       expect(restored['ai'], isTrue);
@@ -1112,6 +1119,7 @@ void main() {
         'ai': false,
         'prompt': 'base prompt',
         'threshold': 50,
+        'interestThreshold': 23,
         'key': 'local-key',
       });
       final cloud = _FakeCloud(null);
@@ -1125,6 +1133,7 @@ void main() {
       var local = GStorage.localCache.get(_screeningConfigKey('acc')) as Map;
       expect(local['prompt'], 'remote prompt');
       expect(local['threshold'], 70);
+      expect(local['interestThreshold'], 23);
       expect(local['key'], 'local-key');
 
       await GStorage.localCache.put(_screeningConfigKey('acc'), {
@@ -1135,19 +1144,22 @@ void main() {
       expect(cloud.data!['config'], {
         'prompt': 'remote prompt',
         'threshold': 80,
+        'interestThreshold': 23,
       });
 
       cloud.data = {
         ...cloud.data!,
-        'config': {'prompt': 'remote prompt', 'threshold': 'bad'},
+        'config': {'prompt': 'remote prompt', 'threshold': 'bad', 'interestThreshold': 101},
       };
       await ScreenSync.run(_config(cloud), 'acc', 'sync');
       local = GStorage.localCache.get(_screeningConfigKey('acc')) as Map;
       expect(local['prompt'], 'remote prompt');
       expect(local['threshold'], 80);
+      expect(local['interestThreshold'], 23);
       expect(cloud.data!['config'], {
         'prompt': 'remote prompt',
         'threshold': 80,
+        'interestThreshold': 23,
       });
     },
   );

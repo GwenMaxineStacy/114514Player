@@ -71,8 +71,8 @@ List<SettingsModel> get videoSettings => [
     SwitchModel(
       title: trUi('多 CDN 并行加速', 'Parallel CDN downloads'),
       subtitle: trUi(
-        '下次点播时，最多同时从三个节点分段加载视频。节点不足或异常时自动切回单路。',
-        'Use up to three servers for the next on-demand video. Falls back to one when necessary.',
+        '下次点播时，按设备资源和线路速度动态使用可用的直连节点。只有一个节点时尝试双路下载。',
+        'Adapt parallel downloads to available direct servers, device resources and connection speeds. Try two ranges on a single server.',
       ),
       leading: const Icon(Icons.hub_outlined),
       setKey: SettingBoxKey.tvParallelCdn,

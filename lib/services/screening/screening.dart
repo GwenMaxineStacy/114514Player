@@ -21,6 +21,7 @@ abstract final class Screening {
   static void _rulesChanged() {
     _revision++;
     _pending.clear();
+    _visible.clear();
     _blocked.clear();
     changes.value++;
   }
@@ -31,6 +32,7 @@ abstract final class Screening {
   static String get _settings => 'screening.config.$_scope';
   static String get _ratings => 'screening.ratings.$_scope';
   static final _pending = <String, _Data>{};
+  static final _visible = <String>{};
   static final _blocked = <String, _Data>{};
   static bool _processing = false;
   static bool _syncing = false;
@@ -47,6 +49,7 @@ abstract final class Screening {
     'vision': false,
     'autoSync': false,
     'threshold': 40,
+    'interestThreshold': 20,
     'base': '',
     'model': '',
     'key': '',
@@ -130,13 +133,16 @@ abstract final class Screening {
       });
       if (_scope != account) return;
       _lastSync = DateTime.now();
-      if (mode == 'restore') {
-        _revision++;
-        _pending.clear();
-        _blocked.clear();
-      }
       if (lastError == _syncFailure) lastError = null;
-      changes.value++;
+      final updated = config;
+      if (mode == 'restore' ||
+          cloud['prompt'] != updated['prompt'] ||
+          cloud['threshold'] != updated['threshold'] ||
+          cloud['interestThreshold'] != updated['interestThreshold']) {
+        _rulesChanged();
+      } else {
+        changes.value++;
+      }
     } finally {
       _syncing = false;
     }
@@ -146,7 +152,8 @@ abstract final class Screening {
 
   static Future<void> _automaticSync({bool upload = false}) async {
     if (_syncing || config['autoSync'] != true) return;
-    if (!upload && _lastSync != null &&
+    if (!upload &&
+        _lastSync != null &&
         DateTime.now().difference(_lastSync!) < const Duration(minutes: 10)) {
       return;
     }
@@ -192,12 +199,22 @@ abstract final class Screening {
       value == null || value.trim().isEmpty ? 'unknown' : value;
 
   static String? _account;
-  static void apply(List items, {bool enqueue = true}) {
+  static bool get hasPendingReviews => _pending.isNotEmpty;
+
+  /// Only move existing work forward. Scrolling never starts a new review.
+  static void prioritize(Iterable<String> visible) {
+    _visible.clear();
+    if (_pending.isEmpty || _account != _scope) return;
+    _visible.addAll(visible.where(_pending.containsKey));
+  }
+
+  static void apply(List items, {bool enqueue = true, Set<String>? seen}) {
     if (_account != _scope) {
       _account = _scope;
       _revision++;
       _blocked.clear();
       _pending.clear();
+      _visible.clear();
       _lastSync = null;
       lastError = null;
     }
@@ -230,6 +247,7 @@ abstract final class Screening {
     final candidates = <BaseRcmdVideoItemModel, _Data>{};
     final white = community.whitelist;
     final black = community.blacklist;
+    final videos = seen ?? <String>{};
     items.removeWhere((item) {
       if (item is! BaseRcmdVideoItemModel ||
           item.bvid == null ||
@@ -238,6 +256,7 @@ abstract final class Screening {
       }
       final uid = item.owner.mid ?? 0;
       final bv = item.bvid!;
+      if (bv.startsWith('BV') && !videos.add(bv)) return true;
       if (uid > 0 && white.contains(uid)) return false;
       if (item.isFollowed && community.exemptFollowed && !black.contains(uid)) {
         return false;
@@ -259,11 +278,11 @@ abstract final class Screening {
       if (!ai) return false;
       final record = cached[bv];
       if (record is Map && record['profileHash'] == hash) {
-        final score =
-            (record['quality'] as num) * 0.65 +
-            (record['interest'] as num) * 0.35;
+        final interest = record['interest'] as num;
+        final score = (record['quality'] as num) * 0.65 + interest * 0.35;
         scores[item] = score;
-        return score < options['threshold'];
+        return interest < options['interestThreshold'] ||
+            score < options['threshold'];
       }
       if (enqueue && bv.startsWith('BV') && bv.length <= 64) {
         candidates[item] = _video(item);
@@ -283,8 +302,6 @@ abstract final class Screening {
           DateTime.now().millisecondsSinceEpoch ~/ 1000 - published < 86400;
       scores[entry.key] = isNew ? (local + 50) / 2 : local;
       video['local'] = local;
-      _pending[video['bvid']] = video;
-      if (_pending.length > 100) _pending.remove(_pending.keys.first);
     }
     if (scores.isNotEmpty) {
       final original = items.asMap().map((i, item) => MapEntry(item, i));
@@ -292,6 +309,12 @@ abstract final class Screening {
         final order = (scores[b] ?? 50).compareTo(scores[a] ?? 50);
         return order != 0 ? order : original[a]!.compareTo(original[b]!);
       });
+      for (final item in items) {
+        final video = candidates[item];
+        if (video == null) continue;
+        _pending[video['bvid']] = video;
+        if (_pending.length > 100) _pending.remove(_pending.keys.first);
+      }
     }
     unawaited(_drain());
   }
@@ -313,59 +336,77 @@ abstract final class Screening {
           'prompt': '优先推荐原创、可信、信息丰富的内容。',
       });
       final profile = await Evidence.profile();
+      final reviewing = <String>{};
       var consecutiveFailures = 0;
       var rated = false;
-      while (active() && _pending.isNotEmpty) {
-        final bv = _pending.keys.first;
-        final video = _pending.remove(bv)!;
-        if (_read(_ratings)[bv]?['profileHash'] == hash) continue;
-        final uid = video['uid'] as int;
-        if (community.whitelist.contains(uid) || community.reason(uid) != null) {
-          continue;
-        }
-        try {
-          final evidence = await Evidence.video(bvid: bv, uid: video['uid']);
-          if (!active() || _hash(config) != hash) break;
-          final result = await rater.rate(video, evidence, profile);
-          consecutiveFailures = 0;
-          if (!active()) break;
-          await _writes.synchronized(() async {
-            if (!active() || _hash(config) != hash) return;
-            final records = _read(_ratings);
-            if (records[bv]?['profileHash'] == hash) return;
-            records[bv] = {
-              'bvid': bv,
-              'title': video['title'],
-              'uid': video['uid'],
-              ...result,
-              'updated': DateTime.now().millisecondsSinceEpoch,
-              'profileHash': hash,
+      var stopped = false;
+
+      Future<void> reviewNext() async {
+        while (active() && !stopped && _pending.isNotEmpty) {
+          final bv =
+              _visible.where(_pending.containsKey).firstOrNull ??
+              _pending.keys.first;
+          _visible.remove(bv);
+          final video = _pending.remove(bv)!;
+          if (reviewing.contains(bv)) continue;
+          if (_read(_ratings)[bv]?['profileHash'] == hash) continue;
+          final uid = video['uid'] as int;
+          if (community.whitelist.contains(uid) ||
+              community.reason(uid) != null) {
+            continue;
+          }
+          reviewing.add(bv);
+          try {
+            final evidence = await Evidence.video(bvid: bv, uid: video['uid']);
+            if (!active() || stopped || _hash(config) != hash) break;
+            if (_read(_ratings)[bv]?['profileHash'] == hash) continue;
+            final result = await rater.rate(video, evidence, profile);
+            consecutiveFailures = 0;
+            if (!active()) break;
+            await _writes.synchronized(() async {
+              if (!active() || _hash(config) != hash) return;
+              final records = _read(_ratings);
+              if (records[bv]?['profileHash'] == hash) return;
+              records[bv] = {
+                'bvid': bv,
+                'title': video['title'],
+                'uid': video['uid'],
+                ...result,
+                'updated': DateTime.now().millisecondsSinceEpoch,
+                'profileHash': hash,
+              };
+              await GStorage.localCache.put(_ratings, records);
+              rated = true;
+            });
+            if (!active()) return;
+            if (!stopped && lastError != _syncFailure) lastError = null;
+            changes.value++;
+          } catch (error) {
+            if (!active()) return;
+            lastError = switch (error) {
+              SocketException() => 'AI 服务连接失败，保留原推荐',
+              TimeoutException() => 'AI 评分超时，保留原推荐',
+              FormatException() => 'AI 评分格式错误，保留原推荐',
+              RaterException(:final statusCode?) =>
+                'AI 服务返回 HTTP $statusCode，保留原推荐',
+              _ => '视频评价失败，保留原推荐',
             };
-            await GStorage.localCache.put(_ratings, records);
-            rated = true;
-          });
-          if (!active()) return;
-          if (lastError != _syncFailure) lastError = null;
-          changes.value++;
-        } catch (error) {
-          if (!active()) return;
-          lastError = switch (error) {
-            SocketException() => 'AI 服务连接失败，保留原推荐',
-            TimeoutException() => 'AI 评分超时，保留原推荐',
-            FormatException() => 'AI 评分格式错误，保留原推荐',
-            RaterException(:final statusCode?) =>
-              'AI 服务返回 HTTP $statusCode，保留原推荐',
-            _ => '视频评价失败，保留原推荐',
-          };
-          changes.value++;
-          if (error is SocketException ||
-              error is TimeoutException ||
-              ++consecutiveFailures >= 3) {
-            _pending.clear();
-            break;
+            if (error is SocketException ||
+                error is TimeoutException ||
+                ++consecutiveFailures >= 3) {
+              stopped = true;
+              _pending.clear();
+            }
+            changes.value++;
+          } finally {
+            reviewing.remove(bv);
           }
         }
       }
+
+      // Bound both evidence fetching and model requests. Writes and the
+      // final sync stay serialized even when responses arrive out of order.
+      await Future.wait([reviewNext(), reviewNext()]);
       if (active() && rated) await _automaticSync(upload: true);
     } catch (_) {
       if (!active()) return;

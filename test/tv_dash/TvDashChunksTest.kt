@@ -14,6 +14,7 @@ import kotlin.concurrent.thread
 
 private const val A = "https://a.example/video?sig=1%2b2"
 private const val B = "https://b.example/video"
+private const val THIRD = "https://c.example/video"
 private const val PEER = "https://x.mcdn.bilivideo.cn:1234/v1/resource/x"
 private const val RELAY = "https://x.example/video?os=mcdn"
 private const val BLOCK = 65536L
@@ -22,35 +23,62 @@ private const val TOTAL = START + BLOCK * 9 + 73
 
 private fun byteAt(position: Long) = (position % 251).toByte()
 
-private class Server(val fault: String = "") : DataSource.Factory {
+private class Server(
+    val fault: String = "",
+    val resourceSize: Long = TOTAL,
+    val bitrate: Long = 1048576L,
+) : DataSource.Factory {
     val calls = CopyOnWriteArrayList<DataSpec>()
     val active = AtomicInteger()
     val started = CountDownLatch(2)
     val stopped = CountDownLatch(2)
     val secondDone = CountDownLatch(1)
+    val windowStarted = CountDownLatch(minOf(5, TvDashChunks.capacity))
+    var delivered = emptyList<Long>()
     val stats = CopyOnWriteArrayList<String>()
+    var bufferMs = 100L
 
     fun source(urls: List<String> = listOf(PEER, A, RELAY, A, B)) =
         TvDashDataSource.Factory(
-            this, urls.first(), urls.drop(1), parallel = true, bandwidth = 1048576L,
-            bufferedMs = { 100L }, onStats = { stats.add(it) },
+            this, urls.first(), urls.drop(1), parallel = true, bandwidth = bitrate,
+            bufferedMs = { bufferMs }, onStats = { stats.add(it) },
+            onDelivery = { delivered = it },
         ).createDataSource()
 
     override fun createDataSource() = object : DataSource {
         private lateinit var spec: DataSpec
+        private var opened = false
         private var cursor = 0L
         private var end = 0L
         private val second get() = spec.uri.toString() == B && spec.position == START + BLOCK
 
         override fun open(dataSpec: DataSpec): Long {
+            check(!opened)
+            opened = true
             spec = dataSpec
             active.incrementAndGet()
             calls.add(spec)
+            if (fault == "fill window" && spec.length == BLOCK) {
+                windowStarted.countDown()
+                check(windowStarted.await(3, TimeUnit.SECONDS)) { "Underfilled parallel window" }
+            }
+            if (fault == "two unavailable") {
+                if (uri.toString() in listOf(A, B)) throw IOException("HTTP 503")
+                Thread.sleep(50)
+            }
+            if (fault == "one unavailable" && uri.toString() == THIRD) throw IOException("HTTP 503")
+            if (fault.startsWith("recover")) {
+                if (spec.length > BLOCK) bufferMs = 20_000L
+                if (spec.length == BLOCK && spec.position == START + BLOCK) throw IOException("offline")
+                if (fault == "recover transient" && spec.length == BLOCK &&
+                    spec.position in START + 16 * BLOCK until START + 21 * BLOCK
+                ) throw IOException("temporary outage")
+            }
             started.countDown()
             cursor = spec.position
-            end = if (spec.length < 0) TOTAL else minOf(TOTAL, cursor + spec.length)
+            end = if (spec.length < 0) resourceSize else minOf(resourceSize, cursor + spec.length)
             if (fault == "direct offline" && uri.toString() in listOf(A, B)) throw IOException()
-            if (cursor >= TOTAL) throw IOException("416")
+            if (cursor >= resourceSize) throw IOException("416")
             return if (spec.length < 0) end - cursor else spec.length
         }
 
@@ -64,16 +92,27 @@ private class Server(val fault: String = "") : DataSource.Factory {
             }
             val start = spec.position + if (second && fault == "start") 1 else 0
             val last = end - if (second && fault == "end") 2 else 1
-            val total = TOTAL + if (second && fault == "total") 1 else 0
+            val total = resourceSize + if (second && fault == "total") 1 else 0
             return mapOf(
                 "content-range" to listOf("bytes $start-$last/$total"),
-                "ETag" to listOf(if (second && fault == "tag") "\"other\"" else "\"video\""),
+                "ETag" to listOf(if ((second && fault == "tag") ||
+                    (fault == "recover changed" && spec.length == BLOCK && spec.position > START)
+                ) "\"other\"" else "\"video\""),
                 "Content-Encoding" to listOf(if (second && fault == "gzip") "gzip" else "identity"),
             )
         }
 
         override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
-            if (fault == "block" || (fault == "slow" && uri.toString() == A) ||
+            if (fault == "uneven" && uri.toString() == A) Thread.sleep(2)
+            if (fault == "progress" && spec.length == BLOCK && spec.position < START + 2 * BLOCK) {
+                Thread.sleep(90)
+            }
+            if (fault == "reset" && second) throw java.net.SocketException("reset")
+            if (fault == "short tail" && spec.position == START + BLOCK * 8 && cursor == spec.position) {
+                Thread.sleep(950)
+            }
+            if (fault == "first two" && spec.position < START + 2 * BLOCK && uri.toString() != THIRD ||
+                fault == "block" || (fault == "slow" && uri.toString() == A && spec.position == START) ||
                 (fault == "second blocked" && second)
             ) {
                 try {
@@ -100,7 +139,8 @@ private class Server(val fault: String = "") : DataSource.Factory {
         }
 
         override fun close() {
-            if (::spec.isInitialized) {
+            if (opened) {
+                opened = false
                 active.decrementAndGet()
                 stopped.countDown()
             }
@@ -159,7 +199,7 @@ internal fun checkParallelDash() {
         }
         check(server.stats.first().matches(Regex("""2 · \d+\.\d MB/s""")))
         check(server.stats.last() == "0 · 0.0 MB/s")
-        check(server.active.get() == 0)
+        check(server.active.get() == 0) { "Active after stop: ${server.active.get()}" }
         consume(source, 23)
         check(server.calls.last().length == 23L)
     }
@@ -179,13 +219,60 @@ internal fun checkParallelDash() {
     check(peers.calls.single().uri.toString() == PEER)
     val sameHost = Server()
     consume(sameHost.source(listOf(A, "$A&other=1", PEER)), -1)
-    check(sameHost.calls.single().uri.toString() == A)
-    val window = Server()
-    val triple = window.source(listOf(A, B, "https://c.example/video", "https://d.example/video"))
-    check(triple.open(request(-1)) == TOTAL - START)
-    check(window.stopped.await(1, TimeUnit.SECONDS))
-    check(window.calls.size <= 3)
-    triple.close()
+    check(sameHost.calls.all { it.uri.toString() == A && it.length in 1..BLOCK })
+    check(sameHost.calls.size == 10)
+    val single = Server()
+    consume(single.source(listOf(A)), -1)
+    check(single.calls.size == 10 && single.stats.first().startsWith("1 · "))
+    val hosts = listOf(A, B, THIRD, "https://d.example/video", "https://e.example/video")
+    val window = Server("fill window")
+    consume(window.source(hosts + listOf(PEER, RELAY, "$A&second")), -1)
+    check(window.calls.map { it.uri.toString() }.toSet() == hosts.toSet())
+    check(window.calls.all { it.length in 1..BLOCK } && window.active.get() == 0)
+    check(window.delivered.size == hosts.size && window.delivered.all { it > 0L })
+    check(window.delivered.sum() == TOTAL - START)
+    val shared = Server(resourceSize = START + 32 * BLOCK, bitrate = 4_194_304L)
+    consume(shared.source(hosts), 32 * BLOCK)
+    val firstWindow = shared.calls.sortedBy { it.position }.take(minOf(hosts.size, TvDashChunks.capacity))
+    check(firstWindow.sumOf { it.length } <= shared.bitrate / 8) {
+        "Parallel startup requested more than one second of video on a shared link"
+    }
+    check(shared.delivered.all { it > 0L } && shared.delivered.sum() == 32 * BLOCK)
+    val partial = Server("one unavailable")
+    consume(partial.source(hosts), -1)
+    check(partial.calls.all { it.length in 1..BLOCK }) { "One failure disabled healthy peers" }
+    check(partial.calls.count { it.position == START + 2 * BLOCK } == 2)
+    val persistent = Server("one unavailable", START + 128 * BLOCK)
+    consume(persistent.source(listOf(A, THIRD)), 128 * BLOCK)
+    val failures = persistent.calls.count { it.uri.toString() == THIRD }
+    check(failures in 2..9) { "Persistently unavailable host retried $failures times" }
+    check(persistent.delivered == listOf(128 * BLOCK, 0L))
+    val unavailable = Server("two unavailable")
+    consume(unavailable.source(hosts), -1)
+    check(unavailable.delivered.sum() == TOTAL - START) { "Failed to reach a healthy third server" }
+    check(unavailable.delivered.take(2) == listOf(0L, 0L))
+    check(unavailable.calls.all { it.length in 1..BLOCK } && unavailable.active.get() == 0)
+    for (fault in listOf("recover", "recover changed", "recover transient")) {
+        val size = 64 * BLOCK
+        val server = Server(fault, START + size)
+        consume(server.source(listOf(A, B)), size)
+        val fallback = server.calls.single { it.length > BLOCK }
+        check(fallback.position == START + BLOCK)
+        val later = server.calls.dropWhile { it !== fallback }.drop(1)
+        check(later.isNotEmpty()) { "Parallel mode never recovered after the buffer refilled" }
+        val recovered = server.stats.any { it.contains("恢复并行") }
+        check(recovered == (fault != "recover changed")) { "Incorrect recovery for $fault" }
+        if (fault == "recover transient") {
+            check(later.any { it.position in START + 16 * BLOCK until START + 21 * BLOCK })
+            check(later.any { it.position >= START + 49 * BLOCK })
+        }
+        if (recovered) check(later.map { it.uri.toString() }.toSet() == setOf(A, B))
+        check(server.active.get() == 0) { "$fault active: ${server.active.get()}" }
+    }
+    val uneven = Server("uneven", START + 32 * BLOCK, 4_194_304L)
+    consume(uneven.source(listOf(A, B)), 32 * BLOCK)
+    val slowBytes = uneven.calls.filter { it.uri.toString() == A }.sumOf { it.length }
+    check(slowBytes in BLOCK until 16 * BLOCK) { "Slow node received $slowBytes of ${32 * BLOCK}" }
     val tail = Server()
     val end = tail.source()
     check(end.open(request(-1).buildUpon().setPosition(TOTAL - 7).build()) == 7L)
@@ -216,7 +303,40 @@ internal fun checkParallelDash() {
         it.uri.toString() == B && it.position == START && it.length == BLOCK
     })
     check(slow.stats.any { it.contains("队首重试") })
+    check(slow.stats.none { it.contains("sig=") })
+    check(slow.calls.any { it.uri.toString() == A && it.position > START })
+    check(slow.calls.indexOfFirst { it.position == START + 2 * BLOCK } <
+        slow.calls.indexOfFirst { it.uri.toString() == B && it.position == START })
     check(slow.stopped.await(1, TimeUnit.SECONDS))
+    val reset = Server("reset")
+    consume(reset.source(), -1)
+    check(reset.calls.all { it.length in 1..BLOCK })
+    check(reset.calls.any { it.position == START + BLOCK && it.uri.toString() == A })
+    val shortTail = Server("short tail")
+    consume(shortTail.source(), -1)
+    check(shortTail.calls.size == 10) { "A tiny final range triggered a spurious retry" }
+    val congested = Server("first two")
+    consume(congested.source(listOf(A, B, THIRD)), -1)
+    for (position in listOf(START, START + BLOCK)) {
+        val attempts = congested.calls.filter { it.position == position }
+        check(attempts.size == 2 && attempts.last().uri.toString() == THIRD)
+    }
+    check(congested.calls.all { it.length in 1..BLOCK })
+    val allSlow = Server("progress")
+    consume(allSlow.source(), -1)
+    check(allSlow.calls.size == 10 && allSlow.calls.all { it.length in 1..BLOCK }) {
+        "Cancelled progressing ranges without a faster peer: ${allSlow.calls.size} requests"
+    }
+    check(allSlow.active.get() == 0)
+    val size = 12L * 1024 * 1024 + 17
+    val highRate = Server(resourceSize = START + size, bitrate = 80_000_000L)
+    consume(highRate.source(listOf(A, B)), size)
+    val ranges = highRate.calls.sortedBy { it.position }
+    check(ranges.first().length <= 256 * 1024)
+    check(ranges.size <= 16 && ranges.all { it.length in 1..1024 * 1024L }) {
+        "High bitrate stream used ${ranges.size} ranges"
+    }
+    check(highRate.active.get() == 0)
     println("parallel DASH ordering, validation, resume, peer priority, cancellation and slow node passed")
 }
 

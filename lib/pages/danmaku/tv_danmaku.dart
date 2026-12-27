@@ -168,7 +168,8 @@ class TvDanmakuBudget {
     // restore capacity faster, particularly after a quiet scene.
     final distance = _lastOverload - _cap;
     final step = idle ? 5 : (distance ~/ 2).clamp(1, 4);
-    final limit = _rejected > 0 && !idle && _delayedFps == null
+    final limit =
+        _rejected > 0 && !idle && _delayedFps == null && _busyFrames == 0
         ? _maxCap
         : math.max(_cap, _initialCap);
     _cap = math.min(limit, _cap + step);
@@ -222,6 +223,16 @@ class TvDanmakuBudget {
         _healthyWindows = 0;
       }
       return;
+    }
+    // Pipelined raster work can straddle one vsync and finish before the
+    // next one. Avoid repeated cuts while cadence and both stages keep up.
+    final windowBudget = _frames * _frameBudgetUs;
+    if (deficit <= 1 / 120 &&
+        _longGaps == 0 &&
+        _busyFrames * 2 < _frames &&
+        _buildUs < windowBudget &&
+        _rasterUs < windowBudget) {
+      slowRate = 0;
     }
     final severe = deficit > 1 / 12 || slowRate >= 0.10;
     final strained = severe || deficit > 1 / 120 || slowRate > 0.03;
@@ -389,10 +400,37 @@ class TvDanmakuBudget {
     return log;
   }
 
+  void dispatch(
+    Iterable<DanmakuElem> items, {
+    required int manual,
+    required int active,
+    required bool Function(DanmakuElem) add,
+  }) {
+    final reserves = <DanmakuElem>[];
+    final selected = select(
+      items,
+      manual: manual,
+      active: active,
+      reserves: reserves,
+    );
+    var vacancies = 0;
+    for (final item in selected) {
+      if (!add(item) && !item.isSelf) vacancies++;
+    }
+    for (final item in reserves) {
+      if (vacancies == 0) break;
+      if (add(item)) {
+        vacancies--;
+        _rejected--;
+      }
+    }
+  }
+
   Iterable<DanmakuElem> select(
     Iterable<DanmakuElem> items, {
     required int manual,
     required int active,
+    List<DanmakuElem>? reserves,
   }) {
     final minimum = weight(manual);
     final eligible = <DanmakuElem>[];
@@ -422,6 +460,20 @@ class TvDanmakuBudget {
       return order != 0 ? order : left.compareTo(right);
     });
     final keep = ranked.take(remaining).toSet();
+    if (reserves != null) {
+      // Limit extra paragraph layouts to one per track type, even in a burst.
+      final types = <int>{};
+      for (final index in ranked.skip(remaining)) {
+        final item = eligible[index];
+        final type = switch (item.mode) {
+          4 || 5 => 4,
+          7 => 7,
+          _ => 1,
+        };
+        if (types.add(type)) reserves.add(item);
+        if (types.length == 3) break;
+      }
+    }
     return <DanmakuElem>[
       for (int index = 0; index < eligible.length; index++)
         if (eligible[index].isSelf || keep.contains(index)) eligible[index],

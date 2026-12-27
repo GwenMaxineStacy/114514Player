@@ -125,10 +125,12 @@ private fun checkSlowReads(spec: DataSpec, urls: List<String>) {
             }
         }
         var clock = 0L
+        val stats = mutableListOf<String>()
         val factory = TvDashDataSource.Factory(
             { server }, urls.first(), listOf(urls[1]),
             bandwidth = if (scenario == "unknown") 0L else 2_000_000L,
             bufferedMs = { buffered },
+            onStats = { stats.add(it) },
             nanoTime = { clock += if (scenario == "fast") 1000L else 4_000_000_000L; clock },
         )
         val source = factory.createDataSource()
@@ -145,6 +147,8 @@ private fun checkSlowReads(spec: DataSpec, urls: List<String>) {
             else -> listOf(0)
         }
         check(cdn.requests.map { urls.indexOf(it.uri.toString()) } == expected)
+        if (scenario == "mismatch") check(stats.last() == "DASH 单线 · 原线路重连 1/2") { stats }
+        if (scenario == "slow") check(stats.last() == "DASH 单线 · 低速切换 1 → 2")
         check(cdn.requests.drop(1).all { it.position == 102L && it.length == 3L })
         check(factory.current == 0)
         check(source.read(bytes, 3, 2) == 2)

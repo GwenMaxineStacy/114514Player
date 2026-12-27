@@ -5,6 +5,7 @@ import 'package:PiliPlus/plugin/pl_player/widgets/tv_playback_info.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/tv.dart';
+import 'package:PiliPlus/utils/video_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -59,12 +60,18 @@ void main() {
     final player = TvMedia3();
     addTearDown(player.dispose);
     const video = 'https://cdn.test/v';
+    final mirrors = [
+      for (var i = 1; i <= 8; i++) 'https://cdn$i.test/v?sign=a%2b$i',
+    ];
     await player.start({
       'video': video,
       'videoBandwidth': 4500000,
-      'dashBackupUrls': {video: ['https://other.test/v']},
+      'dashBackupUrls': VideoUtils.tvDashBackups({
+        video: [video, ...mirrors, mirrors.first],
+      }, primaryVideo: video),
     });
     expect(opens.single['parallelCdn'], isTrue);
+    expect(opens.single['dashBackupUrls'], {video: mirrors});
     expect(opens.single['videoBandwidth'], 4500000);
     await tester.pumpWidget(MaterialApp(home: TvPlaybackInfo(player: player)));
     const stats = '2 · 4.5 MB/s';

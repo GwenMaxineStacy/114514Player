@@ -18,7 +18,7 @@ import 'package:PiliPlus/utils/storage.dart';
 /// `interest`, `reason`, `updated` (milliseconds) and `profileHash`.
 ///
 /// Per-account settings live under `screening.config.<accountId>`. Only the
-/// non-sensitive `prompt` and `threshold` fields are transferred so another
+/// non-sensitive prompt and score thresholds are transferred so another
 /// device can reuse ratings whose `profileHash` was computed from the prompt.
 /// Credentials, service endpoints and the AI/auto-sync switches stay local.
 abstract final class ScreenSync {
@@ -326,9 +326,7 @@ abstract final class ScreenSync {
       if (snapshot?.hasConfig == true || restoredConfig.isNotEmpty) {
         final currentConfig = _readRawLocalConfig(accountId);
         if (snapshot?.hasConfig == true) {
-          currentConfig
-            ..remove('prompt')
-            ..remove('threshold');
+          currentConfig.removeWhere((key, _) => _portableKeys.contains(key));
         }
         await box.put(configKey, <String, dynamic>{
           ...currentConfig,
@@ -849,7 +847,7 @@ abstract final class ScreenSync {
       applyLocal: _sanitizeConfig(applyLocal),
       deleteLocal: {
         for (final key in deleteLocal)
-          if (key == 'prompt' || key == 'threshold') key,
+          if (_portableKeys.contains(key)) key,
       },
       remote: _sanitizeConfig(nextRemote),
       base: _sanitizeConfig(nextBase),
@@ -941,6 +939,9 @@ abstract final class ScreenSync {
     };
   }
 
+  static const _thresholds = {'threshold', 'interestThreshold'};
+  static const _portableKeys = {'prompt', ..._thresholds};
+
   static Map<String, dynamic> _sanitizeConfig(Object? raw) {
     final map = _asStringMap(raw);
     if (map == null) return <String, dynamic>{};
@@ -949,16 +950,11 @@ abstract final class ScreenSync {
     if (prompt is String && prompt.length <= 20000) {
       result['prompt'] = prompt;
     }
-    final threshold = map['threshold'];
-    if (threshold is int) {
-      if (threshold >= 0 && threshold <= 100) {
-        result['threshold'] = threshold;
+    for (final key in _thresholds) {
+      final value = map[key];
+      if (value is num && value >= 0 && value <= 100 && value == value.toInt()) {
+        result[key] = value.toInt();
       }
-    } else if (threshold is num &&
-        threshold.isFinite &&
-        threshold == threshold.truncateToDouble()) {
-      final value = threshold.toInt();
-      if (value >= 0 && value <= 100) result['threshold'] = value;
     }
     return result;
   }

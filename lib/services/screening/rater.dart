@@ -378,7 +378,7 @@ class Rater {
         throw ArgumentError('配置 timeout 必须是正数毫秒或 Duration');
       }
     } else {
-      result = const Duration(seconds: 15);
+      result = const Duration(seconds: 30);
     }
     if (result <= Duration.zero) {
       throw ArgumentError('timeout 必须大于 0');
