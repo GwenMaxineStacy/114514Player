@@ -37,37 +37,40 @@ OK
 
   setUp(() => timeline = TvSubtitleTimeline());
 
-  test('AI subtitle JSON cues follow TV timing and clear when disabled', () async {
-    final track = Subtitle.fromJson({
-      'id': 4,
-      'lan': 'ai-en',
-      'lan_doc': '英语',
-      'type': 1,
-      'subtitle_url': 'sub-ai',
-    });
-    expect(track.isAi, isTrue);
-    expect(track.lanDoc, '英语（AI）');
-    final bodies = {
-      'sub-ai': [
-        {'from': 1.25, 'to': 2.75, 'content': ' Hello &amp; welcome '},
-      ],
-    };
-    final loaded = await timeline.select(
-      1,
-      secondary: false,
-      load: (_) async => (
-        isData: true,
-        id: SubtitleUtils.json2Vtt(bodies[track.subtitleUrl]!),
-      ),
-    );
-    expect(loaded, isTrue);
-    expect(timeline.at(1249), '');
-    expect(timeline.at(1250), 'Hello & welcome');
-    expect(timeline.at(2750), '');
-    expect(timeline.at(2000), 'Hello & welcome');
-    await select(0);
-    expect(timeline.at(2000), '');
-  });
+  test(
+    'AI subtitle JSON cues follow TV timing and clear when disabled',
+    () async {
+      final track = Subtitle.fromJson({
+        'id': 4,
+        'lan': 'ai-en',
+        'lan_doc': '英语',
+        'type': 1,
+        'subtitle_url': 'sub-ai',
+      });
+      expect(track.isAi, isTrue);
+      expect(track.lanDoc, '英语（AI）');
+      final bodies = {
+        'sub-ai': [
+          {'from': 1.25, 'to': 2.75, 'content': ' Hello &amp; welcome '},
+        ],
+      };
+      final loaded = await timeline.select(
+        1,
+        secondary: false,
+        load: (_) async => (
+          isData: true,
+          id: SubtitleUtils.json2Vtt(bodies[track.subtitleUrl]!),
+        ),
+      );
+      expect(loaded, isTrue);
+      expect(timeline.at(1249), '');
+      expect(timeline.at(1250), 'Hello & welcome');
+      expect(timeline.at(2750), '');
+      expect(timeline.at(2000), 'Hello & welcome');
+      await select(0);
+      expect(timeline.at(2000), '');
+    },
+  );
 
   test(
     'independent cue boundaries, gaps, duplicates and backward seek',
@@ -168,6 +171,25 @@ OK
       },
     );
   }
+
+  test(
+    'mpv primary keeps secondary on reload and suppresses duplicates',
+    () async {
+      timeline.setNativePrimary(1);
+      await select(2, secondary: true);
+      timeline.beginNativePrimary();
+      timeline.setNativePrimary(1);
+      expect(timeline.secondaryIndex.value, 2);
+      expect(
+        TvSubtitleTimeline.combine('Hello', timeline.at(2100)),
+        'Hello\n你好',
+      );
+      expect(TvSubtitleTimeline.combine('OK', timeline.at(4000)), 'OK');
+      timeline.setNativePrimary(2);
+      expect(timeline.secondaryIndex.value, 0);
+      expect(timeline.active, isFalse);
+    },
+  );
 
   test('source reset discards both pending requests and active cues', () async {
     await select(1);

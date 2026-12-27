@@ -35,6 +35,7 @@ class MainActivity : AudioServiceActivity() {
     private var diagnosticsChannel: MethodChannel? = null
     private val updater by lazy { TvUpdateInstaller(this) }
     private val updateToken by lazy { TvUpdateToken(this) }
+    private var mobileDash: MobileDashChannel? = null
     private var videoOutput: TvVideoOutput? = null
     private class ShortBack {
         var reachedActivity = false
@@ -72,6 +73,7 @@ class MainActivity : AudioServiceActivity() {
         super.configureFlutterEngine(flutterEngine)
         videoOutput = TvVideoOutput(flutterEngine, applicationContext)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+        if (!BuildConfig.TV_BUILD) mobileDash = MobileDashChannel(messenger)
         val diagnostics = TvDeviceDiagnostics(applicationContext)
         diagnosticsChannel = MethodChannel(
             messenger, "piliplus/tv_diagnostics", StandardMethodCodec.INSTANCE,
@@ -125,6 +127,8 @@ class MainActivity : AudioServiceActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        mobileDash?.close()
+        mobileDash = null
         videoOutput?.close()
         videoOutput = null
         pointer?.close()

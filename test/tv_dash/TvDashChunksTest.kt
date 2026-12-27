@@ -23,7 +23,7 @@ private const val TOTAL = START + BLOCK * 9 + 73
 
 private fun byteAt(position: Long) = (position % 251).toByte()
 
-private class Server(
+internal class Server(
     val fault: String = "",
     val resourceSize: Long = TOTAL,
     val bitrate: Long = 1048576L,

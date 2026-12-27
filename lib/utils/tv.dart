@@ -29,7 +29,7 @@ const _stores = {
 };
 
 Future<void> initializeTvUpdateDefault() async {
-  _storeInstall = isTelevision && await _detectStoreInstall();
+  _storeInstall = (Platform.isAndroid || isTelevision) && await _detectStoreInstall();
 }
 
 Future<bool> _detectStoreInstall() async {

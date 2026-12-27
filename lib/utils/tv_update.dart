@@ -8,6 +8,7 @@ import 'package:PiliPlus/http/api.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/utils/tv.dart' show tvBuild;
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
@@ -196,6 +197,7 @@ class TvUpdate {
     Abi abi,
     String current, {
     required bool history,
+    bool? mobile,
   }) {
     final tags = <String>{};
     for (final entry in entries) {
@@ -206,7 +208,7 @@ class TvUpdate {
         'assets': final List assets,
       }) {
         if (!(history ? newer(current, tag) : newer(tag, current))) continue;
-        final name = assetName(tag, abi);
+        final name = assetName(tag, abi, mobile: mobile);
         final names = assets
             .whereType<Map>()
             .map((asset) => asset['name'])
@@ -465,14 +467,19 @@ class TvUpdate {
     return false;
   }
 
-  static String? assetName(String tag, Abi abi) {
+  // APK identity follows the build, even when remote mode is enabled on a phone.
+  static bool get _mobile => Platform.isAndroid && !tvBuild;
+
+  static String? assetName(String tag, Abi abi, {bool? mobile}) {
+    if (!_stableTag.hasMatch(tag)) return null;
     final arch = switch (abi) {
       Abi.androidArm => 'arm32',
       Abi.androidArm64 => 'arm64',
       _ => null,
     };
     if (arch == null) return null;
-    return 'io.github.gwenmaxinestacy.player114514.tv-114514-${tag.replaceFirst(RegExp('^v'), '')}-$arch.apk';
+    final target = (mobile ?? _mobile) ? 'mobile' : 'tv';
+    return 'io.github.gwenmaxinestacy.player114514.$target-114514-${tag.replaceFirst(RegExp('^v'), '')}-$arch.apk';
   }
 
   static String? digestFor(String sums, String name) {
@@ -601,7 +608,7 @@ class TvUpdate {
         try {
           return await _publicVersions(proxied ?? direct, token, abi, history);
         } catch (_) {
-          if (token.isCancelled || history) rethrow;
+          if (token.isCancelled || history || _mobile) rethrow;
           final latest = await latestTag(proxied ?? direct, token, startup);
           return newer(latest, BuildConfig.versionName) ? [latest] : [];
         }
@@ -825,8 +832,8 @@ class TvUpdate {
       }
       SmartDialog.showToast(
         trUi(
-          '无法启动安装，请检查电视的应用安装权限',
-          'Could not open installer. Check app installation permissions on your TV.',
+          '无法启动安装，请检查应用安装权限',
+          'Could not open installer. Check app installation permissions.',
         ),
       );
     } finally {

@@ -104,16 +104,6 @@ List<SettingsModel> get playSettings => [
       ),
     ),
     SwitchModel(
-      title: trUi('智能防挡弹幕', 'Keep danmaku clear of subjects'),
-      leading: const Icon(Icons.face_outlined),
-      subtitle: trUi(
-        '播放有官方蒙版的视频时，让弹幕避开画面主体。下次打开视频生效',
-        'Use official video masks to keep comments off the subject when available. Applies to the next video.',
-      ),
-      setKey: SettingBoxKey.tvSmartMask,
-      defaultVal: true,
-    ),
-    SwitchModel(
       title: trUi('多声道优先', 'Prefer multichannel audio'),
       leading: const Icon(Icons.speaker_group_outlined),
       subtitle: trUi(
@@ -164,6 +154,17 @@ List<SettingsModel> get playSettings => [
       },
     ),
   ],
+  if (isTelevision || Platform.isAndroid)
+    SwitchModel(
+      title: trUi('智能防挡弹幕', 'Keep danmaku clear of subjects'),
+      leading: const Icon(Icons.face_outlined),
+      subtitle: trUi(
+        '播放有官方蒙版的视频时，让弹幕避开画面主体。下次打开视频生效',
+        'Use official video masks to keep comments off the subject when available. Applies to the next video.',
+      ),
+      setKey: SettingBoxKey.tvSmartMask,
+      defaultVal: true,
+    ),
   NormalModel(
     onTap: (context, setState) => Get.toNamed('/playSpeedSet'),
     leading: const Icon(Icons.speed_outlined),

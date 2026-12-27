@@ -4,6 +4,8 @@ import 'package:PiliPlus/services/screening/cloud.dart';
 import 'package:PiliPlus/services/screening/preferences.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/storage_key.dart';
+import 'package:PiliPlus/utils/tv.dart';
 
 /// Synchronises general preferences, per-account screening settings and local
 /// screening ratings with a remote JSON document.
@@ -29,6 +31,37 @@ abstract final class ScreenSync {
   static const String _syncStateKeyPrefix = 'screening.sync.';
 
   static const Set<String> _modes = {'sync', 'backup', 'restore'};
+
+  // Existing cloud documents and TV snapshots store navigation in the
+  // flat preferences map. Keep those values on the cloud side of a phone sync.
+  static const _layoutKeys = {
+    SettingBoxKey.defaultHomePage,
+    SettingBoxKey.mainTabBarView,
+    SettingBoxKey.tabBarSort,
+    SettingBoxKey.navBarSort,
+    SettingBoxKey.useSideBar,
+    SettingBoxKey.hideSideBarLabel,
+    SettingBoxKey.hideTopBar,
+    SettingBoxKey.hideBottomBar,
+    SettingBoxKey.barHideType,
+    SettingBoxKey.floatingNavBar,
+    SettingBoxKey.dynamicDetailRatioV2,
+    SettingBoxKey.dynamicsWaterfallFlow,
+    SettingBoxKey.upPanelPosition,
+  };
+
+  static Map<String, dynamic> _withCloudLayout(
+    Map<String, dynamic> local,
+    Map<String, dynamic> remote,
+  ) {
+    if (isTelevision) return local;
+    return {
+      for (final entry in local.entries)
+        if (!_layoutKeys.contains(entry.key)) entry.key: entry.value,
+      for (final key in _layoutKeys)
+        if (remote.containsKey(key)) key: remote[key],
+    };
+  }
 
   static int _snapshotSequence = 0;
 
@@ -115,8 +148,9 @@ abstract final class ScreenSync {
       check();
       final remote = await _readRemote(cloud, accountId, deviceId);
       check();
-      final localPreferences = _sanitizePreferences(
-        Preferences.exportSettings(),
+      final localPreferences = _withCloudLayout(
+        _sanitizePreferences(Preferences.exportSettings()),
+        remote.preferences,
       );
       final localRatings = _readLocalRatings(accountId);
       final localConfig = _sanitizeConfig(
@@ -179,8 +213,9 @@ abstract final class ScreenSync {
       check();
       final remote = await _readRemote(cloud, accountId, deviceId);
       check();
-      final localPreferences = _sanitizePreferences(
-        Preferences.exportSettings(),
+      final localPreferences = _withCloudLayout(
+        _sanitizePreferences(Preferences.exportSettings()),
+        remote.preferences,
       );
       final localRatings = _readLocalRatings(accountId);
       final localConfig = _sanitizeConfig(
@@ -312,8 +347,12 @@ abstract final class ScreenSync {
     try {
       // Restore uses replacement semantics: whitelisted settings and ratings
       // that are absent from the snapshot are removed locally as well.
+      if (!isTelevision) {
+        preferences.removeWhere((key, _) => _layoutKeys.contains(key));
+      }
       await Preferences.importSettings(preferences, checkSession: check);
       for (final key in Preferences.whitelist) {
+        if (!isTelevision && _layoutKeys.contains(key)) continue;
         check();
         if (!preferences.containsKey(key) &&
             GStorage.setting.containsKey(key)) {

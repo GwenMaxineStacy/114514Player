@@ -11,6 +11,7 @@ import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
@@ -109,6 +110,51 @@ void main() {
   tearDownAll(() async {
     await Hive.close();
     await directory.delete(recursive: true);
+  });
+
+  test('phone sync keeps TV navigation intact in current and past backups', () async {
+    const order = SettingBoxKey.navBarSort;
+    const sidebar = SettingBoxKey.useSideBar;
+    const language = SettingBoxKey.appLanguage;
+    final cloud = _FakeCloud(null);
+    final tv = _config(cloud, deviceId: 'tv');
+    final phone = _config(cloud, deviceId: 'phone');
+    final previousMode = isTelevision;
+    addTearDown(() => isTelevision = previousMode);
+    isTelevision = true;
+    await GStorage.setting.putAll({
+      order: ['tv'],
+      sidebar: true,
+      language: 'en',
+    });
+    await ScreenSync.run(tv, '0', 'backup');
+    isTelevision = false;
+    await GStorage.setting.clear();
+    await GStorage.setting.put(order, ['phone']);
+    await ScreenSync.run(phone, '0', 'sync');
+    expect(GStorage.setting.get(language), 'en');
+    expect(GStorage.setting.containsKey(sidebar), isFalse);
+    await GStorage.setting.put(language, 'zh');
+    await ScreenSync.run(phone, '0', 'sync');
+    await ScreenSync.run(phone, '0', 'backup');
+    expect(cloud.data!['preferences'], {
+      order: ['tv'],
+      sidebar: true,
+      language: 'zh',
+    });
+    for (final device in (cloud.data!['devices'] as Map).values) {
+      for (final snapshot in device['snapshots'] as List) {
+        expect(snapshot['preferences'][order], ['tv']);
+      }
+    }
+    await ScreenSync.run(phone, '0', 'restore');
+    expect(GStorage.setting.get(order), ['phone']);
+    expect(GStorage.setting.containsKey(sidebar), isFalse);
+    await GStorage.setting.put(sidebar, false);
+    cloud.data!.remove('devices');
+    (cloud.data!['preferences'] as Map).remove(sidebar);
+    await ScreenSync.run(phone, '0', 'restore');
+    expect(GStorage.setting.get(sidebar), false);
   });
 
   test(

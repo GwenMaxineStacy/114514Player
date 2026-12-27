@@ -21,6 +21,7 @@ import 'package:PiliPlus/models/video/play/url.dart';
 import 'package:PiliPlus/models_new/video/video_shot/data.dart';
 import 'package:PiliPlus/pages/danmaku/danmaku_model.dart';
 import 'package:PiliPlus/pages/sponsor_block/block_mixin.dart';
+import 'package:PiliPlus/plugin/pl_player/mobile_dash.dart';
 import 'package:PiliPlus/plugin/pl_player/models/data_source.dart';
 import 'package:PiliPlus/plugin/pl_player/models/data_status.dart';
 import 'package:PiliPlus/plugin/pl_player/models/double_tap_type.dart';
@@ -159,8 +160,9 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   late final RxBool continuePlayInBackground =
       Pref.continuePlayInBackground.obs;
 
+  final _mobileDash = MobileDash();
   int _sourceRequest = 0;
-  Future<Playback>? _openingTvPlayer;
+  Future<Playback>? _openingPlayer;
 
   // 记录历史记录
   int? _aid;
@@ -803,7 +805,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     int? rotate,
   }) async {
     final request = ++_sourceRequest;
-    bool superseded() => isTelevision && request != _sourceRequest;
+    bool superseded() => request != _sourceRequest;
     try {
       _processing = true;
       _codecWarning?.cancel();
@@ -1017,17 +1019,13 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     var player = _videoPlayerController;
 
     if (player == null) {
-      if (isTelevision) {
-        // Routes share a native player, including during its first async open.
-        try {
-          player = await (_openingTvPlayer ??= _initPlayer());
-        } finally {
-          _openingTvPlayer = null;
-        }
-        if (superseded()) return;
-      } else {
-        player = await _initPlayer();
+      // Routes share a native player, including during its first async open.
+      try {
+        player = await (_openingPlayer ??= _initPlayer());
+      } finally {
+        _openingPlayer = null;
       }
+      if (superseded()) return;
       if (_playerCount == 0) {
         _removeListeners();
         player.dispose();
@@ -1089,8 +1087,23 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       'video-rotate': ?rotate?.toString(),
     };
 
-    String video = dataSource.videoSource;
-    final audio = dataSource.audioSource ?? '';
+    Map<String, String> local = const {};
+    if (Platform.isAndroid && !isLive && dataSource is NetworkSource &&
+        dataSource.dashBackupUrls.isNotEmpty && Pref.tvParallelCdn) {
+      local = await _mobileDash.open(dataSource);
+      // Give the local transport time to switch mirrors. mpv's short HTTP
+      // timeout otherwise opens overlapping Range requests for the same data.
+      if (local.containsKey('video') &&
+          ((dataSource.audioSource?.isEmpty ?? true) ||
+              local.containsKey('audio'))) {
+        extras['network-timeout'] = '40';
+      }
+    } else {
+      await _mobileDash.close();
+    }
+    if (superseded() || _playerCount == 0) return;
+    String video = local['video'] ?? dataSource.videoSource;
+    final audio = local['audio'] ?? dataSource.audioSource ?? '';
     if (audio.isNotEmpty) {
       if (onlyPlayAudio.value) {
         video = audio;
@@ -1100,10 +1113,10 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
             ('edl://'
             '!no_chapters;'
             // '!delay_open,media_type=video;'
-            '%${isFileSource ? utf8.encode(video).length : video.length}%$video;'
+            '%${utf8.encode(video).length}%$video;'
             '!new_stream;!no_chapters;'
             // '!delay_open,media_type=audio;'
-            '%${isFileSource ? utf8.encode(audio).length : audio.length}%$audio');
+            '%${utf8.encode(audio).length}%$audio');
       }
     }
     if (isTelevision || audio.isNotEmpty) {
@@ -1299,6 +1312,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       }),
       stream.buffer.listen((Duration buffer) {
         buffered.value = buffer.inSeconds;
+        _mobileDash.updateBuffer(buffer - player.state.position);
       }),
       stream.buffering.listen((bool buffering) {
         switchingAudio.value =
@@ -1937,6 +1951,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     }
 
     _playerCount = 0;
+    _mobileDash.close();
     if (removeSafeArea) {
       showSystemBar();
     }

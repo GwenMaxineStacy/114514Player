@@ -39,12 +39,25 @@ def flutter(temp):
             raise ValueError(f"Unexpected update source: {original}")
         source = source.replace(original, replacement)
     template = (TEST / "flow.dart.in").read_text(encoding="utf-8")
-    flow = temp / "flow_test.dart"
-    flow.write_text(template.replace("// UPDATE_SOURCE", source), encoding="utf-8")
-    env = dict(os.environ, PUB_CACHE=str((TOOLS / "pub").resolve()),
-               APPDATA=str((TOOLS / "test-appdata").resolve()), FLUTTER_SUPPRESS_ANALYTICS="true")
+    # Exercise the actual package selector on a desktop host for both Android builds.
+    if source.count("Platform.isAndroid") != 1:
+        raise ValueError("Unexpected Android platform check")
+    source = source.replace("Platform.isAndroid", "true")
+    sdk = Path(os.environ.get("FLUTTER_ROOT", TOOLS / "flutter"))
+    env = dict(os.environ, APPDATA=str((TOOLS / "test-appdata").resolve()),
+               FLUTTER_SUPPRESS_ANALYTICS="true")
+    env.setdefault("PUB_CACHE", str((TOOLS / "pub").resolve()))
+    for target in ("tv", "mobile"):
+        fixture = template.replace("114514.tv-114514-", f"114514.{target}-114514-")
+        flow = temp / f"{target}_flow_test.dart"
+        flow.write_text(fixture.replace("// UPDATE_SOURCE", source), encoding="utf-8")
+        run_flow(sdk, env, flow, target)
+
+
+def run_flow(sdk, env, flow, target):
     subprocess.run([
-        TOOLS / "flutter/bin/flutter.bat", "--no-version-check", "test", "--no-pub",
+        sdk / "bin/flutter.bat", "--no-version-check", "test", "--no-pub",
+        f"--dart-define=pili.tv={str(target == 'tv').lower()}",
         "--dart-define=pili.name=1.0.0", "--reporter", "expanded", "--concurrency=1",
         "test/tv_update_test.dart", flow,
     ], env=env, check=True)

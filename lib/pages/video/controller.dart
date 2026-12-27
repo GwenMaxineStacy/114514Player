@@ -902,7 +902,10 @@ class VideoDetailController extends GetxController
               videoBandwidth: data.dash == null ? 0 : firstVideo.bandWidth ?? 0,
               audioSource: audioUrl,
               alternateAudio: isTelevision ? _audioSources() : const [],
-              dashBackupUrls: isTelevision && data.dash != null
+              dashBackupUrls:
+                  data.dash != null &&
+                      (isTelevision ||
+                          (Platform.isAndroid && Pref.tvParallelCdn))
                   ? _dashBackups(fallback)
                   : const {},
               fallbackAudio: fallback == null
@@ -1509,7 +1512,7 @@ class VideoDetailController extends GetxController
 
   void _updateTvSubtitle(Duration position) {
     if (isClosed || plPlayerController.cid != cid.value) return;
-    if (player is! TvMedia3) {
+    if (player is! TvMedia3 && !Platform.isAndroid) {
       final request = _subtitleRequest;
       scheduleMicrotask(() {
         if (isClosed ||
@@ -1597,7 +1600,10 @@ class VideoDetailController extends GetxController
   }
 
   Future<void> setSecondarySubtitle(int index) async {
-    if (isClosed || index < 0 || player is! TvMedia3) return;
+    if (isClosed || index < 0) return;
+    if (player is! TvMedia3 &&
+        !(Platform.isAndroid && player is LegacyPlayback))
+      return;
     await _selectTvSubtitle(index, secondary: true);
   }
 
@@ -1609,7 +1615,7 @@ class VideoDetailController extends GetxController
       load: (stale) => _loadSubtitle(index, stale),
     );
     if (isClosed || !changed) return;
-    if (player is! TvMedia3) {
+    if (player is! TvMedia3 && (!secondary || !Platform.isAndroid)) {
       await setSubtitle(vttSubtitlesIndex.value);
       return;
     }
@@ -1623,14 +1629,13 @@ class VideoDetailController extends GetxController
       return;
     }
 
-    _clearTvSubtitle(primaryIndex: vttSubtitlesIndex.value);
-    final request = _subtitleRequest;
+    final request = _tvSubtitles.beginNativePrimary();
     bool stale() => isClosed || request != _subtitleRequest;
     if (index <= 0) {
       if (player case final LegacyPlayback legacy when !tvBuild) {
         await legacy.native.setSubtitleTrack(.no());
       }
-      if (!stale()) vttSubtitlesIndex.value = index;
+      if (!stale()) _clearTvSubtitle(primaryIndex: index);
       return;
     }
     final rawSub = subtitles[index - 1];
@@ -1649,7 +1654,10 @@ class VideoDetailController extends GetxController
         SubtitleTrack(subUri, rawSub.lanDoc, rawSub.lan, uri: true),
       );
     }
-    if (!stale()) vttSubtitlesIndex.value = index;
+    if (!stale()) {
+      _tvSubtitles.setNativePrimary(index);
+      _syncTvSubtitle();
+    }
   }
 
   // interactive video
@@ -1697,7 +1705,7 @@ class VideoDetailController extends GetxController
     );
     if (isClosed || generation != _sourceGeneration) return;
     if (res case Success(:final response)) {
-      if (isTelevision) {
+      if (isTelevision || Platform.isAndroid) {
         final url = response.maskUrl;
         if (url != null) {
           plPlayerController.logTvPlayback(
@@ -1837,15 +1845,15 @@ class VideoDetailController extends GetxController
   }
 
   void onReset({bool isStein = false}) {
+    // Episode changes reuse this route and bypass videoSourceInit.
+    _sourceGeneration++;
+    isQuerying = false;
+    plPlayerController.tvMask.value = null;
     if (isTelevision) {
-      // Episode changes reuse this route and bypass videoSourceInit.
       if (_ownsPlayer) startTvPlaybackLayout();
-      plPlayerController.tvMask.value = null;
-      _sourceGeneration++;
       _dubTracks.clear();
       _dubUrls.clear();
       _switchingDub = false;
-      isQuerying = false;
       _tvQuality = TvQualitySession();
       currentVideoQa.value = null;
       currentAudioQa = null;
@@ -2220,6 +2228,18 @@ class TvSubtitleTimeline {
 
   bool get active => _primary != null || _secondary != null;
 
+  // mpv renders the primary track. Keep the secondary across quality changes.
+  int beginNativePrimary() => ++_primaryRequest;
+
+  void setNativePrimary(int index) {
+    _primary = null;
+    if (index == secondaryIndex.value) {
+      _secondary = null;
+      secondaryIndex.value = 0;
+    }
+    primaryIndex.value = index;
+  }
+
   void reset({int primaryIndex = -1}) {
     _primaryRequest++;
     _secondaryRequest++;
@@ -2268,6 +2288,10 @@ class TvSubtitleTimeline {
   String at(int milliseconds) {
     final primary = _primary?.at(milliseconds) ?? '';
     final secondary = _secondary?.at(milliseconds) ?? '';
+    return combine(primary, secondary);
+  }
+
+  static String combine(String primary, String secondary) {
     if (primary.isEmpty) return secondary;
     if (secondary.isEmpty || secondary == primary) return primary;
     return '$primary\n$secondary';

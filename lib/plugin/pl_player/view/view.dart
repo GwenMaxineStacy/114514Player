@@ -28,6 +28,7 @@ import 'package:PiliPlus/models/video/play/url.dart';
 import 'package:PiliPlus/models_new/video/video_detail/episode.dart' as ugc;
 import 'package:PiliPlus/pages/common/common_intro_controller.dart';
 import 'package:PiliPlus/pages/danmaku/danmaku_model.dart';
+import 'package:PiliPlus/pages/danmaku/tv_smart_mask.dart';
 import 'package:PiliPlus/pages/live_room/widgets/bottom_control.dart'
     as live_bottom;
 import 'package:PiliPlus/pages/video/controller.dart';
@@ -668,6 +669,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         () {
           if (videoDetailController.subtitles.isNotEmpty) {
             final val = videoDetailController.vttSubtitlesIndex.value;
+            final second = videoDetailController.tvSecondarySubtitleIndex.value;
             return PlayerPopupMenuButton<int>(
               tooltip: trUi('字幕', 'Subtitles'),
               initialValue: val,
@@ -699,6 +701,44 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                       ),
                     );
                   }),
+                  if (Platform.isAndroid &&
+                      !isTelevision &&
+                      val > 0 &&
+                      videoDetailController.subtitles.length > 1) ...[
+                    if (second > 0)
+                      PopupMenuItem<int>(
+                        value: -1,
+                        onTap: () =>
+                            videoDetailController.setSecondarySubtitle(0),
+                        child: Text(
+                          trUi('关闭双语字幕', 'Turn off dual subtitles'),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    for (final (i, sub)
+                        in videoDetailController.subtitles.indexed)
+                      if (i + 1 != val)
+                        PopupMenuItem<int>(
+                          value: -i - 2,
+                          onTap: () =>
+                              videoDetailController.setSecondarySubtitle(i + 1),
+                          child: Text(
+                            trUi('双语字幕 · ', 'Dual subtitles · ') +
+                                playerLabel(sub.lanDoc ?? sub.lan),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: second == i + 1
+                                  ? colorScheme.primary
+                                  : Colors.white,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                  ],
                 ];
               },
               child: SizedBox(
@@ -1361,7 +1401,15 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
       children: <Widget>[
         _videoWidget,
 
-        ?widget.danmuWidget,
+        if (widget.danmuWidget case final overlay?)
+          if (Platform.isAndroid &&
+              !isTelevision &&
+              !isLive &&
+              !plPlayerController.isFileSource &&
+              Pref.tvSmartMask)
+            _maskedDanmaku(overlay)
+          else
+            overlay,
 
         if (!isLive && isTelevision)
           Positioned.fill(
@@ -1374,18 +1422,35 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
             child: IgnorePointer(
               ignoring: !plPlayerController.enableDragSubtitle,
               child: Obx(
-                () => SubtitleView(
-                  controller: plPlayerController.videoController!,
-                  configuration: SubtitleViewConfiguration(
-                    style: plPlayerController.subtitleConfig.value.style,
-                    strokeStyle:
-                        plPlayerController.subtitleConfig.value.strokeStyle,
-                    padding: plPlayerController.subtitleConfig.value.padding,
-                    textScaleFactor: 1,
-                  ),
-                  enableDragSubtitle: plPlayerController.enableDragSubtitle,
-                  onUpdatePadding: plPlayerController.onUpdatePadding,
-                ),
+                () {
+                  final controller = plPlayerController.videoController!;
+                  if (Platform.isAndroid &&
+                      videoDetailController.tvSecondarySubtitleIndex.value >
+                          0) {
+                    final native = controller.player;
+                    return StreamBuilder(
+                      key: ObjectKey(native),
+                      initialData: native.state.subtitle,
+                      stream: native.stream.subtitle,
+                      builder: (_, snapshot) => TvSubtitleView(
+                        controller: videoDetailController,
+                        primaryText: snapshot.data?.toString() ?? '',
+                      ),
+                    );
+                  }
+                  return SubtitleView(
+                    controller: controller,
+                    configuration: SubtitleViewConfiguration(
+                      style: plPlayerController.subtitleConfig.value.style,
+                      strokeStyle:
+                          plPlayerController.subtitleConfig.value.strokeStyle,
+                      padding: plPlayerController.subtitleConfig.value.padding,
+                      textScaleFactor: 1,
+                    ),
+                    enableDragSubtitle: plPlayerController.enableDragSubtitle,
+                    onUpdatePadding: plPlayerController.onUpdatePadding,
+                  );
+                },
               ),
             ),
           ),
@@ -2119,6 +2184,29 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
     }
     return child;
   }
+
+  Widget _maskedDanmaku(Widget child) => Obx(() {
+    final player = plPlayerController;
+    final mask = player.tvMask.value;
+    // The official mask maps to the original, centered video rectangle.
+    final aligned =
+        player.videoFit.value == .contain &&
+        !player.flipX.value &&
+        !player.flipY.value &&
+        !showRestoreScaleBtn.value;
+    final enabled =
+        aligned &&
+        player.enableShowDanmaku.value &&
+        player.danmakuOpacity.value > 0 &&
+        mask?.cid == videoDetailController.cid.value;
+    return TvSmartMask(
+      player: player,
+      url: enabled ? mask?.url : null,
+      aspect: (player.width ?? 16) / (player.height ?? 9),
+      top: 0,
+      child: child,
+    );
+  });
 
   Widget get _videoWidget {
     if (tvBuild || isTelevision) {

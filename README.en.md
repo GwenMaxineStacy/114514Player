@@ -7,10 +7,20 @@
 
 <h1 align="center">114514Player</h1>
 
-<p align="center">A third-party Bilibili client for Android TV, Google TV and Android TV boxes, built for TV remotes.<br>Available in <strong>Simplified Chinese and English</strong>.</p>
+<p align="center">Android phones · PiliPlus touch interface · Simplified Chinese and English</p>
 
 > [!IMPORTANT]
 > **Please do not promote this project or share its installers or download links in public online communities in mainland China**. Thank you for understanding.
+
+## Android phones
+
+The `mobile` branch keeps the upstream navigation, gestures and mpv player. It shares multi-CDN downloads, smart danmaku masks, bilingual subtitles, AI screening and cloud sync with the TV app. Phone navigation settings stay on the device. Look for the package `io.github.gwenmaxinestacy.player114514.mobile` to install it alongside the TV app.
+
+Merge upstream releases into `main` and verify the TV build first. Then merge `main` into `mobile` to bring in both phone UI updates and shared fixes. Build the phone app with `--dart-define=pili.tv=false`.
+
+## Android TV
+
+The downloads, screenshots and remote control instructions below cover the TV app on `main`.
 
 <p align="center">
   <a href="https://github.com/GwenMaxineStacy/114514Player/releases/latest"><img src="docs/tv/get-it-on-github.svg" width="212" alt="Download the latest stable APK"></a>

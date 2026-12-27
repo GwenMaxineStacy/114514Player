@@ -7,10 +7,20 @@
 
 <h1 align="center">114514Player</h1>
 
-<p align="center">为 Android TV、Google TV 和安卓盒子打造的第三方哔哩哔哩客户端，支持遥控器操作。<br>支持<strong>简体中文和英文</strong>两种界面语言。<br>目前电视上功能最全、体验最好的 B 站客户端之一。</p>
+<p align="center">Android 手机版 · PiliPlus 触屏界面 · 简体中文和英文</p>
 
 > [!IMPORTANT]
 > **请勿在中国大陆的公共社区宣传或传播本项目、安装包及下载链接**。感谢理解与配合。
+
+## Android 手机版
+
+`mobile` 分支沿用上游的手机导航、手势和 mpv 播放器，与电视版共用多 CDN 下载、智能防挡、双语字幕、AI 筛选和云同步。手机导航布局保存在本机。安装时请认准包名 `io.github.gwenmaxinestacy.player114514.mobile`，可以和电视版同时安装。
+
+维护时先在 `main` 合并上游发布版并验证电视功能，再将 `main` 合入 `mobile`。这样手机界面更新和共用功能修复可以一起同步。手机版构建使用 `--dart-define=pili.tv=false`。
+
+## Android TV 版
+
+下方的下载入口、截图和遥控器说明适用于 `main` 分支的电视版。
 
 <p align="center">
   <a href="https://github.com/GwenMaxineStacy/114514Player/releases/latest"><img src="docs/tv/get-it-on-github-zh.svg" width="212" alt="下载最新正式版 APK"></a>

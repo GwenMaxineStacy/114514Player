@@ -3,9 +3,14 @@ import 'package:flutter/widgets.dart';
 import 'package:get/get.dart' show Obx;
 
 class TvSubtitleView extends StatefulWidget {
-  const TvSubtitleView({super.key, required this.controller});
+  const TvSubtitleView({
+    super.key,
+    required this.controller,
+    this.primaryText = '',
+  });
 
   final VideoDetailController controller;
+  final String primaryText;
 
   @override
   State<TvSubtitleView> createState() => _TvSubtitleViewState();
@@ -17,7 +22,10 @@ class _TvSubtitleViewState extends State<TvSubtitleView> {
   @override
   Widget build(BuildContext context) => Obx(() {
     final player = widget.controller.plPlayerController;
-    final text = widget.controller.tvSubtitleText.value;
+    final text = TvSubtitleTimeline.combine(
+      widget.primaryText,
+      widget.controller.tvSubtitleText.value,
+    );
     final config = player.subtitleConfig.value;
     if (text.isEmpty) return const SizedBox.shrink();
 

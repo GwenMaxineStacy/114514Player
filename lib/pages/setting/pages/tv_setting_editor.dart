@@ -1,6 +1,7 @@
 import 'package:PiliPlus/pages/setting/pages/tv_settings_controls.dart';
 import 'package:PiliPlus/utils/app_language.dart';
 import 'package:PiliPlus/utils/filtering_text.dart';
+import 'package:PiliPlus/utils/tv.dart';
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:material_ui/material_ui.dart';
 
@@ -10,6 +11,16 @@ abstract final class TvSettingPage {
     String title,
     WidgetBuilder content,
   ) {
+    if (!isTelevision) {
+      return showDialog<T>(
+        context: context,
+        builder: (context) => AlertDialog(
+          scrollable: true,
+          title: Text(title),
+          content: SizedBox(width: 360, child: content(context)),
+        ),
+      );
+    }
     return Navigator.of(context).push<T>(
       PageRouteBuilder<T>(
         transitionDuration: Duration.zero,
@@ -115,7 +126,7 @@ abstract final class TvSettingPage {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            fields.withTvEditing(),
+            if (isTelevision) fields.withTvEditing() else fields,
             const SizedBox(height: 24),
             // Give downward D-pad traversal a single target, even on wide TVs.
             FilledButton(

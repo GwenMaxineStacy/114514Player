@@ -220,9 +220,7 @@ class MaskShape {
   final Path path;
   final Size size;
 
-  Path clip(Size layer, double aspect) {
-    // PLVideoPlayer positions danmaku four logical pixels below the video stack.
-    const top = 4.0;
+  Path clip(Size layer, double aspect, {double top = 4}) {
     final screen = Rect.fromLTWH(0, -top, layer.width, layer.height + top);
     if (!aspect.isFinite || aspect <= 0) aspect = 16 / 9;
     final width = screen.width.clamp(0.0, screen.height * aspect);

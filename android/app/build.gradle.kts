@@ -28,9 +28,16 @@ android {
         targetCompatibility = JavaVersion.VERSION_21
     }
 
+    val tvDefine = Base64.getEncoder().encodeToString("pili.tv=true".toByteArray())
+    val tvBuild = tvDefine in providers.gradleProperty("dart-defines").orNull.orEmpty().split(',')
     val unsignedTvRelease = project.hasProperty("unsignedTvRelease")
+    val unsignedMobileRelease = project.hasProperty("unsignedMobileRelease")
     defaultConfig {
-        applicationId = if (unsignedTvRelease) "io.github.gwenmaxinestacy.player114514.tv" else "com.example.piliplus"
+        applicationId = when {
+            unsignedTvRelease -> "io.github.gwenmaxinestacy.player114514.tv"
+            tvBuild -> "com.example.piliplus"
+            else -> "io.github.gwenmaxinestacy.player114514.mobile"
+        }
         minSdk = flutter.minSdkVersion
         targetSdk = 37
         versionCode = flutter.versionCode
@@ -38,8 +45,6 @@ android {
     }
 
     packagingOptions.jniLibs.useLegacyPackaging = true
-    val tvDefine = Base64.getEncoder().encodeToString("pili.tv=true".toByteArray())
-    val tvBuild = tvDefine in providers.gradleProperty("dart-defines").orNull.orEmpty().split(',')
     defaultConfig.buildConfigField("boolean", "TV_BUILD", tvBuild.toString())
     if (tvBuild) {
         packaging.jniLibs.excludes.addAll(listOf("**/libmpv.so", "**/libmedia_kit_native_event_loop.so", "**/libmediakitandroidhelper.so"))
@@ -97,9 +102,7 @@ android {
 
     buildFeatures {
         buildConfig = true
-        if (project.hasProperty("dev")) {
-            resValues = true
-        }
+        resValues = true
     }
 
     buildTypes {
@@ -107,8 +110,11 @@ android {
             signingConfig = config ?: signingConfigs["debug"]
         }
         release {
-            if (unsignedTvRelease) {
-                require(tvBuild && !project.hasProperty("dev"))
+            if (unsignedTvRelease || unsignedMobileRelease) {
+                require(unsignedTvRelease == tvBuild && unsignedMobileRelease != tvBuild)
+                require(!project.hasProperty("dev"))
+                signingConfig = null
+            } else if (!tvBuild && config == null && !project.hasProperty("dev")) {
                 signingConfig = null
             }
             if (project.hasProperty("dev")) {
@@ -135,6 +141,29 @@ android {
             (output as ApkVariantOutputImpl).versionCodeOverride = flutter.versionCode
         }
     }
+}
+
+// Shortcut intent components are parsed as literal strings by Android.
+abstract class GenerateShortcuts : DefaultTask() {
+    @get:Input abstract val packageName: Property<String>
+    @get:InputFile abstract val template: RegularFileProperty
+    @get:OutputDirectory abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val xml = template.get().asFile.readText().replace("APP_PACKAGE", packageName.get())
+        val file = output.file("xml-v25/shortcuts.xml").get().asFile
+        file.parentFile.mkdirs()
+        file.writeText(xml)
+    }
+}
+
+androidComponents.onVariants { variant ->
+    val generate = tasks.register<GenerateShortcuts>("generate${variant.name.replaceFirstChar { it.uppercase() }}Shortcuts") {
+        packageName.set(variant.applicationId)
+        template.set(layout.projectDirectory.file("src/main/shortcuts.xml"))
+    }
+    variant.sources.res?.addGeneratedSourceDirectory(generate, GenerateShortcuts::output)
 }
 
 kotlin {

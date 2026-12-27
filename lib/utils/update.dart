@@ -10,9 +10,7 @@ import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
-import 'package:PiliPlus/utils/tv.dart';
 import 'package:PiliPlus/utils/tv_update.dart';
-import 'package:device_info_plus/device_info_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -21,7 +19,7 @@ import 'package:material_ui/material_ui.dart';
 abstract final class Update {
   // 检查更新
   static Future<void> checkUpdate([bool isAuto = true]) async {
-    if (isTelevision && Platform.isAndroid) {
+    if (Platform.isAndroid) {
       return TvUpdate.instance.check(startup: isAuto);
     }
     if (kDebugMode) return;
@@ -140,39 +138,12 @@ abstract final class Update {
         }
       }
 
-      if (Platform.isAndroid) {
-        // 获取设备信息
-        AndroidDeviceInfo androidInfo = await DeviceInfoPlugin().androidInfo;
-        // [arm64-v8a]
-        final abis = androidInfo.supportedAbis;
-        final asset = androidAsset(data['assets'], abis);
-        if (asset == null) throw UnsupportedError('No matching APK');
-        PageUtils.launchURL(asset);
-      } else {
-        download(Platform.operatingSystem);
-      }
+      download(Platform.operatingSystem);
     } catch (e) {
       if (kDebugMode) debugPrint('download error: $e');
       PageUtils.launchURL(
         data['html_url'] ?? '${Constants.sourceCodeUrl}/releases/latest',
       );
     }
-  }
-
-  static String? androidAsset(List assets, List<String> abis) {
-    for (final abi in [...abis, 'universal']) {
-      final alias = abi.split('-').first == 'armeabi'
-          ? 'arm32'
-          : abi.split('-').first;
-      for (final asset in assets) {
-        final name = asset['name'].toString().toLowerCase();
-        if (!name.endsWith('.apk')) continue;
-        if (name.contains(abi) || name.contains(alias)) {
-          if (abi == 'x86' && name.contains('x86_64')) continue;
-          return asset['browser_download_url'] as String?;
-        }
-      }
-    }
-    return null;
   }
 }

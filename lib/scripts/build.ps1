@@ -5,7 +5,7 @@ param(
 try {
     $versionName = $null
 
-    $versionCode = [int](git rev-list --count HEAD).Trim()
+    $versionCode = if ($Arg -eq 'android') { 114514 } else { [int](git rev-list --count HEAD).Trim() }
 
     $commitHash = (git rev-parse HEAD).Trim()
 

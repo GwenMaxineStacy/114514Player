@@ -337,6 +337,11 @@ List<SettingsModel> get updateSettings => [
             '识别到应用商店安装时默认关闭，侧载或来源未知时默认开启。系统记录可能缺失或随更新改变，手动选择优先。开启后启动时自动检查并下载新版，首页左下角显示进度。下载完成可按确定安装，或下次启动时打开安装界面。关闭后停止下载和安装提示。',
             'Off by default for detected store installs and on for sideloaded or unknown installs. Install records may be missing or change after updates. Your choice takes priority. When enabled, the app checks and downloads updates at startup. Progress appears at the bottom left of Home. Press OK to install when ready or open the installer on next launch. Turning this off stops downloads and install prompts.',
           )
+        : Platform.isAndroid
+        ? trUi(
+            '启动时自动检查并下载匹配的手机版。在「关于」查看进度并安装，或下次启动时确认安装。',
+            'Check and download phone updates on startup. View progress and install in About, or confirm at the next launch.',
+          )
         : trUi('每次启动时检查是否需要更新', 'Check for updates on every launch'),
     leading: const Icon(Icons.system_update_alt),
     setKey: SettingBoxKey.autoUpdate,
@@ -344,12 +349,12 @@ List<SettingsModel> get updateSettings => [
     onChanged: (val) {
       if (val) {
         Update.checkUpdate(false);
-      } else if (isTelevision) {
+      } else if (isTelevision || Platform.isAndroid) {
         TvUpdate.instance.disable();
       }
     },
   ),
-  if (isTelevision && Platform.isAndroid && DeviceUtils.sdkInt >= 28)
+  if (Platform.isAndroid && DeviceUtils.sdkInt >= 28)
     NormalModel(
       title: trUi('历史版本', 'Previous versions'),
       subtitle: trUi(
@@ -362,7 +367,7 @@ List<SettingsModel> get updateSettings => [
         if (context.mounted) refresh();
       },
     ),
-  if (isTelevision)
+  if (isTelevision || Platform.isAndroid)
     NormalModel(
       title: trUi('更新包下载源', 'Update download source'),
       leading: const Icon(Icons.cloud_download_outlined),
@@ -372,7 +377,7 @@ List<SettingsModel> get updateSettings => [
       ),
       onTap: _selectUpdateSource,
     ),
-  if (isTelevision)
+  if (isTelevision || Platform.isAndroid)
     SwitchModel(
       title: trUi('下载源自动回退', 'Automatic source fallback'),
       subtitle: trUi(
@@ -389,7 +394,7 @@ List<SettingsModel> get updateSettings => [
         }
       },
     ),
-  if (isTelevision)
+  if (isTelevision || Platform.isAndroid)
     NormalModel(
       title: trUi('更新网络代理', 'Update proxy'),
       leading: const Icon(Icons.router_outlined),
@@ -409,7 +414,7 @@ List<SettingsModel> get updateSettings => [
         });
       },
     ),
-  if (isTelevision)
+  if (isTelevision || Platform.isAndroid)
     NormalModel(
       title: trUi('GitHub 令牌', 'GitHub token'),
       subtitle: trUi(

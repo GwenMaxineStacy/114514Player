@@ -12,11 +12,13 @@ class TvSmartMask extends StatefulWidget {
     required this.player,
     required this.url,
     required this.aspect,
+    this.top = 4,
     required this.child,
   });
   final PlPlayerController player;
   final String? url;
   final double aspect;
+  final double top;
   final Widget child;
 
   @override
@@ -194,21 +196,27 @@ class _TvSmartMaskState extends State<TvSmartMask>
   @override
   Widget build(BuildContext context) => ClipPath(
     clipBehavior: widget.url == null ? Clip.none : Clip.hardEdge,
-    clipper: widget.url != null ? _MaskClipper(_shape, widget.aspect) : null,
+    clipper: widget.url != null
+        ? _MaskClipper(_shape, widget.aspect, widget.top)
+        : null,
     child: widget.child,
   );
 }
 
 class _MaskClipper extends CustomClipper<Path> {
-  _MaskClipper(this.shape, this.aspect) : super(reclip: shape);
+  _MaskClipper(this.shape, this.aspect, this.top) : super(reclip: shape);
   final ValueNotifier<MaskShape?> shape;
   final double aspect;
+  final double top;
 
   @override
   Path getClip(Size size) =>
-      shape.value?.clip(size, aspect) ?? (Path()..addRect(Offset.zero & size));
+      shape.value?.clip(size, aspect, top: top) ??
+      (Path()..addRect(Offset.zero & size));
 
   @override
   bool shouldReclip(_MaskClipper oldClipper) =>
-      oldClipper.aspect != aspect || oldClipper.shape != shape;
+      oldClipper.aspect != aspect ||
+      oldClipper.shape != shape ||
+      oldClipper.top != top;
 }

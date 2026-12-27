@@ -67,7 +67,7 @@ List<SettingsModel> get videoSettings => [
         ),
       ),
     ),
-  if (isTelevision)
+  if (isTelevision || Platform.isAndroid)
     SwitchModel(
       title: trUi('多 CDN 并行加速', 'Parallel CDN downloads'),
       subtitle: trUi(

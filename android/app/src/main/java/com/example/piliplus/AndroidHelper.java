@@ -247,7 +247,7 @@ public final class AndroidHelper {
                 ShortcutInfo shortcut = new ShortcutInfo.Builder(context, id)
                         .setShortLabel(label)
                         .setIcon(Icon.createWithAdaptiveBitmap(bitmap))
-                        .setIntent(new Intent(Intent.ACTION_VIEW, Uri.parse(uri)))
+                        .setIntent(new Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setPackage(context.getPackageName()))
                         .build();
                 // TODO: WorkerThread
                 Intent pinIntent = shortcutManager.createShortcutResultIntent(shortcut);

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io' show Platform;
 
 import 'package:PiliPlus/grpc/bilibili/community/service/dm/v1.pb.dart';
 import 'package:PiliPlus/pages/danmaku/controller.dart';
@@ -44,7 +45,9 @@ class _PlDanmakuState extends State<PlDanmaku> {
 
   late final PlDanmakuController _plDanmakuController;
   DanmakuController<DanmakuExtra>? _controller;
-  final _tvBudget = isTelevision ? TvDanmakuBudget() : null;
+  final _tvBudget = isTelevision || Platform.isAndroid
+      ? TvDanmakuBudget()
+      : null;
   final _timeline = TvDanmakuTimeline();
   AppLifecycleListener? _lifecycle;
   bool _foreground = true;
@@ -283,7 +286,8 @@ class _PlDanmakuState extends State<PlDanmaku> {
           playerController.isBuffering.value ||
           playerController.isSeeking.value;
       final screen = Opacity(
-        opacity: visible ? opacity : 0,
+        // The touch player already animates the entire overlay's opacity.
+        opacity: visible ? (isTelevision ? opacity : 1) : 0,
         child: LayoutBuilder(
           builder: (context, constraints) => TvDanmakuScreen(
             createdController: _onCreated,
