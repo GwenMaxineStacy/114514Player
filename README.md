@@ -33,7 +33,7 @@
 
 ## 下载安装
 
-1. 前往 [正式版下载页](https://github.com/GwenMaxineStacy/114514Player/releases/latest) 展开 **Assets**。电视和盒子选择文件名含 `.tv-` 的 APK，安卓手机选择含 `.mobile-` 的 APK。两端均支持 Android 7.0 及以上，按系统位数选择 `arm32.apk` 或 `arm64.apk`。
+1. 前往 [正式版下载页](https://github.com/GwenMaxineStacy/114514Player/releases/latest) 展开 **Assets**。电视和盒子选择文件名含 `.tv-` 的 APK，安卓手机选择含 `.mobile-` 的 APK。两端均要求 Android 7.0 及以上。电视和盒子按系统位数选择 `arm32.apk` 或 `arm64.apk`。今后的手机正式版只提供 `arm64.apk`，需要 64 位 ARM 系统。
 2. 把安装包传到电视，用文件管理器打开并按提示完成安装。
 3. 打开 **我的 → 扫码登录**，用手机哔哩哔哩 App 扫码，即可查看关注动态与观看记录。
 
