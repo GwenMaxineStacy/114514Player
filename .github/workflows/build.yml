@@ -100,16 +100,16 @@ jobs:
 
             - name: Flutter Build Release Apk
               if: ${{ github.event_name == 'workflow_dispatch' }}
-              run: flutter build apk --release --split-per-abi --dart-define-from-file=pili_release.json --dart-define=pili.tv=false --no-pub
+              run: flutter build apk --release --split-per-abi --target-platform android-arm64,android-x64 --dart-define-from-file=pili_release.json --dart-define=pili.tv=false --no-pub
 
             - name: Flutter Build Dev Apk
               if: ${{ github.event_name == 'pull_request' }}
               run: |
-                  flutter build apk --release --split-per-abi --android-project-arg dev=1 --dart-define=pili.tv=false --no-pub
+                  flutter build apk --release --split-per-abi --target-platform android-arm64,android-x64 --android-project-arg dev=1 --dart-define=pili.tv=false --no-pub
 
             - name: Rename
               run: |
-                  for file in build/app/outputs/flutter-apk/app-*-release.apk; do
+                  for file in build/app/outputs/flutter-apk/app-{arm64-v8a,x86_64}-release.apk; do
                     abi=$(echo "$file" | sed -E 's|.*app-(.*)-release\.apk|\1|')
                     mv "$file" "114514Player_mobile_${{ env.version }}_${abi}.apk"
                   done
@@ -129,13 +129,6 @@ jobs:
                   archive: false
                   name: Android_arm64-v8a
                   path: 114514Player_mobile_*_arm64-v8a.apk
-
-            - name: 上传
-              uses: actions/upload-artifact@v7
-              with:
-                  archive: false
-                  name: Android_armeabi-v7a
-                  path: 114514Player_mobile_*_armeabi-v7a.apk
 
             - name: 上传
               uses: actions/upload-artifact@v7

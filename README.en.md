@@ -43,7 +43,7 @@ The downloads, screenshots and remote control instructions below cover the TV ap
 
 ## Download and install
 
-1. Open **Assets** on the [release page](https://github.com/GwenMaxineStacy/114514Player/releases/latest). Choose a filename containing `.tv-` for TVs and set-top boxes or `.mobile-` for Android phones. Both require Android 7.0 or later. Match `arm32.apk` or `arm64.apk` to your operating system.
+1. Open **Assets** on the [release page](https://github.com/GwenMaxineStacy/114514Player/releases/latest). Choose a filename containing `.tv-` for TVs and set-top boxes or `.mobile-` for Android phones. Both require Android 7.0 or later. For TVs and set-top boxes, match `arm32.apk` or `arm64.apk` to your operating system. Future phone releases provide only `arm64.apk` and require a 64-bit ARM operating system.
 2. Transfer the file to your TV, open it in a file manager and follow the installation prompts.
 3. Open **My → QR login** (我的 → 扫码登录) and scan the code with the Bilibili app on your phone to sync your feed and watch history.
 

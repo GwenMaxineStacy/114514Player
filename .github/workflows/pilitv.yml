@@ -62,9 +62,11 @@ jobs:
           set -euo pipefail
           version="114514Player-${GITHUB_SHA:0:8}"
           code="$GITHUB_RUN_NUMBER"
+          platforms=android-arm,android-arm64
           tv=true
           unsigned=unsignedTvRelease
           if [[ "$TARGET" == mobile ]]; then
+            platforms=android-arm64
             tv=false
             unsigned=unsignedMobileRelease
           fi
@@ -75,12 +77,14 @@ jobs:
             code=114514
             args+=(--android-project-arg "$unsigned=1" --build-name="$version")
           fi
-          flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 \
+          flutter build apk --release --split-per-abi --target-platform "$platforms" \
             --no-pub --dart-define=pili.tv="$tv" --dart-define=pili.time="$(git show -s --format=%ct)" \
             --dart-define=pili.name="$version" --dart-define=pili.hash="$(git rev-parse HEAD)" \
             --dart-define=pili.code="$code" --build-number="$code" "${args[@]}"
           mkdir dist
-          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "dist/$TARGET-arm32.apk"
+          if [[ "$TARGET" == tv ]]; then
+            cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "dist/$TARGET-arm32.apk"
+          fi
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "dist/$TARGET-arm64.apk"
           cd dist
           sha256sum *.apk > SHA256SUMS
@@ -140,12 +144,11 @@ jobs:
             fingerprint=$(awk '/Signer.* certificate SHA-256 digest:/ {print $NF}' "$RUNNER_TEMP/cert" | sort -u)
             [[ "$fingerprint" == d42e5b908814a8f5e30a716653f0c9a663909e05aa877e83ed27a95399f3b327 ]]
           }
-          targets=(tv)
-          if [[ "$INCLUDE_MOBILE" == true ]]; then targets+=(mobile); fi
-          for target in "${targets[@]}"; do
-            sign_apk "$target" arm32 armeabi-v7a
-            sign_apk "$target" arm64 arm64-v8a
-          done
+          sign_apk tv arm32 armeabi-v7a
+          sign_apk tv arm64 arm64-v8a
+          if [[ "$INCLUDE_MOBILE" == true ]]; then
+            sign_apk mobile arm64 arm64-v8a
+          fi
           cd signed
           sha256sum *.apk > SHA256SUMS
           cat SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
